@@ -2,6 +2,8 @@
 
 Upstream: `https://github.com/braedonsaunders/beaconhs` (remote `upstream`). Fork: `fortytwowill/beaconhs` (remote `origin`). Never rebase or squash; always merge. Pass `--repo fortytwowill/beaconhs` to every `gh pr` command, because `gh` otherwise targets upstream.
 
+> The Bun commands and the pnpm file rules below apply once branch `safeops/bun-runtime` is merged into `main`. Until then the repository is still on pnpm.
+
 ## Steps
 
 1. `git fetch upstream --no-tags`.
