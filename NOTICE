@@ -1,0 +1,18 @@
+SafeOps
+=======
+
+SafeOps is a modified version of BeaconHS.
+
+BeaconHS: Copyright (c) 2026 the BeaconHS contributors.
+Licensed under the GNU Affero General Public License v3.0 or later
+(AGPL-3.0-or-later). See LICENSE.
+
+Modifications: Copyright (c) 2026 the SafeOps contributors, starting on
+2026-12-19 (the date of the first SafeOps commit).
+Also licensed under AGPL-3.0-or-later.
+
+Source code of this version:  https://github.com/fortytwowill/beaconhs
+Upstream (BeaconHS) source:   https://github.com/braedonsaunders/beaconhs
+
+The full change history is the git log of the source repository, starting
+after commit 58750511f7b4f4ab26b965ae4885b3c31148472a.
