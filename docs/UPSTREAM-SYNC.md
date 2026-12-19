@@ -15,13 +15,13 @@ Upstream: `https://github.com/braedonsaunders/beaconhs` (remote `upstream`). For
 
 ## Conflict rules
 
-| Path | Rule |
-|---|---|
+| Path                                                                                                                                   | Rule                                                                                      |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `apps/worker/build.mjs`, `scripts/ci/verify-worker-report-runtime.mjs`, `scripts/launchers/*` | keep deleted; port override and patch changes into root `package.json`; run `bun install` |
-| `package.json` scripts, `Dockerfile`, `docker/entrypoint.sh`, `docker-compose.yml`, `.github/workflows/ci.yml` | keep ours, then port the upstream intent by hand |
-| `AGENTS.md`, `CLAUDE.md`, `README.md` | keep ours; port upstream rule changes into "Upstream engineering rules" |
-| `apps/web/src/components/brand-logo.tsx`, brand icons, lighthouse keyframes in `globals.css` | keep ours |
-| `packages/i18n/src/messages/{en,fr,es}.json`, `packages/db/drizzle/*` | take upstream's |
-| `apps/web/src/i18n/client-message-keys.ts` | regenerate: `bun run --filter @beaconhs/web i18n:client-messages` |
+| `package.json` scripts, `Dockerfile`, `docker/entrypoint.sh`, `docker-compose.yml`, `.github/workflows/ci.yml`                         | keep ours, then port the upstream intent by hand                                          |
+| `AGENTS.md`, `CLAUDE.md`, `README.md`                                                                                                  | keep ours; port upstream rule changes into "Upstream engineering rules"                   |
+| `apps/web/src/components/brand-logo.tsx`, brand icons, lighthouse keyframes in `globals.css`                                           | keep ours                                                                                 |
+| `packages/i18n/src/messages/{en,fr,es}.json`, `packages/db/drizzle/*`                                                                  | take upstream's                                                                           |
+| `apps/web/src/i18n/client-message-keys.ts`                                                                                             | regenerate: `bun run --filter @beaconhs/web i18n:client-messages`                         |
 
 A SafeOps migration is numbered after upstream's highest. On conflict, renumber ours.
