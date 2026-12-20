@@ -80,7 +80,7 @@
     "next": "16.4.6",
     "next-intl": "4.17.4",
     "pagedjs": "^0.4.3",
-    "pdfjs-dist": "^4.10.38",
+    "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
