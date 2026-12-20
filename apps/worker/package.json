@@ -4,13 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx src/scheduler.ts && tsx watch src/index.ts",
-    "build": "node build.mjs",
-    "start": "node dist/index.js",
-    "scheduler:start": "node dist/scheduler.js",
-    "email-config:check": "tsx src/scripts/check-email-config.ts",
+    "dev": "bun src/scheduler.ts && bun --watch src/index.ts",
+    "start": "bun src/index.ts",
+    "scheduler:start": "bun src/scheduler.ts",
+    "email-config:check": "bun src/scripts/check-email-config.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun --bun tsc --noEmit",
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {

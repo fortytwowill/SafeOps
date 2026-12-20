@@ -3,21 +3,25 @@
 # Single image, role-specific entrypoints selected by $APP_ROLE
 # (web | worker | scheduler | storage-init).
 
-# Node 24 LTS matches local/CI runtime metadata and keeps the image on the
-# supported production line.
+# Bun is the package manager and the web/worker runtime (see docs/adr/0002).
+# Node 24 stays in the image for the build-time Chrome download and as the
+# documented fallback runtime.
 ARG NODE_VERSION=24.18.0
 ARG NODE_IMAGE_DIGEST=sha256:cb4e8f7c443347358b7875e717c29e27bf9befc8f5a26cf18af3c3dec80e58c5
+ARG BUN_VERSION=1.5.0
+ARG BUN_IMAGE_DIGEST=sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
+FROM oven/bun:${BUN_VERSION}-slim@${BUN_IMAGE_DIGEST} AS bun
+
 FROM node:${NODE_VERSION}-bookworm-slim@${NODE_IMAGE_DIGEST} AS base
-# Upgrade corepack first: bundled versions can ship stale pnpm signing keys and
-# fail `pnpm install` with "Cannot find matching keyid".
-RUN npm install -g corepack@0.35.0 && corepack enable && corepack prepare pnpm@10.30.3 --activate
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+# Fail the build when this Bun's ICU data lacks the America/Edmonton rules
+# (06 is the correct local hour at 2027-01-15T12:00Z).
+RUN bun -e 'const h=new Intl.DateTimeFormat("en-US",{timeZone:"America/Edmonton",hour12:false,hour:"2-digit"}).format(new Date("2027-01-15T12:00:00Z")); if(h!=="06"){console.error("time zone data check failed: "+h);process.exit(1)}'
 WORKDIR /app
 
 # --- Builder ---
-# Self-contained: install in place so pnpm's per-package node_modules + .bin
-# symlinks (e.g. apps/web/.bin/next) exist. The previous split-stage approach
-# copied only the ROOT node_modules, so workspace bins went missing → "next:
-# not found". .dockerignore keeps node_modules/.next out of the context.
+# Self-contained: install in place so the hoisted node_modules and workspace
+# links exist. .dockerignore keeps node_modules/.next out of the context.
 FROM base AS builder
 ARG NEXT_PUBLIC_SENTRY_DSN
 ARG DEPLOYMENT_VERSION
@@ -31,35 +35,32 @@ RUN printf '%s' "$DEPLOYMENT_VERSION" | grep -Eq '^[0-9a-f]{40}$'
 # runtime image retains Node's normal memory policy.
 ENV NODE_OPTIONS=--max-old-space-size=4096
 COPY . .
-RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile
 # A stable Server Action key lets an action rendered immediately before a
 # rollout be decrypted by the replacement instance. BuildKit mounts the key
 # only for this command; it is not persisted as an image environment variable.
 RUN --mount=type=secret,id=next_server_actions_key,required=true \
     NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$(cat /run/secrets/next_server_actions_key)" \
-    pnpm turbo run build --filter=@beaconhs/web --filter=@beaconhs/worker
-# `pnpm build` bundles the worker's first-party + @beaconhs/* code via esbuild,
-# leaving only real npm deps as external imports. Emit a prod-only deployment
-# with a HOISTED (flat) node_modules so those externals — including transitive
-# deps of the bundled workspace packages, e.g. `postgres` via @beaconhs/db —
-# all resolve from the top-level node_modules (pnpm's default isolated layout
-# nests them and the bundle can't find them).
-# Inject workspace copies only for deployment, leaving development links intact.
-# The modern deploy path derives its frozen graph from the tested lockfile;
-# offline packaging prevents a fresh registry resolution after the CI gates.
-RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    npm_config_node_linker=hoisted \
-    pnpm --filter=@beaconhs/worker --config.inject-workspace-packages=true \
-    deploy --prod --offline /prod/worker
-# Workspace bundling leaves npm imports external. Verify the library selected
-# by the packaged worker, not just the version tested inside the workspace.
-RUN node scripts/ci/verify-worker-report-runtime.mjs /prod/worker
+    bun run build --filter=@beaconhs/web
+
+# --- Worker runtime ---
+# The worker runs from TypeScript source under Bun, so it needs only its
+# production dependencies and the workspace packages it imports.
+FROM base AS worker-runtime
+WORKDIR /worker
+COPY package.json bun.lock bunfig.toml tsconfig.base.json ./
+COPY patches ./patches
+COPY apps/web/package.json ./apps/web/package.json
+COPY apps/worker ./apps/worker
+COPY packages ./packages
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile --production --filter '@beaconhs/worker'
 
 # --- Runtime ---
 FROM base AS runner
 ARG TARGETARCH
-RUN test "$TARGETARCH" = amd64 || { echo "BeaconHS runtime requires linux/amd64" >&2; exit 1; }
+RUN test "$TARGETARCH" = amd64 || { echo "SafeOps runtime requires linux/amd64" >&2; exit 1; }
 ENV NODE_ENV=production
 
 # Headless-browser shared libs for PDF rendering (worker), plus LibreOffice
@@ -87,7 +88,7 @@ ENV PUPPETEER_EXECUTABLE_PATH=/usr/local/bin/chrome-headless-shell
 COPY --chown=node:node --from=builder /app/apps/web/.next/standalone ./
 COPY --chown=node:node --from=builder /app/apps/web/.next/static ./apps/web/.next/static
 COPY --chown=node:node --from=builder /app/apps/web/public ./apps/web/public
-COPY --chown=node:node --from=builder /prod/worker ./apps/worker
+COPY --chown=node:node --from=worker-runtime /worker /worker
 COPY --chown=node:node docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh && mkdir -p /opt/beaconhs-tenant-plugins
 

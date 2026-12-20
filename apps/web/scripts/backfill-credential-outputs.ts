@@ -4,7 +4,7 @@
  * outputs with complete Design Studio documents.
  *
  * Audit only (default):
- *   pnpm --filter @beaconhs/web run cutover:run scripts/backfill-credential-outputs.ts
+ *   bun run --filter @beaconhs/web cutover:run scripts/backfill-credential-outputs.ts
  * Apply after migration 0004:
  *   ... backfill-credential-outputs.ts --apply
  */

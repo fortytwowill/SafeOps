@@ -52,15 +52,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      # No version here — package.json's packageManager field pins pnpm; passing
-      # both errors "Multiple versions of pnpm specified". Node 24 matches the
-      # deploy image and package engines.
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      # Node 24 matches the deploy image and package engines; vitest and a few
+      # tools stay on Node (docs/adr/0002).
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24.18.0
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - name: Lockfile keeps upstream's removal overrides
+        run: |
+          ! grep -q '"sass@[0-9]' bun.lock && test "$(grep -o '"@napi-rs/canvas@[0-9][^"]*"' bun.lock | sort -u | wc -l | tr -d ' ')" = 1
       - name: Provision isolated owner, migration, and RLS roles
         env:
           PGPASSWORD: postgres
@@ -80,22 +87,24 @@ jobs:
           ALTER SCHEMA public OWNER TO beaconhs_owner;
           REVOKE ALL ON SCHEMA public FROM PUBLIC;
           SQL
-      - run: pnpm format:check
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm deadcode:check
+      - run: bun run format:check
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun run deadcode:check
       - name: Test deployment host safeguards
         run: |
-          node --test scripts/cluster/prepare-tenant-plugins.test.mjs
+          bun test scripts/cluster/prepare-tenant-plugins.test.mjs
           scripts/cluster/dokploy-curl.test.sh
           scripts/ci/require-current-main.test.sh
           scripts/ci/workflow-repository-immutability.test.sh
       - name: Apply the production migration path
-        run: pnpm --filter @beaconhs/db exec tsx src/migrate.ts
+        working-directory: packages/db
+        run: bun src/migrate.ts
       - name: Prove migrations are idempotent
-        run: pnpm --filter @beaconhs/db exec tsx src/migrate.ts
-      - run: pnpm test
-      - run: pnpm build
+        working-directory: packages/db
+        run: bun src/migrate.ts
+      - run: bun run test
+      - run: bun run build
 
   deploy-dev:
     name: Deploy tested commit to dev

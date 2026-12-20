@@ -13,7 +13,7 @@
     "./text-context": "./src/text-context.tsx"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun --bun tsc --noEmit",
     "test": "vitest run",
     "clean": "rm -rf dist .turbo"
   },

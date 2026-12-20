@@ -8,7 +8,7 @@ before reaching the Markdown renderer.
 When adding or removing system copy, update the canonical catalogues and run:
 
 ```sh
-pnpm --filter @beaconhs/web i18n:client-messages
+bun run --filter @beaconhs/web i18n:client-messages
 ```
 
 This regenerates `apps/web/src/i18n/client-message-keys.ts`. The web tests verify

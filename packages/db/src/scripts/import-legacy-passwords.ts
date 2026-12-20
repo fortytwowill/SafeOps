@@ -14,7 +14,7 @@
 // fills in the accounts that are missing.
 //
 // Run with:
-//   pnpm --filter @beaconhs/db exec tsx --env-file=../../.env \
+//   cd packages/db && bun --env-file=../../.env \
 //     src/scripts/import-legacy-passwords.ts [--apply]
 //
 // Without --apply it reports what it would do and writes nothing.

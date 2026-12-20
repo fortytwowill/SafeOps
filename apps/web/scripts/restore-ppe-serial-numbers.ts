@@ -13,7 +13,7 @@
 // Anything ambiguous is left alone and reported, because guessing which of two
 // items owns a serial is worse than leaving it blank.
 //
-//   pnpm --filter @beaconhs/web exec tsx --env-file=../../.env \
+//   cd apps/web && bun --env-file=../../.env \
 //     scripts/restore-ppe-serial-numbers.ts [--apply]
 
 import { createSuperClient } from '@beaconhs/db/client'

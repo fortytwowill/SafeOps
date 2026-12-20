@@ -162,8 +162,8 @@ and an explicit manifest test.
 
 ## Verification gates
 
-- `pnpm --filter @beaconhs/db typecheck`
-- `pnpm --filter @beaconhs/db test`
+- `bun run --filter @beaconhs/db typecheck`
+- `bun run --filter @beaconhs/db test`
 - Restore the current dev backup into a disposable PostgreSQL 16 cluster.
 - Run every cross-tenant preflight query and require zero rows.
 - Apply the generated migration.

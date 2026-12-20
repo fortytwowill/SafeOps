@@ -10,7 +10,7 @@
   },
   "scripts": {
     "test": "vitest run --no-file-parallelism",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun --bun tsc --noEmit",
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {

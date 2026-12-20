@@ -10,7 +10,7 @@ async function requireArtifact(path, label) {
   try {
     await access(path)
   } catch {
-    throw new Error(`${label} is missing. Run pnpm --filter @beaconhs/web build first.`)
+    throw new Error(`${label} is missing. Run bun run --filter @beaconhs/web build first.`)
   }
 }
 

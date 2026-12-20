@@ -15,7 +15,7 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: beaconhs
     ports:
-      - '5433:5432'
+      - '${POSTGRES_HOST_PORT:-5433}:5432'
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./scripts/cluster/local-init.sh:/docker-entrypoint-initdb.d/10-beaconhs-roles.sh:ro
@@ -29,7 +29,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - '6380:6379'
+      - '${REDIS_HOST_PORT:-6380}:6379'
     volumes:
       - redis-data:/data
     healthcheck:
@@ -47,8 +47,8 @@ services:
       MINIO_ROOT_USER: beaconhs
       MINIO_ROOT_PASSWORD: beaconhs-dev-secret
     ports:
-      - '9000:9000'
-      - '9001:9001'
+      - '${MINIO_HOST_PORT:-9000}:9000'
+      - '${MINIO_CONSOLE_HOST_PORT:-9001}:9001'
     volumes:
       - minio-data:/data
     healthcheck:
@@ -60,8 +60,8 @@ services:
   mailpit:
     image: axllent/mailpit:latest
     ports:
-      - '1025:1025'
-      - '8025:8025'
+      - '${MAILPIT_SMTP_HOST_PORT:-1025}:1025'
+      - '${MAILPIT_UI_HOST_PORT:-8025}:8025'
 
   # In-browser Word and PowerPoint editor (Documents and PPTX-mastered training
   # decks); opt-in via the `collabora` profile. The app

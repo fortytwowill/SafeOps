@@ -18,7 +18,7 @@
 // repairs the gaps and is safe to re-run after the pre-cutover data reload.
 //
 // Run with:
-//   pnpm --filter @beaconhs/db exec tsx --env-file=../../.env \
+//   cd packages/db && bun --env-file=../../.env \
 //     src/scripts/backfill-document-book-pins.ts [--apply]
 //
 // Without --apply it reports what it would pin and writes nothing.
