@@ -1,6 +1,6 @@
 import { createECDH, randomBytes } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import webpush from 'web-push'
+import * as webpush from 'web-push'
 
 const mocks = vi.hoisted(() => ({
   resolvePublicHost: vi.fn(async (hostname: string) => ({
