@@ -55,7 +55,6 @@ import { addMonthsIso } from '../_lib/dates'
 
 export async function emailClass(formData: FormData): Promise<{ error?: string }> {
   const ctx = await requireRequestContext()
-  const t = createSystemTranslator(ctx.locale)
   assertCan(ctx, 'training.class.manage')
   const id = requireTrainingClassId(formData.get('id'))
   try {
