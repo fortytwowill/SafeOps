@@ -5,6 +5,15 @@ import { staticSecurityHeaders } from './src/lib/security-headers'
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // Under Bun, @sentry/nextjs resolves its `bun` export condition (index.bun.js and
+  // @sentry/bun). File tracing follows the Node condition and would leave both
+  // out of the standalone output, so include them, and the packages they load, explicitly.
+  outputFileTracingIncludes: {
+    '/*': [
+      '../../node_modules/@sentry/{nextjs,bun,node,core,server-utils,server-runtime-injection,opentelemetry,conventions}/**/*',
+    ],
+  },
+
   deploymentId: process.env.DEPLOYMENT_VERSION,
   reactStrictMode: true,
   poweredByHeader: false,
@@ -69,4 +78,9 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts')
 
 export default withSentryConfig(withNextIntl(nextConfig), {
   silent: true,
+  // Sentry 11's build-time instrumentation rule makes Turbopack feed
+  // src/instrumentation.ts through PostCSS ("CssSyntaxError: Unknown word
+  // Instrumentation") under the Bun runtime. It only adds diagnostics-channel
+  // spans, which Sentry does not support on Bun without a preload anyway.
+  buildTimeInstrumentation: false,
 })

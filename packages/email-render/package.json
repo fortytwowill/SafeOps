@@ -19,12 +19,12 @@
   "dependencies": {
     "@beaconhs/i18n": "workspace:*",
     "@beaconhs/safeops-brand": "workspace:*",
-    "isomorphic-dompurify": "^3.18.0"
+    "isomorphic-dompurify": "^4.10.0"
   },
   "devDependencies": {
     "@types/node": "^24.13.2",
     "typescript": "^6.0.3",
     "vite": "8.4.4",
-    "vitest": "4.1.12"
+    "vitest": "5.1.2"
   }
 }

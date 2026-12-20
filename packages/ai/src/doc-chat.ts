@@ -4,7 +4,7 @@
 // executes against the DOCX master. One call runs a full tool loop and
 // returns the final assistant text plus what changed.
 
-import { generateText, stepCountIs, tool, type ModelMessage } from 'ai'
+import { generateText, isStepCount, tool, type ModelMessage } from 'ai'
 import { z } from 'zod'
 import type { AppLocale } from '@beaconhs/i18n'
 import { responseLanguageDirective } from '@beaconhs/i18n/messages'
@@ -138,7 +138,7 @@ export async function runDocAgent(
       DOC_AGENT_SYSTEM + orgContext + docContext + '\n\n' + responseLanguageDirective(args.locale),
     messages,
     tools,
-    stopWhen: stepCountIs(args.maxSteps ?? 8),
+    stopWhen: isStepCount(args.maxSteps ?? 8),
     temperature: 0.4,
   })
 

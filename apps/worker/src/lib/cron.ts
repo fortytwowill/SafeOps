@@ -1,9 +1,4 @@
-import cronParser from 'cron-parser'
-
-// cron-parser v4 is CommonJS. Its declarations expose parseExpression as a
-// named member, but native Node ESM only provides the CommonJS namespace as
-// the default export when esbuild leaves npm dependencies external.
-const { parseExpression } = cronParser
+import { CronExpressionParser } from 'cron-parser'
 
 export type CronFields = { expression: string }
 
@@ -14,13 +9,15 @@ export function parseCron(expr: string): CronFields {
   if (parts.length !== 5) {
     throw new Error(`cron must have 5 fields, got ${parts.length}: ${expr}`)
   }
-  parseExpression(expression, { tz: 'UTC' })
+  CronExpressionParser.parse(expression, { tz: 'UTC' })
   return { expression }
 }
 
 export function nextCronAfter(c: CronFields, from: Date, timezone = 'UTC'): Date | null {
   try {
-    return parseExpression(c.expression, { currentDate: from, tz: timezone }).next().toDate()
+    return CronExpressionParser.parse(c.expression, { currentDate: from, tz: timezone })
+      .next()
+      .toDate()
   } catch {
     return null
   }
@@ -36,7 +33,7 @@ export function lastCronOccurrenceBetween(
   try {
     // `prev()` is exclusive. One millisecond includes an occurrence exactly on
     // the current minute boundary.
-    const latest = parseExpression(c.expression, {
+    const latest = CronExpressionParser.parse(c.expression, {
       currentDate: new Date(now.getTime() + 1),
       tz: timezone,
     })

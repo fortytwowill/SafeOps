@@ -7,8 +7,9 @@ const mocks = vi.hoisted(() => ({
   queue: vi.fn(),
   queueAdd: vi.fn(async (..._args: unknown[]) => ({ id: 'job-id' })),
   queueAddBulk: vi.fn(async (...args: unknown[]) => args[0] as unknown[]),
-  queueGetRepeatableJobs: vi.fn(async () => [] as unknown[]),
-  queueRemoveRepeatableByKey: vi.fn(async (..._args: unknown[]) => true),
+  queueGetJobSchedulers: vi.fn(async () => [] as unknown[]),
+  queueRemoveJobScheduler: vi.fn(async (..._args: unknown[]) => true),
+  queueUpsertJobScheduler: vi.fn(async (..._args: unknown[]) => undefined),
   queueEvents: vi.fn(),
 }))
 
@@ -42,12 +43,16 @@ vi.mock('bullmq', () => ({
       return mocks.queueAddBulk(...args)
     }
 
-    getRepeatableJobs() {
-      return mocks.queueGetRepeatableJobs()
+    getJobSchedulers() {
+      return mocks.queueGetJobSchedulers()
     }
 
-    removeRepeatableByKey(...args: unknown[]) {
-      return mocks.queueRemoveRepeatableByKey(...args)
+    removeJobScheduler(...args: unknown[]) {
+      return mocks.queueRemoveJobScheduler(...args)
+    }
+
+    upsertJobScheduler(...args: unknown[]) {
+      return mocks.queueUpsertJobScheduler(...args)
     }
   },
   QueueEvents: class MockQueueEvents {
@@ -238,53 +243,37 @@ describe('lazy jobs runtime', () => {
     expect(maintenanceCall?.[2]).toEqual({ deduplication: { id: 'db-maintenance' } })
   })
 
-  it('reconciles the exact scheduled registry without leaving shadow repeat definitions', async () => {
+  it('reconciles the exact scheduled registry without leaving shadow schedulers', async () => {
     process.env.REDIS_URL = 'redis://runtime.example.test:6379'
-    mocks.queueGetRepeatableJobs.mockResolvedValueOnce([
-      {
-        key: 'legacy-generated-hash',
-        name: 'tick:reports',
-        pattern: '*/5 * * * *',
-      },
-      {
-        key: 'tick-reports',
-        name: 'tick:reports',
-        pattern: '*/5 * * * *',
-      },
-      {
-        key: 'tick-digest',
-        name: 'tick:digest',
-        pattern: 'old-pattern',
-      },
+    mocks.queueGetJobSchedulers.mockResolvedValueOnce([
+      { key: 'legacy-generated-hash', name: 'tick:reports', pattern: '*/5 * * * *' },
+      { key: 'tick-reports', name: 'tick:reports', pattern: '*/5 * * * *' },
+      { key: 'tick-digest', name: 'tick:digest', pattern: 'old-pattern' },
     ])
     const { registerSchedules } = await import('./queues/scheduled')
 
     await registerSchedules()
 
-    expect(mocks.queueRemoveRepeatableByKey.mock.calls).toEqual([
-      ['legacy-generated-hash'],
-      ['tick-digest'],
+    // Only keys outside the registry are removed; a changed pattern is replaced by the upsert.
+    expect(mocks.queueRemoveJobScheduler.mock.calls).toEqual([['legacy-generated-hash']])
+    expect(mocks.queueAdd).not.toHaveBeenCalled()
+    const upserts = mocks.queueUpsertJobScheduler.mock.calls as Array<
+      [string, { pattern: string }, { name: string; data: { kind: string } }]
+    >
+    expect(upserts).toHaveLength(13)
+    expect(new Set(upserts.map(([key]) => key)).size).toBe(13)
+    expect(upserts).toContainEqual([
+      'tick-reports',
+      { pattern: '*/5 * * * *' },
+      { name: 'tick:reports', data: { kind: 'report_schedule_scan' } },
     ])
-    const repeatOptions = mocks.queueAdd.mock.calls.map(
-      ([, , options]) => (options as { repeat: { key: string; pattern: string } }).repeat,
-    )
-    expect(repeatOptions).toHaveLength(13)
-    expect(new Set(repeatOptions.map(({ key }) => key))).toHaveLength(13)
-    expect(repeatOptions).toContainEqual({
-      key: 'tick-training-class-reminders',
-      pattern: '*/5 * * * *',
-    })
-    expect(repeatOptions).toContainEqual({
-      key: 'tick-reports',
-      pattern: '*/5 * * * *',
-    })
-    expect(repeatOptions).toContainEqual({
-      key: 'tick-storage-object-deletion',
-      pattern: '* * * * *',
-    })
-    expect(repeatOptions).toContainEqual({
-      key: 'tick-briefs',
-      pattern: '* * * * *',
+    expect(upserts).toContainEqual([
+      'tick-briefs',
+      { pattern: '* * * * *' },
+      { name: 'tick:briefs', data: { kind: 'brief_schedule_scan' } },
+    ])
+    expect(upserts.find(([key]) => key === 'tick-digest')?.[1]).not.toEqual({
+      pattern: 'old-pattern',
     })
   })
 

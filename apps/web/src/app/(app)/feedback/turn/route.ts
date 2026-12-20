@@ -1,4 +1,4 @@
-import { generateText, stepCountIs } from 'ai'
+import { generateText, isStepCount } from 'ai'
 import { getTranslations } from 'next-intl/server'
 import {
   composeFeedbackUserMessage,
@@ -189,7 +189,7 @@ export async function POST(req: Request): Promise<Response> {
         defaultLabels: destination.labels,
         redact: { denyList },
       }),
-      stopWhen: stepCountIs(8),
+      stopWhen: isStepCount(8),
       abortSignal: req.signal,
       temperature: 0.2,
     })

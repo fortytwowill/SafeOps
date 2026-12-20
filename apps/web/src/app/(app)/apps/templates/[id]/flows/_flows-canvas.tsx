@@ -701,18 +701,6 @@ export function FlowsCanvas({
         ? 'Not saved — retry'
         : 'Saving…'
 
-  // Follow the app's dark theme so React Flow's canvas / controls / minimap /
-  // edges render dark too (the `.dark` class is toggled by the theme switcher).
-  const [isDark, setIsDark] = useState(false)
-  useEffect(() => {
-    const el = document.documentElement
-    const sync = () => setIsDark(el.classList.contains('dark'))
-    sync()
-    const obs = new MutationObserver(sync)
-    obs.observe(el, { attributes: true, attributeFilter: ['class'] })
-    return () => obs.disconnect()
-  }, [])
-
   const nodeTypes = useMemo(
     () => ({ trigger: TriggerNode, condition: ConditionNode, gate: GateNode, action: ActionNode }),
     [],
@@ -1275,7 +1263,6 @@ export function FlowsCanvas({
                   nodesConnectable={canEdit && !pending}
                   nodesDraggable={canEdit && !pending}
                   deleteKeyCode={canEdit && !pending ? ['Backspace', 'Delete'] : null}
-                  colorMode={isDark ? 'dark' : 'light'}
                   fitView
                   fitViewOptions={{ padding: 0.3, maxZoom: 0.8 }}
                   minZoom={0.2}

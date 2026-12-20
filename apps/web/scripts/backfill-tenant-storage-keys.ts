@@ -314,7 +314,7 @@ async function attachmentRows(ids?: readonly string[]): Promise<Row[]> {
   if (ids) {
     return sql<Row[]>`
       select id::text, tenant_id::text, kind, r2_key, content_type, size_bytes::text, filename
-      from attachments where id = any(${sql.array([...ids])}::uuid[]) order by id
+      from attachments where id = any(${[...ids]}::uuid[]) order by id
     `
   }
   return sql<Row[]>`

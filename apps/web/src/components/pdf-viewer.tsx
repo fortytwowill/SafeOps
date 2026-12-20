@@ -86,9 +86,7 @@ function PdfPage({
       canvas.height = viewport.height
       canvas.style.width = `${width}px`
       canvas.style.height = `${width * (base.height / base.width)}px`
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return
-      task = page.render({ canvasContext: ctx, viewport })
+      task = page.render({ canvas, viewport })
       try {
         await task.promise
       } catch {

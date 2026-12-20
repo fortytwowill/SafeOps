@@ -24,14 +24,14 @@
     "@beaconhs/email-render": "workspace:*",
     "@beaconhs/i18n": "workspace:*",
     "@beaconhs/sync": "workspace:*",
-    "bullmq": "^5.80.2",
-    "ioredis": "^5.11.1",
-    "web-push": "^3.6.7"
+    "bullmq": "^6.9.0",
+    "ioredis": "^6.2.0",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^24.13.2",
     "@types/web-push": "^3.6.4",
     "typescript": "^6.0.3",
-    "vitest": "4.1.12"
+    "vitest": "5.1.2"
   }
 }
