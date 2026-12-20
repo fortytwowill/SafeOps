@@ -34,7 +34,8 @@ import {
 } from '@beaconhs/integrations'
 import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
 import { requireRequestContext } from '@/lib/auth'
-import { createSystemTranslator } from '@beaconhs/i18n/messages'
+import { SUPPORTED_LOCALES } from '@beaconhs/i18n'
+import { createSystemTranslator, translateSystemCopy } from '@beaconhs/i18n/messages'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { trainingClassTimeZone } from '@/lib/training-class-settings'
 import {
@@ -70,7 +71,12 @@ export async function emailClass(formData: FormData): Promise<{ error?: string }
         throw new ClassEmailError('Only an upcoming class can be emailed.')
       if (cls.startsAt <= new Date())
         throw new ClassEmailError('Set a future class start time before emailing the class.')
-      if (cls.title === t('Untitled class'))
+      // The default title is stored in the creator's language, so compare against every language.
+      if (
+        SUPPORTED_LOCALES.some(
+          (locale) => cls.title === translateSystemCopy(locale, 'Untitled class'),
+        )
+      )
         throw new ClassEmailError('Enter the class title before emailing the class.')
       const [roster] = await tx
         .select({ total: count() })
