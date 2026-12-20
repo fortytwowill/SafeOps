@@ -10,7 +10,7 @@ import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { Bell, ChevronDown, LogOut, Settings, ShieldCheck, UserRound } from 'lucide-react'
+import { Bell, ChevronDown, Code2, LogOut, Settings, ShieldCheck, UserRound } from 'lucide-react'
 import { Popover } from '@beaconhs/ui'
 import { signOut } from '@beaconhs/auth/client'
 import { ThemeToggle } from './theme-toggle'
@@ -138,6 +138,13 @@ export function AccountMenu({
           <GeneratedValue value={t('theme')} />
         </div>
         <ThemeToggle />
+      </div>
+
+      <div className="border-t border-slate-100 p-1 dark:border-slate-800">
+        <Link href="/source" role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
+          <Code2 size={15} className="text-slate-500 dark:text-slate-400" />
+          <GeneratedValue value={t('sourceAndLicence')} />
+        </Link>
       </div>
 
       <div className="border-t border-slate-100 p-1 dark:border-slate-800">

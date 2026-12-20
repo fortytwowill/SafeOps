@@ -11,6 +11,7 @@ import {
 } from '@beaconhs/reports'
 import { runBeaconReport } from '@beaconhs/reports/server'
 import type { RequestContext } from '@beaconhs/tenant'
+import { PRODUCT_NAME } from '@/lib/brand'
 import { loadAuthorizedReportCatalogInTransaction } from '@/lib/report-catalog'
 import type { ReportDefinitionRow } from './_definitions'
 
@@ -80,7 +81,7 @@ export async function loadTenantBranding(ctx: RequestContext) {
       .limit(1),
   )
   return {
-    name: tenant?.name ?? 'BeaconHS',
+    name: tenant?.name ?? `${PRODUCT_NAME}`,
     logoUrl: await resolveTenantLogoUrl({
       tenantId: ctx.tenantId!,
       logoUrl: tenant?.branding?.logoUrl,

@@ -11,6 +11,7 @@
 //     is impossible even though we don't re-sanitize the whole document per send.
 
 import DOMPurify from 'isomorphic-dompurify'
+import { PRODUCT_NAME } from '@beaconhs/safeops-brand'
 import { EMAIL_SUBJECT_LIMITS, normalizeEmailSubject } from './subject'
 
 export { EMAIL_SUBJECT_LIMITS, normalizeEmailSubject } from './subject'
@@ -1107,7 +1108,7 @@ export function renderEmail(spec: RenderableEmail, values: Record<string, unknow
     const body = dropEmptyLabelLines(interpolate(spec.bodyTemplate, values))
     const text = spec.cta ? `${body}\n\n${spec.cta.label}: ${spec.cta.url}` : body
     assertLength(text, EMAIL_RENDER_LIMITS.plainTextChars, 'Plain-text email body')
-    const html = inlineShellHtml(body, spec.cta, spec.brandName?.trim() || 'BeaconHS')
+    const html = inlineShellHtml(body, spec.cta, spec.brandName?.trim() || PRODUCT_NAME)
     return { subject, html, text }
   }
   // template | design — render {{tokens}} + {{#each}} blocks (escaped values)

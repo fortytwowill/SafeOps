@@ -17,6 +17,7 @@ import { PLATFORM_SETTINGS_ID } from '@beaconhs/db/schema'
 import { resolvePublicHost } from '@beaconhs/sync/egress'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
+import { PRODUCT_NAME } from '@/lib/brand'
 import {
   clearTenantEmailKey,
   getPlatformEmailRaw,
@@ -278,9 +279,9 @@ export async function testEmailConnection(input: {
   try {
     await sendVia(transport, {
       to,
-      subject: 'BeaconHS test email',
-      text: `This is a test email from BeaconHS, sent via ${transport.provider}. If you received it, your email provider is configured correctly.`,
-      html: `<p>This is a test email from <strong>BeaconHS</strong>, sent via <strong>${transport.provider}</strong>.</p><p>If you received it, your email provider is configured correctly.</p>`,
+      subject: `${PRODUCT_NAME} test email`,
+      text: `This is a test email from ${PRODUCT_NAME}, sent via ${transport.provider}. If you received it, your email provider is configured correctly.`,
+      html: `<p>This is a test email from <strong>${PRODUCT_NAME}</strong>, sent via <strong>${transport.provider}</strong>.</p><p>If you received it, your email provider is configured correctly.</p>`,
     })
     await auditEmailTest(ctx, input.scope, 'succeeded', transport.provider)
     return { ok: true, message: `Test email sent to ${to} via ${transport.provider}.` }

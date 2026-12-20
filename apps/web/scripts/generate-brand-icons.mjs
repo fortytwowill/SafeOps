@@ -1,85 +1,35 @@
-// Regenerates the raster brand icons (PWA manifest icons, apple-touch icon,
-// PNG favicon fallback) from the SVG lighthouse mark. Keep the path data in
-// sync with components/brand-logo.tsx. Run from anywhere:
+// Regenerates the brand icons (PWA manifest icons, apple-touch icon, PNG favicon
+// fallback, SVG favicon, push badge) from the SafeOps mark. Keep the art in sync
+// with components/brand-logo.tsx. Run from anywhere:
 //
-//   node apps/web/scripts/generate-brand-icons.mjs
+//   bun apps/web/scripts/generate-brand-icons.mjs
 
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 
-const NAVY = '#1B2B4A'
-const AMBER = '#F5A623'
+const NAVY = '#011034'
+const WHITE = '#FEFDFD'
+const ORANGE = '#FE9703'
 
-// Full lighthouse mark, 48 × 106 design space (mirror of brand-logo.tsx).
-const mark = (ink) => `
-  <g fill="none" stroke="${AMBER}" stroke-width="5" stroke-linecap="round">
-    <path d="M15.1 20.8L2.9 16.4" />
-    <path d="M18.6 16.2L11.1 5.6" />
-    <path d="M24 14.5L24 3" />
-    <path d="M29.4 16.2L36.9 5.6" />
-    <path d="M32.9 20.8L45.1 16.4" />
-  </g>
-  <g fill="none" stroke="${ink}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M4 101L44 101" />
-    <path d="M17 55L11 101" />
-    <path d="M31 55L37 101" />
-    <path d="M14.8 72L32.2 64.5" />
-    <path d="M12.2 92L34.9 84.5" />
-    <path d="M10.5 55L37.5 55" />
-    <path d="M16 38L32 38L32 53L16 53Z" />
-    <path d="M11.5 38L24 24L36.5 38Z" />
-  </g>
-  <rect x="20.5" y="42.5" width="7" height="6.5" rx="1.6" fill="${AMBER}" />`
+const SHIELD = 'M256 92 L388 140 V252 C388 330 332 384 256 420 C180 384 124 330 124 252 V140 Z'
+const CHECK = 'M196 262 L244 310 L392 150'
 
-// Beacon top only (the favicon crop), 56 × 60 design space.
-const beaconTop = (ink) => `
-  <g fill="none" stroke="${AMBER}" stroke-width="6" stroke-linecap="round">
-    <path d="M19.1 20.8L6.9 16.4" />
-    <path d="M22.6 16.2L15.1 5.6" />
-    <path d="M28 14.5L28 3" />
-    <path d="M33.4 16.2L40.9 5.6" />
-    <path d="M36.9 20.8L49.1 16.4" />
-  </g>
-  <g fill="none" stroke="${ink}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M15.5 38L28 24L40.5 38Z" />
-    <path d="M20 38L36 38L36 53L20 53Z" />
-    <path d="M14.5 55L41.5 55" />
-  </g>
-  <rect x="24.5" y="42.5" width="7" height="6.5" rx="1.6" fill="${AMBER}" />`
+// The shield and check, scaled about the centre of the 512 grid.
+const art = (shield, check, scale = 1) => `
+  <g transform="translate(256 256) scale(${scale}) translate(-256 -256)">
+    <path d="${SHIELD}" fill="none" stroke="${shield}" stroke-width="30" stroke-linejoin="round" />
+    <path d="${CHECK}" fill="none" stroke="${check}" stroke-width="42" stroke-linecap="round" stroke-linejoin="round" />
+  </g>`
 
-// Navy tile with the white mark centered at `scale` of the tile height.
-function tile(size, scale) {
-  const h = 106 * (size / 106) * scale
-  const s = h / 106
-  const w = 48 * s
-  const x = (size - w) / 2
-  const y = (size - h) / 2
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}">
-    <rect width="${size}" height="${size}" fill="${NAVY}" />
-    <g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(3)})">${mark('#F4F7FB')}</g>
-  </svg>`
-}
+// Navy tile; rounded for icons that are shown as-is, square when the platform masks it.
+const tile = ({ rounded, scale }) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" ${rounded ? 'rx="115.5" ' : ''}fill="${NAVY}" />${art(WHITE, ORANGE, scale)}
+</svg>`
 
-const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 60">${beaconTop(NAVY)}</svg>`
-
-// Monochrome silhouette for the Android push-notification badge. The platform
-// masks the badge to its alpha channel and tints it with the system colour, so
-// we render the beacon top filled solid-white on a transparent background.
-const badgeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 60">
-  <g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round">
-    <path d="M19.1 20.8L6.9 16.4" />
-    <path d="M22.6 16.2L15.1 5.6" />
-    <path d="M28 14.5L28 3" />
-    <path d="M33.4 16.2L40.9 5.6" />
-    <path d="M36.9 20.8L49.1 16.4" />
-  </g>
-  <g fill="#fff" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M15.5 38L28 24L40.5 38Z" />
-    <path d="M20 38L36 38L36 53L20 53Z" />
-    <path d="M14.5 55L41.5 55" />
-  </g>
+// Monochrome silhouette for the Android push badge: the platform keeps only the alpha channel.
+const badgeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${art('#fff', '#fff', 1.1)}
 </svg>`
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -94,12 +44,16 @@ const render = (svg, size, file) =>
     .toFile(file)
     .then(() => console.log('  ✓', file))
 
+const rounded = tile({ rounded: true, scale: 1 })
+const squareSafe = tile({ rounded: false, scale: 0.8 })
+
+writeFileSync(join(webRoot, 'src/app/icon0.svg'), `${rounded}\n`)
 await Promise.all([
-  render(tile(512, 0.68), 192, join(iconsDir, 'icon-192.png')),
-  render(tile(512, 0.68), 512, join(iconsDir, 'icon-512.png')),
-  render(tile(512, 0.55), 512, join(iconsDir, 'maskable-512.png')),
-  render(tile(512, 0.66), 180, join(webRoot, 'src/app/apple-icon.png')),
-  render(faviconSvg, 64, join(webRoot, 'src/app/icon1.png')),
+  render(rounded, 192, join(iconsDir, 'icon-192.png')),
+  render(rounded, 512, join(iconsDir, 'icon-512.png')),
+  render(squareSafe, 512, join(iconsDir, 'maskable-512.png')),
+  render(squareSafe, 180, join(webRoot, 'src/app/apple-icon.png')),
+  render(rounded, 64, join(webRoot, 'src/app/icon1.png')),
   render(badgeSvg, 72, join(iconsDir, 'badge-72.png')),
 ])
 console.log('Brand icons regenerated.')

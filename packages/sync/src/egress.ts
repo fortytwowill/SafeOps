@@ -5,6 +5,7 @@ import { request as httpsRequest } from 'node:https'
 import { BlockList, isIP } from 'node:net'
 import { checkServerIdentity } from 'node:tls'
 import { domainToASCII } from 'node:url'
+import { PRODUCT_NAME } from '@beaconhs/safeops-brand'
 
 const DEFAULT_TIMEOUT_MS = 15_000
 const DEFAULT_MAX_RESPONSE_BYTES = 1024 * 1024
@@ -399,7 +400,7 @@ function normalizedHeaders(
   if (!headers.has('accept-encoding')) out['accept-encoding'] = 'identity'
   // GitHub and other APIs reject raw sockets with no User-Agent. Callers can
   // still override; never send an empty product identifier.
-  if (!headers.has('user-agent')) out['user-agent'] = 'BeaconHS'
+  if (!headers.has('user-agent')) out['user-agent'] = `${PRODUCT_NAME}`
   const headerBytes = Object.entries(out).reduce(
     (total, [name, value]) => total + Buffer.byteLength(name) + Buffer.byteLength(value) + 4,
     0,

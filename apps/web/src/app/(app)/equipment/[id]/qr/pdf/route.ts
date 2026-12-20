@@ -8,6 +8,7 @@ import { loadEquipmentLabelData } from '@/lib/equipment-label-data'
 import { normalizeEquipmentLabelDesign } from '@/lib/equipment-label-design'
 import { pdfBufferResponse } from '@/lib/pdf-route'
 import { recordAudit } from '@/lib/audit'
+import { PRODUCT_NAME } from '@/lib/brand'
 import { isUuid } from '@/lib/list-params'
 import { isRouterPrefetch } from '@/lib/router-prefetch'
 
@@ -43,7 +44,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       .where(eq(tenants.id, ctx.tenantId))
       .limit(1)
     // Visibility was checked above, so no extra scope predicate is needed.
-    const labels = await loadEquipmentLabelData(tx, t?.name ?? 'BeaconHS', [id], undefined)
+    const labels = await loadEquipmentLabelData(tx, t?.name ?? `${PRODUCT_NAME}`, [id], undefined)
     return { document: normalizeEquipmentLabelDesign(t?.settings ?? {}), labels }
   })
   if (!result || result.labels.length === 0) {

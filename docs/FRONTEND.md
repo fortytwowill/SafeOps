@@ -170,10 +170,38 @@ driven by the URL. The shared primitives are `parseListParams()` in
 `apps/web/src/components/page-layout.tsx`. Never render an unbounded or
 unsearchable table.
 
+## The brand seam
+
+The product name comes from one place: `@beaconhs/safeops-brand`
+(`packages/safeops-brand/src/index.ts`). `PRODUCT_NAME` is `SafeOps`; `brandCopy(text)` replaces every
+`BeaconHS` in a string. See [ADR 0006](adr/0006-render-the-product-name-through-one-brand-seam.md).
+
+- Catalogued copy: leave the English literal as it is. Its catalogue key is a hash of the text, so
+  renaming it breaks the lookup. `getAppMessages(locale)` passes every catalogue string through
+  `brandCopy`, so the user sees `SafeOps`.
+- Uncatalogued system text (emails, prompts, API titles, file names): use `PRODUCT_NAME`.
+- A string that must keep the upstream name (for example the source page) gets it as a value:
+  `t('modified', { upstream: UPSTREAM_PRODUCT_NAME })`. Values are not rewritten.
+- User-guide articles go through `localizeArticle` in `apps/web/src/lib/manual/registry.ts`.
+- `apps/web/src/lib/brand-guard.test.ts` fails when a string names the upstream product and is
+  neither catalogued nor on its allowlist.
+
+## SafeOps strings and overlays
+
+New SafeOps copy lives in `packages/i18n/src/messages/safeops/{en,fr,es}.json`, merged over the
+upstream catalogue (overlay wins). Add the key to all three files in the same commit. Never edit
+`packages/i18n/src/messages/{en,fr,es}.json`. The `/source` page and the "Source code and licence"
+menu item use the `Source` and `Shell` overlay namespaces.
+
+## Logo and icons
+
+`apps/web/src/components/brand-logo.tsx` draws the mark (a shield with a check on a navy tile) and
+the "SafeOps" wordmark (Outfit, blue-to-orange gradient). `animated` and `draw` fade in once and do
+nothing under `prefers-reduced-motion`. Run `bun apps/web/scripts/generate-brand-icons.mjs` to
+regenerate the PNG and SVG icons from the same art.
+
 ## Planned SafeOps changes
 
-Not in this branch. Later branches plan a single product-name seam and
-translation overlays (`safeops/brand`), an aliased blue theme and new fonts
-(`safeops/design-theme`), and `INTL_LOCALE` plus public locale preferences
-(`safeops/i18n-foundation`). Until those land, keep using the current
-catalogue, teal palette and stored locale codes described above.
+Not in this branch. Later branches plan an aliased blue theme and new fonts (`safeops/design-theme`),
+and `INTL_LOCALE` plus public locale preferences (`safeops/i18n-foundation`). Until those land,
+keep using the teal palette and stored locale codes described above.

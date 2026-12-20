@@ -154,7 +154,7 @@ describe('lazy auth runtime', () => {
     })
     expect(mocks.enqueueEmail).toHaveBeenCalledWith(
       expect.objectContaining({
-        subject: "You're invited to Site team in BeaconHS",
+        subject: "You're invited to Site team in SafeOps",
         text: expect.stringContaining('expires in 7 days'),
         html: expect.stringContaining('expires in 7 days'),
       }),
@@ -174,7 +174,7 @@ describe('lazy auth runtime', () => {
     })
     expect(mocks.enqueueEmail).toHaveBeenCalledWith(
       expect.objectContaining({
-        subject: 'Sign in to BeaconHS',
+        subject: 'Sign in to SafeOps',
         text: expect.stringContaining('expires in 15 minutes'),
       }),
     )
@@ -211,7 +211,7 @@ describe('lazy auth runtime', () => {
     expect(mocks.enqueueEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: 'operator@example.com',
-        subject: 'Reset your BeaconHS password',
+        subject: 'Reset your SafeOps password',
         meta: { category: 'auth', userId: 'user-1' },
       }),
     )
@@ -267,7 +267,7 @@ describe('lazy auth runtime', () => {
       },
       expect.objectContaining({
         to: 'operator@example.com',
-        subject: 'Sign in to BeaconHS',
+        subject: 'Sign in to SafeOps',
       }),
     )
     expect(mocks.enqueueEmail).not.toHaveBeenCalled()

@@ -14,6 +14,7 @@ import { sanitizeTokenizedEmailFragment } from '@beaconhs/email-render'
 import { resolveTenantLogoUrl } from '@beaconhs/storage'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
+import { PRODUCT_NAME } from '@/lib/brand'
 import { slugifyTemplateKey } from '@/lib/email-templates'
 import { compileBuilderHtml } from '@/lib/template-builder-compile'
 import { loadSubjectFields, subjectExists } from '@/lib/flows/subject-fields'
@@ -243,7 +244,7 @@ export async function loadPdfPreviewData(
       book_description:
         sampleBook?.book.description ??
         'Company policies, safe work procedures, and orientation reference documents.',
-      tenant_name: tenant?.name ?? 'BeaconHS',
+      tenant_name: tenant?.name ?? `${PRODUCT_NAME}`,
       tenant_logo_url: logoUrl ?? '',
       issued_month_year: new Intl.DateTimeFormat('en-CA', {
         month: 'long',

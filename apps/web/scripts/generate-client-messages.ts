@@ -3,12 +3,11 @@ import { resolve, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { systemMessageKey } from '@beaconhs/i18n/key'
+import { getAppMessages } from '@beaconhs/i18n/messages'
 
 const repository = resolve(fileURLToPath(new URL('../../..', import.meta.url)))
 const target = resolve(repository, 'apps/web/src/i18n/client-message-keys.ts')
-const catalog = JSON.parse(
-  readFileSync(resolve(repository, 'packages/i18n/src/messages/en.json'), 'utf8'),
-).Generated as Record<string, string>
+const catalog: Record<string, string> = getAppMessages('en').Generated
 
 /** Keep runtime copy from public app/packages; long guide bodies are translated on the server. */
 export function collectClientMessageKeys(): string[] {

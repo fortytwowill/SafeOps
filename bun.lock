@@ -36,6 +36,7 @@
         "@beaconhs/jobs": "workspace:*",
         "@beaconhs/office": "workspace:*",
         "@beaconhs/reports": "workspace:*",
+        "@beaconhs/safeops-brand": "workspace:*",
         "@beaconhs/sms": "workspace:*",
         "@beaconhs/storage": "workspace:*",
         "@beaconhs/sync": "workspace:*",
@@ -136,6 +137,7 @@
         "@beaconhs/jobs": "workspace:*",
         "@beaconhs/office": "workspace:*",
         "@beaconhs/reports": "workspace:*",
+        "@beaconhs/safeops-brand": "workspace:*",
         "@beaconhs/sms": "workspace:*",
         "@beaconhs/storage": "workspace:*",
         "@beaconhs/sync": "workspace:*",
@@ -164,6 +166,7 @@
         "@ai-sdk/openai-compatible": "^2.0.59",
         "@beaconhs/crypto": "workspace:*",
         "@beaconhs/db": "workspace:*",
+        "@beaconhs/safeops-brand": "workspace:*",
         "@beaconhs/sync": "workspace:*",
         "ai": "^6.0.224",
         "drizzle-orm": "^0.45.2",
@@ -223,6 +226,7 @@
         "@beaconhs/db": "workspace:*",
         "@beaconhs/emails": "workspace:*",
         "@beaconhs/jobs": "workspace:*",
+        "@beaconhs/safeops-brand": "workspace:*",
         "bcryptjs": "^3.0.3",
         "better-auth": "^1.6.23",
         "drizzle-orm": "^0.45.2",
@@ -244,6 +248,7 @@
         "@beaconhs/events": "workspace:*",
         "@beaconhs/forms-core": "workspace:*",
         "@beaconhs/reports": "workspace:*",
+        "@beaconhs/safeops-brand": "workspace:*",
         "@beaconhs/tenant": "workspace:*",
         "ai": "^6.0.224",
         "drizzle-orm": "^0.45.2",
@@ -313,6 +318,7 @@
       "name": "@beaconhs/email-render",
       "version": "0.1.0",
       "dependencies": {
+        "@beaconhs/safeops-brand": "workspace:*",
         "isomorphic-dompurify": "^3.18.0",
       },
       "devDependencies": {
@@ -328,6 +334,7 @@
       "dependencies": {
         "@beaconhs/crypto": "workspace:*",
         "@beaconhs/email-render": "workspace:*",
+        "@beaconhs/safeops-brand": "workspace:*",
         "@beaconhs/sync": "workspace:*",
         "nodemailer": "^10.0.9",
       },
@@ -395,6 +402,9 @@
     "packages/i18n": {
       "name": "@beaconhs/i18n",
       "version": "0.1.0",
+      "dependencies": {
+        "@beaconhs/safeops-brand": "workspace:*",
+      },
       "devDependencies": {
         "typescript": "^6.0.3",
         "vite": "8.1.6",
@@ -408,6 +418,7 @@
         "@beaconhs/db": "workspace:*",
         "@beaconhs/email-render": "workspace:*",
         "@beaconhs/jobs": "workspace:*",
+        "@beaconhs/safeops-brand": "workspace:*",
         "@beaconhs/sync": "workspace:*",
         "@beaconhs/tenant": "workspace:*",
         "drizzle-orm": "^0.45.2",
@@ -468,6 +479,16 @@
         "vitest": "4.1.12",
       },
     },
+    "packages/safeops-brand": {
+      "name": "@beaconhs/safeops-brand",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@types/node": "^24.13.2",
+        "typescript": "^6.0.3",
+        "vite": "8.1.6",
+        "vitest": "4.1.12",
+      },
+    },
     "packages/sms": {
       "name": "@beaconhs/sms",
       "version": "0.1.0",
@@ -502,6 +523,7 @@
         "@beaconhs/compliance": "workspace:*",
         "@beaconhs/crypto": "workspace:*",
         "@beaconhs/db": "workspace:*",
+        "@beaconhs/safeops-brand": "workspace:*",
         "drizzle-orm": "^0.45.2",
         "mssql": "^11.0.1",
         "mysql2": "^3.23.1",
@@ -767,6 +789,8 @@
     "@beaconhs/office": ["@beaconhs/office@workspace:packages/office"],
 
     "@beaconhs/reports": ["@beaconhs/reports@workspace:packages/reports"],
+
+    "@beaconhs/safeops-brand": ["@beaconhs/safeops-brand@workspace:packages/safeops-brand"],
 
     "@beaconhs/sms": ["@beaconhs/sms@workspace:packages/sms"],
 
@@ -3622,6 +3646,8 @@
 
     "@babel/helper-compilation-targets/semver": ["semver@6.3.1", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA=="],
 
+    "@beaconhs/safeops-brand/@types/node": ["@types/node@24.19.2", "", { "dependencies": { "undici-types": "7.24.6" } }, "sha512-93d49wCWJkCyN87MxLpNN6KXPCwFw7bVUg79mGUV1OS40JGWwVCr8n61DXCSqz7CV6/VfPkb7xec7uP2M+QHWQ=="],
+
     "@braedonsaunders/appkit-ui/framer-motion": ["framer-motion@12.42.2", "", { "dependencies": { "motion-dom": "12.42.2", "motion-utils": "12.39.0", "tslib": "2.8.1" }, "peerDependencies": { "@emotion/is-prop-valid": "*", "react": "^18.0.0 || ^19.0.0", "react-dom": "^18.0.0 || ^19.0.0" }, "optionalPeers": ["@emotion/is-prop-valid", "react", "react-dom"] }, "sha512-5XY9luDiu0oHfHBjpDthFMh0ES+122w6p/papSJBweMkO8Sn+PW2QaEgRblQBpWFnuvZS5qvarpt/hO2pjGmnw=="],
 
     "@chevrotain/cst-dts-gen/@chevrotain/types": ["@chevrotain/types@11.0.3", "", {}, "sha512-gsiM3G8b58kZC2HaWR50gu6Y1440cHiJ+i3JUvcp/35JchYejb2+5MVeJK0iKThYpAa/P2PYFV4hoi44HD+aHQ=="],
@@ -3885,6 +3911,8 @@
     "zrender/tslib": ["tslib@2.3.0", "", {}, "sha512-N82ooyxVNm6h1riLCoyS9e3fuJ3AMG2zIZs2Gd1ATcSFjSA23Q0fzjjZeh0jbJvWVDZ0cJT8yaNNaaXHzueNjg=="],
 
     "@ai-sdk/gateway/@ai-sdk/provider-utils/undici": ["undici@6.28.1", "", {}, "sha512-zWpdTVD54H48CIybL0rWQ3ukpb9d23wM7eH5RtfdmeP70cWHNjtfo7P4vZX+5CoDcO53J4Pu5uXp7lNfjc6DRA=="],
+
+    "@beaconhs/safeops-brand/@types/node/undici-types": ["undici-types@7.24.6", "", {}, "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="],
 
     "@braedonsaunders/appkit-ui/framer-motion/motion-dom": ["motion-dom@12.42.2", "", { "dependencies": { "motion-utils": "12.39.0" } }, "sha512-5gIMWLp/PycBtJRJWRgjxke5n8dlvkSn2DrYW+tr3XcqAZY1xZh6BJyooJXCM8wdfM7wfMjkBJNLge1CKPUIRA=="],
 

@@ -18,6 +18,7 @@ import { can } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAudit } from '@/lib/audit'
+import { PRODUCT_NAME } from '@/lib/brand'
 import {
   buildEditorUrl,
   buildPresentationUrl,
@@ -72,7 +73,7 @@ export async function getPptxEditorSession(
     attachmentId: master.attachment.id,
     tenantId: ctx.tenantId,
     userId: ctx.userId,
-    userName: ctx.membership?.displayName ?? 'BeaconHS user',
+    userName: ctx.membership?.displayName ?? `${PRODUCT_NAME} user`,
     target,
     targetId,
     audience: 'author',
@@ -111,7 +112,7 @@ async function createPlaybackSession(input: {
     attachmentId: master.attachment.id,
     tenantId: ctx.tenantId,
     userId: ctx.userId,
-    userName: ctx.membership?.displayName ?? 'BeaconHS user',
+    userName: ctx.membership?.displayName ?? `${PRODUCT_NAME} user`,
     target: input.target,
     targetId: input.targetId,
     audience: input.audience,

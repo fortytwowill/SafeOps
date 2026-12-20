@@ -1,4 +1,5 @@
 import { appBaseUrl } from '@/lib/app-base-url'
+import { PRODUCT_NAME } from '@/lib/brand'
 // GET /api/v1 — unauthenticated service discovery: version, where the docs and
 // spec live, and the list of readable entities with their endpoints + permissions.
 
@@ -45,7 +46,7 @@ export async function GET(req: Request): Promise<NextResponse> {
     }
     return NextResponse.json(
       {
-        name: 'BeaconHS Public API',
+        name: `${PRODUCT_NAME} Public API`,
         version: '1.0.0',
         documentation: `${origin}/api/v1/docs`,
         openapi: `${origin}/api/v1/openapi.json`,

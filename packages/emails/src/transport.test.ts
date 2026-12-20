@@ -880,11 +880,11 @@ describe('resolveSendIdentity', () => {
     })
   })
 
-  it('shows "<name> via BeaconHS" on the configured address and replies to the person', () => {
+  it('shows "<name> via SafeOps" on the configured address and replies to the person', () => {
     expect(
       resolveSendIdentity(transport, { senderName: 'Jane Foreman', replyTo: 'jane@example.com' }),
     ).toEqual({
-      from: 'Jane Foreman via BeaconHS <no-reply@example.com>',
+      from: 'Jane Foreman via SafeOps <no-reply@example.com>',
       replyTo: 'jane@example.com',
     })
   })

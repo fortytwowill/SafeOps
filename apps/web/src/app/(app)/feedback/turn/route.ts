@@ -21,6 +21,7 @@ import {
   resolveConversationAccess,
 } from '@/lib/ai-conversations'
 import { recordAudit } from '@/lib/audit'
+import { PRODUCT_NAME } from '@/lib/brand'
 import { appVersion } from '@/lib/app-version'
 import { feedbackFiledAuditEvent } from '@/lib/feedback-audit'
 import { feedbackDenyList, getPlatformFeedbackRuntime } from '@/lib/feedback-config'
@@ -170,7 +171,7 @@ export async function POST(req: Request): Promise<Response> {
     const generated = await generateText({
       model,
       system: feedbackSystemPrompt({
-        productName: 'BeaconHS',
+        productName: PRODUCT_NAME,
         forceFile: request.forceFile,
       }),
       prompt: composeFeedbackUserMessage({

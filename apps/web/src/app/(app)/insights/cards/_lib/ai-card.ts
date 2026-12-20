@@ -13,6 +13,7 @@ import 'server-only'
 
 import { runBuilderPrompt } from '@beaconhs/ai'
 import type { AiConfig } from '@beaconhs/ai'
+import { PRODUCT_NAME } from '@/lib/brand'
 import { BhqlValidationError } from '@beaconhs/analytics'
 import { discoverEntities, validateBhql } from '@beaconhs/analytics/server'
 import type { BhqlQuery } from '@beaconhs/db/schema'
@@ -62,7 +63,7 @@ function serializeEntities(): string {
 
 const ENTITY_CATALOGUE = serializeEntities()
 
-const BHQL_SYSTEM = `You translate a natural-language analytics request into a BHQL query for BeaconHS, a construction & industrial health-and-safety platform. Output a SINGLE JSON object matching this TypeScript shape and NOTHING else (no prose, no markdown fences):
+const BHQL_SYSTEM = `You translate a natural-language analytics request into a BHQL query for ${PRODUCT_NAME}, a construction & industrial health-and-safety platform. Output a SINGLE JSON object matching this TypeScript shape and NOTHING else (no prose, no markdown fences):
 
 type BhqlQuery = {
   version: "bhql/1"

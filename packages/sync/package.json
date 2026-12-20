@@ -18,6 +18,7 @@
     "@beaconhs/compliance": "workspace:*",
     "@beaconhs/crypto": "workspace:*",
     "@beaconhs/db": "workspace:*",
+    "@beaconhs/safeops-brand": "workspace:*",
     "drizzle-orm": "^0.45.2",
     "mssql": "^11.0.1",
     "mysql2": "^3.23.1",

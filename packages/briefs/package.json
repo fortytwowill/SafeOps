@@ -19,6 +19,7 @@
     "@beaconhs/events": "workspace:*",
     "@beaconhs/forms-core": "workspace:*",
     "@beaconhs/reports": "workspace:*",
+    "@beaconhs/safeops-brand": "workspace:*",
     "@beaconhs/tenant": "workspace:*",
     "ai": "^6.0.224",
     "drizzle-orm": "^0.45.2",
