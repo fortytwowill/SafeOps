@@ -4,7 +4,7 @@
 //
 //   bun apps/web/scripts/generate-brand-icons.mjs
 
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
@@ -20,6 +20,14 @@ const WORD_ORANGE = '#F6821E'
 
 const SHIELD = 'M256 92 L388 140 V252 C388 330 332 384 256 420 C180 384 124 330 124 252 V140 Z'
 const CHECK = 'M196 262 L244 310 L392 150'
+
+// "SafeOps" in Outfit Bold as outlines on the lockup grid: 300 high, baseline 362, from x 572,
+// squeezed to 1000 wide, the same as the live <text> in brand-logo.tsx. Outlines, because
+// GitHub and librsvg have no Outfit font and would draw live text in a fallback face.
+const WORDMARK = readFileSync(
+  new URL('./safeops-wordmark-path.txt', import.meta.url),
+  'utf8',
+).trim()
 
 // The shield and check, scaled about the centre of the 512 grid.
 const art = (shield, check, scale = 1) => `
@@ -46,7 +54,7 @@ const lockupArt = (blue) => `
       <stop offset="1" stop-color="${WORD_ORANGE}" />
     </linearGradient>
   </defs>
-  <text x="572" y="362" fill="url(#word)" font-family="Outfit, ui-sans-serif, system-ui, sans-serif" font-size="300" font-weight="700" textLength="1000" lengthAdjust="spacingAndGlyphs">SafeOps</text>`
+  <path d="${WORDMARK}" fill="url(#word)" />`
 
 const logo = (
   blue,
