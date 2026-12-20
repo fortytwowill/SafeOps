@@ -100,22 +100,25 @@ export async function GET(req: NextRequest) {
     },
   })
 
-  const columns = csvColumns([
-    'Reference',
-    'Date',
-    'Name',
-    'Method',
-    'Unit',
-    'Test pressure',
-    'Pressure unit',
-    'Total volume',
-    'NASA (dist)',
-    'ASME (dist)',
-    "Lloyd's (dist)",
-    'Site',
-    'Locked',
-    'Notes',
-  ])
+  const columns = csvColumns(
+    [
+      'Reference',
+      'Date',
+      'Name',
+      'Method',
+      'Unit',
+      'Test pressure',
+      'Pressure unit',
+      'Total volume',
+      'NASA (dist)',
+      'ASME (dist)',
+      "Lloyd's (dist)",
+      'Site',
+      'Locked',
+      'Notes',
+    ],
+    ctx.locale,
+  )
   const selection = selectCsvColumns(url.searchParams, columns)
 
   return csvResponse({

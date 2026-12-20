@@ -166,6 +166,7 @@
         "@ai-sdk/openai-compatible": "^2.0.59",
         "@beaconhs/crypto": "workspace:*",
         "@beaconhs/db": "workspace:*",
+        "@beaconhs/i18n": "workspace:*",
         "@beaconhs/safeops-brand": "workspace:*",
         "@beaconhs/sync": "workspace:*",
         "ai": "^6.0.224",
@@ -225,6 +226,7 @@
         "@beaconhs/compliance": "workspace:*",
         "@beaconhs/db": "workspace:*",
         "@beaconhs/emails": "workspace:*",
+        "@beaconhs/i18n": "workspace:*",
         "@beaconhs/jobs": "workspace:*",
         "@beaconhs/safeops-brand": "workspace:*",
         "bcryptjs": "^3.0.3",
@@ -247,6 +249,7 @@
         "@beaconhs/db": "workspace:*",
         "@beaconhs/events": "workspace:*",
         "@beaconhs/forms-core": "workspace:*",
+        "@beaconhs/i18n": "workspace:*",
         "@beaconhs/reports": "workspace:*",
         "@beaconhs/safeops-brand": "workspace:*",
         "@beaconhs/tenant": "workspace:*",
@@ -290,6 +293,7 @@
       "dependencies": {
         "@beaconhs/email-render": "workspace:*",
         "@beaconhs/forms-core": "workspace:*",
+        "@beaconhs/i18n": "workspace:*",
         "@braedonsaunders/appkit-reports": "^2.0.1",
         "drizzle-orm": "^0.45.2",
         "postgres": "^3.4.9",
@@ -318,6 +322,7 @@
       "name": "@beaconhs/email-render",
       "version": "0.1.0",
       "dependencies": {
+        "@beaconhs/i18n": "workspace:*",
         "@beaconhs/safeops-brand": "workspace:*",
         "isomorphic-dompurify": "^3.18.0",
       },
@@ -383,6 +388,7 @@
       "dependencies": {
         "@beaconhs/db": "workspace:*",
         "@beaconhs/design-studio": "workspace:*",
+        "@beaconhs/i18n": "workspace:*",
         "@beaconhs/reports": "workspace:*",
         "@beaconhs/storage": "workspace:*",
         "@beaconhs/sync": "workspace:*",
@@ -434,6 +440,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@beaconhs/email-render": "workspace:*",
+        "@beaconhs/i18n": "workspace:*",
         "@beaconhs/sync": "workspace:*",
         "bullmq": "^5.80.2",
         "ioredis": "^5.11.1",

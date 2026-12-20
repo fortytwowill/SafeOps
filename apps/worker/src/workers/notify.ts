@@ -21,6 +21,9 @@ import {
   normalizeNotifyJobData,
   type NotifyJobData,
 } from '@beaconhs/jobs'
+import { type AppLocale } from '@beaconhs/i18n'
+import { translateSystemCopy, renderSystemCopy } from '@beaconhs/i18n/messages'
+import { recipientLocales } from '@beaconhs/tenant/recipient-locale'
 import { sendSmsVia } from '@beaconhs/sms'
 import { resolveSmsDelivery } from '../lib/resolve-sms-transport'
 import { appBaseUrl } from '../lib/app-base-url'
@@ -51,6 +54,12 @@ export async function processNotification(job: Job<NotifyJobData>): Promise<void
   }
   const critical = d.isCritical ?? false
   const requestedUserIds = d.userIds
+  let localeByUser: Map<string, AppLocale> | undefined
+  const localeFor = (userId: string) => localeByUser?.get(userId) ?? 'en'
+  const titleFor = (userId: string) =>
+    d.i18n ? renderSystemCopy(localeFor(userId), d.i18n.title) : d.title
+  const bodyFor = (userId: string) =>
+    d.i18n?.body ? renderSystemCopy(localeFor(userId), d.i18n.body) : d.body
   const plan = await withTenant(db, d.tenantId, async (tx) => {
     if (d.type === 'hazid.signature_requested') {
       if (typeof d.data?.signatureId !== 'string' || typeof d.data?.requestId !== 'string')
@@ -156,6 +165,7 @@ export async function processNotification(job: Job<NotifyJobData>): Promise<void
             )
         : []
     const targetUserIds = targets.map((target) => target.id)
+    localeByUser = d.i18n ? await recipientLocales(tx, d.tenantId, targetUserIds) : undefined
 
     const prefRows =
       targetUserIds.length > 0
@@ -183,8 +193,8 @@ export async function processNotification(job: Job<NotifyJobData>): Promise<void
             userId,
             category: d.category,
             type: d.type,
-            title: d.title,
-            body: d.body,
+            title: titleFor(userId),
+            body: bodyFor(userId),
             linkPath: d.linkPath,
             data: { ...d.data, ...(d.delivery ? { delivery: d.delivery } : {}) },
             isCritical: d.isCritical ?? false,
@@ -237,9 +247,9 @@ export async function processNotification(job: Job<NotifyJobData>): Promise<void
     await enqueueEmail(
       {
         to: target.email,
-        subject: d.title,
-        html: `<p>${escapeHtml(d.body ?? d.title)}</p>${d.linkPath ? `<p><a href="${escapeHtml(`${baseUrl}${d.linkPath}`)}">Open in app</a></p>` : ''}`,
-        text: `${d.body ?? d.title}${d.linkPath ? `\n${baseUrl}${d.linkPath}` : ''}`,
+        subject: titleFor(target.id),
+        html: `<p>${escapeHtml(bodyFor(target.id) ?? titleFor(target.id))}</p>${d.linkPath ? `<p><a href="${escapeHtml(`${baseUrl}${d.linkPath}`)}">${escapeHtml(translateSystemCopy(localeFor(target.id), 'Open in app'))}</a></p>` : ''}`,
+        text: `${bodyFor(target.id) ?? titleFor(target.id)}${d.linkPath ? `\n${baseUrl}${d.linkPath}` : ''}`,
         meta: {
           tenantId: d.tenantId,
           userId: target.id,
@@ -282,8 +292,8 @@ export async function processNotification(job: Job<NotifyJobData>): Promise<void
             userId: target.id,
             subscriptionId: subscription.id,
             category: d.category,
-            title: d.title,
-            body: d.body,
+            title: titleFor(target.id),
+            body: bodyFor(target.id),
             linkPath: d.linkPath,
           },
           pushJobId,
@@ -325,7 +335,6 @@ export async function processNotification(job: Job<NotifyJobData>): Promise<void
   let smsFailureCount = 0
   if (smsDelivery && plan.targets.length > 0) {
     const via = smsDelivery.kind === 'transport' ? smsDelivery.transport.provider : 'unconfigured'
-    const text = `${(d.body ? `${d.title}\n${d.body}` : d.title).slice(0, 1000)}${d.linkPath ? `\n${baseUrl}${d.linkPath}` : ''}`
     const [phoneRows, priorRows] = await Promise.all([
       withTenant(db, d.tenantId, (tx) =>
         tx
@@ -363,6 +372,9 @@ export async function processNotification(job: Job<NotifyJobData>): Promise<void
     )
     for (const target of plan.targets) {
       if (!channelEnabled(target.id, 'sms')) continue
+      const title = titleFor(target.id)
+      const body = bodyFor(target.id)
+      const text = `${(body ? `${title}\n${body}` : title).slice(0, 1000)}${d.linkPath ? `\n${baseUrl}${d.linkPath}` : ''}`
       const phone = phoneByUser.get(target.id)?.trim()
       if (!phone) {
         if (skippedUsers.has(target.email)) continue

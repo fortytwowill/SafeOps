@@ -25,6 +25,7 @@ import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { materializePpeTypeEvidence } from '@/lib/compliance-type-evidence'
 import { csvRow } from '@/lib/csv'
+import { csvColumns } from '@/lib/export-columns'
 import { isBulkActionId, newBulkActionBatchId, parseBulkActionIds } from '@/lib/bulk-actions'
 
 type BulkActionResult =
@@ -276,17 +277,20 @@ export async function bulkExportPpeCsv(args: { ppeItemIds: string[] }): Promise<
       .orderBy(asc(ppeTypes.name), asc(ppeItems.serialNumber)),
   )
 
-  const headers = [
-    'Type',
-    'Serial #',
-    'Size',
-    'Status',
-    'Holder',
-    'Purchase date',
-    'Expires',
-    'Last inspection',
-    'Next inspection',
-  ]
+  const headers = csvColumns(
+    [
+      'Type',
+      'Serial #',
+      'Size',
+      'Status',
+      'Holder',
+      'Purchase date',
+      'Expires',
+      'Last inspection',
+      'Next inspection',
+    ],
+    ctx.locale,
+  ).map((column) => column.header)
   const csvLines = [csvRow(headers)]
   for (const { item, type, holder } of rows) {
     csvLines.push(

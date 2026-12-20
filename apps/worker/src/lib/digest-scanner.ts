@@ -16,6 +16,8 @@ import {
   users,
 } from '@beaconhs/db/schema'
 import { enqueueEmail } from '@beaconhs/jobs'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
+import { recipientLocales } from '@beaconhs/tenant/recipient-locale'
 import { appBaseUrl } from './app-base-url'
 import { escapeHtml } from './escape-html'
 
@@ -104,6 +106,7 @@ export async function scanDigests(scheduledFor: Date = new Date()): Promise<Dige
         if (recipients.length === 0) break
 
         const recipientIds = recipients.map((recipient) => recipient.userId)
+        const locales = await recipientLocales(tx, t.id, recipientIds)
         const ranked = tx
           .select({
             userId: notifications.userId,
@@ -150,25 +153,31 @@ export async function scanDigests(scheduledFor: Date = new Date()): Promise<Dige
         for (const { userId, email, total } of recipients) {
           const items = byUser.get(userId) ?? []
           if (items.length === 0) continue
+          const tr = createSystemTranslator(locales.get(userId) ?? 'en')
           const list = items
             .map(
               (i) =>
-                `<li>${escapeHtml(i.title)}${i.linkPath ? ` — <a href="${escapeHtml(`${appUrl}${i.linkPath}`)}">open</a>` : ''}</li>`,
+                `<li>${escapeHtml(i.title)}${i.linkPath ? ` — <a href="${escapeHtml(`${appUrl}${i.linkPath}`)}">${escapeHtml(tr('open'))}</a>` : ''}</li>`,
             )
             .join('')
-          const subject = `Your ${pol.digestMode} summary — ${total} update${total === 1 ? '' : 's'}`
+          const subject = tr('Your {value0} summary — {value1} {value2}', {
+            value0: tr(pol.digestMode),
+            value1: total,
+            value2: tr(total === 1 ? 'update' : 'updates'),
+          })
           const period = `${pol.digestMode}|${now.toISOString().slice(0, 13)}`
           const jobId = `digest-email|${createHash('sha256')
             .update(`${t.id}\0${email.toLowerCase()}\0${period}`)
             .digest('hex')}`
           const omitted = total - items.length
-          const moreHtml = omitted > 0 ? `<p>Showing the newest ${items.length} updates.</p>` : ''
-          const moreText = omitted > 0 ? `\nShowing the newest ${items.length} updates.` : ''
+          const more = tr('Showing the newest {value0} updates.', { value0: items.length })
+          const moreHtml = omitted > 0 ? `<p>${escapeHtml(more)}</p>` : ''
+          const moreText = omitted > 0 ? `\n${more}` : ''
           await enqueueEmail(
             {
               to: email,
               subject,
-              html: `<p>${total} unread notification${total === 1 ? '' : 's'}:</p>${moreHtml}<ul>${list}</ul>`,
+              html: `<p>${escapeHtml(tr(total === 1 ? '{value0} unread notification' : '{value0} unread notifications', { value0: total }))}:</p>${moreHtml}<ul>${list}</ul>`,
               text: `${items.map((i) => `• ${i.title}`).join('\n')}${moreText}`,
               meta: {
                 tenantId: t.id,

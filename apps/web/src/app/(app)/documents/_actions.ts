@@ -19,6 +19,7 @@ import { documentBookItems, documentBooks, documents } from '@beaconhs/db/schema
 import { MAX_DOCUMENT_BOOK_ITEMS } from '@beaconhs/db'
 import { assertCan } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { isBulkActionId, newBulkActionBatchId, parseBulkActionIds } from '@/lib/bulk-actions'
 import { softDeleteDocumentsInTransaction } from '@/lib/document-deletion'
@@ -35,11 +36,13 @@ import {
 export async function createDocument(): Promise<void> {
   const ctx = await requireRequestContext()
   assertCan(ctx, 'documents.manage')
+  const t = createSystemTranslator(ctx.locale)
+  const title = t('Untitled document')
   const key = `untitled-${randomUUID()}`
   const id = await ctx.db(async (tx) => {
     const [doc] = await tx
       .insert(documents)
-      .values({ tenantId: ctx.tenantId, key, title: 'Untitled document', status: 'draft' })
+      .values({ tenantId: ctx.tenantId, key, title, status: 'draft' })
       .returning({ id: documents.id })
     if (!doc) throw new Error('Failed to create document')
     await recordAuditInTransaction(tx, ctx, {
@@ -47,7 +50,7 @@ export async function createDocument(): Promise<void> {
       entityId: doc.id,
       action: 'create',
       summary: 'Created document',
-      after: { key, title: 'Untitled document', status: 'draft' },
+      after: { key, title, status: 'draft' },
     })
     return doc.id
   })

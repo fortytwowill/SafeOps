@@ -17,6 +17,7 @@ import { PLATFORM_SETTINGS_ID } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import {
   clearTenantSmsKey,
   getPlatformSmsRaw,
@@ -158,11 +159,15 @@ export async function testSmsConnection(input: {
   const ctx = await requireRequestContext()
   if (input.scope === 'platform') gatePlatform(ctx)
   else gateTenant(ctx)
+  const t = createSystemTranslator(ctx.locale)
 
   const to = input.to.trim()
   if (!isValidSmsDestination(to)) {
     await auditSmsTest(ctx, input.scope, 'invalid_destination')
-    return { ok: false, message: 'Enter a destination phone number (E.164, e.g. +15551234567).' }
+    return {
+      ok: false,
+      message: t('Enter a destination phone number (E.164, e.g. +15551234567).'),
+    }
   }
 
   let rate
@@ -181,7 +186,7 @@ export async function testSmsConnection(input: {
       errorName: error instanceof Error ? error.name : 'UnknownError',
     })
     await auditSmsTest(ctx, input.scope, 'rate_limit_unavailable')
-    return { ok: false, message: 'Test SMS is temporarily unavailable. Try again in a minute.' }
+    return { ok: false, message: t('Test SMS is temporarily unavailable. Try again in a minute.') }
   }
 
   if (!rate.allowed) {
@@ -190,7 +195,10 @@ export async function testSmsConnection(input: {
     await auditSmsTest(ctx, input.scope, 'rate_limited', undefined, retryAfterSeconds)
     return {
       ok: false,
-      message: `Too many test messages. Try again in ${retryMinutes} ${retryMinutes === 1 ? 'minute' : 'minutes'}.`,
+      message: t('Too many test messages. Try again in {value0} {value1}.', {
+        value0: retryMinutes,
+        value1: t(retryMinutes === 1 ? 'minute' : 'minutes'),
+      }),
     }
   }
 
@@ -204,18 +212,20 @@ export async function testSmsConnection(input: {
       await auditSmsTest(ctx, input.scope, 'policy_blocked')
       return {
         ok: false,
-        message: 'SMS is blocked because the platform policy is invalid. Contact an administrator.',
+        message: t(
+          'SMS is blocked because the platform policy is invalid. Contact an administrator.',
+        ),
       }
     }
     if (platformDelivery.kind === 'suppressed') {
       await auditSmsTest(ctx, input.scope, 'policy_blocked')
-      return { ok: false, message: 'SMS is disabled by the platform kill switch.' }
+      return { ok: false, message: t('SMS is disabled by the platform kill switch.') }
     }
     if (input.scope === 'tenant' && rawMode === 'global_only') {
       await auditSmsTest(ctx, input.scope, 'policy_blocked')
       return {
         ok: false,
-        message: 'Tenant SMS is unavailable while the platform provider is enforced.',
+        message: t('Tenant SMS is unavailable while the platform provider is enforced.'),
       }
     }
     if (input.scope === 'platform') {
@@ -230,7 +240,9 @@ export async function testSmsConnection(input: {
     await auditSmsTest(ctx, input.scope, 'failed')
     return {
       ok: false,
-      message: 'The saved SMS provider could not be loaded. Check the configuration and try again.',
+      message: t(
+        'The saved SMS provider could not be loaded. Check the configuration and try again.',
+      ),
     }
   }
 
@@ -238,17 +250,29 @@ export async function testSmsConnection(input: {
     await auditSmsTest(ctx, input.scope, 'not_configured')
     return {
       ok: false,
-      message: 'Save a provider, sender and credential first, then send a test.',
+      message: t('Save a provider, sender and credential first, then send a test.'),
     }
   }
 
   try {
     await sendSmsVia(transport, {
       to,
-      body: `${PRODUCT_NAME} test message, sent via ${transport.provider}. Your SMS provider is configured correctly.`,
+      body: t(
+        '{value0} test message, sent via {value1}. Your SMS provider is configured correctly.',
+        {
+          value0: PRODUCT_NAME,
+          value1: transport.provider,
+        },
+      ),
     })
     await auditSmsTest(ctx, input.scope, 'succeeded', transport.provider)
-    return { ok: true, message: `Test SMS sent to ${to} via ${transport.provider}.` }
+    return {
+      ok: true,
+      message: t('Test SMS sent to {value0} via {value1}.', {
+        value0: to,
+        value1: transport.provider,
+      }),
+    }
   } catch (error) {
     console.error('[sms-settings] provider rejected a test send', {
       provider: transport.provider,
@@ -257,7 +281,10 @@ export async function testSmsConnection(input: {
     await auditSmsTest(ctx, input.scope, 'failed', transport.provider)
     return {
       ok: false,
-      message: `Could not send the test SMS via ${transport.provider}. Check the saved credential and sender, then try again.`,
+      message: t(
+        'Could not send the test SMS via {value0}. Check the saved credential and sender, then try again.',
+        { value0: transport.provider },
+      ),
     }
   }
 }

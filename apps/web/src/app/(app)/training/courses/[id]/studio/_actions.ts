@@ -23,6 +23,7 @@ import {
 import { assertComplianceTargetCanRetire } from '@beaconhs/compliance'
 import { sanitizeDocumentHtml } from '@beaconhs/forms-core'
 import { requireRequestContext } from '@/lib/auth'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { requireUuidInput } from '@/lib/mutation-input'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
@@ -93,6 +94,7 @@ async function requireOwnedPptxAttachment(tx: Database, attachmentId: string): P
 // records and hazard assessments start.
 export async function startCourse() {
   const ctx = await requireRequestContext()
+  const t = createSystemTranslator(ctx.locale)
   assertCanManageModule(ctx, 'training')
   if (!ctx.tenantId) throw new Error('No active tenant')
   const tenantId = ctx.tenantId
@@ -100,7 +102,7 @@ export async function startCourse() {
   const created = await ctx.db(async (tx) => {
     const [row] = await tx
       .insert(trainingCourses)
-      .values({ tenantId, name: 'Untitled course', code: '', deliveryType: 'self_paced' })
+      .values({ tenantId, name: t('Untitled course'), code: '', deliveryType: 'self_paced' })
       .returning({ id: trainingCourses.id })
     return row ?? null
   })
@@ -178,12 +180,15 @@ export async function deleteCourse(formData: FormData) {
 
 export async function createModule(courseId: string, formData: FormData) {
   const ctx = await requireRequestContext()
+  const t = createSystemTranslator(ctx.locale)
   assertCanManageModule(ctx, 'training')
   if (!ctx.tenantId) throw new Error('No active tenant')
   const tenantId = ctx.tenantId
   courseId = requireTrainingUuid(courseId, 'Course')
   const titleRaw = String(formData.get('title') ?? '').trim()
-  const title = titleRaw ? requiredTrainingText(titleRaw, 'Module title', 200) : 'Untitled module'
+  const title = titleRaw
+    ? requiredTrainingText(titleRaw, 'Module title', 200)
+    : t('Untitled module')
 
   const created = await ctx.db(async (tx) => {
     await requireActiveCourse(tx, courseId)
@@ -213,11 +218,14 @@ export async function createModule(courseId: string, formData: FormData) {
 
 export async function updateModule(moduleId: string, courseId: string, formData: FormData) {
   const ctx = await requireRequestContext()
+  const t = createSystemTranslator(ctx.locale)
   assertCanManageModule(ctx, 'training')
   moduleId = requireTrainingUuid(moduleId, 'Module')
   courseId = requireTrainingUuid(courseId, 'Course')
   const titleRaw = String(formData.get('title') ?? '').trim()
-  const title = titleRaw ? requiredTrainingText(titleRaw, 'Module title', 200) : 'Untitled module'
+  const title = titleRaw
+    ? requiredTrainingText(titleRaw, 'Module title', 200)
+    : t('Untitled module')
   const description = optionalTrainingText(
     formData.get('description'),
     'Module description',

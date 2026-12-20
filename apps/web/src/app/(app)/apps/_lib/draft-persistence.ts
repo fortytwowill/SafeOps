@@ -17,6 +17,7 @@ import {
   type FormResponseDraftData,
 } from '@beaconhs/db/schema'
 import { can } from '@beaconhs/tenant'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { normalizeFormResponseDraftData, validateResponse } from '@beaconhs/forms-core'
 import type { requireRequestContext } from '@/lib/auth'
 import type { DraftSaveFailureReason } from '@/lib/offline-drafts/protocol'
@@ -310,6 +311,7 @@ async function persistDraft(
           row.schema,
           { ...draft.values, ...draft.rows },
           'draft',
+          createSystemTranslator(ctx.locale),
         )
         if (rawDraftErrors.length > 0) {
           return {
@@ -324,6 +326,7 @@ async function persistDraft(
           row.schema,
           { ...normalizedDraft.values, ...normalizedDraft.rows },
           'draft',
+          createSystemTranslator(ctx.locale),
         )
         if (draftErrors.length > 0) {
           return {

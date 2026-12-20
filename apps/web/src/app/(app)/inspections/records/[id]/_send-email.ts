@@ -6,6 +6,7 @@ import {
   orgUnits,
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { recordAudit } from '@/lib/audit'
 import { actingUserEmailIdentity } from '@/lib/email-sender'
 import { formatDateTime } from '@/lib/datetime'
@@ -52,13 +53,14 @@ export async function sendInspectionEmail(
     return { ...record, criteria }
   })
 
+  const t = createSystemTranslator(ctx.defaultLocale)
   const answerFor = (criterion: (typeof data.criteria)[number]) =>
     criterion.answer ??
     criterion.choiceAnswer ??
     criterion.textAnswer ??
     criterion.numberAnswer ??
-    'Not answered'
-  const subject = `${options.subjectPrefix ? `${options.subjectPrefix} · ` : ''}Inspection ${data.record.reference} · ${data.type.name}`
+    t('Not answered')
+  const subject = `${options.subjectPrefix ? `${options.subjectPrefix} · ` : ''}${t('Inspection {value0} · {value1}', { value0: data.record.reference, value1: data.type.name })}`
   const message = options.messageOverride?.trim()
   const summaryLines = data.criteria.map(
     (criterion) =>
@@ -67,14 +69,18 @@ export async function sendInspectionEmail(
   const text = [
     message || null,
     `${data.type.name} (${data.record.reference})`,
-    `Status: ${data.record.status.replace(/_/g, ' ')}`,
-    `Date: ${formatDateTime(data.record.occurredAt, ctx.timezone, ctx.defaultLocale)}`,
-    `Location: ${data.site?.name ?? data.record.locationOnSite ?? '—'}`,
+    t('Status: {value0}', { value0: data.record.status.replace(/_/g, ' ') }),
+    t('Date: {value0}', {
+      value0: formatDateTime(data.record.occurredAt, ctx.timezone, ctx.defaultLocale),
+    }),
+    t('Location: {value0}', { value0: data.site?.name ?? data.record.locationOnSite ?? '—' }),
     '',
-    'Checklist',
+    t('Checklist'),
     ...summaryLines,
     '',
-    `Open record: ${process.env.NEXT_PUBLIC_APP_URL ?? ''}/inspections/records/${recordId}`,
+    t('Open record: {value0}', {
+      value0: `${process.env.NEXT_PUBLIC_APP_URL ?? ''}/inspections/records/${recordId}`,
+    }),
   ]
     .filter((line): line is string => line !== null)
     .join('\n')
@@ -82,10 +88,10 @@ export async function sendInspectionEmail(
     <div style="font-family:system-ui,sans-serif;max-width:720px;margin:auto;color:#0f172a">
       ${message ? `<p>${escapeHtml(message)}</p>` : ''}
       <h2>${escapeHtml(data.type.name)} <span style="color:#64748b">${escapeHtml(data.record.reference)}</span></h2>
-      <p><strong>Status:</strong> ${escapeHtml(data.record.status.replace(/_/g, ' '))}<br>
-      <strong>Date:</strong> ${escapeHtml(formatDateTime(data.record.occurredAt, ctx.timezone, ctx.defaultLocale))}<br>
-      <strong>Location:</strong> ${escapeHtml(data.site?.name ?? data.record.locationOnSite ?? '—')}</p>
-      <h3>Checklist</h3>
+      <p><strong>${t('Status:')}</strong> ${escapeHtml(data.record.status.replace(/_/g, ' '))}<br>
+      <strong>${t('Date:')}</strong> ${escapeHtml(formatDateTime(data.record.occurredAt, ctx.timezone, ctx.defaultLocale))}<br>
+      <strong>${t('Location:')}</strong> ${escapeHtml(data.site?.name ?? data.record.locationOnSite ?? '—')}</p>
+      <h3>${t('Checklist')}</h3>
       <table style="width:100%;border-collapse:collapse">
         ${data.criteria
           .map(
@@ -117,7 +123,10 @@ export async function sendInspectionEmail(
     entityType: 'inspection_record',
     entityId: recordId,
     action: 'export',
-    summary: `Emailed inspection to ${recipients.length} recipient${recipients.length === 1 ? '' : 's'}`,
+    summary: t('Emailed inspection to {value0} {value1}', {
+      value0: recipients.length,
+      value1: t(recipients.length === 1 ? 'recipient' : 'recipients'),
+    }),
     after: { recipientCount: recipients.length, recipients },
   })
   return { recipientCount: recipients.length }

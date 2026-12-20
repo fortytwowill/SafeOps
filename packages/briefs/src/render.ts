@@ -4,6 +4,9 @@
 
 import type { BriefEvidence, BriefResult } from '@beaconhs/db/schema'
 import { PRODUCT_NAME } from '@beaconhs/safeops-brand'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
+
+type BriefTranslator = (source: string, values?: Record<string, unknown>) => string
 
 export type BriefRenderInput = {
   briefName: string
@@ -17,6 +20,8 @@ export type BriefRenderInput = {
   runPath: string
   generatedAt: Date
   modelLabel: string | null
+  /** First-party copy in the reader's language; defaults to English. */
+  translate?: BriefTranslator
 }
 
 export function escapeHtml(value: string): string {
@@ -62,6 +67,7 @@ function breakdownFacts(evidence: BriefEvidence) {
 }
 
 function body(input: BriefRenderInput, variant: 'email' | 'pdf'): string {
+  const tr = input.translate ?? createSystemTranslator('en')
   const color = accent(input)
   const { result, evidence } = input
   const facts = headlineFacts(evidence)
@@ -106,14 +112,14 @@ function body(input: BriefRenderInput, variant: 'email' | 'pdf'): string {
     )
     .join('')
   const changes = result.changes.length
-    ? `<h2 style="margin:22px 0 8px;font-size:16px;color:#0f172a;border-bottom:2px solid ${color};padding-bottom:4px;">What changed</h2><ul style="margin:0;padding-left:20px;">${result.changes
+    ? `<h2 style="margin:22px 0 8px;font-size:16px;color:#0f172a;border-bottom:2px solid ${color};padding-bottom:4px;">${escapeHtml(tr('What changed'))}</h2><ul style="margin:0;padding-left:20px;">${result.changes
         .map(
           (c) => `<li style="margin:0 0 6px;font-size:14px;color:#1f2937;">${escapeHtml(c)}</li>`,
         )
         .join('')}</ul>`
     : ''
   const followUps = result.followUps.length
-    ? `<h2 style="margin:22px 0 8px;font-size:16px;color:#0f172a;border-bottom:2px solid ${color};padding-bottom:4px;">Follow-ups</h2><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:13px;">${result.followUps
+    ? `<h2 style="margin:22px 0 8px;font-size:16px;color:#0f172a;border-bottom:2px solid ${color};padding-bottom:4px;">${escapeHtml(tr('Follow-ups'))}</h2><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:13px;">${result.followUps
         .map(
           (f) =>
             `<tr><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;width:70px;"><span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:${f.priority === 'high' ? '#fee2e2' : f.priority === 'medium' ? '#fef3c7' : '#e0f2fe'};color:#0f172a;">${escapeHtml(f.priority.toUpperCase())}</span></td><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;color:#1f2937;">${escapeHtml(f.action)}${f.owner ? ` <span style="color:#64748b;">— ${escapeHtml(f.owner)}</span>` : ''}${citationLinks(input, f.citations, color)}</td></tr>`,
@@ -126,7 +132,7 @@ function body(input: BriefRenderInput, variant: 'email' | 'pdf'): string {
   ])
   const sources = evidence.records.filter((r) => cited.has(r.ref))
   const sourceList = sources.length
-    ? `<h2 style="margin:26px 0 8px;font-size:13px;color:#475569;text-transform:uppercase;letter-spacing:.06em;">Sources</h2><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:12px;color:#334155;">${sources
+    ? `<h2 style="margin:26px 0 8px;font-size:13px;color:#475569;text-transform:uppercase;letter-spacing:.06em;">${escapeHtml(tr('Sources'))}</h2><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:12px;color:#334155;">${sources
         .map(
           (r) =>
             `<tr><td style="padding:3px 8px 3px 0;vertical-align:top;font-weight:700;color:${color};width:44px;">${escapeHtml(r.ref)}</td><td style="padding:3px 0;"><a href="${escapeHtml(`${input.appUrl}${r.path}`)}" style="color:#0f172a;text-decoration:none;">${escapeHtml(r.title)}</a> <span style="color:#64748b;">· ${escapeHtml(r.date)}${r.author ? ` · ${escapeHtml(r.author)}` : ''}${r.department ? ` · ${escapeHtml(r.department)}` : ''}</span></td></tr>`,
@@ -140,9 +146,14 @@ function body(input: BriefRenderInput, variant: 'email' | 'pdf'): string {
     input.logoUrl && variant === 'pdf'
       ? `<img src="${escapeHtml(input.logoUrl)}" alt="" style="height:36px;max-width:180px;object-fit:contain;margin-bottom:10px;" />`
       : ''
-  const header = `<div style="background:#0f172a;color:#f8fafc;padding:24px 28px;${variant === 'email' ? 'border-radius:16px 16px 0 0;' : ''}">${logo}<div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${color};">${escapeHtml(input.tenantName)} · AI brief</div><div style="font-size:24px;font-weight:700;margin-top:6px;line-height:1.2;">${escapeHtml(input.briefName)}</div><div style="font-size:13px;color:#cbd5e1;margin-top:6px;">${escapeHtml(evidence.window.label)}${scope}</div></div>`
+  const header = `<div style="background:#0f172a;color:#f8fafc;padding:24px 28px;${variant === 'email' ? 'border-radius:16px 16px 0 0;' : ''}">${logo}<div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${color};">${escapeHtml(input.tenantName)} · ${escapeHtml(tr('AI brief'))}</div><div style="font-size:24px;font-weight:700;margin-top:6px;line-height:1.2;">${escapeHtml(input.briefName)}</div><div style="font-size:13px;color:#cbd5e1;margin-top:6px;">${escapeHtml(evidence.window.label)}${scope}</div></div>`
   const headline = `<p style="margin:0 0 14px;font-size:18px;font-weight:700;line-height:1.4;color:#0f172a;">${escapeHtml(result.headline)}</p>`
-  const footer = `<p style="margin:26px 0 0;font-size:11px;color:#94a3b8;line-height:1.5;">Written by AI from ${evidence.records.length} record(s)${input.modelLabel ? ` with ${escapeHtml(input.modelLabel)}` : ''}. Figures are computed exactly; review the cited records before acting.${variant === 'email' ? ` <a href="${escapeHtml(`${input.appUrl}${input.runPath}`)}" style="color:${color};">Open in ${PRODUCT_NAME}</a>` : ''}</p>`
+  const written = tr('Written by AI from {value0} record(s)', { value0: evidence.records.length })
+  const model = input.modelLabel
+    ? ` ${tr('with {value0}', { value0: escapeHtml(input.modelLabel) })}`
+    : ''
+  const review = tr('Figures are computed exactly; review the cited records before acting.')
+  const footer = `<p style="margin:26px 0 0;font-size:11px;color:#94a3b8;line-height:1.5;">${escapeHtml(written + model)}. ${escapeHtml(review)}${variant === 'email' ? ` <a href="${escapeHtml(`${input.appUrl}${input.runPath}`)}" style="color:${color};">${escapeHtml(tr('Open in {value0}', { value0: PRODUCT_NAME }))}</a>` : ''}</p>`
   return `${header}<div style="padding:22px 28px 28px;background:#ffffff;${variant === 'email' ? 'border-radius:0 0 16px 16px;' : ''}">${notice}${headline}${tiles}${summary}${breakdowns}${sections}${changes}${followUps}${sourceList}${footer}</div>`
 }
 
@@ -157,11 +168,12 @@ export function renderBriefPdfBody(input: BriefRenderInput): string {
 
 export function renderBriefText(input: BriefRenderInput): string {
   const { result, evidence } = input
+  const tr = input.translate ?? createSystemTranslator('en')
   const lines: string[] = [
     `${input.briefName} — ${evidence.window.label}${evidence.scope.departmentName ? ` · ${evidence.scope.departmentName}` : ''}`,
     '',
   ]
-  if (result.notice) lines.push(`Note: ${result.notice}`, '')
+  if (result.notice) lines.push(tr('Note: {value0}', { value0: result.notice }), '')
   lines.push(result.headline, '')
   for (const fact of evidence.facts) {
     lines.push(`${fact.label}: ${fact.value}`)
@@ -180,14 +192,17 @@ export function renderBriefText(input: BriefRenderInput): string {
     }
   }
   if (result.changes.length) {
-    lines.push('', 'WHAT CHANGED', ...result.changes.map((c) => `- ${c}`))
+    lines.push('', tr('What changed').toUpperCase(), ...result.changes.map((c) => `- ${c}`))
   }
   if (result.followUps.length) {
-    lines.push('', 'FOLLOW-UPS')
+    lines.push('', tr('Follow-ups').toUpperCase())
     for (const f of result.followUps) {
       lines.push(`- [${f.priority}] ${f.action}${f.owner ? ` — ${f.owner}` : ''}`)
     }
   }
-  lines.push('', `Open in ${PRODUCT_NAME}: ${input.appUrl}${input.runPath}`)
+  lines.push(
+    '',
+    `${tr('Open in {value0}', { value0: PRODUCT_NAME })}: ${input.appUrl}${input.runPath}`,
+  )
   return lines.join('\n')
 }

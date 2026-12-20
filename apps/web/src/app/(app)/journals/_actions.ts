@@ -270,7 +270,7 @@ async function applyEntryAi(ctx: RequestContext, id: string): Promise<EntryMetaR
   )
   if (!entry) return null
 
-  const meta = await extractEntryMeta(aiConfig, entry.bodyText ?? '')
+  const meta = await extractEntryMeta(aiConfig, entry.bodyText ?? '', ctx.locale)
   if (!meta) return null
   const normalizedAiTags = normalizeJournalTags(meta.tags) ?? []
 

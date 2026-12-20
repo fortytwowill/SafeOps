@@ -17,6 +17,7 @@
 // admin-edited version.
 
 import { and, eq } from 'drizzle-orm'
+import { localized } from '@beaconhs/i18n/messages'
 import type { Database } from '../client'
 import { formTemplates, formTemplateVersions } from '../schema'
 import type { FormSchemaV1 } from '../schema/forms'
@@ -33,28 +34,28 @@ const TOOLBOX_TEMPLATE_NAME = 'Toolbox Talk'
  */
 const TOOLBOX_TEMPLATE_SCHEMA: FormSchemaV1 = {
   schemaVersion: 1,
-  title: { en: 'Toolbox Talk' },
-  description: {
-    en: 'Pre-shift safety discussion: topic, attendees, key points, action items, photos.',
-  },
+  title: localized('Toolbox Talk'),
+  description: localized(
+    'Pre-shift safety discussion: topic, attendees, key points, action items, photos.',
+  ),
   sections: [
     {
       id: 'topic',
-      title: { en: 'Topic' },
+      title: localized('Topic'),
       fields: [
-        { id: 'topic', type: 'text', label: { en: 'Topic' }, required: true },
+        { id: 'topic', type: 'text', label: localized('Topic'), required: true },
         {
           id: 'date',
           type: 'date',
-          label: { en: 'Date' },
+          label: localized('Date'),
           required: true,
           defaultValue: { kind: 'today' },
         },
-        { id: 'site', type: 'site_picker', label: { en: 'Site' }, required: true },
+        { id: 'site', type: 'site_picker', label: localized('Site'), required: true },
         {
           id: 'facilitator',
           type: 'person_picker',
-          label: { en: 'Facilitator' },
+          label: localized('Facilitator'),
           required: true,
           defaultValue: { kind: 'current_user_person_id' },
         },
@@ -62,37 +63,42 @@ const TOOLBOX_TEMPLATE_SCHEMA: FormSchemaV1 = {
     },
     {
       id: 'discussion',
-      title: { en: 'Discussion' },
+      title: localized('Discussion'),
       fields: [
         {
           id: 'discussion_notes',
           type: 'long_text',
-          label: { en: 'Discussion notes' },
+          label: localized('Discussion notes'),
           required: true,
         },
-        { id: 'questions_raised', type: 'long_text', label: { en: 'Questions raised' } },
-        { id: 'action_items', type: 'long_text', label: { en: 'Action items' } },
+        { id: 'questions_raised', type: 'long_text', label: localized('Questions raised') },
+        { id: 'action_items', type: 'long_text', label: localized('Action items') },
       ],
     },
     {
       id: 'attendees',
-      title: { en: 'Attendees' },
-      description: { en: 'Each attendee signs in.' },
+      title: localized('Attendees'),
+      description: localized('Each attendee signs in.'),
       repeating: true,
       rowLabelTemplate: 'Attendee #{index+1}',
       fields: [
-        { id: 'attendee', type: 'person_picker', label: { en: 'Attendee' }, required: true },
-        { id: 'attendee_signature', type: 'signature', label: { en: 'Signature' }, required: true },
+        { id: 'attendee', type: 'person_picker', label: localized('Attendee'), required: true },
+        {
+          id: 'attendee_signature',
+          type: 'signature',
+          label: localized('Signature'),
+          required: true,
+        },
       ],
     },
     {
       id: 'photos',
-      title: { en: 'Photos' },
+      title: localized('Photos'),
       fields: [
         {
           id: 'photos',
           type: 'photo',
-          label: { en: 'Photos' },
+          label: localized('Photos'),
           config: { multiple: true, maxFiles: 10 },
         },
       ],
@@ -102,7 +108,7 @@ const TOOLBOX_TEMPLATE_SCHEMA: FormSchemaV1 = {
     steps: [
       {
         key: 'submit',
-        title: { en: 'Submit' },
+        title: localized('Submit'),
         assignee: { type: 'expression', expr: '$submitter' },
       },
     ],

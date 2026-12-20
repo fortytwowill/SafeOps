@@ -30,6 +30,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { csvRow } from '@/lib/csv'
+import { csvColumns } from '@/lib/export-columns'
 import type { Database } from '@beaconhs/db'
 import { isBulkActionId, newBulkActionBatchId, parseBulkActionIds } from '@/lib/bulk-actions'
 import {
@@ -353,17 +354,20 @@ export async function bulkExportPeopleCsv(args: { personIds: string[] }): Promis
       .orderBy(asc(people.lastName), asc(people.firstName)),
   )
 
-  const headers = [
-    'Last name',
-    'First name',
-    'Employee #',
-    'Department',
-    'Trade',
-    'Hire date',
-    'Email',
-    'Phone',
-    'Status',
-  ]
+  const headers = csvColumns(
+    [
+      'Last name',
+      'First name',
+      'Employee #',
+      'Department',
+      'Trade',
+      'Hire date',
+      'Email',
+      'Phone',
+      'Status',
+    ],
+    ctx.locale,
+  ).map((column) => column.header)
   const csvLines = [csvRow(headers)]
   for (const { person, department, trade } of rows) {
     csvLines.push(

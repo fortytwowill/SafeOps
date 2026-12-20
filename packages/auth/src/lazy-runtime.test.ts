@@ -5,10 +5,10 @@ const mocks = vi.hoisted(() => {
   const state: {
     options?: {
       emailAndPassword?: {
-        sendResetPassword?: (args: {
-          user: { id: string; email: string }
-          url: string
-        }) => Promise<void>
+        sendResetPassword?: (
+          args: { user: { id: string; email: string }; url: string },
+          request?: Request,
+        ) => Promise<void>
       }
       hooks?: { after?: (ctx: unknown) => Promise<unknown> }
       databaseHooks?: {
@@ -27,11 +27,10 @@ const mocks = vi.hoisted(() => {
     }
     magicLinkOptions?: {
       expiresIn?: number
-      sendMagicLink?: (args: {
-        email: string
-        url: string
-        metadata?: Record<string, unknown>
-      }) => Promise<void>
+      sendMagicLink?: (
+        args: { email: string; url: string; metadata?: Record<string, unknown> },
+        ctx?: { request?: Request },
+      ) => Promise<void>
     }
   } = {}
   return {
@@ -49,6 +48,9 @@ const mocks = vi.hoisted(() => {
     }),
     nextCookies: vi.fn(() => ({ id: 'next-cookies' })),
     pool: vi.fn(),
+    poolQuery: vi.fn(async (_sql?: unknown, _params?: unknown): Promise<{ rows: unknown[] }> => ({
+      rows: [],
+    })),
     sendVia: vi.fn(),
     state,
   }
@@ -63,6 +65,9 @@ vi.mock('pg', () => ({
   Pool: class MockPool {
     constructor(...args: unknown[]) {
       mocks.pool(...args)
+    }
+    query(sql: unknown, params?: unknown) {
+      return mocks.poolQuery(sql, params)
     }
   },
 }))
@@ -79,6 +84,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   process.env = { ...originalEnv }
   mocks.enqueueEmail.mockResolvedValue({ id: 'job-1' })
+  mocks.poolQuery.mockResolvedValue({ rows: [] })
   mocks.sendVia.mockResolvedValue({ id: 'smtp-1' })
   mocks.inviteGrantFromCallbackURL.mockReturnValue(null)
   mocks.verifyInviteGrant.mockReturnValue({ ok: false, reason: 'invalid' })
@@ -96,7 +102,8 @@ describe('lazy auth runtime', () => {
     expect(mocks.magicLink).not.toHaveBeenCalled()
     expect(mocks.nextCookies).not.toHaveBeenCalled()
     expect(mocks.betterAuth).not.toHaveBeenCalled()
-  })
+    // The first import loads the message catalogues for the auth emails; give it room under a loaded CI run.
+  }, 30_000)
 
   it('constructs and reuses one configured auth instance on runtime use', async () => {
     process.env.DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
@@ -271,6 +278,106 @@ describe('lazy auth runtime', () => {
       }),
     )
     expect(mocks.enqueueEmail).not.toHaveBeenCalled()
+  })
+
+  it('renders password-reset emails in the recipient language', async () => {
+    process.env.DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
+    process.env.BETTER_AUTH_SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    process.env.NODE_ENV = 'production'
+    const { getAuth } = await import('./server')
+    getAuth()
+    const send = mocks.state.options?.emailAndPassword?.sendResetPassword
+    const fr = new Request('https://app.example.test/api/auth/reset-password', {
+      headers: { cookie: 'other=1; safeops-locale=fr' },
+    })
+    await send?.(
+      {
+        user: { id: 'user-1', email: 'operator@example.com' },
+        url: 'https://app.example.test/reset',
+      },
+      fr,
+    )
+    expect(mocks.enqueueEmail).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        subject: 'Réinitialisez votre mot de passe SafeOps',
+        text: expect.stringContaining('courriel de réinitialisation'),
+      }),
+    )
+    const es = new Request('https://app.example.test/api/auth/reset-password', {
+      headers: { 'accept-language': 'es-419,es;q=0.9' },
+    })
+    await send?.(
+      {
+        user: { id: 'user-1', email: 'operator@example.com' },
+        url: 'https://app.example.test/reset',
+      },
+      es,
+    )
+    expect(mocks.enqueueEmail).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        subject: 'Restablece tu contraseña de SafeOps',
+        text: expect.stringContaining('correo electrónico de restablecimiento'),
+      }),
+    )
+  })
+
+  it('prefers the recipient membership locale over request headers', async () => {
+    process.env.DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
+    process.env.BETTER_AUTH_SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    process.env.NODE_ENV = 'production'
+    mocks.poolQuery.mockResolvedValue({
+      rows: [['fr', 'en', ['en', 'fr']]],
+    })
+    const { getAuth, withAuthEmailContext } = await import('./server')
+    getAuth()
+    const send = mocks.state.options?.emailAndPassword?.sendResetPassword
+    const request = new Request('https://app.example.test/api/auth/reset-password', {
+      headers: { 'accept-language': 'es' },
+    })
+    await withAuthEmailContext({ tenantId: 'tenant-1', userId: 'user-1' }, () =>
+      send!(
+        {
+          user: { id: 'user-1', email: 'operator@example.com' },
+          url: 'https://app.example.test/reset',
+        },
+        request,
+      ),
+    )
+    expect(mocks.enqueueEmail).toHaveBeenLastCalledWith(
+      expect.objectContaining({ subject: 'Réinitialisez votre mot de passe SafeOps' }),
+    )
+  })
+
+  it('renders magic-link and invitation emails in the recipient language', async () => {
+    process.env.DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
+    process.env.BETTER_AUTH_SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    process.env.NODE_ENV = 'production'
+    const { getAuth } = await import('./server')
+    getAuth()
+    const send = mocks.state.magicLinkOptions?.sendMagicLink
+    const args = { email: 'operator@example.com', url: 'http://localhost:3000/magic?token=t' }
+    await send?.(args, {
+      request: new Request('https://app.example.test/api/auth/magic-link', {
+        headers: { cookie: 'safeops-locale=fr' },
+      }),
+    })
+    expect(mocks.enqueueEmail).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        subject: 'Ouvrir une session dans SafeOps',
+        text: expect.stringContaining('15 minutes'),
+      }),
+    )
+    await send?.(args, {
+      request: new Request('https://app.example.test/api/auth/magic-link', {
+        headers: { 'accept-language': 'es-MX,es;q=0.9' },
+      }),
+    })
+    expect(mocks.enqueueEmail).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        subject: 'Iniciar sesión en SafeOps',
+        text: expect.stringContaining('15 minutos'),
+      }),
+    )
   })
 
   it('fails closed at runtime when production configuration is missing', async () => {

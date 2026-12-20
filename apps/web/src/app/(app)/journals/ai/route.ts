@@ -64,7 +64,7 @@ export async function POST(req: Request): Promise<Response> {
 
   const aiConfig = await getTenantAiConfig(ctx)
   try {
-    return streamWritingAssist(aiConfig, { mode, ...parsed.value })
+    return streamWritingAssist(aiConfig, { mode, locale: ctx.locale, ...parsed.value })
   } catch (err) {
     if (err instanceof AIDisabledError) return new Response('AI is not configured', { status: 503 })
     return new Response('AI request failed', { status: 500 })

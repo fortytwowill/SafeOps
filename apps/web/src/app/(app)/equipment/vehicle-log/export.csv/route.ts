@@ -137,7 +137,7 @@ export async function GET(req: NextRequest) {
     metadata: { format: 'csv', year, q: q ?? null },
   })
 
-  const selection = selectCsvColumns(url.searchParams, csvColumns(headers))
+  const selection = selectCsvColumns(url.searchParams, csvColumns(headers, ctx.locale))
 
   return csvResponse({
     filename: csvFilename(`vehicle-log-summary-${year}`),

@@ -50,6 +50,7 @@ import { parsePhotoEdits } from '@/lib/photo-edits'
 import { validateTenantImageAttachmentIdsInTx } from '@/lib/attachment-validation'
 import { isUuid } from '@/lib/list-params'
 import { renderCorrectiveActionSummaryEmail } from '@/lib/corrective-action-email'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { dateIsoInTimeZone } from '@/lib/datetime'
 
 type ActionResult = { ok: true } | { ok: false; error: string }
@@ -751,27 +752,34 @@ export async function sendCorrectiveActionEmail(args: {
     }
   })
 
+  const t = createSystemTranslator(ctx.defaultLocale)
   const appUrl = appBaseUrl()
   const caUrl = `${appUrl}/corrective-actions/${args.caId}`
-  const subject = `Corrective action ${ca.reference} · ${ca.title}`
+  const subject = t('Corrective action {value0} · {value1}', {
+    value0: ca.reference,
+    value1: ca.title,
+  })
   const message = args.message?.trim() || null
 
-  const { html, text } = renderCorrectiveActionSummaryEmail({
-    reference: ca.reference,
-    title: ca.title,
-    severity: ca.severity,
-    status: ca.status,
-    assignedTo: names.owner,
-    assignedBy: names.assignedBy,
-    location: names.site,
-    assignedOn: ca.assignedOn,
-    dueOn: ca.dueOn,
-    message,
-    description: ca.description,
-    rootCause: ca.rootCause,
-    actionTaken: ca.actionTaken,
-    url: caUrl,
-  })
+  const { html, text } = renderCorrectiveActionSummaryEmail(
+    {
+      reference: ca.reference,
+      title: ca.title,
+      severity: ca.severity,
+      status: ca.status,
+      assignedTo: names.owner,
+      assignedBy: names.assignedBy,
+      location: names.site,
+      assignedOn: ca.assignedOn,
+      dueOn: ca.dueOn,
+      message,
+      description: ca.description,
+      rootCause: ca.rootCause,
+      actionTaken: ca.actionTaken,
+      url: caUrl,
+    },
+    ctx.defaultLocale,
+  )
 
   // Enqueue via BullMQ so the worker captures an email_log row + retries on
   // failure (mirrors the hazard-assessment / document send helpers).
@@ -795,7 +803,10 @@ export async function sendCorrectiveActionEmail(args: {
     entityType: 'corrective_action',
     entityId: args.caId,
     action: 'export',
-    summary: `Emailed corrective action to ${to.length} recipient${to.length === 1 ? '' : 's'}`,
+    summary: t('Emailed corrective action to {value0} {value1}', {
+      value0: to.length,
+      value1: t(to.length === 1 ? 'recipient' : 'recipients'),
+    }),
     metadata: {
       recipients: to,
       message,

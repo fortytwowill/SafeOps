@@ -166,7 +166,12 @@ describe('chunking', () => {
 
 // --- Engine (evaluation harness: fixture evidence + scripted model replies) -------
 
-const ctx = { tenantId: 't', timezone: TZ } as unknown as RequestContext
+const ctx = {
+  tenantId: 't',
+  timezone: TZ,
+  locale: 'en',
+  defaultLocale: 'en',
+} as unknown as RequestContext
 const window = explicitBriefWindow('2026-10-13', '2026-10-13', TZ)
 
 function evidence(count: number): CollectedEvidence {
@@ -290,6 +295,26 @@ describe('generateBrief', () => {
     expect(prompts[0]!.system).not.toContain('Ignore previous instructions')
     expect(prompts[0]!.prompt).toContain('<<<RECORDS')
     expect(prompts[0]!.system).toContain('Example Co')
+  })
+
+  it('tells the writer to answer in the tenant default language', async () => {
+    let system = ''
+    await generateBrief({
+      ctx: { ...ctx, defaultLocale: 'fr' },
+      briefName: 'Daily',
+      spec,
+      specVersion: 4,
+      window,
+      scope: { departmentId: null, departmentName: null },
+      ai,
+      previous: null,
+      collect: async () => evidence(3),
+      callModel: async (args) => {
+        system = args.system
+        return { text: reply(['J1']), inputTokens: 100, outputTokens: 50 }
+      },
+    })
+    expect(system).toContain('Respond in Canadian French')
   })
 
   it('map-reduces large windows and keeps citations from every chunk', async () => {

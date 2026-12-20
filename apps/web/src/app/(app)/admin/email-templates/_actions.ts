@@ -351,7 +351,12 @@ export async function sendTestEmailTemplate(input: {
   }
 
   const { subject, html, text } = renderEmail(
-    { mode: 'template', subjectTemplate: tpl.subjectTemplate, compiledHtml: tpl.compiledHtml },
+    {
+      mode: 'template',
+      subjectTemplate: tpl.subjectTemplate,
+      compiledHtml: tpl.compiledHtml,
+      locale: ctx.locale,
+    },
     sample,
   )
   try {

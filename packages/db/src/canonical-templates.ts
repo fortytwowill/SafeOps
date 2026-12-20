@@ -6,6 +6,7 @@
 // description, schema }. Add new canonical templates by appending here — the
 // gallery and seed both pick them up automatically.
 
+import { localized } from '@beaconhs/i18n/messages'
 import type { FormSchemaV1 } from './schema/forms'
 
 type CanonicalTemplate = {
@@ -21,7 +22,7 @@ const SUBMIT_WORKFLOW: FormSchemaV1['workflow'] = {
   steps: [
     {
       key: 'submit',
-      title: { en: 'Submit' },
+      title: localized('Submit'),
       assignee: { type: 'expression', expr: '$submitter' },
     },
   ],
@@ -30,136 +31,151 @@ const SUBMIT_WORKFLOW: FormSchemaV1['workflow'] = {
 // Working at Heights Rescue Plan -------------------------------------------
 const wahRescueSchema: FormSchemaV1 = {
   schemaVersion: 1,
-  title: { en: 'Working at Heights Rescue Plan' },
-  description: {
-    en: 'Pre-job rescue plan for any work at height. Documents fall hazards, rescue equipment, rescue team roles, and sign-off.',
-  },
+  title: localized('Working at Heights Rescue Plan'),
+  description: localized(
+    'Pre-job rescue plan for any work at height. Documents fall hazards, rescue equipment, rescue team roles, and sign-off.',
+  ),
   sections: [
     {
       id: 'task',
-      title: { en: 'Task' },
+      title: localized('Task'),
       fields: [
-        { id: 'task_description', type: 'text', label: { en: 'Task description' }, required: true },
-        { id: 'site', type: 'site_picker', label: { en: 'Site' }, required: true },
-        { id: 'work_date', type: 'date', label: { en: 'Work date' }, required: true },
+        {
+          id: 'task_description',
+          type: 'text',
+          label: localized('Task description'),
+          required: true,
+        },
+        { id: 'site', type: 'site_picker', label: localized('Site'), required: true },
+        { id: 'work_date', type: 'date', label: localized('Work date'), required: true },
         {
           id: 'height_above_ground_m',
           type: 'number',
-          label: { en: 'Height above grade (m)' },
+          label: localized('Height above grade (m)'),
           required: true,
         },
-        { id: 'duration_hours', type: 'number', label: { en: 'Expected duration (hours)' } },
-        { id: 'supervisor', type: 'person_picker', label: { en: 'Supervisor' }, required: true },
+        { id: 'duration_hours', type: 'number', label: localized('Expected duration (hours)') },
+        { id: 'supervisor', type: 'person_picker', label: localized('Supervisor'), required: true },
         {
           id: 'workers',
           type: 'multi_person_picker',
-          label: { en: 'Workers at height' },
+          label: localized('Workers at height'),
           required: true,
         },
       ],
     },
     {
       id: 'fall_hazards',
-      title: { en: 'Fall hazards' },
+      title: localized('Fall hazards'),
       fields: [
         {
           id: 'fall_hazards',
           type: 'long_text',
-          label: { en: 'Fall hazards identified' },
+          label: localized('Fall hazards identified'),
           required: true,
         },
         {
           id: 'fall_arrest_method',
           type: 'select',
-          label: { en: 'Fall arrest method' },
+          label: localized('Fall arrest method'),
           required: true,
           validation: {
             options: [
-              { value: 'guardrails', label: { en: 'Guardrails' } },
-              { value: 'travel_restraint', label: { en: 'Travel restraint' } },
-              { value: 'fall_arrest_harness', label: { en: 'Fall-arrest harness + lanyard' } },
-              { value: 'safety_net', label: { en: 'Safety net' } },
-              { value: 'scaffold_platform', label: { en: 'Scaffold platform' } },
+              { value: 'guardrails', label: localized('Guardrails') },
+              { value: 'travel_restraint', label: localized('Travel restraint') },
+              { value: 'fall_arrest_harness', label: localized('Fall-arrest harness + lanyard') },
+              { value: 'safety_net', label: localized('Safety net') },
+              { value: 'scaffold_platform', label: localized('Scaffold platform') },
             ],
           },
         },
         {
           id: 'anchor_points',
           type: 'long_text',
-          label: { en: 'Anchor points (location + rating)' },
+          label: localized('Anchor points (location + rating)'),
           required: true,
         },
-        { id: 'controls', type: 'long_text', label: { en: 'Controls in place' }, required: true },
+        {
+          id: 'controls',
+          type: 'long_text',
+          label: localized('Controls in place'),
+          required: true,
+        },
       ],
     },
     {
       id: 'rescue_equipment',
-      title: { en: 'Rescue equipment' },
-      description: {
-        en: 'List every piece of equipment available on-site for self-rescue / assisted rescue.',
-      },
+      title: localized('Rescue equipment'),
+      description: localized(
+        'List every piece of equipment available on-site for self-rescue / assisted rescue.',
+      ),
       repeating: true,
       fields: [
-        { id: 'equipment_name', type: 'text', label: { en: 'Equipment' }, required: true },
-        { id: 'location', type: 'text', label: { en: 'Location / storage' } },
-        { id: 'last_inspected', type: 'date', label: { en: 'Last inspected' } },
+        { id: 'equipment_name', type: 'text', label: localized('Equipment'), required: true },
+        { id: 'location', type: 'text', label: localized('Location / storage') },
+        { id: 'last_inspected', type: 'date', label: localized('Last inspected') },
         {
           id: 'photo',
           type: 'photo',
-          label: { en: 'Photo' },
+          label: localized('Photo'),
           config: { multiple: false, maxFiles: 1 },
         },
       ],
     },
     {
       id: 'rescue_team',
-      title: { en: 'Rescue team' },
-      description: {
-        en: 'Who does what when a rescue is required. Every role assigned to a competent person.',
-      },
+      title: localized('Rescue team'),
+      description: localized(
+        'Who does what when a rescue is required. Every role assigned to a competent person.',
+      ),
       repeating: true,
       fields: [
         {
           id: 'role',
           type: 'select',
-          label: { en: 'Role' },
+          label: localized('Role'),
           required: true,
           validation: {
             options: [
-              { value: 'rescue_lead', label: { en: 'Rescue lead' } },
-              { value: 'first_aid', label: { en: 'First aid' } },
-              { value: 'comms', label: { en: 'Communications' } },
-              { value: 'rigging', label: { en: 'Rigging / lowering' } },
-              { value: 'liaison_ems', label: { en: 'EMS liaison' } },
+              { value: 'rescue_lead', label: localized('Rescue lead') },
+              { value: 'first_aid', label: localized('First aid') },
+              { value: 'comms', label: localized('Communications') },
+              { value: 'rigging', label: localized('Rigging / lowering') },
+              { value: 'liaison_ems', label: localized('EMS liaison') },
             ],
           },
         },
-        { id: 'assigned_to', type: 'person_picker', label: { en: 'Assigned to' }, required: true },
+        {
+          id: 'assigned_to',
+          type: 'person_picker',
+          label: localized('Assigned to'),
+          required: true,
+        },
         {
           id: 'training_current',
           type: 'yes_no_comment',
-          label: { en: 'Training current?' },
+          label: localized('Training current?'),
           required: true,
         },
       ],
     },
     {
       id: 'sign_off',
-      title: { en: 'Sign-off' },
+      title: localized('Sign-off'),
       fields: [
         {
           id: 'supervisor_signature',
           type: 'signature',
-          label: { en: 'Supervisor signature' },
+          label: localized('Supervisor signature'),
           required: true,
         },
         {
           id: 'worker_signature',
           type: 'signature',
-          label: { en: 'Worker signature' },
+          label: localized('Worker signature'),
           required: true,
         },
-        { id: 'signed_date', type: 'date', label: { en: 'Signed date' }, required: true },
+        { id: 'signed_date', type: 'date', label: localized('Signed date'), required: true },
       ],
     },
   ],

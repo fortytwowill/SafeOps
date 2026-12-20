@@ -62,6 +62,7 @@ function setup(roster = 2, overrides: Record<string, unknown> = {}) {
     membership: { id },
     personId: null,
     timezone: 'America/Toronto',
+    locale: 'en',
     db: (fn: (tx: unknown) => Promise<unknown>) => fn(tx),
   })
   const form = new FormData()

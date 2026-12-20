@@ -34,6 +34,7 @@ import {
 } from '@beaconhs/integrations'
 import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
 import { requireRequestContext } from '@/lib/auth'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { trainingClassTimeZone } from '@/lib/training-class-settings'
 import {
@@ -53,6 +54,7 @@ import { addMonthsIso } from '../_lib/dates'
 
 export async function emailClass(formData: FormData): Promise<{ error?: string }> {
   const ctx = await requireRequestContext()
+  const t = createSystemTranslator(ctx.locale)
   assertCan(ctx, 'training.class.manage')
   const id = requireTrainingClassId(formData.get('id'))
   try {
@@ -68,7 +70,7 @@ export async function emailClass(formData: FormData): Promise<{ error?: string }
         throw new ClassEmailError('Only an upcoming class can be emailed.')
       if (cls.startsAt <= new Date())
         throw new ClassEmailError('Set a future class start time before emailing the class.')
-      if (cls.title === 'Untitled class')
+      if (cls.title === t('Untitled class'))
         throw new ClassEmailError('Enter the class title before emailing the class.')
       const [roster] = await tx
         .select({ total: count() })
@@ -136,6 +138,7 @@ export async function emailClass(formData: FormData): Promise<{ error?: string }
 // adjusted in place on the detail page.
 export async function startClass(): Promise<void> {
   const ctx = await requireRequestContext()
+  const t = createSystemTranslator(ctx.locale)
   // Scheduling a class is a class-management mutation. Server actions are POST
   // endpoints, so gate here — the page render gate alone is not protection.
   assertCan(ctx, 'training.class.manage')
@@ -155,7 +158,7 @@ export async function startClass(): Promise<void> {
       .values({
         tenantId: ctx.tenantId,
         courseId: first.id,
-        title: 'Untitled class',
+        title: t('Untitled class'),
         startsAt,
         endsAt,
         lengthDays: 1,

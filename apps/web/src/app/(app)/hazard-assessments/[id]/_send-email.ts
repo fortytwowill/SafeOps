@@ -18,6 +18,7 @@ import {
   people,
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { htmlToText, sanitizeDocumentHtml } from '@beaconhs/forms-core'
 import { recordAudit } from '@/lib/audit'
 import { actingUserEmailIdentity } from '@/lib/email-sender'
@@ -102,104 +103,114 @@ export async function sendHazidEmail(
   )
   if (to.length === 0) return null
 
+  const t = createSystemTranslator(ctx.defaultLocale)
   const supervisorName = data.supervisor
     ? `${data.supervisor.firstName} ${data.supervisor.lastName}`
     : '—'
   const subject =
     (options?.subjectPrefix ? `${options.subjectPrefix} · ` : '') +
-    `Hazard Assessment ${data.a.reference}${data.type ? ` · ${data.type.name}` : ''}`
+    t('Hazard Assessment {value0}', { value0: data.a.reference }) +
+    (data.type ? ` · ${data.type.name}` : '')
   const style = data.type?.style ?? 'task_based'
   const showJobScope = style === 'hazard_based'
   const showTasks = style === 'task_based'
   const showHazards = style === 'hazard_based'
   const showPPE = data.type?.hasPPE ?? true
   const taskHazardLookup = new Map(data.taskHazards.map((h) => [h.id, h.name]))
-  const taskSummary = data.tasks.map((t) => {
-    const name = t.task?.name ?? t.row.description ?? '—'
-    const hazards = t.row.hazardIds
+  const taskSummary = data.tasks.map((task) => {
+    const name = task.task?.name ?? task.row.description ?? '—'
+    const hazards = task.row.hazardIds
       .map((id) => taskHazardLookup.get(id))
       .filter((hazard): hazard is string => Boolean(hazard))
       .join(', ')
-    return `  - ${name}${hazards ? `\n      Hazards: ${hazards}` : ''}${t.row.controls ? `\n      Controls: ${t.row.controls}` : ''}`
+    return `  - ${name}${hazards ? `\n      ${t('Hazards: {value0}', { value0: hazards })}` : ''}${task.row.controls ? `\n      ${t('Controls: {value0}', { value0: task.row.controls })}` : ''}`
   })
   const hazardSummary = data.hazards.map((h) => {
     const name = h.library?.name ?? h.row.name ?? '—'
-    if (!h.row.applicable) return `  - ${name} (N/A)`
+    if (!h.row.applicable) return `  - ${name} (${t('N/A')})`
     const controls = [h.row.standardControls, h.row.specificControls].filter(Boolean).join(' / ')
-    return `  - ${name}${controls ? `\n      Controls: ${controls}` : ''}`
+    return `  - ${name}${controls ? `\n      ${t('Controls: {value0}', { value0: controls })}` : ''}`
   })
   const ppeRequired = data.ppe.filter((p) => p.answer === 'yes')
 
   const text = [
-    `HAZARD ASSESSMENT`,
+    t('HAZARD ASSESSMENT'),
     `${data.a.reference}${data.type ? ` · ${data.type.name}` : ''}`,
     ``,
-    `Occurred: ${formatDateTime(data.a.occurredAt, ctx.timezone, ctx.defaultLocale)}`,
-    `Location: ${data.site?.name ?? '—'}`,
-    `Specific location: ${data.a.locationOnSite ?? '—'}`,
-    `Supervisor: ${supervisorName}`,
-    ...(showJobScope ? [`Job scope: ${htmlToText(data.a.jobScope) || '—'}`] : []),
-    `Status: ${data.a.locked ? 'locked / completed' : 'in progress'}`,
+    t('Occurred: {value0}', {
+      value0: formatDateTime(data.a.occurredAt, ctx.timezone, ctx.defaultLocale),
+    }),
+    t('Location: {value0}', { value0: data.site?.name ?? '—' }),
+    t('Specific location: {value0}', { value0: data.a.locationOnSite ?? '—' }),
+    t('Supervisor: {value0}', { value0: supervisorName }),
+    ...(showJobScope
+      ? [t('Job scope: {value0}', { value0: htmlToText(data.a.jobScope) || '—' })]
+      : []),
+    t('Status: {value0}', { value0: t(data.a.locked ? 'locked / completed' : 'in progress') }),
     ``,
-    options?.messageOverride ? `Note: ${options.messageOverride}\n` : '',
-    ...(showTasks ? [`Tasks (${data.tasks.length}):`, ...taskSummary, ``] : []),
-    ...(showHazards ? [`Hazards (${data.hazards.length}):`, ...hazardSummary, ``] : []),
-    ...(showPPE ? [`PPE required:`, ...ppeRequired.map((p) => `  - ${p.name}`), ``] : []),
-    `Signatures (${data.signatures.length}):`,
+    options?.messageOverride ? `${t('Note: {value0}', { value0: options.messageOverride })}\n` : '',
+    ...(showTasks
+      ? [t('Tasks ({value0}):', { value0: data.tasks.length }), ...taskSummary, ``]
+      : []),
+    ...(showHazards
+      ? [t('Hazards ({value0}):', { value0: data.hazards.length }), ...hazardSummary, ``]
+      : []),
+    ...(showPPE ? [t('PPE required:'), ...ppeRequired.map((p) => `  - ${p.name}`), ``] : []),
+    t('Signatures ({value0}):', { value0: data.signatures.length }),
     ...data.signatures.map((s) => {
       const name = s.person
         ? `${s.person.firstName} ${s.person.lastName}`
-        : (s.row.externalName ?? 'Unknown')
-      return `  - ${name}${s.row.signedAt ? ` (signed ${formatDateTime(s.row.signedAt, ctx.timezone, ctx.defaultLocale)})` : ' (not signed)'}`
+        : (s.row.externalName ?? t('Unknown'))
+      return `  - ${name}${s.row.signedAt ? ` (${t('signed {value0}', { value0: formatDateTime(s.row.signedAt, ctx.timezone, ctx.defaultLocale) })})` : ` (${t('not signed')})`}`
     }),
   ]
     .filter((s) => s !== '')
     .join('\n')
 
   const jobScopeHtml = showJobScope
-    ? `<tr><td style="padding:4px 12px 4px 0;color:#64748b;vertical-align:top;">Job scope</td>
+    ? `<tr><td style="padding:4px 12px 4px 0;color:#64748b;vertical-align:top;">${t('Job scope')}</td>
             <td style="padding:4px 0;">${data.a.jobScope ? sanitizeDocumentHtml(data.a.jobScope) : '—'}</td></tr>`
     : ''
   const tasksHtml = showTasks
-    ? `<h3 style="margin:18px 0 4px;font-size:14px;">Tasks (${data.tasks.length})</h3>
+    ? `<h3 style="margin:18px 0 4px;font-size:14px;">${t('Tasks ({value0})', { value0: data.tasks.length })}</h3>
       ${
         data.tasks.length === 0
-          ? '<div style="font-size:13px;color:#64748b;">None recorded.</div>'
+          ? `<div style="font-size:13px;color:#64748b;">${t('None recorded.')}</div>`
           : `<ul style="font-size:13px;margin:0 0 12px 18px;padding:0;">${data.tasks
-              .map((t) => {
-                const name = t.task?.name ?? t.row.description ?? '—'
-                const hazards = t.row.hazardIds
+              .map((task) => {
+                const name = task.task?.name ?? task.row.description ?? '—'
+                const hazards = task.row.hazardIds
                   .map((id) => taskHazardLookup.get(id))
                   .filter((hazard): hazard is string => Boolean(hazard))
                   .join(', ')
-                return `<li><strong>${escapeHtml(name)}</strong>${hazards ? `<br/><span style="color:#64748b">Hazards: ${escapeHtml(hazards)}</span>` : ''}${t.row.controls ? `<br/><span style="color:#64748b">Controls: ${escapeHtml(t.row.controls)}</span>` : ''}</li>`
+                return `<li><strong>${escapeHtml(name)}</strong>${hazards ? `<br/><span style="color:#64748b">${t('Hazards: {value0}', { value0: escapeHtml(hazards) })}</span>` : ''}${task.row.controls ? `<br/><span style="color:#64748b">${t('Controls: {value0}', { value0: escapeHtml(task.row.controls) })}</span>` : ''}</li>`
               })
               .join('')}</ul>`
       }`
     : ''
   const hazardsHtml = showHazards
-    ? `<h3 style="margin:18px 0 4px;font-size:14px;">Hazards (${data.hazards.length})</h3>
+    ? `<h3 style="margin:18px 0 4px;font-size:14px;">${t('Hazards ({value0})', { value0: data.hazards.length })}</h3>
       ${
         data.hazards.length === 0
-          ? '<div style="font-size:13px;color:#64748b;">None recorded.</div>'
+          ? `<div style="font-size:13px;color:#64748b;">${t('None recorded.')}</div>`
           : `<ul style="font-size:13px;margin:0 0 12px 18px;padding:0;">${data.hazards
               .map((h) => {
                 const name = escapeHtml(h.library?.name ?? h.row.name ?? '—')
                 if (!h.row.applicable)
-                  return `<li><strong>${name}</strong> <span style="color:#94a3b8">(N/A)</span></li>`
+                  return `<li><strong>${name}</strong> <span style="color:#94a3b8">(${t('N/A')})</span></li>`
                 const controls = [h.row.standardControls, h.row.specificControls]
                   .filter(Boolean)
                   .join(' / ')
-                return `<li><strong>${name}</strong>${controls ? `<br/><span style="color:#64748b">Controls: ${escapeHtml(controls)}</span>` : ''}</li>`
+                return `<li><strong>${name}</strong>${controls ? `<br/><span style="color:#64748b">${t('Controls: {value0}', { value0: escapeHtml(controls) })}</span>` : ''}</li>`
               })
               .join('')}</ul>`
       }`
     : ''
   const ppeHtml = showPPE
-    ? `<h3 style="margin:18px 0 4px;font-size:14px;">PPE</h3>
+    ? `<h3 style="margin:18px 0 4px;font-size:14px;">${t('PPE')}</h3>
       ${
         ppeRequired.length === 0
-          ? '<div style="font-size:13px;color:#64748b;">None required.</div>'
+          ? `<div style="font-size:13px;color:#64748b;">${t('None required.')}</div>`
           : `<ul style="font-size:13px;margin:0 0 12px 18px;padding:0;">${ppeRequired
               .map((p) => `<li>${escapeHtml(p.name)}</li>`)
               .join('')}</ul>`
@@ -208,11 +219,11 @@ export async function sendHazidEmail(
 
   const html = `
     <div style="font-family:system-ui,Segoe UI,Arial,sans-serif;color:#0f172a;max-width:720px;">
-      <h2 style="margin:0 0 4px;font-size:18px;">Hazard Assessment ${escapeHtml(data.a.reference)}</h2>
+      <h2 style="margin:0 0 4px;font-size:18px;">${t('Hazard Assessment {value0}', { value0: escapeHtml(data.a.reference) })}</h2>
       <div style="color:#64748b;font-size:13px;margin-bottom:12px;">
         ${data.type ? escapeHtml(data.type.name) + ' · ' : ''}
         ${escapeHtml(formatDateTime(data.a.occurredAt, ctx.timezone, ctx.defaultLocale))} ·
-        ${data.a.locked ? 'locked / completed' : 'in progress'}
+        ${t(data.a.locked ? 'locked / completed' : 'in progress')}
       </div>
       ${
         options?.messageOverride
@@ -220,27 +231,27 @@ export async function sendHazidEmail(
           : ''
       }
       <table style="border-collapse:collapse;font-size:13px;margin-bottom:12px;">
-        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">Location</td>
+        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">${t('Location')}</td>
             <td style="padding:4px 0;">${escapeHtml(data.site?.name ?? '—')}</td></tr>
-        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">Specific location</td>
+        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">${t('Specific location')}</td>
             <td style="padding:4px 0;">${escapeHtml(data.a.locationOnSite ?? '—')}</td></tr>
-        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">Supervisor</td>
+        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">${t('Supervisor')}</td>
             <td style="padding:4px 0;">${escapeHtml(supervisorName)}</td></tr>
         ${jobScopeHtml}
       </table>
       ${tasksHtml}
       ${hazardsHtml}
       ${ppeHtml}
-      <h3 style="margin:18px 0 4px;font-size:14px;">Signatures (${data.signatures.length})</h3>
+      <h3 style="margin:18px 0 4px;font-size:14px;">${t('Signatures ({value0})', { value0: data.signatures.length })}</h3>
       ${
         data.signatures.length === 0
-          ? '<div style="font-size:13px;color:#64748b;">None captured.</div>'
+          ? `<div style="font-size:13px;color:#64748b;">${t('None captured.')}</div>`
           : `<ul style="font-size:13px;margin:0 0 12px 18px;padding:0;">${data.signatures
               .map((s) => {
                 const name = s.person
                   ? `${escapeHtml(s.person.firstName)} ${escapeHtml(s.person.lastName)}`
                   : escapeHtml(s.row.externalName ?? 'Unknown')
-                return `<li>${name}${s.row.signedAt ? ` (signed ${escapeHtml(formatDateTime(s.row.signedAt, ctx.timezone, ctx.defaultLocale))})` : ' (not signed)'}</li>`
+                return `<li>${name}${s.row.signedAt ? ` (${t('signed {value0}', { value0: escapeHtml(formatDateTime(s.row.signedAt, ctx.timezone, ctx.defaultLocale)) })})` : ` (${t('not signed')})`}</li>`
               })
               .join('')}</ul>`
       }
@@ -275,7 +286,10 @@ export async function sendHazidEmail(
     entityType: 'hazid_assessment',
     entityId: assessmentId,
     action: 'export',
-    summary: `Emailed hazard assessment to ${to.length} recipient${to.length === 1 ? '' : 's'}`,
+    summary: t('Emailed hazard assessment to {value0} {value1}', {
+      value0: to.length,
+      value1: t(to.length === 1 ? 'recipient' : 'recipients'),
+    }),
     after: { recipientCount: to.length, recipients: to },
   })
   return { recipientCount: to.length }

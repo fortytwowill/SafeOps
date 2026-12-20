@@ -5,6 +5,8 @@
 
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
+import type { AppLocale } from '@beaconhs/i18n'
+import { responseLanguageDirective } from '@beaconhs/i18n/messages'
 import type { BriefFact, BriefResult, BriefSpec } from '@beaconhs/db/schema'
 import type { CollectedEvidence } from './sources'
 
@@ -63,6 +65,7 @@ export function systemPrompt(args: {
   orgName: string | null
   spec: BriefSpec
   compare: boolean
+  locale: AppLocale
 }): string {
   const { spec } = args
   const sections = spec.sections
@@ -97,6 +100,7 @@ export function systemPrompt(args: {
       '  "changes": [string]',
       '}',
     ].join('\n'),
+    responseLanguageDirective(args.locale),
   ]
     .filter(Boolean)
     .join('\n\n')

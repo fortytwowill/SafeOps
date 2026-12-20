@@ -31,6 +31,7 @@ import {
   type FormResponseDraftData,
 } from '@beaconhs/db/schema'
 import { normalizeFormResponseData, validateResponse } from '@beaconhs/forms-core'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { recordAudit } from '@/lib/audit'
 import { jsonEqual } from '@/lib/offline-drafts/model'
 import type { RecordSyncSuccess, SyncFailure } from '@/lib/offline-drafts/protocol'
@@ -147,9 +148,12 @@ export const saveAppRecordEdits: RecordSaver = async (ctx, responseId, patches) 
               ? error.sectionId === fieldId || error.fieldId.startsWith(`${fieldId}.`)
               : error.fieldId === fieldId,
           )
-        const rawFieldErrors = validateResponse(schema, rawData, validationStage).filter(
-          isTargetError,
-        )
+        const rawFieldErrors = validateResponse(
+          schema,
+          rawData,
+          validationStage,
+          createSystemTranslator(ctx.locale),
+        ).filter(isTargetError)
         if (rawFieldErrors.length > 0) {
           return {
             ok: false,
@@ -158,7 +162,12 @@ export const saveAppRecordEdits: RecordSaver = async (ctx, responseId, patches) 
           }
         }
         const newData = normalizeFormResponseData(schema, rawData)
-        const fieldErrors = validateResponse(schema, newData, validationStage).filter(isTargetError)
+        const fieldErrors = validateResponse(
+          schema,
+          newData,
+          validationStage,
+          createSystemTranslator(ctx.locale),
+        ).filter(isTargetError)
         if (fieldErrors.length > 0) {
           return {
             ok: false,

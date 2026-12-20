@@ -6,6 +6,8 @@
 
 import { generateText, stepCountIs, tool, type ModelMessage } from 'ai'
 import { z } from 'zod'
+import type { AppLocale } from '@beaconhs/i18n'
+import { responseLanguageDirective } from '@beaconhs/i18n/messages'
 import { AIDisabledError, getModel, type AiConfig } from './client'
 
 export type DocChatMessage = { role: 'user' | 'assistant'; content: string }
@@ -52,6 +54,7 @@ export async function runDocAgent(
     messages: DocChatMessage[]
     docText?: string
     tools: DocAgentToolImpl
+    locale: AppLocale
     maxSteps?: number
   },
 ): Promise<DocAgentResult> {
@@ -131,7 +134,8 @@ export async function runDocAgent(
 
   const result = await generateText({
     model,
-    system: DOC_AGENT_SYSTEM + orgContext + docContext,
+    system:
+      DOC_AGENT_SYSTEM + orgContext + docContext + '\n\n' + responseLanguageDirective(args.locale),
     messages,
     tools,
     stopWhen: stepCountIs(args.maxSteps ?? 8),

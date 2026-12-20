@@ -14,6 +14,7 @@ import { eq } from 'drizzle-orm'
 import { customerContacts, orgUnits } from '@beaconhs/db/schema'
 import { assertCan } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { recordAudit } from '@/lib/audit'
 
 /**
@@ -27,7 +28,8 @@ export async function createProject(formData: FormData): Promise<void> {
   assertCan(ctx, 'admin.org.manage')
   const parentId = String(formData.get('parentId') ?? '').trim()
   if (!parentId) return
-  const name = String(formData.get('name') ?? '').trim() || 'Untitled project'
+  const t = createSystemTranslator(ctx.locale)
+  const name = String(formData.get('name') ?? '').trim() || t('Untitled project')
   const code = String(formData.get('code') ?? '').trim() || null
 
   // Verify the parent exists & is owned by this tenant.

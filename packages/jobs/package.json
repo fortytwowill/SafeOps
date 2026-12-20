@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@beaconhs/email-render": "workspace:*",
+    "@beaconhs/i18n": "workspace:*",
     "@beaconhs/sync": "workspace:*",
     "bullmq": "^5.80.2",
     "ioredis": "^5.11.1",

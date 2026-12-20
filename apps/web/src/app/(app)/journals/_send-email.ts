@@ -8,6 +8,7 @@ import { enqueueEmail } from '@beaconhs/jobs'
 import { sanitizeDocumentHtml } from '@beaconhs/forms-core'
 import { journalEntries, orgUnits, people } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { recordAudit } from '@/lib/audit'
 import { actingUserEmailIdentity } from '@/lib/email-sender'
 import { getAuthorPersonId } from './_lib'
@@ -74,28 +75,32 @@ export async function sendJournalEntryEmail(ctx: RequestContext, entryId: string
   if (to.length === 0) return 0
 
   const entry = data.e.entry
-  const author = `${data.e.authorFirst ?? ''} ${data.e.authorLast ?? ''}`.trim() || 'Unknown'
-  const subject = `Journal · ${entry.reference} · ${entry.entryDate}`
+  const t = createSystemTranslator(ctx.defaultLocale)
+  const author = `${data.e.authorFirst ?? ''} ${data.e.authorLast ?? ''}`.trim() || t('Unknown')
+  const subject = t('Journal · {value0} · {value1}', {
+    value0: entry.reference,
+    value1: entry.entryDate,
+  })
   const text = [
-    entry.title ?? 'Journal entry',
+    entry.title ?? t('Journal entry'),
     '',
-    `Reference: ${entry.reference}`,
-    `Date: ${entry.entryDate}`,
-    `By: ${author}`,
-    `Location: ${data.e.siteName ?? '—'}`,
+    t('Reference: {value0}', { value0: entry.reference }),
+    t('Date: {value0}', { value0: entry.entryDate }),
+    t('By: {value0}', { value0: author }),
+    t('Location: {value0}', { value0: data.e.siteName ?? '—' }),
     '',
     entry.bodyText ?? '',
   ].join('\n')
   const html = `
     <div style="font-family:system-ui,Segoe UI,Arial,sans-serif;color:#0f172a;max-width:680px;">
-      <h2 style="margin:0 0 4px">${esc(entry.title ?? 'Journal entry')}</h2>
+      <h2 style="margin:0 0 4px">${esc(entry.title ?? t('Journal entry'))}</h2>
       <div style="color:#64748b;font-size:13px;margin-bottom:16px;">
         ${esc(entry.reference)} · ${esc(entry.entryDate)} · ${esc(author)}${
           data.e.siteName ? ` · ${esc(data.e.siteName)}` : ''
         }
       </div>
       <div style="font-size:14px;line-height:1.6;">${
-        sanitizeDocumentHtml(entry.bodyHtml || textToHtml(entry.bodyText)) || '(no content)'
+        sanitizeDocumentHtml(entry.bodyHtml || textToHtml(entry.bodyText)) || t('(no content)')
       }</div>
     </div>`
 
@@ -116,7 +121,10 @@ export async function sendJournalEntryEmail(ctx: RequestContext, entryId: string
     entityType: 'journal_entry',
     entityId: entryId,
     action: 'update',
-    summary: `Emailed ${to.length} recipient${to.length === 1 ? '' : 's'}`,
+    summary: t('Emailed to {value0} {value1}', {
+      value0: to.length,
+      value1: t(to.length === 1 ? 'recipient' : 'recipients'),
+    }),
   })
   return to.length
 }

@@ -7,6 +7,7 @@
 import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm'
 import { documentCategories, documentVersions, documents } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { appBaseUrl } from '@/lib/app-base-url'
 import { actingUserEmailIdentity } from '@/lib/email-sender'
 import { recordAudit } from '@/lib/audit'
@@ -69,31 +70,33 @@ export async function sendDocumentEmail(
   if (to.length === 0) throw new Error('Enter at least one valid recipient')
   if (to.length > 100) throw new Error('A document email may have at most 100 recipients')
 
+  const t = createSystemTranslator(ctx.defaultLocale)
   const appUrl = appBaseUrl()
   const docUrl = `${appUrl}/documents/${documentId}`
   const attachmentUrl = `${appUrl}/documents/${documentId}/versions/${data.publishedVersion.v.id}/download`
 
   const subject =
-    (options?.subjectPrefix ? `${options.subjectPrefix} · ` : '') + `Document: ${data.doc.title}`
+    (options?.subjectPrefix ? `${options.subjectPrefix} · ` : '') +
+    t('Document: {value0}', { value0: data.doc.title })
 
   const text = [
-    `DOCUMENT`,
+    t('DOCUMENT'),
     `${data.doc.title} (${data.doc.key})`,
     ``,
-    `Status: ${data.doc.status}`,
-    `Category: ${data.categoryName ?? '—'}`,
-    `Published version: v${data.publishedVersion.v.version}`,
-    data.doc.nextReviewOn ? `Next review: ${data.doc.nextReviewOn}` : '',
+    t('Status: {value0}', { value0: data.doc.status }),
+    t('Category: {value0}', { value0: data.categoryName ?? '—' }),
+    t('Published version: v{value0}', { value0: data.publishedVersion.v.version }),
+    data.doc.nextReviewOn ? t('Next review: {value0}', { value0: data.doc.nextReviewOn }) : '',
     ``,
-    options?.messageOverride ? `Note: ${options.messageOverride}\n` : '',
-    `Description:`,
-    data.doc.description ?? '(none)',
+    options?.messageOverride ? `${t('Note: {value0}', { value0: options.messageOverride })}\n` : '',
+    t('Description:'),
+    data.doc.description ?? t('(none)'),
     ``,
     data.publishedVersion.v.textContent
-      ? `Content:\n${data.publishedVersion.v.textContent.slice(0, 4000)}\n`
+      ? `${t('Content:')}\n${data.publishedVersion.v.textContent.slice(0, 4000)}\n`
       : '',
-    `View in app: ${docUrl}`,
-    `Download PDF: ${attachmentUrl}`,
+    t('View in app: {value0}', { value0: docUrl }),
+    t('Download PDF: {value0}', { value0: attachmentUrl }),
   ]
     .filter((s) => s !== '')
     .join('\n')
@@ -103,7 +106,7 @@ export async function sendDocumentEmail(
       <h2 style="margin:0 0 4px;font-size:18px;">${escapeHtml(data.doc.title)}</h2>
       <div style="color:#64748b;font-size:13px;margin-bottom:12px;">
         <span style="font-family:monospace">${escapeHtml(data.doc.key)}</span> ·
-        ${escapeHtml(data.categoryName ?? 'document')} ·
+        ${escapeHtml(data.categoryName ?? t('document'))} ·
         ${escapeHtml(data.doc.status)}
         · v${data.publishedVersion.v.version}
       </div>
@@ -123,8 +126,8 @@ export async function sendDocumentEmail(
           : ''
       }
       <p style="margin:18px 0 4px;font-size:13px;">
-        <a href="${escapeHtml(docUrl)}" style="background:#1971c2;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;font-weight:600">Open in app</a>
-        ${` <a href="${escapeHtml(attachmentUrl)}" style="margin-left:8px;color:#1971c2;text-decoration:underline;">Download PDF</a>`}
+        <a href="${escapeHtml(docUrl)}" style="background:#1971c2;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;font-weight:600">${t('Open in app')}</a>
+        ${` <a href="${escapeHtml(attachmentUrl)}" style="margin-left:8px;color:#1971c2;text-decoration:underline;">${t('Download PDF')}</a>`}
       </p>
     </div>
   `
@@ -149,7 +152,10 @@ export async function sendDocumentEmail(
     entityType: 'document',
     entityId: documentId,
     action: 'export',
-    summary: `Emailed document to ${to.length} recipient${to.length === 1 ? '' : 's'}`,
+    summary: t('Emailed document to {value0} {value1}', {
+      value0: to.length,
+      value1: t(to.length === 1 ? 'recipient' : 'recipients'),
+    }),
     metadata: { recipients: primary, cc, deliveredTo: to, channel: 'email' },
   })
   return { recipientCount: to.length }

@@ -20,6 +20,7 @@ import {
   type FormResponseDraftData,
 } from '@beaconhs/db/schema'
 import { normalizeFormResponseData, validateResponse } from '@beaconhs/forms-core'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { can } from '@beaconhs/tenant'
 import { domainEventActor, recordDomainEvent } from '@beaconhs/events'
 import { formSubmittedEvent } from '@beaconhs/integrations'
@@ -210,13 +211,23 @@ export async function finalizeResponse(formData: FormData) {
   // Finalize must never commit a record whose status says "submitted" while
   // required signatures/fields are empty. Errors bounce back to the record
   // page as a banner.
-  const rawValidationErrors = validateResponse(rec.schema, rawData, 'submit')
+  const rawValidationErrors = validateResponse(
+    rec.schema,
+    rawData,
+    'submit',
+    createSystemTranslator(ctx.locale),
+  )
   if (rawValidationErrors.length > 0) {
     redirect(`/apps/responses/${responseId}?finalizeError=${rawValidationErrors.length}`)
   }
 
   const data = normalizeFormResponseData(rec.schema, rawData)
-  const validationErrors = validateResponse(rec.schema, data, 'submit')
+  const validationErrors = validateResponse(
+    rec.schema,
+    data,
+    'submit',
+    createSystemTranslator(ctx.locale),
+  )
   if (validationErrors.length > 0) {
     redirect(`/apps/responses/${responseId}?finalizeError=${validationErrors.length}`)
   }

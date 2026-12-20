@@ -31,6 +31,7 @@ import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { optionalTextInput, optionalUuidInput, requireEnumInput } from '@/lib/mutation-input'
 import { csvRow } from '@/lib/csv'
+import { csvColumns } from '@/lib/export-columns'
 import { validateTenantImageAttachmentIdsInTx } from '@/lib/attachment-validation'
 import { isUuid } from '@/lib/list-params'
 import { isBulkActionId, newBulkActionBatchId, parseBulkActionIds } from '@/lib/bulk-actions'
@@ -392,17 +393,20 @@ export async function bulkExportEquipmentCsv(args: {
       .orderBy(asc(equipmentItems.assetTag))
   })
 
-  const headers = [
-    'Asset tag',
-    'Name',
-    'Type',
-    'Department',
-    'Serial #',
-    'Status',
-    'Site',
-    'Holder',
-    'Purchase date',
-  ]
+  const headers = csvColumns(
+    [
+      'Asset tag',
+      'Name',
+      'Type',
+      'Department',
+      'Serial #',
+      'Status',
+      'Site',
+      'Holder',
+      'Purchase date',
+    ],
+    ctx.locale,
+  ).map((column) => column.header)
   const csvLines = [csvRow(headers)]
   for (const { item, type, department, site, holder } of rows) {
     csvLines.push(

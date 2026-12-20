@@ -2,8 +2,19 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { betterAuth } from 'better-auth'
 import { magicLink } from 'better-auth/plugins'
 import { nextCookies } from 'better-auth/next-js'
+import { and, asc, eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
 import { PRODUCT_NAME } from '@beaconhs/safeops-brand'
+import { tenants, tenantUsers } from '@beaconhs/db/schema'
+import {
+  DEFAULT_LOCALE,
+  localeFromAcceptLanguage,
+  parseAppLocale,
+  resolveLocale,
+  type AppLocale,
+} from '@beaconhs/i18n'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import {
   acceptInviteAfterMagicLink,
   inviteGrantFromCallbackURL,
@@ -18,6 +29,75 @@ export type AuthEmailContext = {
 
 const authEmailContext = new AsyncLocalStorage<AuthEmailContext>()
 const SIGN_IN_LINK_TTL_SECONDS = 15 * 60
+// Mirrors apps/web/src/i18n/public-locale-cookie.ts; packages/auth cannot import from apps/web.
+const PUBLIC_LOCALE_COOKIE = 'safeops-locale'
+let authPool: Pool | undefined
+
+function localeFromRequest(request?: Request | null): AppLocale {
+  if (!request) return DEFAULT_LOCALE
+  const cookies = request.headers?.get('cookie')
+  if (cookies) {
+    for (const entry of cookies.split(';')) {
+      const [name, ...value] = entry.trim().split('=')
+      if (name === PUBLIC_LOCALE_COOKIE) {
+        const parsed = parseAppLocale(decodeURIComponent(value.join('=')))
+        if (parsed) return parsed
+      }
+    }
+  }
+  return localeFromAcceptLanguage(request.headers?.get('accept-language'))
+}
+
+/** The recipient's membership locale, or null when they have no usable membership. */
+async function membershipLocale(userId: string, tenantId?: string): Promise<AppLocale | null> {
+  if (!authPool) return null
+  try {
+    const [row] = await drizzle(authPool)
+      .select({
+        localeOverride: tenantUsers.localeOverride,
+        defaultLanguage: tenants.defaultLanguage,
+        enabledLanguages: tenants.enabledLanguages,
+      })
+      .from(tenantUsers)
+      .innerJoin(tenants, eq(tenants.id, tenantUsers.tenantId))
+      .where(
+        and(
+          eq(tenantUsers.userId, userId),
+          eq(tenantUsers.status, 'active'),
+          tenantId ? eq(tenantUsers.tenantId, tenantId) : undefined,
+        ),
+      )
+      .orderBy(asc(tenantUsers.createdAt))
+      .limit(1)
+    if (!row) return null
+    return resolveLocale({
+      defaultLocale: row.defaultLanguage,
+      enabledLocales: row.enabledLanguages,
+      userLocale: row.localeOverride,
+    })
+  } catch (error) {
+    // Email delivery must not fail because a locale preference could not be read.
+    console.warn('[auth] membership locale lookup failed; using the request locale', error)
+    return null
+  }
+}
+
+async function authEmailLocale(
+  userId: string | undefined,
+  request?: Request | null,
+): Promise<AppLocale> {
+  const context = authEmailContext.getStore()
+  if (context?.tenantId && context.userId) {
+    const locale = await membershipLocale(context.userId, context.tenantId)
+    if (locale) return locale
+  }
+  const candidate = context?.userId ?? userId
+  if (candidate) {
+    const locale = await membershipLocale(candidate)
+    if (locale) return locale
+  }
+  return localeFromRequest(request)
+}
 
 function invitationExpiry(callbackURL: unknown, baseURL: string): Date | null {
   const context = authEmailContext.getStore()
@@ -72,8 +152,9 @@ function createAuth() {
   }
   const secret = envSecret ?? 'dev-only-secret-rotate-me'
 
+  authPool = new Pool({ connectionString: databaseUrl })
   return betterAuth({
-    database: new Pool({ connectionString: databaseUrl }),
+    database: authPool,
     baseURL,
     secret,
     emailAndPassword: {
@@ -94,10 +175,18 @@ function createAuth() {
       // Self-service password reset. `url` already points at the API callback
       // (`/api/auth/reset-password/<token>?callbackURL=/reset-password`), which
       // validates the token and forwards the user to our /reset-password page.
-      sendResetPassword: async ({ user, url }) => {
-        const subject = `Reset your ${PRODUCT_NAME} password`
-        const text = `A password reset was requested for your ${PRODUCT_NAME} account.\n\nSet a new password:\n\n${url}\n\nThis link expires in 1 hour. If you didn't request it, ignore this email — your password won't change.`
-        const html = `<p>A password reset was requested for your ${PRODUCT_NAME} account.</p><p><a href="${escapeHtml(url)}">Set a new password</a></p><p>This link expires in 1 hour. If you didn't request it, ignore this email — your password won't change.</p>`
+      sendResetPassword: async ({ user, url }, request) => {
+        const t = createSystemTranslator(await authEmailLocale(user.id, request))
+        const subject = t('Reset your {value0} password', { value0: PRODUCT_NAME })
+        const intro = t('A password reset was requested for your {value0} account.', {
+          value0: PRODUCT_NAME,
+        })
+        const action = t('Set a new password')
+        const expiry = t(
+          "This link expires in 1 hour. If you didn't request it, ignore this email — your password won't change.",
+        )
+        const text = `${intro}\n\n${action}:\n\n${url}\n\n${expiry}`
+        const html = `<p>${escapeHtml(intro)}</p><p><a href="${escapeHtml(url)}">${escapeHtml(action)}</a></p><p>${escapeHtml(expiry)}</p>`
         await sendAuthEmail({
           to: user.email,
           subject,
@@ -129,23 +218,34 @@ function createAuth() {
         disableSignUp: true,
         expiresIn: SIGN_IN_LINK_TTL_SECONDS,
         storeToken: 'hashed',
-        sendMagicLink: async ({ email, url, metadata }) => {
+        sendMagicLink: async ({ email, url, metadata }, ctx) => {
+          const t = createSystemTranslator(
+            await authEmailLocale(undefined, (ctx as { request?: Request } | undefined)?.request),
+          )
           const invite = Boolean(
             invitationExpiry(new URL(url).searchParams.get('callbackURL'), baseURL),
           )
           const tenantName =
             typeof metadata?.tenantName === 'string' && metadata.tenantName.trim()
               ? metadata.tenantName.trim()
-              : 'your organization'
+              : t('your organization')
           const subject = invite
-            ? `You're invited to ${tenantName} in ${PRODUCT_NAME}`
-            : `Sign in to ${PRODUCT_NAME}`
+            ? t("You're invited to {value0} in {value1}", {
+                value0: tenantName,
+                value1: PRODUCT_NAME,
+              })
+            : t('Sign in to {value0}', { value0: PRODUCT_NAME })
+          const invited = t("You've been invited to join {value0} in {value1}.", {
+            value0: tenantName,
+            value1: PRODUCT_NAME,
+          })
+          const accept = t('Accept the invitation and sign in')
           const text = invite
-            ? `You've been invited to join ${tenantName} in ${PRODUCT_NAME}.\n\nAccept the invitation and sign in:\n\n${url}\n\nThis one-time link expires in 7 days. If you weren't expecting this invitation, ignore this email.`
-            : `Click this link to sign in to ${PRODUCT_NAME}:\n\n${url}\n\nThis one-time link expires in 15 minutes. If you didn't request it, ignore this email.`
+            ? `${invited}\n\n${accept}:\n\n${url}\n\n${t("This one-time link expires in 7 days. If you weren't expecting this invitation, ignore this email.")}`
+            : `${t('Click this link to sign in to {value0}:', { value0: PRODUCT_NAME })}\n\n${url}\n\n${t("This one-time link expires in 15 minutes. If you didn't request it, ignore this email.")}`
           const html = invite
-            ? `<p>You've been invited to join <strong>${escapeHtml(tenantName)}</strong> in ${PRODUCT_NAME}.</p><p><a href="${escapeHtml(url)}">Accept the invitation and sign in</a></p><p>This one-time link expires in 7 days.</p>`
-            : `<p>Click <a href="${escapeHtml(url)}">here</a> to sign in to ${PRODUCT_NAME}.</p><p>This one-time link expires in 15 minutes.</p>`
+            ? `<p>${escapeHtml(invited)}</p><p><a href="${escapeHtml(url)}">${escapeHtml(accept)}</a></p><p>${escapeHtml(t('This one-time link expires in 7 days.'))}</p>`
+            : `<p><a href="${escapeHtml(url)}">${escapeHtml(subject)}</a></p><p>${escapeHtml(t('This one-time link expires in 15 minutes.'))}</p>`
           await sendAuthEmail({
             to: email,
             subject,

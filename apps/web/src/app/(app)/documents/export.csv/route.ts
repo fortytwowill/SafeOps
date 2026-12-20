@@ -95,15 +95,18 @@ export async function GET(req: NextRequest) {
     },
   })
 
-  const columns = csvColumns([
-    'Title',
-    'Key',
-    'Category',
-    'Status',
-    'Next review',
-    'Review frequency (months)',
-    'Description',
-  ])
+  const columns = csvColumns(
+    [
+      'Title',
+      'Key',
+      'Category',
+      'Status',
+      'Next review',
+      'Review frequency (months)',
+      'Description',
+    ],
+    ctx.locale,
+  )
   const selection = selectCsvColumns(url.searchParams, columns)
 
   return csvResponse({

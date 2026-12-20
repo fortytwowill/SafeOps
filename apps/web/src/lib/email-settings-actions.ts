@@ -18,6 +18,7 @@ import { resolvePublicHost } from '@beaconhs/sync/egress'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import {
   clearTenantEmailKey,
   getPlatformEmailRaw,
@@ -187,11 +188,12 @@ export async function testEmailConnection(input: {
   const ctx = await requireRequestContext()
   if (input.scope === 'platform') gatePlatform(ctx)
   else gateTenant(ctx)
+  const t = createSystemTranslator(ctx.locale)
 
   const to = input.to.trim()
   if (!isValidEmailAddress(to)) {
     await auditEmailTest(ctx, input.scope, 'invalid_destination')
-    return { ok: false, message: 'Enter a destination email address to send a test.' }
+    return { ok: false, message: t('Enter a destination email address to send a test.') }
   }
 
   let rate
@@ -212,7 +214,7 @@ export async function testEmailConnection(input: {
     await auditEmailTest(ctx, input.scope, 'rate_limit_unavailable')
     return {
       ok: false,
-      message: 'Test email is temporarily unavailable. Try again in a minute.',
+      message: t('Test email is temporarily unavailable. Try again in a minute.'),
     }
   }
 
@@ -222,7 +224,10 @@ export async function testEmailConnection(input: {
     await auditEmailTest(ctx, input.scope, 'rate_limited', undefined, retryAfterSeconds)
     return {
       ok: false,
-      message: `Too many test emails. Try again in ${retryMinutes} ${retryMinutes === 1 ? 'minute' : 'minutes'}.`,
+      message: t('Too many test emails. Try again in {value0} {value1}.', {
+        value0: retryMinutes,
+        value1: t(retryMinutes === 1 ? 'minute' : 'minutes'),
+      }),
     }
   }
 
@@ -236,19 +241,20 @@ export async function testEmailConnection(input: {
       await auditEmailTest(ctx, input.scope, 'policy_blocked')
       return {
         ok: false,
-        message:
+        message: t(
           'Email is blocked because the platform policy is invalid. Contact an administrator.',
+        ),
       }
     }
     if (platformDelivery.kind === 'suppressed') {
       await auditEmailTest(ctx, input.scope, 'policy_blocked')
-      return { ok: false, message: 'Email is disabled by the platform kill switch.' }
+      return { ok: false, message: t('Email is disabled by the platform kill switch.') }
     }
     if (input.scope === 'tenant' && rawMode === 'global_only') {
       await auditEmailTest(ctx, input.scope, 'policy_blocked')
       return {
         ok: false,
-        message: 'Tenant email is unavailable while the platform provider is enforced.',
+        message: t('Tenant email is unavailable while the platform provider is enforced.'),
       }
     }
     if (input.scope === 'platform') {
@@ -263,8 +269,9 @@ export async function testEmailConnection(input: {
     await auditEmailTest(ctx, input.scope, 'failed')
     return {
       ok: false,
-      message:
+      message: t(
         'The saved email provider could not be loaded. Check the configuration and try again.',
+      ),
     }
   }
 
@@ -272,19 +279,31 @@ export async function testEmailConnection(input: {
     await auditEmailTest(ctx, input.scope, 'not_configured')
     return {
       ok: false,
-      message: 'Save a provider, sender address and credential first, then send a test.',
+      message: t('Save a provider, sender address and credential first, then send a test.'),
     }
   }
 
   try {
     await sendVia(transport, {
       to,
-      subject: `${PRODUCT_NAME} test email`,
-      text: `This is a test email from ${PRODUCT_NAME}, sent via ${transport.provider}. If you received it, your email provider is configured correctly.`,
-      html: `<p>This is a test email from <strong>${PRODUCT_NAME}</strong>, sent via <strong>${transport.provider}</strong>.</p><p>If you received it, your email provider is configured correctly.</p>`,
+      subject: t('{value0} test email', { value0: PRODUCT_NAME }),
+      text: t(
+        'This is a test email from {value0}, sent via {value1}. If you received it, your email provider is configured correctly.',
+        { value0: PRODUCT_NAME, value1: transport.provider },
+      ),
+      html: t(
+        '<p>This is a test email from <strong>{value0}</strong>, sent via <strong>{value1}</strong>.</p><p>If you received it, your email provider is configured correctly.</p>',
+        { value0: PRODUCT_NAME, value1: transport.provider },
+      ),
     })
     await auditEmailTest(ctx, input.scope, 'succeeded', transport.provider)
-    return { ok: true, message: `Test email sent to ${to} via ${transport.provider}.` }
+    return {
+      ok: true,
+      message: t('Test email sent to {value0} via {value1}.', {
+        value0: to,
+        value1: transport.provider,
+      }),
+    }
   } catch (error) {
     console.error('[email-settings] provider rejected a test send', {
       provider: transport.provider,
@@ -293,7 +312,10 @@ export async function testEmailConnection(input: {
     await auditEmailTest(ctx, input.scope, 'failed', transport.provider)
     return {
       ok: false,
-      message: `Could not send the test email via ${transport.provider}. Check the saved credential and verified sender, then try again.`,
+      message: t(
+        'Could not send the test email via {value0}. Check the saved credential and verified sender, then try again.',
+        { value0: transport.provider },
+      ),
     }
   }
 }

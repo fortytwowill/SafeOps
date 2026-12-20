@@ -33,6 +33,7 @@
   "dependencies": {
     "@braedonsaunders/appkit-reports": "^2.0.1",
     "@beaconhs/forms-core": "workspace:*",
+    "@beaconhs/i18n": "workspace:*",
     "drizzle-orm": "^0.45.2",
     "postgres": "^3.4.9",
     "tsx": "^4.23.1",

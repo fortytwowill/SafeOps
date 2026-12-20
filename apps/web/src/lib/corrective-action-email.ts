@@ -1,4 +1,6 @@
 import { htmlToText, sanitizeDocumentHtml } from '@beaconhs/forms-core'
+import type { AppLocale } from '@beaconhs/i18n'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 
 type CorrectiveActionSummaryEmailInput = {
   reference: string
@@ -17,36 +19,37 @@ type CorrectiveActionSummaryEmailInput = {
   url: string
 }
 
-export function renderCorrectiveActionSummaryEmail(input: CorrectiveActionSummaryEmailInput): {
-  html: string
-  text: string
-} {
-  const descriptionHtml = richHtmlOrFallback(input.description, '(none)')
+export function renderCorrectiveActionSummaryEmail(
+  input: CorrectiveActionSummaryEmailInput,
+  locale: AppLocale,
+): { html: string; text: string } {
+  const t = createSystemTranslator(locale)
+  const descriptionHtml = richHtmlOrFallback(input.description, t('(none)'))
   const rootCauseHtml = richHtmlOrFallback(input.rootCause)
   const actionTakenHtml = richHtmlOrFallback(input.actionTaken)
-  const descriptionText = htmlToText(input.description) || '(none)'
+  const descriptionText = htmlToText(input.description) || t('(none)')
   const rootCauseText = htmlToText(input.rootCause)
   const actionTakenText = htmlToText(input.actionTaken)
 
   const text = [
-    'CORRECTIVE ACTION',
+    t('CORRECTIVE ACTION'),
     `${input.reference} · ${input.title}`,
     '',
-    `Severity: ${input.severity}`,
-    `Status: ${input.status.replace(/_/g, ' ')}`,
-    `Assigned to: ${input.assignedTo ?? '—'}`,
-    `Assigned by: ${input.assignedBy ?? '—'}`,
-    `Location: ${input.location ?? '—'}`,
-    `Assigned on: ${input.assignedOn ?? '—'}`,
-    `Due on: ${input.dueOn ?? '—'}`,
+    t('Severity: {value0}', { value0: input.severity }),
+    t('Status: {value0}', { value0: input.status.replace(/_/g, ' ') }),
+    t('Assigned to: {value0}', { value0: input.assignedTo ?? '—' }),
+    t('Assigned by: {value0}', { value0: input.assignedBy ?? '—' }),
+    t('Location: {value0}', { value0: input.location ?? '—' }),
+    t('Assigned on: {value0}', { value0: input.assignedOn ?? '—' }),
+    t('Due on: {value0}', { value0: input.dueOn ?? '—' }),
     '',
-    input.message ? `Note: ${input.message}\n` : '',
-    'Description:',
+    input.message ? `${t('Note: {value0}', { value0: input.message })}\n` : '',
+    t('Description:'),
     descriptionText,
     '',
-    rootCauseText ? `Root cause:\n${rootCauseText}\n` : '',
-    actionTakenText ? `Action taken:\n${actionTakenText}\n` : '',
-    `View the record: ${input.url}`,
+    rootCauseText ? `${t('Root cause:')}\n${rootCauseText}\n` : '',
+    actionTakenText ? `${t('Action taken:')}\n${actionTakenText}\n` : '',
+    t('View the record: {value0}', { value0: input.url }),
   ]
     .filter((line) => line !== '')
     .join('\n')
@@ -56,8 +59,8 @@ export function renderCorrectiveActionSummaryEmail(input: CorrectiveActionSummar
       <h2 style="margin:0 0 4px;font-size:18px;">${escapeHtml(input.title)}</h2>
       <div style="color:#64748b;font-size:13px;margin-bottom:12px;">
         ${escapeHtml(input.reference)} ·
-        severity ${escapeHtml(input.severity)} ·
-        status ${escapeHtml(input.status.replace(/_/g, ' '))}
+        ${t('severity {value0}', { value0: escapeHtml(input.severity) })} ·
+        ${t('status {value0}', { value0: escapeHtml(input.status.replace(/_/g, ' ')) })}
       </div>
       ${
         input.message
@@ -65,33 +68,33 @@ export function renderCorrectiveActionSummaryEmail(input: CorrectiveActionSummar
           : ''
       }
       <table style="border-collapse:collapse;font-size:13px;margin-bottom:12px;">
-        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">Assigned to</td>
+        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">${t('Assigned to')}</td>
             <td style="padding:4px 0;">${escapeHtml(input.assignedTo ?? '—')}</td></tr>
-        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">Assigned by</td>
+        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">${t('Assigned by')}</td>
             <td style="padding:4px 0;">${escapeHtml(input.assignedBy ?? '—')}</td></tr>
-        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">Location</td>
+        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">${t('Location')}</td>
             <td style="padding:4px 0;">${escapeHtml(input.location ?? '—')}</td></tr>
-        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">Assigned on</td>
+        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">${t('Assigned on')}</td>
             <td style="padding:4px 0;">${escapeHtml(input.assignedOn ?? '—')}</td></tr>
-        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">Due on</td>
+        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">${t('Due on')}</td>
             <td style="padding:4px 0;">${escapeHtml(input.dueOn ?? '—')}</td></tr>
       </table>
-      <h3 style="margin:18px 0 4px;font-size:14px;">Description</h3>
+      <h3 style="margin:18px 0 4px;font-size:14px;">${t('Description')}</h3>
       <div style="font-size:13px;">${descriptionHtml}</div>
       ${
         rootCauseHtml
-          ? `<h3 style="margin:18px 0 4px;font-size:14px;">Root cause</h3>
+          ? `<h3 style="margin:18px 0 4px;font-size:14px;">${t('Root cause')}</h3>
              <div style="font-size:13px;">${rootCauseHtml}</div>`
           : ''
       }
       ${
         actionTakenHtml
-          ? `<h3 style="margin:18px 0 4px;font-size:14px;">Action taken</h3>
+          ? `<h3 style="margin:18px 0 4px;font-size:14px;">${t('Action taken')}</h3>
              <div style="font-size:13px;">${actionTakenHtml}</div>`
           : ''
       }
       <p style="margin:18px 0 0;font-size:13px;">
-        <a href="${escapeHtml(input.url)}" style="color:#1971c2;">Open the corrective action</a>
+        <a href="${escapeHtml(input.url)}" style="color:#1971c2;">${t('Open the corrective action')}</a>
       </p>
     </div>
   `

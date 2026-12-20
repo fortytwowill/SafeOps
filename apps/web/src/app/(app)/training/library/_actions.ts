@@ -8,6 +8,7 @@ import { redirect } from 'next/navigation'
 import { and, eq, isNull } from 'drizzle-orm'
 import { attachments, trainingContentItems, trainingLessons } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAudit } from '@/lib/audit'
 import { validateTrainingExternalUrl } from '@/lib/training-external-url.server'
@@ -32,7 +33,8 @@ export async function createContentItem(formData: FormData) {
   if (!ctx.tenantId) throw new Error('No active tenant')
   const tenantId = ctx.tenantId
   const titleRaw = String(formData.get('title') ?? '').trim()
-  const title = titleRaw ? requiredTrainingText(titleRaw, 'Title', 200) : 'Untitled item'
+  const t = createSystemTranslator(ctx.locale)
+  const title = titleRaw ? requiredTrainingText(titleRaw, 'Title', 200) : t('Untitled item')
   const kind = requireTrainingEnum(
     String(formData.get('kind') ?? '').trim() || 'rich',
     TRAINING_CONTENT_KINDS,
