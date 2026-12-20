@@ -1,7 +1,5 @@
-import cronParser from 'cron-parser'
+import { CronExpressionParser } from 'cron-parser'
 import type { ComplianceRecurrence } from '@beaconhs/db/schema'
-
-const { parseExpression } = cronParser
 
 export type ComplianceClock = {
   now: Date
@@ -228,7 +226,7 @@ function occurrenceForPeriod(
   if (expression.trim().split(/\s+/).length !== 5) {
     throw new Error('The cron schedule must contain exactly five fields')
   }
-  const iterator = parseExpression(expression, {
+  const iterator = CronExpressionParser.parse(expression, {
     currentDate: new Date(periodStartAt.getTime() - 1),
     tz: timezone,
   })
@@ -266,13 +264,15 @@ function cronExpression(recurrence: ComplianceRecurrence): string {
 }
 
 function nextCronOccurrence(expression: string, after: Date, timezone: string): Date {
-  return parseExpression(expression, { currentDate: after, tz: timezone }).next().toDate()
+  return CronExpressionParser.parse(expression, { currentDate: after, tz: timezone })
+    .next()
+    .toDate()
 }
 
 function previousCronOccurrence(expression: string, at: Date, timezone: string): Date {
   // prev() is exclusive. Moving one millisecond forward includes an occurrence
   // exactly on the current minute boundary.
-  return parseExpression(expression, {
+  return CronExpressionParser.parse(expression, {
     currentDate: new Date(at.getTime() + 1),
     tz: timezone,
   })
