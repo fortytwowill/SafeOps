@@ -69,6 +69,10 @@ jobs:
           done
           curl -fsS http://localhost:3000/api/health/ready
           curl -fsS http://localhost:3000/login > login.html
+          curl -fsS http://localhost:3000/source > source.html
+          grep -q 'SafeOps' login.html
+          grep -q 'SafeOps' source.html
+          grep -q 'AGPL' source.html
           docker logs worker 2>&1 | grep -F '[worker] starting'
       - name: PDF rendering works in the worker image
         run: |
