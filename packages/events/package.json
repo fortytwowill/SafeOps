@@ -20,7 +20,7 @@
     "@beaconhs/db": "workspace:*",
     "@beaconhs/email-render": "workspace:*",
     "@beaconhs/jobs": "workspace:*",
-    "drizzle-orm": "^0.45.2"
+    "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {
     "@types/node": "^24.13.2",

@@ -3977,8 +3977,8 @@ function PhotoInput({
                                   <GeneratedValue value={p.item} />
                                 </strong>
                                 <span className="text-slate-500">
-                                  <GeneratedValue value={' '} />
-                                  — <GeneratedValue value={p.status} />
+                                  <GeneratedValue value={' '} />—{' '}
+                                  <GeneratedValue value={p.status} />
                                   <GeneratedValue value={p.detail ? `: ${p.detail}` : ''} />
                                 </span>
                               </span>

@@ -552,8 +552,8 @@ export function CourseWorkspace({
                 )
               }
             />
-            <GeneratedValue value={' '} />
-            · <GeneratedValue value={recordsTotal} /> <GeneratedText id="m_095c5766565794" />
+            <GeneratedValue value={' '} />· <GeneratedValue value={recordsTotal} />{' '}
+            <GeneratedText id="m_095c5766565794" />
             <GeneratedValue
               value={recordsTotal === 1 ? '' : <GeneratedText id="m_00ded356f0f424" />}
             />

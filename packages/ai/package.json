@@ -25,12 +25,12 @@
     "@beaconhs/safeops-brand": "workspace:*",
     "@beaconhs/sync": "workspace:*",
     "ai": "^6.0.224",
-    "drizzle-orm": "^0.45.2",
+    "drizzle-orm": "^0.45.4",
     "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/node": "^24.13.2",
-    "tsx": "^4.23.1",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3"
   }
 }
