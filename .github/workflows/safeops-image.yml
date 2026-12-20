@@ -1,0 +1,90 @@
+name: SafeOps image
+
+# Builds the production image and smoke-tests every runtime role against real
+# services. Nothing is pushed.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+      - name: Generate throwaway secrets
+        run: |
+          echo "NEXT_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          {
+            cat .env.example
+            echo "NODE_ENV=production"
+            echo "BETTER_AUTH_SECRET=$(openssl rand -hex 20)"
+            echo "ATTACHMENT_CAPABILITY_SECRET=$(openssl rand -hex 20)"
+          } > .env.ci
+      - name: Write the Server Actions key secret
+        run: printf '%s' "$NEXT_KEY" > "$RUNNER_TEMP/next_server_actions_key"
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          platforms: linux/amd64
+          tags: safeops:ci
+          build-args: |
+            DEPLOYMENT_VERSION=${{ github.sha }}
+          secret-files: |
+            next_server_actions_key=${{ runner.temp }}/next_server_actions_key
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start local services
+        run: |
+          docker compose --profile local-db up -d --wait postgres redis minio mailpit
+      - name: Migrate
+        run: |
+          docker run --rm --network host --entrypoint sh --env-file .env.ci safeops:ci \
+            -c 'cd /worker && bun packages/db/src/migrate.ts'
+      - name: Create the storage bucket
+        run: docker run --rm --network host --env-file .env.ci -e APP_ROLE=storage-init safeops:ci
+      - name: Start web and worker
+        run: |
+          docker run -d --name web --network host --env-file .env.ci \
+            -e APP_ROLE=web -e HOSTNAME=0.0.0.0 -e PORT=3000 safeops:ci
+          docker run -d --name worker --network host --env-file .env.ci \
+            -e APP_ROLE=worker safeops:ci
+      - name: Scheduler registers its jobs and exits 0
+        run: docker run --rm --network host --env-file .env.ci -e APP_ROLE=scheduler safeops:ci
+      - name: Smoke
+        run: |
+          for i in $(seq 1 60); do
+            curl -fsS http://localhost:3000/api/health/ready >/dev/null 2>&1 && break
+            sleep 2
+          done
+          curl -fsS http://localhost:3000/api/health/ready
+          curl -fsS http://localhost:3000/login > login.html
+          docker logs worker 2>&1 | grep -F '[worker] starting'
+      - name: PDF rendering works in the worker image
+        run: |
+          docker exec worker bun -e '
+            import { getBrowser, newPdfPage } from "/worker/packages/forms-pdf/src/util.ts";
+            const browser = await getBrowser();
+            const page = await newPdfPage(browser);
+            await page.setContent("<h1>SafeOps PDF probe</h1>");
+            const pdf = Buffer.from(await page.pdf({ format: "Letter" }));
+            await browser.close();
+            const head = pdf.subarray(0, 5).toString("latin1");
+            if (head !== "%PDF-") throw new Error("not a PDF: " + head);
+            console.log("PDF probe ok", pdf.length);
+          '
+      - name: Logs on failure
+        if: failure()
+        run: |
+          docker logs web 2>&1 | tail -80 || true
+          docker logs worker 2>&1 | tail -80 || true
