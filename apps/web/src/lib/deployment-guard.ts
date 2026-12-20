@@ -10,7 +10,7 @@ const RELEASE = /^[a-f0-9]{40}$/
 
 class DeploymentChangedError extends Error {
   constructor() {
-    super('BeaconHS has been updated. Refresh the app before continuing.')
+    super('SafeOps has been updated. Refresh the app before continuing.')
     this.name = 'DeploymentChangedError'
   }
 }

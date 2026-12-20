@@ -44,20 +44,20 @@ The full change history is the git log from `58750511`. See [`NOTICE`](NOTICE) a
 
 ---
 
-## What is BeaconHS?
+## What is SafeOps?
 
-BeaconHS is a multi-tenant HSE platform built for the realities of industrial
+SafeOps is a multi-tenant HSE platform built for the realities of industrial
 construction — crews spread across sites, equipment that moves, certifications
 that expire, permits that have to be signed before anyone enters a space, and an
 auditor who will eventually ask for the paper trail.
 
-BeaconHS is open source — **self-host it, extend it, or run it as the backbone of
+SafeOps is open source — **self-host it, extend it, or run it as the backbone of
 your safety program.**
 
-## Why BeaconHS is different
+## Why SafeOps is different
 
 - **A form engine that replaces modules.** Most safety apps bolt a rigid form
-  tool onto hard-coded screens. BeaconHS inverts that. A single serious
+  tool onto hard-coded screens. SafeOps inverts that. A single serious
   **Builder** — conditional logic, formulas, repeating sections, entity lookups,
   scoring, drawn signatures, multi-step workflows, and a visual automation canvas
   — is powerful enough that job-specific paperwork like lift plans, JSAs,
@@ -147,7 +147,7 @@ itself editable per tenant — modules are registered, not hard-coded.
 
 ## The Builder
 
-The Builder is the heart of BeaconHS — the reason job-specific paperwork doesn't
+The Builder is the heart of SafeOps — the reason job-specific paperwork doesn't
 require a new module.
 
 - **Design visually.** Drag-and-drop layout with a rich field library: text,
@@ -186,7 +186,7 @@ talks as fully editable, per-tenant templates.
 
 ## Architecture
 
-BeaconHS is a Turborepo monorepo: two apps over a set of focused packages.
+SafeOps is a Turborepo monorepo: two apps over a set of focused packages.
 Tenant-scoped data is always accessed through a request-scoped DB executor that
 sets the PostgreSQL RLS context, so isolation holds even if application code has
 a bug.
@@ -347,4 +347,4 @@ SafeOps modifications are © 2026 the SafeOps contributors, under the same licen
 
 ## Also in this suite
 
-BeaconHS is safety. [OpenBooks](https://github.com/braedonsaunders/openbooks) is the books. [BidWright](https://github.com/braedonsaunders/bidwright) is estimating. Built to work together for project-based companies. Same design language. Same self-host posture. Each repo is still its own install today.
+SafeOps is safety. [OpenBooks](https://github.com/braedonsaunders/openbooks) is the books. [BidWright](https://github.com/braedonsaunders/bidwright) is estimating. Built to work together for project-based companies. Same design language. Same self-host posture. Each repo is still its own install today.

@@ -48,7 +48,7 @@ describe('training external URL policy', () => {
   ])('rejects the configured %s', async (_label, environment, url) => {
     const resolver = vi.fn(publicResolver)
     await expect(validateTrainingExternalUrl(url, { environment, resolver })).rejects.toThrow(
-      /cannot point to BeaconHS or its document editor/,
+      /cannot point to SafeOps or its document editor/,
     )
     expect(resolver).not.toHaveBeenCalled()
   })
@@ -58,7 +58,7 @@ describe('training external URL policy', () => {
       normalizeTrainingExternalUrl('https://app.beaconhs.com:8443/embed', {
         blockedOrigins: ['https://app.beaconhs.com'],
       }),
-    ).toThrow(/cannot point to BeaconHS/)
+    ).toThrow(/cannot point to SafeOps/)
   })
 
   it('normalizes only exact, vetted YouTube and Vimeo URL shapes', () => {

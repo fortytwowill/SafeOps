@@ -161,7 +161,7 @@ These are BeaconHS's own rules, kept as upstream wrote them (commands changed to
   tenant-bounded unless the feature is truly cross-tenant admin.
 - Permissions use strings with wildcard support, e.g. `incidents.*`.
 - Mutations should be explicit about the permission they require.
-- Better-Auth tables are global; most BeaconHS module tables are tenant-scoped.
+- Better-Auth tables are global; most SafeOps module tables are tenant-scoped.
 
 ## Database and Migrations
 

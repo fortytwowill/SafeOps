@@ -1441,7 +1441,7 @@ export default async function HazidAssessmentDetailPage({
                               : item.started
                                 ? 'Continue'
                                 : item.externalCapture
-                                  ? 'Fill in BeaconHS'
+                                  ? 'Fill in SafeOps'
                                   : 'Start'
                           return (
                             <div
