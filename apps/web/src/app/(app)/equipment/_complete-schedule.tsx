@@ -42,7 +42,7 @@ export function CompleteSchedule({ id }: { id: string }) {
           </Label>
           {error ? (
             <p role="alert" className="text-red-600">
-              {error}
+              <GeneratedValue value={error} />
             </p>
           ) : null}
           <Button type="submit" disabled={pending}>
