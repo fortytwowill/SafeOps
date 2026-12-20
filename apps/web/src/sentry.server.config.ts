@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/nextjs'
+import { NO_PII_DATA_COLLECTION } from './sentry-data-collection'
 
 const dsn = process.env.SENTRY_DSN
 
@@ -7,6 +8,6 @@ Sentry.init({
   enabled: Boolean(dsn),
   environment: process.env.SENTRY_ENVIRONMENT ?? process.env.NODE_ENV,
   release: process.env.APP_VERSION,
-  sendDefaultPii: false,
+  dataCollection: NO_PII_DATA_COLLECTION,
   tracesSampleRate: 0.05,
 })

@@ -1,6 +1,7 @@
 import { registerBrowserDiagnostics } from './lib/browser-diagnostics'
 import { installDeploymentGuard } from './lib/deployment-guard'
 import * as Sentry from '@sentry/nextjs'
+import { NO_PII_DATA_COLLECTION } from './sentry-data-collection'
 
 registerBrowserDiagnostics()
 
@@ -11,7 +12,7 @@ try {
     dsn,
     enabled: Boolean(dsn),
     environment: process.env.NODE_ENV,
-    sendDefaultPii: false,
+    dataCollection: NO_PII_DATA_COLLECTION,
     tracesSampleRate: 0.02,
   })
 } catch {

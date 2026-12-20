@@ -48,7 +48,7 @@
     "@excalidraw/excalidraw": "^0.18.1",
     "@grapesjs/react": "^2.0.0",
     "@napi-rs/canvas": "^1.2.1",
-    "@sentry/nextjs": "10.75.2",
+    "@sentry/nextjs": "11.28.0",
     "@tiptap/core": "^3.35.3",
     "@tiptap/extension-character-count": "^3.35.3",
     "@tiptap/extension-highlight": "^3.35.3",
