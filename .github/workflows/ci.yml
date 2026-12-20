@@ -17,7 +17,7 @@ jobs:
       postgres:
         # Google's cache serves the same pinned Docker Official Image content.
         # Shared runner IPs can exhaust the anonymous Docker Hub and Public ECR quotas.
-        image: mirror.gcr.io/library/postgres:16-alpine@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
+        image: mirror.gcr.io/library/postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

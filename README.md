@@ -175,7 +175,7 @@ talks as fully editable, per-tenant templates.
 | --------- | -------------------------------------------------------- |
 | Framework | Next.js 16 (App Router, Turbopack) + React 19            |
 | Language  | TypeScript 6 (strict, `noUncheckedIndexedAccess`)        |
-| Database  | PostgreSQL 16 with row-level security                    |
+| Database  | PostgreSQL 19 with row-level security                    |
 | ORM       | Drizzle                                                  |
 | Auth      | Better-Auth (email/password + magic link)                |
 | Styling   | Tailwind CSS 4 + a shared component library              |

@@ -9,6 +9,8 @@
 /** SQLSTATE codes worth branching on. */
 export const PG_UNIQUE_VIOLATION = '23505'
 export const PG_FOREIGN_KEY_VIOLATION = '23503'
+/** PostgreSQL 18+ reports a blocked delete of a referenced row (ON DELETE RESTRICT) as 23001. */
+export const PG_RESTRICT_VIOLATION = '23001'
 export const PG_NOT_NULL_VIOLATION = '23502'
 export const PG_CHECK_VIOLATION = '23514'
 
@@ -73,7 +75,9 @@ export function isUniqueViolation(error: unknown, constraint?: string): boolean 
 
 export function isForeignKeyViolation(error: unknown, constraint?: string): boolean {
   const info = pgError(error)
-  if (!info || info.code !== PG_FOREIGN_KEY_VIOLATION) return false
+  if (!info || (info.code !== PG_FOREIGN_KEY_VIOLATION && info.code !== PG_RESTRICT_VIOLATION)) {
+    return false
+  }
   return constraint === undefined || info.constraint === constraint
 }
 

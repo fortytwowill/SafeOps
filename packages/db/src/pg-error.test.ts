@@ -1,4 +1,6 @@
+import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import { createClient } from './client'
 import {
   isForeignKeyViolation,
   isUniqueViolation,
@@ -67,6 +69,48 @@ describe('isUniqueViolation', () => {
     expect(isUniqueViolation(drizzleWrapped({ code: '23503' }))).toBe(false)
     expect(isForeignKeyViolation(drizzleWrapped({ code: '23503' }))).toBe(true)
   })
+})
+
+describe('isForeignKeyViolation on PostgreSQL 18+', () => {
+  it('treats the RESTRICT code 23001 as a foreign-key violation, not a unique one', () => {
+    expect(isForeignKeyViolation(drizzleWrapped({ code: '23001' }))).toBe(true)
+    expect(isUniqueViolation(drizzleWrapped({ code: '23001' }))).toBe(false)
+  })
+
+  it.skipIf(process.env.BEACON_TELEMETRY_DB_TEST !== '1')(
+    'sees a blocked ON DELETE RESTRICT delete as 23001 on the real server',
+    async () => {
+      const admin = createClient({ url: process.env.MIGRATION_DATABASE_URL, max: 1 })
+      let caught: unknown
+      try {
+        await admin.db
+          .transaction(async (tx) => {
+            // The migrator may only create objects as the schema owner.
+            await tx.execute(
+              sql`select set_config('role', ${process.env.DATABASE_OWNER_ROLE}, true)`,
+            )
+            await tx.execute(sql`create table pg_error_parent (id int primary key)`)
+            await tx.execute(
+              sql`create table pg_error_child (parent_id int references pg_error_parent (id) on delete restrict)`,
+            )
+            await tx.execute(sql`insert into pg_error_parent values (1)`)
+            await tx.execute(sql`insert into pg_error_child values (1)`)
+            try {
+              await tx.execute(sql`delete from pg_error_parent where id = 1`)
+            } catch (error) {
+              caught = error
+            }
+            // Roll back: the tables above never persist, and a failed statement aborts the transaction.
+            throw new Error('rollback')
+          })
+          .catch(() => undefined)
+      } finally {
+        await admin.sql.end()
+      }
+      expect(isForeignKeyViolation(caught)).toBe(true)
+      expect(pgErrorCode(caught)).toBe('23001')
+    },
+  )
 })
 
 describe('safeDbErrorMessage', () => {
