@@ -1,4 +1,5 @@
 import 'server-only'
+import { INCIDENT_METRICS, incidentMetricAnswer } from '@beaconhs/db/incident-metrics'
 
 // Incidents FlowSubjectAdapter. Field-map keys mirror MODULE_FLOW_PROFILES.incidents.
 
@@ -16,6 +17,7 @@ import {
   incidentLostTimeEvents,
   incidentPeople,
   incidentPreventativeSteps,
+  incidentRootCauseWhys,
   incidents,
   orgUnits,
   people,
@@ -83,7 +85,7 @@ export function createIncidentFlowAdapter(
       if (!head) return {}
       const i = head.i
 
-      const [peopleInvolved, injuries, lostTimeEvents, events, factors, steps, photos] =
+      const [peopleInvolved, injuries, lostTimeEvents, events, factors, steps, photos, whys] =
         await Promise.all([
           ctx.db((tx) =>
             tx
@@ -206,6 +208,13 @@ export function createIncidentFlowAdapter(
                 asc(incidentAttachments.id),
               ),
           ),
+          ctx.db((tx) =>
+            tx
+              .select()
+              .from(incidentRootCauseWhys)
+              .where(eq(incidentRootCauseWhys.incidentId, incidentId))
+              .orderBy(asc(incidentRootCauseWhys.ordinal)),
+          ),
         ])
 
       return {
@@ -217,9 +226,9 @@ export function createIncidentFlowAdapter(
         type_label: titleize(i.type),
         severity: i.severity ?? null,
         severity_label: titleize(i.severity),
-        occurred_at: fmtDateTime(i.occurredAt),
-        reported_at: fmtDateTime(i.reportedAt),
-        closed_at: fmtDateTime(i.closedAt),
+        occurred_at: fmtDateTime(i.occurredAt, ctx.timezone),
+        reported_at: fmtDateTime(i.reportedAt, ctx.timezone),
+        closed_at: fmtDateTime(i.closedAt, ctx.timezone),
         location: i.location ?? '',
         weather: i.weather ?? '',
         description: i.description ?? '',
@@ -250,17 +259,23 @@ export function createIncidentFlowAdapter(
         treated_in_city: i.treatedInCity ?? '',
         transportation: i.transportation ?? '',
         lost_time: i.lostTime ?? false,
-        lost_time_first_day: fmtDate(i.lostTimeFirstDay),
-        lost_time_last_day: fmtDate(i.lostTimeLastDay),
+        lost_time_first_day: fmtDate(i.lostTimeFirstDay, ctx.timezone),
+        lost_time_last_day: fmtDate(i.lostTimeLastDay, ctx.timezone),
         lost_time_days: i.lostTimeDays ?? null,
         modified_duty: i.modifiedDuty ?? false,
-        modified_duty_first_day: fmtDate(i.modifiedDutyFirstDay),
-        modified_duty_last_day: fmtDate(i.modifiedDutyLastDay),
+        modified_duty_first_day: fmtDate(i.modifiedDutyFirstDay, ctx.timezone),
+        modified_duty_last_day: fmtDate(i.modifiedDutyLastDay, ctx.timezone),
         modified_duty_days: i.modifiedDutyDays ?? null,
         externally_reportable: i.externallyReportable ?? false,
         // Key metrics (1–5 scales).
-        actual_severity: i.actualSeverity ?? null,
-        potential_severity: i.potentialSeverity ?? null,
+        ...Object.fromEntries(
+          INCIDENT_METRICS.flatMap((metric) => [
+            [metric.key, i[metric.field] ?? null],
+            [`${metric.key}_answer`, incidentMetricAnswer(metric, i[metric.field])],
+          ]),
+        ),
+        experience_person_name: i.experiencePersonName ?? '',
+        cause_analysis: whys.map((why) => ({ ordinal: why.ordinal, description: why.whyText })),
         site_name: head.siteName ?? '',
         department_name: head.deptName ?? '',
         supervisor_name: personName({
@@ -301,12 +316,12 @@ export function createIncidentFlowAdapter(
         })),
         lost_time_events: lostTimeEvents.map((e) => ({
           status: titleize(e.status),
-          valid_from: fmtDate(e.validFrom),
-          valid_to: fmtDate(e.validTo),
+          valid_from: fmtDate(e.validFrom, ctx.timezone),
+          valid_to: fmtDate(e.validTo, ctx.timezone),
           notes: e.notes ?? '',
         })),
         events: events.map((e) => ({
-          occurred_at: fmtDateTime(e.occurredAt),
+          occurred_at: fmtDateTime(e.occurredAt, ctx.timezone),
           description: e.description ?? '',
           recorded_by_name: e.byName ?? '',
         })),
@@ -321,7 +336,7 @@ export function createIncidentFlowAdapter(
             lastName: s.pLast,
             formalName: s.pFormal,
           }),
-          target_date: fmtDate(s.targetDate),
+          target_date: fmtDate(s.targetDate, ctx.timezone),
           status: titleize(s.status),
         })),
         photos: await Promise.all(

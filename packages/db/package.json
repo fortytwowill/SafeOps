@@ -14,8 +14,10 @@
     "./seed/lift-plan-template": "./src/seed/lift-plan-template.ts",
     "./seed/pdf-templates": "./src/seed/pdf-templates.ts",
     "./seed/report-definitions": "./src/seed/report-definitions.ts",
+    "./seed/tenant-defaults": "./src/seed/tenant-defaults.ts",
     "./seed/training-class-email": "./src/seed/training-class-email.ts",
-    "./equipment-service": "./src/equipment-service.ts"
+    "./equipment-service": "./src/equipment-service.ts",
+    "./incident-metrics": "./src/incident-metrics.ts"
   },
   "scripts": {
     "generate": "drizzle-kit generate",
@@ -29,7 +31,7 @@
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {
-    "@braedonsaunders/appkit-reports": "^1.2.0",
+    "@braedonsaunders/appkit-reports": "^2.0.1",
     "@beaconhs/forms-core": "workspace:*",
     "drizzle-orm": "^0.45.2",
     "postgres": "^3.4.9",

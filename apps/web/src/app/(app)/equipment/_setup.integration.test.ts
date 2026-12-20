@@ -14,6 +14,7 @@ import {
   equipmentInspectionTypes,
   equipmentInspectionRecords,
   equipmentInspectionCriteria,
+  equipmentInspectionRecordCriteria,
   equipmentInspectionSchedules,
   equipmentLogEntries,
   auditLog,
@@ -24,7 +25,8 @@ import { evaluateServicePlan, type ServiceRule } from '@beaconhs/db/equipment-se
 import type { RequestContext } from '@beaconhs/tenant'
 import { emptyEquipmentSetup, type EquipmentSetupInput } from '@/lib/equipment/setup'
 import { createEquipmentFromSetup } from './_setup-actions'
-import { startEquipmentInspection } from './inspections/_actions'
+import { reopenEquipmentInspection, startEquipmentInspection } from './inspections/_actions'
+import { finaliseEquipmentInspection } from './inspections/_lib'
 import { recordServiceCompletion, saveServicePlan, saveEquipmentMeter } from './_service-actions'
 const url = process.env.DATABASE_URL,
   adminUrl = process.env.SUPERADMIN_DATABASE_URL
@@ -301,7 +303,7 @@ describe('atomic guided equipment setup and servicing', () => {
       readings: { engine_hours: 150.5 },
     }
     expect(await recordServiceCompletion(completion)).toMatchObject({ ok: true })
-    const rows = await rowsFor(input.requestId)
+    let rows = await rowsFor(input.requestId)
     expect(rows.plans[0]!.rules).toEqual([
       { kind: 'calendar', every: 3, unit: 'month', dueOn: '2026-04-30' },
     ])
@@ -310,6 +312,28 @@ describe('atomic guided equipment setup and servicing', () => {
       readings: { engine_hours: 150.5 },
       meterSnapshots: { engine_hours: { name: 'Engine hours', unit: 'hours', value: 150.5 } },
     })
+    // Hours entered for a calendar plan are not a completion baseline.
+    expect(rows.plans[0]!.lastReadings).toEqual({})
+    // A legacy baseline above the unit's replaced hour meter must not block the
+    // next calendar oil change.
+    await ctx.db((tx) =>
+      tx
+        .update(equipmentServicePlans)
+        .set({ lastReadings: { engine_hours: 9851 } })
+        .where(eq(equipmentServicePlans.id, plan.id)),
+    )
+    expect(
+      await recordServiceCompletion({
+        ...completion,
+        cycleId: rows.plans[0]!.cycleId,
+        completedOn: '2026-02-15',
+        readings: { engine_hours: 187 },
+      }),
+    ).toMatchObject({ ok: true })
+    rows = await rowsFor(input.requestId)
+    expect(rows.plans[0]!.lastReadings).toEqual({})
+    expect(rows.plans[0]!.lastCompletedOn).toBe('2026-02-15')
+    expect(rows.logs).toHaveLength(2)
     const next = rows.plans[0]!
     for (const key of ['__proto__', 'constructor', 'prototype']) {
       expect(
@@ -321,7 +345,7 @@ describe('atomic guided equipment setup and servicing', () => {
       ).toMatchObject({ ok: false })
     }
     expect((await rowsFor(input.requestId)).plans[0]!.cycleId).toBe(next.cycleId)
-    expect((await rowsFor(input.requestId)).logs).toHaveLength(1)
+    expect((await rowsFor(input.requestId)).logs).toHaveLength(2)
     expect(
       await recordServiceCompletion({
         ...completion,
@@ -329,7 +353,7 @@ describe('atomic guided equipment setup and servicing', () => {
         readings: { [otherMeter]: 30 },
       }),
     ).toMatchObject({ ok: false })
-    expect((await rowsFor(input.requestId)).logs).toHaveLength(1)
+    expect((await rowsFor(input.requestId)).logs).toHaveLength(2)
     expect(
       await recordServiceCompletion({
         ...completion,
@@ -445,6 +469,160 @@ describe('atomic guided equipment setup and servicing', () => {
     expect(rental[0]).toMatchObject({ isPreUse: true, isRental: true, equipmentItemId: null })
   })
 
+  it('keeps pre-use checks and backdated checklists from overwriting schedule dates', async () => {
+    const input = setup()
+    expect(await createEquipmentFromSetup(input)).toMatchObject({ ok: true })
+    const equipmentItemId = input.requestId
+    const [schedule] = (await rowsFor(equipmentItemId)).schedules
+    expect(schedule).toBeDefined()
+    const inspectionTypeId = schedule!.inspectionTypeId!
+    const readSchedule = async () => (await rowsFor(equipmentItemId)).schedules[0]
+    const record = async (date: string, isPreUse: boolean) =>
+      ctx.db(async (tx) => {
+        const id = randomUUID()
+        await tx.insert(equipmentInspectionRecords).values({
+          id,
+          tenantId,
+          equipmentItemId,
+          inspectionTypeId,
+          reference: id,
+          occurredAt: new Date(date + 'T12:00:00Z'),
+          isPreUse,
+        })
+        await tx.insert(equipmentInspectionRecordCriteria).values({
+          tenantId,
+          recordId: id,
+          questionTextSnapshot: 'Ready for work?',
+          sequence: 0,
+          answer: 'pass',
+        })
+        return id
+      })
+    await ctx.db((tx) =>
+      tx
+        .update(equipmentInspectionSchedules)
+        .set({ lastCompletedOn: '2025-12-11', nextDueOn: '2026-03-11' })
+        .where(eq(equipmentInspectionSchedules.id, schedule!.id)),
+    )
+
+    const preUse = await record('2026-05-20', true)
+    expect(await finaliseEquipmentInspection(ctx, preUse)).toMatchObject({ ok: true })
+    const backdated = await record('2025-03-11', false)
+    expect(await finaliseEquipmentInspection(ctx, backdated)).toMatchObject({ ok: true })
+    expect(await readSchedule()).toMatchObject({
+      lastCompletedOn: '2025-12-11',
+      nextDueOn: '2026-03-11',
+    })
+    expect((await rowsFor(equipmentItemId)).items[0]?.lastPreUseInspectionAt).toEqual(
+      new Date('2026-05-20T12:00:00Z'),
+    )
+
+    const form = new FormData()
+    form.set('recordId', backdated)
+    await reopenEquipmentInspection(form)
+    expect(await readSchedule()).toMatchObject({
+      lastCompletedOn: '2025-12-11',
+      nextDueOn: '2026-03-11',
+    })
+
+    const scheduled = await record('2026-04-11', false)
+    expect(await finaliseEquipmentInspection(ctx, scheduled)).toMatchObject({ ok: true })
+    expect(await readSchedule()).toMatchObject({
+      lastCompletedOn: '2026-04-11',
+      nextDueOn: '2026-07-11',
+    })
+    const nextScheduled = await record('2026-07-11', false)
+    expect(await finaliseEquipmentInspection(ctx, nextScheduled)).toMatchObject({ ok: true })
+    form.set('recordId', nextScheduled)
+    await reopenEquipmentInspection(form)
+    expect(await readSchedule()).toMatchObject({
+      lastCompletedOn: '2026-04-11',
+      nextDueOn: '2026-07-11',
+    })
+  })
+
+  it('starts the pre-use set up on a unit even when its form is bound to another equipment type, and returns refusals', async () => {
+    // A boom lift registered under the wrong equipment type still hands its
+    // crew the boom checklist it was given.
+    const boomTypeId = randomUUID(),
+      boomPreUseId = randomUUID(),
+      strayId = randomUUID()
+    await ctx.db(async (tx) => {
+      await tx
+        .insert(equipmentTypes)
+        .values({ id: boomTypeId, tenantId, categoryId, name: 'Booms' })
+      await tx.insert(equipmentInspectionTypes).values([
+        {
+          id: boomPreUseId,
+          tenantId,
+          name: 'Boom pre-use',
+          appliesToTypeId: boomTypeId,
+          isPreUse: true,
+        },
+        { id: strayId, tenantId, name: 'Boom annual', appliesToTypeId: boomTypeId },
+      ])
+      await tx.insert(equipmentInspectionCriteria).values([
+        {
+          tenantId,
+          inspectionTypeId: boomPreUseId,
+          sequence: 0,
+          question: 'Platform gate closes?',
+        },
+        { tenantId, inspectionTypeId: strayId, sequence: 0, question: 'Welds sound?' },
+      ])
+    })
+    const input = setup()
+    expect(await createEquipmentFromSetup(input)).toMatchObject({ ok: true })
+    const start = (typeId: string) => {
+      const form = new FormData()
+      form.set('typeId', typeId)
+      form.set('targetMode', 'registered')
+      form.set('equipmentItemId', input.requestId)
+      return startEquipmentInspection(form)
+    }
+    const records = () =>
+      ctx.db((tx) =>
+        tx
+          .select()
+          .from(equipmentInspectionRecords)
+          .where(eq(equipmentInspectionRecords.equipmentItemId, input.requestId)),
+      )
+    const before = (await records()).length
+    // Hand-picked type for another equipment type: refused with its reason.
+    await ctx.db((tx) =>
+      tx
+        .update(equipmentItems)
+        .set({ preUseInspectionTypeId: null })
+        .where(eq(equipmentItems.id, input.requestId)),
+    )
+    await ctx.db((tx) =>
+      tx
+        .delete(equipmentInspectionSchedules)
+        .where(eq(equipmentInspectionSchedules.equipmentItemId, input.requestId)),
+    )
+    expect(await start(strayId)).toEqual({
+      ok: false,
+      error: 'This inspection type does not apply to the selected equipment item',
+    })
+    // Set up on the unit as its pre-use: starts, as a pre-use inspection.
+    await ctx.db((tx) =>
+      tx
+        .update(equipmentItems)
+        .set({ preUseInspectionTypeId: boomPreUseId })
+        .where(eq(equipmentItems.id, input.requestId)),
+    )
+    await expect(start(boomPreUseId)).rejects.toThrow('NEXT_REDIRECT')
+    const after = await records()
+    expect(after).toHaveLength(before + 1)
+    expect(after.find((r) => r.inspectionTypeId === boomPreUseId)).toMatchObject({ isPreUse: true })
+    // Not set up on the unit: refused with its reason, nothing created.
+    expect(await start(strayId)).toEqual({
+      ok: false,
+      error: 'That inspection is not set up on this equipment item',
+    })
+    expect(await records()).toHaveLength(before + 1)
+  })
+
   it('advances from actual completion evidence once, clamps calendar months, and preserves later meter readings', async () => {
     const input = setup()
     await createEquipmentFromSetup(input)
@@ -490,6 +668,17 @@ describe('atomic guided equipment setup and servicing', () => {
     rows = await rowsFor(input.requestId)
     expect(Number(rows.items[0]?.currentHours)).toBe(1000)
     expect(rows.logs).toHaveLength(2)
+    expect(rows.plans[0]?.lastReadings).toEqual({ engine_hours: 500 })
+    // Hours are a usage condition here, so going backwards still needs a reset.
+    const backwards = await recordServiceCompletion({
+      ...args,
+      cycleId: rows.plans[0]!.cycleId,
+      completedOn: '2026-03-15',
+      readings: { engine_hours: 400 },
+    })
+    expect(backwards).toMatchObject({ ok: false })
+    if (!backwards.ok) expect(backwards.error).toContain('A meter was replaced or reset')
+    expect((await rowsFor(input.requestId)).logs).toHaveLength(2)
   })
   it('does not rearm an alerted cycle when only its name or notes are edited', async () => {
     const input = setup()

@@ -14,9 +14,11 @@
 // (packages/db/src/seed.ts) for every tenant on every run, together with
 // seedFormPdfTemplates below (generated per-Builder-app documents).
 
+import { INCIDENT_METRICS } from '../incident-metrics'
 import { sql } from 'drizzle-orm'
 import { generateFormPdfTemplate, type FormSchemaV1 } from '@beaconhs/forms-core'
 import { expandRepeatMarkers } from '@beaconhs/email-render'
+import { autoColumnPercents, colgroupHtml } from '@beaconhs/email-render/column-widths'
 
 // --- design language (slate letterhead document) -----------------------------
 
@@ -132,14 +134,20 @@ type Col = [header: string, cell: string, extraStyle?: string]
  *
  * `table-layout:fixed` needs every column sized or the browser splits what is
  * left evenly and the careful widths drift. Columns that declare a width keep
- * it; the rest share the remainder.
+ * it; the rest share the remainder by what they hold (headings and value
+ * kinds), so a date or a count stays narrow beside free text.
  */
 function columnWidths(cols: Col[]): string[] {
   const declared = cols.map(([, , style]) => /width:\s*([\d.]+)%/.exec(style ?? '')?.[1])
   const used = declared.reduce((sum, w) => sum + (w ? Number(w) : 0), 0)
-  const unsized = declared.filter((w) => !w).length
-  const share = unsized > 0 ? Math.max(0, 100 - used) / unsized : 0
-  return declared.map((w) => `${w ? Number(w) : share}%`)
+  const remainder = Math.max(0, 100 - used)
+  const auto = autoColumnPercents(
+    cols.flatMap(([header, cell], i) => (declared[i] ? [] : [{ header, cells: [cell] }])),
+  )
+  let next = 0
+  return declared.map((w) =>
+    w ? `${Number(w)}%` : `${Math.round((auto[next++] ?? 0) * remainder) / 100}%`,
+  )
 }
 
 function collection(
@@ -389,7 +397,7 @@ const HAZID_BLANK = wrap(
 const INCIDENT = wrap(
   letterhead('Incident Report', '{{title}}', 'Reference <strong>{{reference}}</strong>') +
     chips('{{severity_label}}', '{{status_label}}', '{{type_label}}') +
-    heading('General information') +
+    heading('Reporting — General information') +
     grid([
       p('Occurred', '{{occurred_at}}'),
       p('Reported', '{{reported_at}}'),
@@ -438,8 +446,6 @@ const INCIDENT = wrap(
         'Modified duty',
         '{{modified_duty_first_day}} → {{modified_duty_last_day}} ({{modified_duty_days}} days)',
       ),
-      p('Actual severity (1–5)', '{{actual_severity}}'),
-      p('Potential severity (1–5)', '{{potential_severity}}'),
     ]) +
     collection('Injuries', 'injuries', [
       ['Person', '{{person_name}}'],
@@ -450,6 +456,19 @@ const INCIDENT = wrap(
       ['Facility', '{{treated_at_facility}}'],
       ['Hours prior', '{{worked_hours_prior_to}}', RIGHT + 'width:8%;'],
     ]) +
+    heading('Key metrics') +
+    grid([
+      p('Person assessed', '{{experience_person_name}}'),
+      ...INCIDENT_METRICS.map((metric) =>
+        p(
+          metric.label,
+          // During a rolling update, the previous adapter still supplies these numeric keys.
+          `{{#if ${metric.key}_answer}}{{${metric.key}_answer}}{{else}}{{${metric.key}}}{{/if}}`,
+        ),
+      ),
+    ]) +
+    narrative('Root cause — reporting employee', '{{root_cause}}') +
+    heading('Investigating') +
     collection('Lost-time events', 'lost_time_events', [
       ['Status', '{{status}}', 'width:18%;'],
       ['From', '{{valid_from}}', 'width:16%;'],
@@ -461,7 +480,10 @@ const INCIDENT = wrap(
       ['Description', '{{description}}'],
       ['Recorded by', '{{recorded_by_name}}', 'width:18%;'],
     ]) +
-    narrative('Root cause', '{{root_cause}}') +
+    collection('Cause analysis — investigator / H&S (5 Whys)', 'cause_analysis', [
+      ['Why', '{{ordinal}}', 'width:8%;'],
+      ['Analysis', '{{description}}'],
+    ]) +
     collection('Contributing factors', 'contributing_factors', [
       ['Category', '{{category}}', 'width:24%;'],
       ['Description', '{{description}}'],
@@ -806,39 +828,51 @@ const TRAINING_CLASS = wrap(
 
 // The monthly vehicle-log sheet: the value map carries the whole
 // driver+vehicle month (`entries` + month totals) anchored on one entry.
+//
+// Every day is ONE row with one set of cells: weekend shading comes from the
+// entry's `row_shade` colour on the row's bgcolor. Block helpers between table
+// cells ({{#if}}…{{else}}) are not HTML a browser keeps — the editor hoists
+// them out of the table and keeps both branches' cells, doubling the columns.
 const VEHICLE_LOG_CELL = `${TD}padding:3px 4px;font-size:11px;line-height:1.2;`
-const VEHICLE_LOG_TOTALS =
-  `<tr data-if="entries" style="${ROW}">` +
-  `<td colspan="5" style="${VEHICLE_LOG_CELL}${RIGHT}background:#e2e8f0;font-weight:700;">Month total</td>` +
-  `<td style="${VEHICLE_LOG_CELL}${RIGHT}background:#e2e8f0;font-weight:700;">{{month_business_km}}</td>` +
-  `<td style="${VEHICLE_LOG_CELL}${RIGHT}background:#e2e8f0;font-weight:700;">{{month_personal_km}}</td>` +
-  `<td style="${VEHICLE_LOG_CELL}${RIGHT}background:#e2e8f0;font-weight:700;">{{month_total_km}}</td>` +
-  `<td style="${VEHICLE_LOG_CELL}background:#e2e8f0;font-weight:700;">{{month_days_logged}} days logged</td>` +
-  `</tr>`
+function vehicleLogTable(odometer: boolean): string {
+  // [header, cell, width %]: day and the km figures stay narrow so the
+  // destination columns get the room and do not wrap.
+  const columns: [header: string, value: string, width: number][] = odometer
+    ? [
+        ['Day', '{{day}} {{weekday}}', 12],
+        ['Start odo', '{{start_odometer}}', 22],
+        ['End odo', '{{end_odometer}}', 22],
+        ['Personal km', '{{personal_km}}', 22],
+        ['Total km', '{{total_km}}', 22],
+      ]
+    : [
+        ['Day', '{{day}} {{weekday}}', 9],
+        ['Customer / site', '{{site_name}}', 34],
+        ['Other destination', '{{other_destination}}', 21],
+        ['Business km', '{{business_km}}', 12],
+        ['Personal km', '{{personal_km}}', 12],
+        ['Total km', '{{total_km}}', 12],
+      ]
+  return (
+    `<table style="${TABLE}">${colgroupHtml(columns.map(([, , width]) => width))}<thead><tr>${columns.map(([label]) => `<th style="${TH}">${label}</th>`).join('')}</tr></thead><tbody>` +
+    `<tr data-each="entries" bgcolor="{{row_shade}}" style="${ROW}">${columns.map(([, value]) => `<td style="${VEHICLE_LOG_CELL}">${value}</td>`).join('')}</tr>` +
+    `<tr><td colspan="3" style="${VEHICLE_LOG_CELL}font-weight:700;">Month total</td>` +
+    (odometer ? '' : `<td style="${VEHICLE_LOG_CELL}">{{month_business_km}}</td>`) +
+    `<td style="${VEHICLE_LOG_CELL}">{{month_personal_km}}</td><td style="${VEHICLE_LOG_CELL}">{{month_total_km}}</td></tr></tbody></table>`
+  )
+}
 
 const VEHICLE_LOG = wrap(
   letterhead(
     'Vehicle Log',
-    '{{month_label}} · {{driver_name}} · {{vehicle_name}}{{#if driver_employee_no}} · Employee # {{driver_employee_no}}{{/if}}',
+    '{{month_label}} · {{driver_name}} · {{vehicle_name}}',
     '{{month_key}}',
   ) +
-    collection(
-      'Daily entries',
-      'entries',
-      [
-        ['Day', '{{day}} {{weekday}}', 'width:8%;white-space:nowrap;'],
-        ['Customer / site', '{{site_name}}', 'width:16%;'],
-        ['Other destination', '{{other_destination}}', 'width:16%;'],
-        ['Start odo', '{{start_odometer}}', RIGHT + 'width:10%;'],
-        ['End odo', '{{end_odometer}}', RIGHT + 'width:10%;'],
-        ['Business km', '{{business_km}}', RIGHT + 'width:8%;'],
-        ['Personal km', '{{personal_km}}', RIGHT + 'width:8%;'],
-        ['Total km', '{{total_km}}', RIGHT + 'width:8%;'],
-        ['Notes', '{{notes}}', 'width:16%;'],
-      ],
-      VEHICLE_LOG_TOTALS,
-      true,
-    ),
+    '{{#if is_odometer}}' +
+    vehicleLogTable(true) +
+    '{{else}}' +
+    vehicleLogTable(false) +
+    '{{/if}}',
 )
 
 const EQUIPMENT_ASSET = wrap(
@@ -863,6 +897,16 @@ const EQUIPMENT_ASSET = wrap(
     narrative('Description', '{{description}}'),
 )
 
+const DOCUMENT_BOOK_COVER =
+  `<div style="${FONT}min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 12%;color:#0f172a;">` +
+  `{{#if tenant_logo_url}}<div style="margin-bottom:56px;"><img src="{{tenant_logo_url}}" alt="" style="max-height:150px;max-width:70%;object-fit:contain;" /></div>{{/if}}` +
+  `<div style="font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#64748b;">{{tenant_name}}</div>` +
+  `<h1 style="margin:14px 0 0;font-size:40px;line-height:1.15;font-weight:700;color:#0f172a;">{{book_title}}</h1>` +
+  `<div style="width:120px;height:3px;background:#0f172a;margin:26px auto;"></div>` +
+  `{{#if book_description}}<p style="margin:0;font-size:13px;line-height:1.6;color:#334155;max-width:80%;">{{book_description}}</p>{{/if}}` +
+  `{{#if issued_month_year}}<div style="margin-top:6px;font-size:12px;color:#64748b;">Issued {{issued_month_year}}</div>{{/if}}` +
+  `</div>`
+
 export type ModulePdfTemplateSeed = {
   key: string
   name: string
@@ -870,6 +914,8 @@ export type ModulePdfTemplateSeed = {
   html: string
   orientation: 'portrait' | 'landscape'
   header: string
+  footer?: string
+  marginMm?: number
   /**
    * Whether this is the template a module's record PDFs resolve to. Defaults to
    * true — a subject's ONE default. Purpose-built sheets (the blank
@@ -1012,6 +1058,16 @@ export const MODULE_PDF_TEMPLATE_SEEDS: ModulePdfTemplateSeed[] = [
     orientation: 'portrait',
     header: 'Asset {{reference}}',
   },
+  {
+    key: 'document-book-cover-pdf',
+    name: 'Document Book Cover (PDF)',
+    subjectKey: 'document-books',
+    html: DOCUMENT_BOOK_COVER,
+    orientation: 'portrait',
+    marginMm: 0,
+    header: '',
+    footer: '',
+  },
 ]
 
 type DrizzleTx = any
@@ -1035,7 +1091,8 @@ export async function seedPdfTemplates(tx: DrizzleTx, tenantId: string): Promise
   let updated = 0
   for (const tpl of MODULE_PDF_TEMPLATE_SEEDS) {
     const compiled = expandRepeatMarkers(tpl.html)
-    const footer = 'Page {{page}} of {{pages}}'
+    const footer = tpl.footer ?? 'Page {{page}} of {{pages}}'
+    const marginMm = tpl.marginMm ?? 14
     // The tenant-key unique index covers soft-deleted rows too — look the row
     // up regardless, and respect a tenant's deletion of a seeded template.
     const found = (await tx.execute(
@@ -1046,7 +1103,8 @@ export async function seedPdfTemplates(tx: DrizzleTx, tenantId: string): Promise
       await tx.execute(sql`
         update pdf_templates set name=${tpl.name},
           record_subject_type='module', record_subject_key=${tpl.subjectKey},
-          orientation=${tpl.orientation}, header_html=${tpl.header}, footer_html=${footer},
+          orientation=${tpl.orientation}, margin_mm=${marginMm},
+          header_html=${tpl.header}, footer_html=${footer},
           compiled_html=${compiled}, source_html=${tpl.html},
           is_active=true,
           is_module_default=${
@@ -1065,7 +1123,7 @@ export async function seedPdfTemplates(tx: DrizzleTx, tenantId: string): Promise
            is_active, is_module_default)
         values
           (${tenantId}, ${tpl.key}, ${tpl.name}, 'module', ${tpl.subjectKey}, 'letter',
-           ${tpl.orientation}, 14, ${tpl.header}, ${footer}, ${compiled}, ${tpl.html},
+           ${tpl.orientation}, ${marginMm}, ${tpl.header}, ${footer}, ${compiled}, ${tpl.html},
            true, ${
              tpl.isModuleDefault === false ? sql`false` : noDefaultExists(tenantId, tpl.subjectKey)
            })`)

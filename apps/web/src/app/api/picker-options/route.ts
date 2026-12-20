@@ -1,4 +1,5 @@
 import { canFacilitateDocumentSignoff } from '@/lib/document-signoff-permission'
+import { canUpdateSomeRecords } from '@/lib/own-record-policy'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
 import { activePeopleWhere, activeTenantUsersWhere } from '@beaconhs/db'
 import { recordSearchWhere } from '@/lib/record-search'
@@ -268,9 +269,9 @@ function pickerAuthorized(ctx: RequestContext, lookup: PickerLookup): boolean {
         can(ctx, 'journals.assign')
       )
     case 'hazard-assessment-crew-candidates':
-      return can(ctx, 'hazid.update')
+      return canUpdateSomeRecords(ctx, 'hazid')
     case 'hazard-assessment-locations':
-      return can(ctx, 'hazid.create') || can(ctx, 'hazid.update')
+      return can(ctx, 'hazid.create') || canUpdateSomeRecords(ctx, 'hazid')
     case 'form-response-locations':
       return can(ctx, 'forms.response.create') || can(ctx, 'forms.response.update.own')
     case 'safe-distance-sites':
@@ -294,7 +295,7 @@ function pickerAuthorized(ctx: RequestContext, lookup: PickerLookup): boolean {
     case 'incident-injury-types':
       return (
         can(ctx, 'incidents.create') ||
-        can(ctx, 'incidents.update') ||
+        canUpdateSomeRecords(ctx, 'incidents') ||
         can(ctx, 'incidents.investigate')
       )
     case 'inspection-supervisors':
@@ -347,8 +348,10 @@ function pickerAuthorized(ctx: RequestContext, lookup: PickerLookup): boolean {
     case 'vehicle-drivers':
       return canAny('equipment.manage', 'equipment.vehicle-log.update.own')
     case 'equipment-custody-holders':
+      return canAny('equipment.custody', 'equipment.manage')
     case 'equipment-station-holders':
     case 'equipment-station-locations':
+      return can(ctx, 'equipment.custody')
     case 'equipment-reminder-assignees':
     case 'equipment-reminder-items':
       return can(ctx, 'equipment.manage')
@@ -2136,14 +2139,15 @@ async function loadOptions(
     // What inspections are actually SET UP on one unit: its pre-use checklist
     // plus every active schedule's type. contextId is the EQUIPMENT ITEM id
     // (not its type) — a unit inherits its inspections, it does not shop for
-    // them from the tenant-wide catalogue.
+    // them from the tenant-wide catalogue. What is set up on the unit is
+    // offered even when its form is bound to another equipment type; the
+    // start action allows it too, and the unit page flags the mismatch.
     if (lookup === 'equipment-item-scheduled-inspection-types') {
       const [item] = input.contextId
         ? await tx
             .select({
               preUseTypeId: equipmentItems.preUseInspectionTypeId,
               ownership: equipmentItems.ownership,
-              typeId: equipmentItems.typeId,
             })
             .from(equipmentItems)
             .where(
@@ -2185,10 +2189,6 @@ async function loadOptions(
             eq(equipmentInspectionTypes.tenantId, ctx.tenantId),
             inArray(equipmentInspectionTypes.id, ids),
             eq(equipmentInspectionTypes.isActive, true),
-            or(
-              isNull(equipmentInspectionTypes.appliesToTypeId),
-              item.typeId ? eq(equipmentInspectionTypes.appliesToTypeId, item.typeId) : undefined,
-            ),
             // Rented gear is only ever checked before use; its periodic
             // certification belongs to the rental company.
             item.ownership === 'rented' ? eq(equipmentInspectionTypes.isPreUse, true) : undefined,

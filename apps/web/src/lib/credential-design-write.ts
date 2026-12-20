@@ -32,6 +32,7 @@ const DOCUMENT_FIELDS: readonly CredentialDataField[] = [
   'recipient.photo',
   'credential.name',
   'credential.code',
+  'record.details',
   'authority.name',
   'completedOn',
   'expiresOn',

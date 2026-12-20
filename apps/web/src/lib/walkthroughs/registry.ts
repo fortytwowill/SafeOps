@@ -250,7 +250,7 @@ export const WALKTHROUGHS: Walkthrough[] = [
       },
       {
         path: '/incidents',
-        target: 'a[href="/incidents/new"]',
+        target: '[data-walkthrough="start-incident"]',
         title: 'Start a report',
         body: 'Tap Report incident. Do it as soon as you safely can — details fade fast.',
       },
@@ -259,8 +259,12 @@ export const WALKTHROUGHS: Walkthrough[] = [
         body: 'Say what happened in your own words: when, where, who was involved, what you saw. Photos help a lot. You will not get in trouble for reporting.',
       },
       {
+        title: 'Submit the report',
+        body: 'Your report saves as you type, but it stays a Draft until you send it. Pick the Site and fill in Event details / cause, then tap Submit report.',
+      },
+      {
         title: 'What happens next',
-        body: 'Your safety team reviews it, may investigate, and can assign corrective actions so it does not happen again. You can check the status here any time.',
+        body: 'Complete the Reporting section, including Key metrics and your understanding of the Root cause. Your safety team uses Investigating for the timeline, cause analysis and corrective actions. You can check the status here any time.',
       },
     ],
   },

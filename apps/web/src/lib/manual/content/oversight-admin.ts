@@ -22,8 +22,8 @@ export const OVERSIGHT_ADMIN_ARTICLES: ManualArticle[] = [
 
 ## Delete several responses
 
-1. Open the app's records list and select the unlocked responses you may delete.
-2. Choose **Delete selected**, then confirm. The selected responses are archived together.
+1. Open the app's records list. Select the unlocked responses you may delete, or use **Select all visible rows** in the header to select every eligible row on the page. A lock beside a row means it must be unlocked before deletion.
+2. Choose **Delete** in the bar at the bottom of the screen, then confirm. The selected responses are archived together.
 
 Administrators with **Delete responses** can delete any unlocked response. A person with **Delete own unlocked responses** can delete only their own. Locked responses must be unlocked first. Deleting a response attached to a hazard assessment also releases that app slot, so the assessment can start it again.`,
   },
@@ -299,8 +299,9 @@ Open [Reports](/reports) from the sidebar. It has the **Reports** and **Schedule
 3. The report opens with **Run filters and grouping** in the left third and the paper preview in the right two-thirds. On a phone, the controls appear before the preview.
 4. Add one or more filters. The field, operator, and value stay on one row, including on a phone. Every filter uses a field from that report's data source. Fields that draw from a list — people, courses, sites, statuses — show a searchable picker; free-form fields let you type values.
 5. Under **Group results by**, choose the field that should create the printed sections. For training reports, choose **Person** or **Course**.
-6. Click **Apply and run**. The paper preview and summary now use those exact controls.
-7. Click **Reset to saved report** to return to the report's saved filters and grouping.
+6. Under **Sort rows by** and **Sort direction**, choose the field and **Ascending** or **Descending** order for rows. When a report is grouped, BeaconHS keeps each group's rows together first and sorts rows inside each group by your chosen field. **Training — Missing** groups by **Person** and sorts courses alphabetically inside each person by default.
+7. Click **Apply and run**. The paper preview and summary now use those exact filters, grouping, and sort order. The on-screen preview shows up to 5,000 rows and displays a notice if more rows match; CSV and Excel exports include every matching row.
+8. Click **Reset to saved report** to return to the report's saved filters, grouping, and sorting.
 
 Training reports expose employee, course, course type, delivery type, department, employment status, and person-group fields — including those joined from the employee record. This lets the certificate, expired, and missing reports be filtered and grouped without a separate training-only reporting screen. **Training — Missing** defaults to active employees. It includes missing, expired, or expiring courses assigned through active compliance requirements, plus every upcoming class booking even when the course was never previously held or required. **Booked** takes priority over missing, expired, expiring, or current coverage until the class is completed or cancelled. You can change the employment-status filter in the report definition or when you run it.
 
@@ -310,6 +311,10 @@ In **Training — Missing**, the **Coverage** column shows **booked** in blue wh
 
 The seeded catalogue replaces the former Beacon reports for training certificates, missing and expired training, missing and expired skills, corrective actions, PPE, compliance by entity, compliance by person, Hazard ID signatures, equipment fleet, equipment inspections, and equipment oil changes. Employee-by-qualification matrices are the live **Training — Certificate Matrix** and **Training — Skills Matrix** cards in Insights. They are not duplicated in Reports. Company-specific qualification rosters use tenant additional fields and saved report content; they are not global default reports. Equipment charges and ROI are intentionally excluded.
 
+**Equipment — Upcoming & overdue inspections** shows in-service units with annual or other scheduled inspections overdue or due within 30 days. When a unit has several schedules, the dates shown belong to the earliest one due. Checkouts and pre-use checks do not advance scheduled inspection dates.
+
+If your welding roster has a **Standard** filter, select the standard you need, then choose **Apply and run**. The preview and exports use the same selection.
+
 ## Export a report
 
 Compliance reports can filter by **Requirement**, **Employee**, **Department**, and **Person group**. A person-group filter follows current group membership. Keep these audience filters on a schedule when it should cover only part of a larger requirement.
@@ -317,7 +322,7 @@ Compliance reports can filter by **Requirement**, **Employee**, **Department**, 
 1. Open the report.
 2. Set the filters and grouping, then click **Apply and run**.
 3. Click **CSV**, **Excel**, or **PDF**. On **Training — Wallet cards**, **PDF** prints the designed CR80 card fronts (one card per page, printer size). The on-screen preview stays the filter table so you can pick who prints.
-4. The export uses the same filters and grouping shown in the preview. CSV and Excel are the table rows. Other reports' **PDF** uses the paper preview layout. Each report PDF page has a small footer with its page number and the date and time printed, in your account time zone. Scheduled report PDFs use the schedule owner's time zone.
+4. The export uses the same filters, grouping, and row sort order shown in the preview. CSV and Excel are the table rows. Other reports' **PDF** uses the paper preview layout. Each report PDF page has a small footer with its page number and the date and time printed, in your account time zone. Scheduled report PDFs use the schedule owner's time zone.
 
 ## Schedule a report by email
 
@@ -338,6 +343,8 @@ The **Schedules** tab shows every schedule with its next run and last run. Use *
 
 Open a schedule to see **Run history**. Search by trigger or failure message, or use **Status** to show queued, running, succeeded, or failed runs. Use **Next** and **Previous** to move through older deliveries.
 
+When a PDF is ready, click its filename under **Output** to download it. You can still open the PDF if an email failed to send.
+
 Open a run to see **Delivery** — every recipient with **Sent**, **Sending**, **Queued**, or **Failed**, and the reason when an email failed. Use **Search recipients** to find one person.
 
 ## Edit or build a report
@@ -346,7 +353,7 @@ Seeded and team-created reports use the same editable report definition. There i
 
 1. Open any report and click **Edit report**, or click **New report**.
 2. Choose the **Data source**. Reports and Insights use the same source catalogue, so every source available in the Insights Card editor is also available here.
-3. Select and order the columns. Relationship fields show names, references, courses, employees, and locations instead of database IDs. Internal API, credential, tenant, and storage tables are not report sources.
+3. On **Data**, select and order the **Columns**. Beside **Label override**, use **Width (px)** to enter a whole number from 40 to 1200. Clear it for **Auto**. Larger widths give a column more space; widths scale together to fit the preview and PDF page. Columns left on Auto use a standard share when another column has a width. Widths stay with the column when you reorder it and are removed when you remove the column. Relationship fields show names, references, courses, employees, and locations instead of database IDs. Internal API, credential, tenant, and storage tables are not report sources.
 4. Set the saved filters, grouping, and sorting.
 5. Under **Page setup**, choose **Letter**, **A4**, or **Legal**, **Portrait** or **Landscape**, the page margin, row density, and whether to show summary cards.
 6. Check the live paper preview.
@@ -488,7 +495,7 @@ For a custom grouping or measure, open **ƒ Fields & functions**. If the data so
 2. Read the expiry date in each cell. Green means **Valid**, orange means **Expiring**, and red means **Expired**. **No expiry** means a valid ticket has no expiry date. A blank cell means there is no completed ticket.
 3. Click **Filters** to select **People**, **Departments / divisions**, **Groups**, **Courses** or **Skills**, and **Status**. You can choose several values in each filter. Click **Apply** or **Reset**. These filters only affect the current view and do not change the saved card.
 4. Use **Search people…** and the page controls to find employees. Hover over a column heading to read its full name. Use **Column width** to resize all ticket columns together.
-5. Click **Download CSV** or **PDF** to export all matching employees with the same filters and expiry dates. Exports include every matching page.
+5. Click **Download CSV** or **PDF** to export all matching employees with the same filters and expiry dates. **PDF** prints a landscape pivot matrix matching the on-screen grid, with **Valid**, **Expiring**, and **Expired** cell colours, the status legend, and clean multi-column pages when many courses or skills are included. Exports include every matching page.
 6. To put a matrix on a dashboard, click **Customise**, then **Add content** and choose the matrix card.
 
 Only active employees appear. Renewed skill tickets replace older tickets in the matrix. Missing tickets are blank; **Missing** in the status filter selects people with a missing requirement. Imported divisions use the **Departments / divisions** filter because BeaconHS maintains them as departments. To print wallet cards, use **Reports → Training — Wallet cards** and apply the matching people and course filters.
@@ -499,7 +506,7 @@ You need data-export permission to download card data.
 
 1. Open the [Library](/insights/library).
 2. Click the PDF icon on a card, or open the card and click **PDF**.
-3. BeaconHS downloads a branded snapshot using the card's current data. Wide matrices continue in readable column sections.
+3. BeaconHS downloads a branded snapshot using the card's current data. Pivot and heatmap cards print as landscape matrix grids with their cell formatting and legend, continuing across clean column bands when wide.
 
 Use **Download CSV** on the open card when you need the same live data in a spreadsheet. Exporting an AI card runs its saved analysis and puts the summary and key points in the PDF.
 
@@ -561,7 +568,7 @@ The **Overview** tab shows the big picture: total obligations, subjects tracked,
 2. Pick the **Kind**. Common kinds include **Training / assessment**, **Document acknowledgement**, **App (scheduled)** for a form people must fill on a cadence, **Certification requirement**, **Skill requirement**, and **Inspection**.
 3. Fill in the title and what to require for that kind — for example, which course or which document.
 4. Pick the audience: specific people, a role, a department, a **Group**, a **Crew**, a site, or everyone.
-5. For a recurring item, choose the **Cadence**. Inspections, journals and hazard assessments have **Quantity per period** and **Compliant threshold (%)**. They use calendar periods and **Due by** sets the deadline. Other scheduled kinds keep **Cron override (optional)**; scheduled apps also offer **Due offset (minutes after fire)**. Use **Active months** for seasonal requirements such as November through March; months can wrap across New Year.
+5. For a recurring item, choose the **Cadence** and, if needed, **Repeat every** — for example every 3 years. Inspections, journals and hazard assessments have **Quantity per period** and **Compliant threshold (%)**. They use calendar periods and **Due by** sets the deadline. Other scheduled kinds keep **Cron override (optional)**; scheduled apps also offer **Due offset (minutes after fire)**. Use **Active months** for seasonal requirements such as November through March; months can wrap across New Year.
 6. For a **Certification requirement**, pick a course. For a **Skill requirement**, pick a skill type. Set **Remind before (days)** for the expiry warning.
 7. Click **Create obligation**.
 
@@ -618,7 +625,36 @@ Use **Calendar schedule** when everyone must finish in the same calendar period 
 
 **Monthly** can be due by the 15th or the last day. **Quarterly** lets you choose month 1, 2, or 3 of each quarter and a day. **Weekly** lets you pick the weekday. **Daily** lets you pick the time. Days beyond the end of a short month use its last day, including February 29 deadlines in non-leap years. All deadlines use the compliance timezone under **Admin → Notifications**.
 
-Choose **Rolling period since completion** instead when a qualification must remain current. The supported periods are one day, one week, one calendar month, three calendar months, and 12 calendar months. Each person’s next due date follows their own last successful completion. A monthly completion on January 31 is valid through February 28 in a non-leap year. Choose **One-time (single due date)** for a requirement with one specific due date that does not repeat.
+Choose **Rolling period since completion** instead when a qualification must remain current. The periods are days, weeks, calendar months, quarters (three calendar months), and years (12 calendar months). Each person’s next due date follows their own last successful completion. A monthly completion on January 31 is valid through February 28 in a non-leap year. Choose **One-time (single due date)** for a requirement with one specific due date that does not repeat.
+
+## Repeat every few years
+
+Use **Repeat every** beside **Cadence** for a requirement that comes round every few days, weeks, months, quarters, or years.
+
+1. Choose **Recurring (cadence)**.
+2. Set **Cadence**, for example **Yearly**.
+3. Set **Repeat every** to the number of periods, for example **3**. The field shows **years**.
+4. Save the obligation.
+
+With **Rolling period since completion**, a completion stays valid for the whole stretch: every 3 years means a completion within the last 3 years. Each person's next due date is 3 years after their last completion.
+
+With **Calendar schedule**, the periods are counted from when the obligation started. An obligation created in 2026 with every 3 years runs 2026–2028, then 2029–2031. The **Due by** date falls in the last year of each stretch, so **December 31** means December 31, 2028. Inspections, journals, and hazard assessments count their quantity across the whole stretch. Scheduled apps use their own cron timing, so they do not offer **Repeat every**.
+
+## Due after an event
+
+Choose **One-time (after an event)** when each person must finish something within a set number of days of their own event. For example, WHMIS within 30 days of being hired. Training and document acknowledgements offer it.
+
+1. Choose **One-time (after an event)**.
+2. Under **Starts from**, choose the event:
+   - **Hire date** uses the hire date on the person's [People](/people) record. People without a hire date stay required, with no due date, until one is added.
+   - **Joining this requirement** starts when the person first falls under the audience, for example when they move into the department. Everyone already in the audience starts on the day you save. Someone who leaves the audience and comes back starts again.
+   - **Job title assigned** starts when the title you pick was given to the person. Only people holding that title are required.
+   - **Added to a people group** starts when the person joined the group you pick. Only members of that group are required.
+3. Set **Due within (days)**. Use 0 for the same day.
+4. Under **Earlier completions**, choose **Must be done again after the event** or **Any completion counts, even from before**. For example, use the first so a rehired worker redoes orientation; use the second so an existing certificate still counts.
+5. Save the obligation.
+
+Each person gets their own due date. They show as overdue the day after it passes. The audience still applies, so a job title or group event only covers people who are also in the audience.
 
 ## Track journal targets
 
@@ -835,6 +871,16 @@ On **Users**, use the search box to find a name, email address, tenant display n
 
 On **Roles**, search by role name or description and use **Type** to show built-in or custom roles. The list shows each role's permission and active-member counts.
 
+To allow equipment check-in and check-out without equipment editing, open the role’s **Permissions** tab. Under **Equipment**, enable **Check equipment in/out**, then save. Leave **Manage equipment** off when the role should not edit equipment or its setup. This is a standard role permission; it is not granted to all employees by default.
+
+To let a role see every incident or hazard assessment but change only their own, open the role's **Permissions** tab:
+
+1. Under **Incidents**, turn on **View all incidents** and **Edit own incidents**. Leave **Edit incidents** off.
+2. Under **Hazard assessments**, turn on **View all hazard assessments** and **Edit own hazard assessments**. Leave **Edit hazard assessments** off.
+3. Save.
+
+"Own" means the incident the person reported, or the assessment they started. **Edit incidents** and **Edit hazard assessments** still edit every record the person can see. Closing an incident needs **Close incidents**, and investigation needs **Investigate incidents**.
+
 ## Resend an expired invitation
 
 1. Open the invited member from [Users](/admin/users).
@@ -935,26 +981,29 @@ Open [Admin](/admin) from the sidebar. You only see the tiles your permissions a
 - **Data export** — audited CSV exports across modules and Builder apps. Search and filter the source catalogue, then sort it by name, group, or sensitivity. Builder app sources follow the role you are currently using; template builders can also export records from draft and archived apps for review.
 - **Email templates** and **PDF templates** — branded emails and paper documents. PDF templates drive record downloads: every module ships with an editable default document, and each Builder app gets its own generated one the first time it is published. On the **Module print defaults** tab you pick which template each module's **PDF** button renders, and press **Generate default template** for any app that lacks one. Records without a template get a clean field-summary PDF. To start from an existing template, use **Duplicate** on its row, or **Save as copy** in the builder to keep your edits as a new template.
 
-Every module that ships a template appears on that tab, and each one has a matching **Print / PDF** button on its record: incidents, hazard assessments, corrective actions, equipment work orders, equipment asset records, equipment checks, PPE inspections, PPE issue reports, journals, site inspections, training assessments, training classes, document sign-off sessions, management reviews, and the vehicle log month sheet.
+Every module that ships a template appears on that tab, and each one has a matching **Print / PDF** button on its record: incidents, hazard assessments, corrective actions, equipment work orders, equipment asset records, equipment checks, PPE inspections, PPE issue reports, journals, site inspections, training assessments, training classes, document sign-off sessions, management reviews, document book covers (**Document Book Cover (PDF)**), and the vehicle log month sheet.
 
 Tables in a PDF template keep the same column widths on every page, so a long list that runs over a page break does not change shape halfway down, and the column headings repeat at the top of each page.
 
-To change a column's width, select any cell in it and drag the handle on its edge — the column next to it gives up or takes back the space, so the table always fills the page. The **Table** toolbar also takes a width as a percentage if you would rather type it. If a table is narrower than the page, drag the handle on its right edge back out, or click **Fit to width** on the **Table** toolbar.
+A table you drag in from **Tables** starts with each column sized to what it holds: dates, numbers and yes/no values get narrow columns, and names and notes get the room. To resize an existing table the same way, select any cell in it and click **Auto-fit columns** on the **Table** toolbar. Auto-fit replaces the table's current widths, so use it first and then fine-tune.
+
+To change a column's width, select any cell in it and drag the handle on its edge — the column next to it gives up or takes back the space, so the table always fills the page. The **Table** toolbar also takes a width as a percentage if you would rather type it. Widths you set stay as you left them. If a table is narrower than the page, drag the handle on its right edge back out, or click **Fit to width** on the **Table** toolbar.
 
 To delete a column, select any cell in it and click **− Col** on the **Table** toolbar, or press **Delete**. The whole column goes — its heading and its cell in every row — and the other columns widen to fill the page. A heading that spans the whole table stays and spans the columns that are left. **+ Col** adds a cell to every row the same way.
 
 When you open a template, any table whose rows are out of line is repaired. Short rows get an empty cell and the columns are resized to fill the page. Nothing you typed is removed. Click **Save** to keep the repair.
 
-Open a PDF template to get three tabs. **Design** is the drag-and-drop page builder. **HTML** shows the same document as raw markup for people who would rather type it — edit there and switch back to **Design** to reload the canvas from your markup. **Preview** paginates the result on real paper with the header, footer, and page numbers. All three edit one document, so **Save** stores whichever tab you were last working in. Repeating rows (hazards, signatures, checklist items) are marked on the row itself.
+Open a PDF template to get three tabs. **Design** is the drag-and-drop page builder. **HTML** shows the same document as code for people who would rather type it. It is laid out one block per line, with tags, attributes, text in quotes and record fields like \`{{driver_name}}\` in different colours. Line numbers, folding arrows and **Cmd/Ctrl + F** to find text help in long documents. Click **Format** to tidy the layout again after editing. Formatting changes only spacing that does not print. Edit there and switch back to **Design** to reload the canvas from your markup. **Preview** paginates the result on real paper with the header, footer, and page numbers. All three edit one document, so **Save** stores whichever tab you were last working in. Repeating rows (hazards, signatures, checklist items) are marked on the row itself. In the **HTML** tab, keep conditions such as \`{{#if …}}\` inside a table cell or around a whole table, never between cells: put \`data-if="field"\` on a row to show it only sometimes. **Save** explains which condition to move if one sits between cells.
 
 ## Edit labels, fields and layout
 
 1. Open a template and choose **Design**. These tools work in ordinary field tables, such as a training class's **Session** section, and in repeating tables.
 2. Double-click a cell to edit all its text together. Click between record values, or use the arrow keys to move the cursor, then type spaces, punctuation or your own labels. Press **Enter** for a new line. For example, put a space or **/** between the course name and course code. Record values have dotted outlines and stay intact as you type around them. You can still move, copy or delete a whole value without changing its field name.
 3. In **Blocks**, drag a field or content block into the middle of any cell. Drag an existing field to another cell to move it. Empty cells can receive content too. Use **Layers** to select and rearrange nested content.
-4. Select content and open **Styles** to change fonts, alignment, colours, backgrounds, borders, spacing and sizes. Use **Select parent** to select the cell, row or table around it. **Settings** shows the selected element's properties.
-5. Use **+ Row**, **− Row**, **+ Col** and **− Col** on the **Table** toolbar to change the grid. The arrow buttons move the selected row within its section. Row movement is unavailable when cells span more than one row. Deleting a label or record value removes only that content; select the cell itself to delete its column.
-6. Use **Undo** or **Redo** to reverse or restore changes. Check **Preview**, then click **Save**. Reopening a saved template keeps the labels, fields and styles.
+4. To make one value or label stand out, click it once. The **Text** toolbar appears above the page. Use **B** for bold, **I** for italic and **U** for underline, type a **Size (px)**, or pick a colour. Paragraphs, headings and cells also get align left, centre and right. The eraser button clears this formatting. A formatted record value keeps its formatting in **Preview** and in every printed PDF. For example, select \`{{total_km}}\` in a vehicle log and click **B** to print the totals in bold. To format only some words inside a cell, double-click the cell, select the words and use the small bar that appears.
+5. Select content and open **Styles** for more: fonts, backgrounds, borders, spacing and sizes. Use **Select parent** to select the cell, row or table around it. **Settings** shows the selected element's properties.
+6. Use **+ Row**, **− Row**, **+ Col** and **− Col** on the **Table** toolbar to change the grid. The arrow buttons move the selected row within its section. Row movement is unavailable when cells span more than one row. Deleting a label or record value removes only that content; select the cell itself to delete its column.
+7. Use **Undo** or **Redo** to reverse or restore changes. Check **Preview**, then click **Save**. Reopening a saved template keeps the labels, fields and styles.
 
 Moving a value outside its repeating row changes which record supplies it. Keep attendee fields inside the attendee row, for example. The same editing controls are available in **Email templates**.
 
@@ -1038,7 +1087,7 @@ Open an outbound automation under **Admin → Integrations**. **Delivery history
 
 ## Send training class schedules to another system
 
-The **Training class schedule changed** trigger sends the full schedule of a class — course, class days, hours per day, and every active attendee with their employee ID and department — whenever the class is created or its roster, dates, days, hours, or course change. Cancelling or deleting a class sends that status so the other system can remove it. The instructor is never included as an attendee. Edits settle for a few seconds first, so a burst of changes sends one update with the latest state.
+The **Training class schedule changed** trigger sends the full schedule when a class is created or its roster, dates, days, hours, course, or instructor changes. Each item has the class details and the linked instructor's employee ID and department, along with one active attendee's details. An empty roster still sends the class and instructor details. The destination decides whether to book the instructor. Cancelling or deleting a class sends that status so the destination can remove the bookings. Edits settle for a few seconds before BeaconHS sends one update with the latest state.
 
 1. Open **Admin → Integrations** and add an outbound automation.
 2. Choose the **Training class schedule changed** trigger.

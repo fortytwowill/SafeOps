@@ -123,6 +123,7 @@ async function prepareTrainingCredential(
       recipientPhotoUrl: photoUrl,
       credentialName: course.name,
       credentialCode: course.code,
+      recordDetails: record.details,
       completedOn: record.completedOn,
       expiresOn: record.expiresOn,
       instructor: record.instructor,

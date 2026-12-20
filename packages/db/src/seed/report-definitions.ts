@@ -532,7 +532,10 @@ export const BEACON_REPORT_SEEDS: BeaconReportSeed[] = [
         },
         columnLabels: { booking_coverage_status: 'Coverage' },
         groupBy: 'person_name',
-        sorts: [{ column: 'person_name', direction: 'asc' }],
+        sorts: [
+          { column: 'person_name', direction: 'asc' },
+          { column: 'course_name', direction: 'asc' },
+        ],
       },
     ),
   ),
@@ -785,7 +788,7 @@ export const BEACON_REPORT_SEEDS: BeaconReportSeed[] = [
   seed(
     'equipment_inspections',
     'Equipment — Upcoming & overdue inspections',
-    'Assets whose scheduled inspection is overdue or due within 30 days.',
+    'In-service equipment with an annual or other scheduled inspection overdue or due within 30 days.',
     'equipment',
     rows(
       'equipment_fleet',
@@ -801,7 +804,10 @@ export const BEACON_REPORT_SEEDS: BeaconReportSeed[] = [
       {
         filters: {
           combinator: 'and',
-          rules: [{ field: 'next_inspection_due', op: 'due_within_days', value: 30 }],
+          rules: [
+            { field: 'next_inspection_due', op: 'due_within_days', value: 30 },
+            { field: 'status', op: 'eq', value: 'in_service' },
+          ],
         },
         sorts: [{ column: 'next_inspection_due', direction: 'asc' }],
       },

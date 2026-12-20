@@ -144,6 +144,19 @@ describe('production cutover migration integrity', () => {
       '0092_email_subject_linkage_and_individual_class_emails.sql',
       '0093_training_class_days_customer.sql',
       '0094_document_signoffs_and_odometer_carry.sql',
+      '0095_vehicle_log_month_pdf.sql',
+      '0096_incident_reporting_metrics.sql',
+      '0097_training_skill_type_files.sql',
+      '0098_incident_create_shortcuts.sql',
+      '0099_equipment_custody_permission.sql',
+      '0100_document_book_cover_and_report_sorts.sql',
+      '0101_update_own_permission_denials.sql',
+      '0102_compliance_audience_joins.sql',
+      '0103_incident_submit_trigger_cutover.sql',
+      '0104_vehicle_log_template_rows.sql',
+      '0105_vehicle_log_template_rows_editor_saved.sql',
+      '0106_service_plan_usage_baselines.sql',
+      '0107_equipment_inspection_report_scope.sql',
     ])
 
     const journal = JSON.parse(readFileSync(new URL('_journal.json', metaFolder), 'utf8')) as {
@@ -244,6 +257,19 @@ describe('production cutover migration integrity', () => {
       { idx: 91, tag: '0092_email_subject_linkage_and_individual_class_emails' },
       { idx: 92, tag: '0093_training_class_days_customer' },
       { idx: 93, tag: '0094_document_signoffs_and_odometer_carry' },
+      { idx: 94, tag: '0095_vehicle_log_month_pdf' },
+      { idx: 95, tag: '0096_incident_reporting_metrics' },
+      { idx: 96, tag: '0097_training_skill_type_files' },
+      { idx: 97, tag: '0098_incident_create_shortcuts' },
+      { idx: 98, tag: '0099_equipment_custody_permission' },
+      { idx: 99, tag: '0100_document_book_cover_and_report_sorts' },
+      { idx: 100, tag: '0101_update_own_permission_denials' },
+      { idx: 101, tag: '0102_compliance_audience_joins' },
+      { idx: 102, tag: '0103_incident_submit_trigger_cutover' },
+      { idx: 103, tag: '0104_vehicle_log_template_rows' },
+      { idx: 104, tag: '0105_vehicle_log_template_rows_editor_saved' },
+      { idx: 105, tag: '0106_service_plan_usage_baselines' },
+      { idx: 106, tag: '0107_equipment_inspection_report_scope' },
     ])
     for (let index = 1; index < journal.entries.length; index++) {
       expect(journal.entries[index]!.when).toBeGreaterThan(journal.entries[index - 1]!.when)

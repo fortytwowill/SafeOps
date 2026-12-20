@@ -410,9 +410,12 @@ export async function markLessonComplete(enrollmentId: string, lessonId: string)
             eq(trainingAssessments.personId, personId),
             eq(trainingAssessments.typeId, lesson.assessmentTypeId),
             eq(trainingAssessments.passed, true),
+            eq(trainingAssessments.status, 'submitted'),
+            isNull(trainingAssessments.deletedAt),
           ),
         )
         .limit(1)
+        .for('share')
       if (!passedAttempt) throw new Error('Pass the quiz before completing this lesson.')
     }
 
@@ -474,6 +477,7 @@ export async function markLessonComplete(enrollmentId: string, lessonId: string)
       courseId: enrollment.courseId,
       personId,
       currentLessonId: lessonId,
+      timeZone: ctx.timezone,
     })
     await recordAuditInTransaction(tx, ctx, {
       entityType: 'training_lesson_progress',

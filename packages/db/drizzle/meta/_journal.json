@@ -659,6 +659,97 @@
       "when": 1793358000000,
       "tag": "0094_document_signoffs_and_odometer_carry",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1793721600000,
+      "tag": "0095_vehicle_log_month_pdf",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1793732400000,
+      "tag": "0096_incident_reporting_metrics",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1793876400000,
+      "tag": "0097_training_skill_type_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1793876460000,
+      "tag": "0098_incident_create_shortcuts",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1793898000000,
+      "tag": "0099_equipment_custody_permission",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1793984400000,
+      "tag": "0100_document_book_cover_and_report_sorts",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1794070800000,
+      "tag": "0101_update_own_permission_denials",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1794074400000,
+      "tag": "0102_compliance_audience_joins",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1794078000000,
+      "tag": "0103_incident_submit_trigger_cutover",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1794081600000,
+      "tag": "0104_vehicle_log_template_rows",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1794085200000,
+      "tag": "0105_vehicle_log_template_rows_editor_saved",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1794171600000,
+      "tag": "0106_service_plan_usage_baselines",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796137200000,
+      "tag": "0107_equipment_inspection_report_scope",
+      "breakpoints": true
     }
   ]
 }

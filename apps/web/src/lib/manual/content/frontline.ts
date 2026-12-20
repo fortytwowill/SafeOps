@@ -196,7 +196,7 @@ If **Manage** is available to your role:
 
 ## Record actions
 
-Open **Actions** in the header for **Safety review**, **Print / PDF**, **Send email**, **Copy assessment**, and **Submit & lock** or **Unlock**, when your role allows them. On a phone, the submit item reads **Submit**. **Delete** is the last menu item and still asks for confirmation.
+Open **Actions** in the header for **Safety review**, **Print / PDF**, **Send email**, **Copy assessment**, and **Submit & lock** or **Unlock**, when your role allows them. On a phone, the submit item reads **Submit**. **Delete** is the last menu item and still asks for confirmation. Small flags beside the status, such as **Locked**, **Changes need re-signing**, or **1 safety issue**, show what needs attention; tap a flag to read the details.
 
 ## What this is for
 
@@ -214,7 +214,7 @@ Use **All locations** to search the complete set of locations used by assessment
 
 Most people see only the assessments they started. Foremen see their site's assessments.
 
-If your company wants you to read other people's assessments — for example to copy a good one for repeat work — an administrator can add the **View all hazard assessments** permission to your role, or just to you under **Permissions** on your member page. It lets you open, list, email, and copy from anyone's assessment. It does not let you change other people's assessments. Editing still needs the edit permission, and copying still needs the create permission.
+If your company wants you to read other people's assessments — for example to copy a good one for repeat work — an administrator can add the **View all hazard assessments** permission to your role, or just to you under **Permissions** on your member page. It lets you open, list, email, and copy from anyone's assessment. It does not let you change other people's assessments. With **Edit own hazard assessments**, you edit only the assessments you started. **Edit hazard assessments** edits every assessment you can see. Copying still needs the create permission.
 
 ## Starting a new assessment
 
@@ -397,7 +397,7 @@ Managers build inspection types under **Site Inspections** → **Manage** → **
 
 ## Submitting and corrections
 
-Open **Actions** and choose **Submit & lock** when all required answers and evidence are complete. Submission waits for pending saves. When the inspection type enables corrective actions, failed findings marked **Follow-up required** create an action after successful submission, at any severity. **Resolved on site** findings do not create new open actions. Draft edits do not send corrective-action emails.
+Small flags beside the status, such as **Locked**, **Closed**, or **Signature required**, show the inspection's state; tap a flag to read the details. Open **Actions** and choose **Submit & lock** when all required answers and evidence are complete. Submission waits for pending saves. When the inspection type enables corrective actions, failed findings marked **Follow-up required** create an action after successful submission, at any severity. **Resolved on site** findings do not create new open actions. Draft edits do not send corrective-action emails.
 
 If something is missing, the page stays open and lists the item and missing field below **Actions**. Complete those fields and try again. Your inspection stays editable until submission succeeds.
 
@@ -459,7 +459,7 @@ If **Manage** is available to your role:
 
 ## Record actions
 
-Use the status selector in the header to change the investigation stage. Open **Actions** for **Print / PDF**, **Send email**, **Copy**, and **Lock** or **Unlock**. Managers find **Delete** at the bottom.
+Use the status selector in the header to change the investigation stage. Open **Actions** for **Print / PDF** and **Copy**. Managers find **Delete** at the bottom. Choosing **Closed** locks the incident; choosing any other status reopens it.
 
 ## What this is for
 
@@ -471,33 +471,50 @@ Open **Incidents** in the left menu, or go to [Incidents](/incidents).
 
 ## Reporting an incident
 
-1. Tap **Report incident**.
+1. Tap **Report incident**. This creates a **Draft** report and opens the full incident form immediately.
 2. Pick the **Type**: injury, illness, near miss, property damage, environmental, or security.
 3. Pick the **Severity**. For a near miss with no one hurt, pick no injury.
-4. Set **Occurred at** (date and time) and the **Location**.
+4. Set **Occurred at** (date and time), the **Site**, and the **Location on site**.
 5. Give it a short **Title**, like "Slip on wet floor near pump 3".
-6. In **Description**, write what happened: who was there, what equipment was involved, what you saw.
+6. In **Event details / cause**, write what happened: who was there, what equipment was involved, what you saw.
 7. Fill in **Immediate action taken** — first aid given, area barricaded, equipment locked out, and so on.
-8. Tap **Submit report**.
+8. Complete **Key metrics** and **Root cause** in the reporting section. Fields save automatically; check the sync badge before leaving.
+9. Tap **Submit report** at the top of the page. You need a **Site** and **Event details / cause** first. Until you submit, the report stays a **Draft** and waits for you under **In progress** in your Workspace.
+10. Once submitted, the report is read-only for you. Your safety team, and anyone else who can edit every incident, keeps updating it.
 
-The quick report captures the essentials. Photos, witness statements, and the full investigation happen on the incident's page after you submit. In **Photos**, tap **Take photo or upload** to use the camera or choose pictures from your phone's photo library. Tap the pencil button to add a caption or mark up a photo. The editor keeps the photo's original shape. Large camera photos are optimized automatically when they upload. Tap the trash button to remove the wrong photo, and use the arrow buttons to change the photo order before the incident is locked.
+Photos, witness statements, and investigation sections are on the same incident page. The reporting employee fills in **Root cause**. The investigator or H&S team completes **Timeline** and **Cause analysis**. In **Photos**, tap **Take photo or upload** to use the camera or choose pictures from your phone's photo library. Tap the pencil button to add a caption or mark up a photo. The editor keeps the photo's original shape. Large camera photos are optimized automatically when they upload. Tap the trash button to remove the wrong photo, and use the arrow buttons to change the photo order before the incident is locked.
+
+## Completing the reporting section
+
+On the incident page, **Reporting** contains Overview, People, Medical, Injuries, **Key metrics** and **Root cause**.
+
+1. In **Key metrics**, choose a rating from **1–5** for actual severity, potential severity, experience with the process, crew response and site conditions. All five descriptions are shown. Tap a selected number again to clear it.
+2. Name the **Person whose experience is being assessed**, especially when several people were involved.
+3. For severity, use the higher rating when injury and damage fall into different bands. Property damage of exactly $5,000 is rating **4**; $25,000 or more is rating **5**. Potential severity means what could reasonably have happened.
+4. Higher severity ratings mean a worse outcome. Higher experience, response and conditions ratings mean a stronger position. The five answers are not averaged.
+5. Under **Root cause**, the reporting employee writes what they think caused the incident. Leave it blank if the cause is not yet known. The investigator records their analysis separately.
+
+Changes save as you work. Existing reports retain their saved ratings; new questions are blank until answered. The questions appear in incident PDFs and exports.
 
 ## What happens after
 
 - The incident starts as **Reported**. The right people are notified automatically.
+- Submitting the report runs the automatic emails and actions your company set up for submitted incidents, such as emailing the incident report.
 - An investigator may move it to investigating, dig into the causes, and record findings on the incident page.
 - Fixes get assigned as [corrective actions](/help/corrective-actions) — someone is assigned to do each one, with a due date.
 - When the investigation and fixes are done, the incident is closed.
 
 You can open your own reports any time from the [Incidents](/incidents) list to see their status. The top-bar search finds incidents in every status, including closed incidents, with no age limit. Your access permissions still apply.
 
+Some roles can view every incident but change only their own. With **Edit own incidents**, you edit and update the status of only the incidents you reported, until you submit them. Other incidents, and your own after submitting, open read-only. **Edit incidents** keeps editing every incident after it is submitted.
+
 ## Recording the investigation
 
-If your role can investigate incidents, open the incident's **Investigation** section.
+If your role can investigate incidents, open the incident's **Investigating** section. This contains Lost time, the investigation timeline, contributing factors, **Cause analysis**, preventative steps, corrective actions, photos and activity.
 
 1. Use **Add event** to rebuild the timeline in order.
 2. Use **Add factor** to record each contributing factor and its category, such as equipment, procedure, training, environment, or human.
-3. Record the root cause and add the **Why** steps that led to it.
+3. Under **Cause analysis**, add the **Why** steps that explain your findings. This is the investigator / H&S team's analysis, separate from the reporting employee's **Root cause**.
 4. Use **Add step** under **Preventative steps** for each change that will stop the incident from happening again. Assign an owner, target date, and status when known.
 5. Use the pencil and trash buttons to correct or remove investigation rows before the incident is locked.
 
@@ -525,6 +542,7 @@ If your role can manage Incidents, the **Manage** pages include **Classification
 - An injury can have more than one managed **Injury type**. A type that is already used is archived instead of permanently deleted, so historical records stay complete.
 - To nest a classification, choose **+ Child** on an active top-level row. In **Parent**, type to find another active top-level classification. Archived rows cannot receive new children.
 - On **Hours worked**, search by period, date, or site. Use **Site** to narrow the entries. The totals above the table follow the current search and filter.
+- Under **Flows**, use the trigger **A record is submitted** for emails, PDFs, and webhooks that need the finished report. **On create** runs as soon as someone taps **Report incident**, while the draft is still empty. Reports created complete — by the assistant, a form, or the API — run both. To react to reopening, use **Status changes** to **Reopened**.
 
 ${CSV_EXPORT_LIMIT_GUIDANCE}
 
@@ -532,7 +550,7 @@ ${CSV_EXPORT_LIMIT_GUIDANCE}
 
 Once an incident is open, every field on the page saves to this device first and sends when signal comes back. The badge at the top shows **Saved on device**, **Offline · saved on device**, or **Synced**.
 
-You need signal to change the status, lock or unlock the incident, add or edit people, injuries, lost time, timeline events, causes, whys, and preventative steps, add photos, and to copy, email, or delete the incident. Without signal, BeaconHS says **You need signal for this step. Your answers are saved on this device.** See [Working without signal](/help/forms) for how recovery and conflicts work.
+You need signal to submit the report, change the status, add or edit people, injuries, lost time, timeline events, causes, whys, and preventative steps, add photos, and to copy or delete the incident. Without signal, BeaconHS says **You need signal for this step. Your answers are saved on this device.** See [Working without signal](/help/forms) for how recovery and conflicts work.
 
 ## Tips
 
@@ -613,7 +631,7 @@ Actions assigned to you also show under **My corrective actions** on the **My co
 
 ## Due dates
 
-The due date is on the row in the list and at the top of the action. Overdue actions are marked and show up in reports your supervisor sees. If you cannot make the date, say so early — do not let it quietly go overdue.
+The due date is on the row in the list and at the top of the action. Flags beside the status, such as **Locked** or **Verification pending**, show what is holding the action up; tap a flag to read the details. Overdue actions are marked and show up in reports your supervisor sees. If you cannot make the date, say so early — do not let it quietly go overdue.
 
 Supervisors can use the report tabs to work through larger backlogs. **Aging** filters open actions by age, severity, and status. **Overdue** searches all overdue actions and filters by severity, status, or whether someone is assigned. **By assignee** finds people with overdue or outstanding work, and **By source** shows which records create the most actions. Click a heading to change the sort order.
 
@@ -707,7 +725,7 @@ The grid becomes a stack of day cards with big touch targets, one card per day, 
 2. Wait for any saving row to finish.
 3. Select **Generate PDF** in the month toolbar. The current saved month opens as a PDF in a new tab.
 
-The button stays visible and becomes available after you select a driver and vehicle. You can generate a PDF without importing or deleting entries. The monthly template uses a compact portrait layout, with the driver and vehicle above the daily destinations, odometer readings, business and personal kilometres, notes, and totals. Longer notes can continue onto another page. Your administrator can change the template and paper setup under **PDF templates**.
+The button stays visible and becomes available after you select a driver and vehicle. You can generate a PDF without importing or deleting entries. The monthly PDF shows every day, including blank days. Saturday and Sunday rows are shaded darker grey. **Odometer** logs show starting and ending readings, personal kilometres, and total kilometres. **Destination** logs show customer/site, other destination, business kilometres, personal kilometres, and total kilometres. Choose the log type before generating the PDF. You can print logs you are allowed to view; bulk data-export permission is not required. Your administrator can change the template and paper setup under **PDF templates**.
 
 ## Submit your month by email
 
@@ -769,6 +787,8 @@ One place for all the paperwork. Nothing gets lost in a truck cab, and the offic
 - **Assigned forms** show up in your [Workspace](/my) and your Inbox when someone assigns one to you, and under [My compliance](/help/compliance) if it is required.
 
 Only published forms allowed for the role you are currently using appear. If you switch roles, your pinned forms and available form records update with that role.
+
+The default records list shows **Subject** when a record you can view is about a specific person. Your company can also choose its own columns for each form.
 
 Person fields on forms offer active people who have not been deleted. If a person has left the company, ask an administrator to update their People status.
 

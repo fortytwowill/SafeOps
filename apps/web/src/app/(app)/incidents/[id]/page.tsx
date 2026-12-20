@@ -1,5 +1,7 @@
+import { canEditIncidentReporting, canUpdateIncident } from '../_reporting-access'
+import { INCIDENT_METRICS } from '@beaconhs/db/incident-metrics'
 import { activePeopleWhere } from '@beaconhs/db'
-import { canDeleteOwnRecord } from '@/lib/record-delete-policy'
+import { assertCanUpdateSomeRecords, canDeleteOwnRecord } from '@/lib/own-record-policy'
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
 import { GeneratedText, GeneratedValue } from '@/i18n/generated'
@@ -9,6 +11,7 @@ import { getTranslations } from 'next-intl/server'
 import { notFound, redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { htmlToText } from '@beaconhs/forms-core'
 import {
   Activity,
   AlertTriangle,
@@ -22,26 +25,12 @@ import {
   HelpCircle,
   History,
   ListChecks,
-  Lock,
   Pencil,
   Plus,
   Trash2,
-  Unlock,
   Users,
 } from 'lucide-react'
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-  Badge,
-  Button,
-  DetailHeader,
-  EmptyState,
-  Input,
-  Label,
-  Textarea,
-  UrlDrawer,
-} from '@beaconhs/ui'
+import { Badge, Button, DetailHeader, EmptyState, Input, Label, UrlDrawer } from '@beaconhs/ui'
 import type { AppLocale } from '@beaconhs/i18n'
 import {
   attachments,
@@ -60,7 +49,6 @@ import {
   orgUnits,
   people,
 } from '@beaconhs/db/schema'
-import { sendIncidentEmail } from './_send-email'
 import { LostTimeAddForm } from './_lost-time-form'
 import {
   EventDrawer,
@@ -84,10 +72,11 @@ import { validateTenantImageAttachmentIdsInTx } from '@/lib/attachment-validatio
 import { requireRequestContext } from '@/lib/auth'
 import { datetimeLocalValue, formatDate, formatDateTime, parseDatetimeLocal } from '@/lib/datetime'
 import { nextReference } from '@/lib/reference'
-import { assertCan, can, getRegulatoryTerminology } from '@beaconhs/tenant'
+import { assertCan, can, ForbiddenError, getRegulatoryTerminology } from '@beaconhs/tenant'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
 import { canManageModule } from '@/lib/module-admin/guard'
 import { recentActivityForEntity, recordAuditInTransaction, recordAudit } from '@/lib/audit'
+import { recordIncidentCreated, recordIncidentSubmitted } from '@/lib/incident-events'
 import { parseIncidentInjuryInput } from '@/lib/incident-injury-input'
 import {
   isIncidentFactorCategory,
@@ -101,6 +90,7 @@ import { PhotoGallery } from '@/components/photo-gallery'
 import { PhotoUploaderSection } from '@/components/photo-uploader-section'
 import { DetailPageLayout } from '@/components/page-layout'
 import { OnlineActionForm } from '@/components/online-action-form'
+import { RecordFlag } from '@/components/record-flag'
 import {
   OfflineRecordProvider,
   RecordSyncBanner,
@@ -114,10 +104,10 @@ import {
   LiveRemoteSelect,
   LiveRichText,
   LiveSelect,
-  LiveSeverityRating,
+  LiveMetricRating,
   LiveToggle,
 } from '@/components/live-field'
-import { moduleFlowCommand, recordDomainEvent, recordModuleFlowEvent } from '@beaconhs/events'
+import { moduleFlowCommand, recordDomainEvent } from '@beaconhs/events'
 import { incidentStatusChangedEvent } from '@beaconhs/integrations'
 import { SeverityBadge, StatusBadge } from '../_badges'
 import {
@@ -128,31 +118,38 @@ import {
 
 export const dynamic = 'force-dynamic'
 
-// Re-scope guard for the per-incident mutations: the caller already holds the
-// relevant write permission, but a self/site-tier user must not be able to
-// drive an incident they cannot see by guessing its id. Mirrors the detail
-// page's canSeeRecord check (prefix 'incidents', owner = reporter, site).
+// Re-scope guard for the per-incident mutations: a self/site-tier user must not
+// be able to drive an incident they cannot see by guessing its id. Mirrors the
+// detail page's canSeeRecord check (prefix 'incidents', owner = reporter, site).
+// `update` also applies the edit scope: incidents.update edits any visible
+// incident, incidents.update.own only the caller's own reports.
 async function assertCanSeeIncident(
   ctx: Awaited<ReturnType<typeof requireRequestContext>>,
   incidentId: string,
+  access: 'read' | 'update' = 'read',
 ): Promise<void> {
-  const visible = await ctx.db(async (tx) => {
-    const [row] = await tx
+  const row = await ctx.db(async (tx) => {
+    const [found] = await tx
       .select({
         reportedByTenantUserId: incidents.reportedByTenantUserId,
         siteOrgUnitId: incidents.siteOrgUnitId,
+        isDraft: incidents.isDraft,
       })
       .from(incidents)
       .where(eq(incidents.id, incidentId))
       .limit(1)
-    if (!row) return false
-    return canSeeRecord(ctx, tx, {
+    if (!found) return null
+    const visible = await canSeeRecord(ctx, tx, {
       prefix: 'incidents',
-      ownerIds: [row.reportedByTenantUserId],
-      siteId: row.siteOrgUnitId,
+      ownerIds: [found.reportedByTenantUserId],
+      siteId: found.siteOrgUnitId,
     })
+    return visible ? found : null
   })
-  if (!visible) throw new Error('Incident not found')
+  if (!row) throw new Error('Incident not found')
+  // Submitted incidents stay editable only for incidents.update (health & safety).
+  if (access === 'update' && !canUpdateIncident(ctx, row))
+    throw new ForbiddenError('incidents.update')
 }
 
 // ---- Status & lock ---------------------------------------------------------
@@ -164,8 +161,10 @@ async function updateStatus(formData: FormData) {
   const status = String(formData.get('status') ?? '')
   if (!STATUSES.includes(status as (typeof STATUSES)[number])) return
   const closing = status === 'closed'
-  assertCan(ctx, closing ? 'incidents.close' : 'incidents.update')
-  await assertCanSeeIncident(ctx, id)
+  if (closing) assertCan(ctx, 'incidents.close')
+  else assertCanUpdateSomeRecords(ctx, 'incidents')
+  // Closing is its own right; any other status change is an edit of this incident.
+  await assertCanSeeIncident(ctx, id, closing ? 'read' : 'update')
   const eventKey = randomUUID()
   const changed = await ctx.db(async (tx) => {
     const [row] = await tx
@@ -233,39 +232,56 @@ async function updateStatus(formData: FormData) {
   revalidatePath('/incidents')
 }
 
-async function toggleLock(formData: FormData) {
+// A started report is a draft until the reporter submits it. Submitting runs
+// the incident `on_submit` Flows — the trigger for anything that should see the
+// finished report (emails with the incident PDF, webhooks, notices).
+async function submitIncident(formData: FormData) {
   'use server'
   const ctx = await requireRequestContext()
-  assertCan(ctx, 'incidents.update')
   const id = String(formData.get('id') ?? '')
-  const lock = formData.get('lock') === 'true'
   await assertCanSeeIncident(ctx, id)
-  const changed = await ctx.db(async (tx) => {
-    const [current] = await tx
-      .select({ locked: incidents.locked })
+  const submitted = await ctx.db(async (tx) => {
+    const [row] = await tx
+      .select({
+        isDraft: incidents.isDraft,
+        locked: incidents.locked,
+        reportedByTenantUserId: incidents.reportedByTenantUserId,
+        siteOrgUnitId: incidents.siteOrgUnitId,
+        description: incidents.description,
+      })
       .from(incidents)
-      .where(eq(incidents.id, id))
+      .where(and(eq(incidents.id, id), isNull(incidents.deletedAt)))
       .limit(1)
       .for('update')
-    if (!current || current.locked === lock) return false
-    await tx.update(incidents).set({ locked: lock }).where(eq(incidents.id, id))
-    await recordModuleFlowEvent(tx, ctx, {
-      subjectId: id,
-      moduleKey: 'incidents',
-      event: lock ? 'on_lock' : 'on_unlock',
-      occurrenceKey: randomUUID(),
+    if (!row) throw new Error('Incident not found')
+    if (!row.isDraft) return false
+    if (!canEditIncidentReporting(ctx, row))
+      throw new Error('You cannot submit this incident report.')
+    if (row.locked) throw new Error('This incident is closed. Reopen it before you submit it.')
+    const missing = [
+      row.siteOrgUnitId ? null : 'Site',
+      htmlToText(row.description) ? null : 'Event details / cause',
+    ].filter((field): field is string => field !== null)
+    if (missing.length > 0)
+      throw new Error(`Fill in ${missing.join(' and ')} before you submit this report.`)
+    await tx.update(incidents).set({ isDraft: false }).where(eq(incidents.id, id))
+    await recordIncidentSubmitted(tx, ctx, id)
+    await recordAuditInTransaction(tx, ctx, {
+      entityType: 'incident',
+      entityId: id,
+      action: 'update',
+      summary: 'Submitted report',
+      before: { isDraft: true },
+      after: { isDraft: false },
     })
     return true
   })
-  if (!changed) return
-  await recordAudit(ctx, {
-    entityType: 'incident',
-    entityId: id,
-    action: 'update',
-    summary: lock ? 'Locked' : 'Unlocked',
-    after: { locked: lock },
-  })
+  if (!submitted) return
   revalidatePath(`/incidents/${id}`)
+  revalidatePath('/incidents')
+  revalidatePath('/my/incidents')
+  revalidatePath('/my/in-progress')
+  revalidatePath('/dashboard')
 }
 
 // ---- Photos, email, copy, delete -------------------------------------------
@@ -273,9 +289,9 @@ async function toggleLock(formData: FormData) {
 async function attachPhotos(incidentId: string, attachmentIds: string[]) {
   'use server'
   const ctx = await requireRequestContext()
-  assertCan(ctx, 'incidents.update')
+  assertCanUpdateSomeRecords(ctx, 'incidents')
   if (attachmentIds.length === 0) return
-  await assertCanSeeIncident(ctx, incidentId)
+  await assertCanSeeIncident(ctx, incidentId, 'update')
   await ctx.db(async (tx) => {
     const [incident] = await tx
       .select({ locked: incidents.locked })
@@ -328,9 +344,9 @@ async function updateIncidentPhoto(
 ): Promise<{ ok: boolean; error?: string }> {
   'use server'
   const ctx = await requireRequestContext()
-  assertCan(ctx, 'incidents.update')
+  assertCanUpdateSomeRecords(ctx, 'incidents')
   if (!isUuid(incidentId) || !isUuid(photoId)) return { ok: false, error: 'Photo not found.' }
-  await assertCanSeeIncident(ctx, incidentId)
+  await assertCanSeeIncident(ctx, incidentId, 'update')
   const edits = parsePhotoEdits(input)
   const changed = await ctx.db(async (tx) => {
     const [incident] = await tx
@@ -394,9 +410,9 @@ async function removeIncidentPhoto(
 ): Promise<{ ok: boolean; error?: string }> {
   'use server'
   const ctx = await requireRequestContext()
-  assertCan(ctx, 'incidents.update')
+  assertCanUpdateSomeRecords(ctx, 'incidents')
   if (!isUuid(incidentId) || !isUuid(photoId)) return { ok: false, error: 'Photo not found.' }
-  await assertCanSeeIncident(ctx, incidentId)
+  await assertCanSeeIncident(ctx, incidentId, 'update')
   const removed = await ctx.db(async (tx) => {
     const [incident] = await tx
       .select({ locked: incidents.locked })
@@ -437,7 +453,7 @@ async function reorderIncidentPhotos(
 ): Promise<{ ok: boolean; error?: string }> {
   'use server'
   const ctx = await requireRequestContext()
-  assertCan(ctx, 'incidents.update')
+  assertCanUpdateSomeRecords(ctx, 'incidents')
   if (
     !isUuid(incidentId) ||
     photoIds.some((photoId) => !isUuid(photoId)) ||
@@ -445,7 +461,7 @@ async function reorderIncidentPhotos(
   ) {
     return { ok: false, error: 'Photo order is invalid.' }
   }
-  await assertCanSeeIncident(ctx, incidentId)
+  await assertCanSeeIncident(ctx, incidentId, 'update')
   const changed = await ctx.db(async (tx) => {
     const [incident] = await tx
       .select({ locked: incidents.locked })
@@ -505,30 +521,6 @@ async function reorderIncidentPhotos(
   return { ok: true }
 }
 
-async function sendEmailAction(formData: FormData) {
-  'use server'
-  const ctx = await requireRequestContext()
-  if (
-    !can(ctx, 'incidents.read.all') &&
-    !can(ctx, 'incidents.read.site') &&
-    !can(ctx, 'incidents.read.self')
-  ) {
-    throw new Error('Not authorized')
-  }
-  const id = String(formData.get('id') ?? '')
-  if (!id) return
-  await assertCanSeeIncident(ctx, id)
-  const subjectPrefix = String(formData.get('subjectPrefix') ?? '').trim() || undefined
-  const messageOverride = String(formData.get('message') ?? '').trim() || undefined
-  const recipients = String(formData.get('recipients') ?? '')
-    .split(/[,;\s]+/g)
-    .map((s) => s.trim())
-    .filter((s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s))
-  if (recipients.length === 0) throw new Error('Add at least one valid email address')
-  await sendIncidentEmail(ctx, id, { subjectPrefix, messageOverride, recipients })
-  revalidatePath(`/incidents/${id}`)
-}
-
 async function copyIncident(formData: FormData) {
   'use server'
   const ctx = await requireRequestContext()
@@ -550,9 +542,11 @@ async function copyIncident(formData: FormData) {
   })
   if (!src) return
 
-  const [row] = await ctx.db(async (tx) => {
+  // A copy is a new draft: the reporter adjusts it, then submits it like any
+  // started report.
+  const row = await ctx.db(async (tx) => {
     const reference = await nextReference(tx, ctx.tenantId, 'incident')
-    return tx
+    const [created] = await tx
       .insert(incidents)
       .values({
         tenantId: ctx.tenantId,
@@ -560,6 +554,7 @@ async function copyIncident(formData: FormData) {
         type: src.type,
         severity: src.severity,
         status: 'reported',
+        isDraft: true,
         title: titleOverride || `Copy of ${src.title}`,
         description: src.description,
         occurredAt: new Date(),
@@ -575,15 +570,18 @@ async function copyIncident(formData: FormData) {
         reportedByTenantUserId: ctx.membership?.id ?? null,
       })
       .returning()
-  })
-  if (row) {
-    await recordAudit(ctx, {
+    if (!created) return null
+    await recordAuditInTransaction(tx, ctx, {
       entityType: 'incident',
-      entityId: row.id,
+      entityId: created.id,
       action: 'create',
       summary: `Cloned from ${src.reference}`,
-      after: { reference: row.reference, sourceId: src.id },
+      after: { reference: created.reference, sourceId: src.id },
     })
+    await recordIncidentCreated(tx, ctx, created)
+    return created
+  })
+  if (row) {
     revalidatePath('/incidents')
     redirect(`/incidents/${row.id}`)
   }
@@ -625,11 +623,11 @@ async function deleteIncident(formData: FormData) {
 async function saveIncidentPerson(input: PersonInput): Promise<{ ok: boolean; error?: string }> {
   'use server'
   const ctx = await requireRequestContext()
-  assertCan(ctx, 'incidents.update')
+  assertCanUpdateSomeRecords(ctx, 'incidents')
   if (!input.incidentId) return { ok: false, error: 'Missing incident.' }
   if (!input.personId && !input.personNameText)
     return { ok: false, error: 'Pick a person or type a name.' }
-  await assertCanSeeIncident(ctx, input.incidentId)
+  await assertCanSeeIncident(ctx, input.incidentId, 'update')
   if (input.id) {
     await ctx.db((tx) =>
       tx
@@ -671,11 +669,11 @@ async function saveIncidentPerson(input: PersonInput): Promise<{ ok: boolean; er
 async function deleteIncidentPerson(formData: FormData) {
   'use server'
   const ctx = await requireRequestContext()
-  assertCan(ctx, 'incidents.update')
+  assertCanUpdateSomeRecords(ctx, 'incidents')
   const id = String(formData.get('id') ?? '')
   const incidentId = String(formData.get('incidentId') ?? '')
   if (!id || !incidentId) return
-  await assertCanSeeIncident(ctx, incidentId)
+  await assertCanSeeIncident(ctx, incidentId, 'update')
   await ctx.db((tx) => tx.delete(incidentPeople).where(eq(incidentPeople.id, id)))
   await recordAudit(ctx, {
     entityType: 'incident',
@@ -693,7 +691,7 @@ class IncidentInjuryMutationError extends Error {}
 async function saveIncidentInjury(input: InjuryInput): Promise<{ ok: boolean; error?: string }> {
   'use server'
   const ctx = await requireRequestContext()
-  assertCan(ctx, 'incidents.update')
+  assertCanUpdateSomeRecords(ctx, 'incidents')
 
   let parsed: ReturnType<typeof parseIncidentInjuryInput>
   try {
@@ -702,7 +700,7 @@ async function saveIncidentInjury(input: InjuryInput): Promise<{ ok: boolean; er
     return { ok: false, error: error instanceof Error ? error.message : 'Injury is invalid.' }
   }
 
-  await assertCanSeeIncident(ctx, parsed.incidentId)
+  await assertCanSeeIncident(ctx, parsed.incidentId, 'update')
   const values = {
     personId: parsed.personId,
     personName: parsed.personName,
@@ -875,11 +873,11 @@ async function saveIncidentInjury(input: InjuryInput): Promise<{ ok: boolean; er
 async function deleteIncidentInjury(formData: FormData) {
   'use server'
   const ctx = await requireRequestContext()
-  assertCan(ctx, 'incidents.update')
+  assertCanUpdateSomeRecords(ctx, 'incidents')
   const id = String(formData.get('id') ?? '')
   const incidentId = String(formData.get('incidentId') ?? '')
   if (!isUuid(id) || !isUuid(incidentId)) return
-  await assertCanSeeIncident(ctx, incidentId)
+  await assertCanSeeIncident(ctx, incidentId, 'update')
   await ctx.db(async (tx) => {
     const [deleted] = await tx
       .delete(incidentInjuries)
@@ -916,8 +914,8 @@ async function addLostTimeEvent(formData: FormData) {
   const notes = String(formData.get('notes') ?? '').trim() || null
   if (!incidentId || !validFrom) return
   if (!['off_work', 'restricted_duty', 'full_duty'].includes(status)) return
-  assertCan(ctx, 'incidents.update')
-  await assertCanSeeIncident(ctx, incidentId)
+  assertCanUpdateSomeRecords(ctx, 'incidents')
+  await assertCanSeeIncident(ctx, incidentId, 'update')
 
   const [row] = await ctx.db((tx) =>
     tx
@@ -949,11 +947,11 @@ async function addLostTimeEvent(formData: FormData) {
 async function deleteLostTimeEvent(formData: FormData) {
   'use server'
   const ctx = await requireRequestContext()
-  assertCan(ctx, 'incidents.update')
+  assertCanUpdateSomeRecords(ctx, 'incidents')
   const id = String(formData.get('id') ?? '')
   const incidentId = String(formData.get('incidentId') ?? '')
   if (!id || !incidentId) return
-  await assertCanSeeIncident(ctx, incidentId)
+  await assertCanSeeIncident(ctx, incidentId, 'update')
   const before = await ctx.db(async (tx) => {
     const [row] = await tx
       .select()
@@ -1561,6 +1559,9 @@ export default async function IncidentDetailPage({
     canDeleteOwnRecord(ctx, 'incidents.delete.own', incident.reportedByTenantUserId)
   const canInvestigate = can(ctx, 'incidents.investigate')
   const locked = incident.locked
+  const canUpdate = canUpdateIncident(ctx, incident)
+  const reportingReadOnly = locked || !canEditIncidentReporting(ctx, incident)
+  const isDraft = incident.isDraft
   const activity = await recentActivityForEntity(ctx, 'incident', id, 25)
 
   // Smallest unused ordinal (1..5) for adding a new "why" row.
@@ -1590,7 +1591,7 @@ export default async function IncidentDetailPage({
     { label: 'People & injuries', done: involved.length > 0 || injuries.length > 0 },
     { label: 'Timeline reconstructed', done: timelineEvents.length > 0 },
     { label: 'Causes identified', done: factors.length > 0 },
-    { label: 'Root cause determined', done: Boolean(incident.rootCause) || whys.length > 0 },
+    { label: 'Cause analysis recorded', done: whys.length > 0 },
     { label: 'Preventative steps', done: prevSteps.length > 0 },
     { label: 'Closed', done: incident.status === 'closed' },
   ]
@@ -1602,12 +1603,13 @@ export default async function IncidentDetailPage({
     timelineEvents.length + factors.length + whys.length + prevSteps.length + linkedCAs.length
 
   const sectionItems: SectionNavItem[] = [
-    { id: 'overview', label: 'Overview' },
+    { id: 'overview', label: 'Overview', groupLabel: 'Reporting' },
     { id: 'people', label: 'People', count: involved.length },
     { id: 'medical', label: 'Medical' },
     { id: 'injuries', label: 'Injuries', count: injuries.length },
     { id: 'metrics', label: 'Key metrics' },
-    { id: 'lost-time', label: 'Lost time', count: lostTime.length },
+    { id: 'root-cause', label: 'Root cause' },
+    { id: 'lost-time', label: 'Lost time', count: lostTime.length, groupLabel: 'Investigating' },
     { id: 'investigation', label: 'Investigation', count: investigationCount },
     { id: 'photos', label: 'Photos', count: photos.length },
     { id: 'activity', label: 'Activity', count: activity.length },
@@ -1637,11 +1639,7 @@ export default async function IncidentDetailPage({
       : undefined
 
   return (
-    <OfflineRecordProvider
-      module="incidents"
-      recordId={id}
-      editable={!locked && can(ctx, 'incidents.update')}
-    >
+    <OfflineRecordProvider module="incidents" recordId={id} editable={!reportingReadOnly}>
       <DetailPageLayout
         header={
           <DetailHeader
@@ -1654,17 +1652,47 @@ export default async function IncidentDetailPage({
             badge={
               <div className="flex flex-wrap items-center gap-2">
                 <SeverityBadge severity={incident.severity} />
-                <StatusBadge status={incident.status} />
+                <StatusBadge status={incident.status} isDraft={incident.isDraft} />
                 <RecordSyncStatus />
-                <GeneratedValue
-                  value={
-                    locked ? (
-                      <Badge variant="outline" className="border-amber-300 text-amber-800">
-                        <Lock size={10} /> <GeneratedText id="m_0e259fa0babc2d" />
-                      </Badge>
-                    ) : null
-                  }
-                />
+                {incident.criticalInjury || incident.ministryOfLabourNotified ? (
+                  <RecordFlag tone="danger" label={tGeneratedValue('Critical incident')}>
+                    {incident.criticalInjury ? (
+                      <p>
+                        <GeneratedText id="m_0df328fb5ce73a" />
+                      </p>
+                    ) : null}
+                    {incident.ministryOfLabourNotified ? (
+                      <p>
+                        <GeneratedValue
+                          value={regulatoryT('authorityWasNotified', {
+                            authority: regulatory.authorityName,
+                          })}
+                        />
+                      </p>
+                    ) : null}
+                  </RecordFlag>
+                ) : null}
+                {locked ? (
+                  <RecordFlag tone="locked" label={tGeneratedValue('Locked')}>
+                    <p>
+                      <GeneratedText id="m_01381607e25f0d" />{' '}
+                      <GeneratedValue
+                        value={
+                          incident.closedAt
+                            ? formatDate(new Date(incident.closedAt), ctx.timezone, ctx.locale)
+                            : '—'
+                        }
+                      />
+                      <GeneratedText id="m_1f8b8158a7d63d" />
+                    </p>
+                  </RecordFlag>
+                ) : !isDraft && reportingReadOnly ? (
+                  <RecordFlag tone="info" label={tGeneratedValue('Submitted')}>
+                    <p>
+                      <GeneratedText id="m_14bf7f7592a82b" />
+                    </p>
+                  </RecordFlag>
+                ) : null}
               </div>
             }
             actions={
@@ -1672,87 +1700,19 @@ export default async function IncidentDetailPage({
                 id={id}
                 status={incident.status}
                 statuses={STATUSES}
-                locked={locked}
                 canManage={canManage}
+                canEdit={canUpdate}
+                canClose={can(ctx, 'incidents.close')}
                 pdfHref={`${basePath}/pdf`}
-                emailHref={drawerHref('send-email')}
                 copyHref={drawerHref('copy')}
                 deleteHref={drawerHref('confirm-delete')}
                 updateStatusAction={updateStatus}
-                toggleLockAction={toggleLock}
+                submitAction={isDraft && !reportingReadOnly ? submitIncident : null}
               />
             }
           />
         }
-        alerts={
-          <>
-            <RecordSyncBanner />
-            <GeneratedValue
-              value={
-                locked ? (
-                  <Alert variant="warning">
-                    <AlertTitle>
-                      <GeneratedText id="m_0580b66aed3ff1" />
-                    </AlertTitle>
-                    <AlertDescription className="flex items-center justify-between">
-                      <span>
-                        <GeneratedText id="m_01381607e25f0d" />
-                        <GeneratedValue value={' '} />
-                        <GeneratedValue
-                          value={
-                            incident.closedAt
-                              ? formatDate(new Date(incident.closedAt), ctx.timezone, ctx.locale)
-                              : '—'
-                          }
-                        />
-                        <GeneratedText id="m_02ee203c91c623" />
-                      </span>
-                      <form action={toggleLock} className="inline">
-                        <input type="hidden" name="id" value={id} />
-                        <input type="hidden" name="lock" value="false" />
-                        <Button variant="outline" size="sm" type="submit">
-                          <Unlock size={12} /> <GeneratedText id="m_0ca830c9381fd6" />
-                        </Button>
-                      </form>
-                    </AlertDescription>
-                  </Alert>
-                ) : null
-              }
-            />
-            <GeneratedValue
-              value={
-                incident.criticalInjury || incident.ministryOfLabourNotified ? (
-                  <Alert variant="destructive">
-                    <AlertTriangle size={16} />
-                    <AlertTitle>
-                      <GeneratedText id="m_0963d480ff963a" />
-                    </AlertTitle>
-                    <AlertDescription>
-                      <GeneratedValue
-                        value={
-                          incident.criticalInjury ? <GeneratedText id="m_0df328fb5ce73a" /> : ''
-                        }
-                      />
-                      <GeneratedValue
-                        value={
-                          incident.ministryOfLabourNotified ? (
-                            <GeneratedValue
-                              value={regulatoryT('authorityWasNotified', {
-                                authority: regulatory.authorityName,
-                              })}
-                            />
-                          ) : (
-                            ''
-                          )
-                        }
-                      />
-                    </AlertDescription>
-                  </Alert>
-                ) : null
-              }
-            />
-          </>
-        }
+        alerts={<RecordSyncBanner />}
         subtabs={<SectionNav sections={sectionItems} />}
       >
         <div className="space-y-5">
@@ -1843,7 +1803,7 @@ export default async function IncidentDetailPage({
                   initialValue={incident.type}
                   allowEmpty={false}
                   options={TYPES.map((t) => ({ value: t, label: t.replace(/_/g, ' ') }))}
-                  disabled={locked}
+                  disabled={reportingReadOnly}
                 />
                 <LiveSelect
                   field="severity"
@@ -1851,68 +1811,68 @@ export default async function IncidentDetailPage({
                   initialValue={incident.severity}
                   allowEmpty={false}
                   options={SEVERITIES.map((s) => ({ value: s, label: s.replace(/_/g, ' ') }))}
-                  disabled={locked}
+                  disabled={reportingReadOnly}
                 />
                 <div className="sm:col-span-2">
                   <LiveField
                     field="title"
                     label={tGenerated('m_0decefd558c355')}
                     initialValue={incident.title}
-                    disabled={locked}
+                    disabled={reportingReadOnly}
                   />
                 </div>
                 <LiveDateTime
                   field="occurredAt"
                   label={tGenerated('m_03f174df92cf82')}
                   initialValue={datetimeLocalValue(incident.occurredAt, ctx.timezone)}
-                  disabled={locked}
+                  disabled={reportingReadOnly}
                 />
                 <LiveRemoteSelect
                   field="siteOrgUnitId"
                   label={tGenerated('m_020146dd3d3d5a')}
                   initialValue={incident.siteOrgUnitId}
                   lookup="incident-sites"
-                  disabled={locked}
+                  disabled={reportingReadOnly}
                 />
                 <LiveRemoteSelect
                   field="departmentId"
                   label={tGenerated('m_1af68228b8305a')}
                   initialValue={incident.departmentId}
                   lookup="incident-departments"
-                  disabled={locked}
+                  disabled={reportingReadOnly}
                 />
                 <LiveRemoteSelect
                   field="classificationId"
                   label={tGenerated('m_08405fc4ea6181')}
                   initialValue={incident.classificationId}
                   lookup="incident-classifications"
-                  disabled={locked}
+                  disabled={reportingReadOnly}
                 />
                 <LiveField
                   field="location"
                   label={tGenerated('m_0300804afcc3bb')}
                   initialValue={incident.location}
                   placeholder={tGenerated('m_09265e43b4c31c')}
-                  disabled={locked}
+                  disabled={reportingReadOnly}
                 />
                 <LiveField
                   field="weather"
                   label={tGenerated('m_0ac9b805dc5093')}
                   initialValue={incident.weather}
-                  disabled={locked}
+                  disabled={reportingReadOnly}
                 />
                 <LiveRemoteSelect
                   field="supervisorPersonId"
                   label={tGenerated('m_0ccb8e5b917b17')}
                   initialValue={incident.supervisorPersonId}
                   lookup="incident-people"
-                  disabled={locked}
+                  disabled={reportingReadOnly}
                 />
                 <LiveField
                   field="foremanText"
                   label={tGenerated('m_184fa8d9234543')}
                   initialValue={incident.foremanText}
-                  disabled={locked}
+                  disabled={reportingReadOnly}
                 />
               </div>
             </Section>
@@ -1928,39 +1888,39 @@ export default async function IncidentDetailPage({
                   field="eventsLeadingUp"
                   label={tGenerated('m_19b47bcc915bf0')}
                   initialValue={incident.eventsLeadingUp}
-                  disabled={locked}
+                  disabled={reportingReadOnly}
                 />
                 <LiveRichText
                   field="description"
                   label={tGenerated('m_0f069fc711163d')}
                   initialValue={incident.description}
-                  disabled={locked}
+                  disabled={reportingReadOnly}
                 />
                 <LiveRichText
                   field="immediateActionTaken"
                   label={tGenerated('m_1ea890e56aa6ae')}
                   initialValue={incident.immediateActionTaken}
-                  disabled={locked}
+                  disabled={reportingReadOnly}
                 />
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <LiveRichText
                     field="witnesses"
                     label={tGenerated('m_0c5ffecfcfc329')}
                     initialValue={incident.witnesses}
-                    disabled={locked}
+                    disabled={reportingReadOnly}
                   />
                   <LiveRichText
                     field="externalPeopleInvolved"
                     label={tGenerated('m_03283bb876874a')}
                     initialValue={incident.externalPeopleInvolved}
-                    disabled={locked}
+                    disabled={reportingReadOnly}
                   />
                 </div>
                 <LiveField
                   field="ppeWorn"
                   label={tGenerated('m_1bb5a963312ef4')}
                   initialValue={incident.ppeWorn}
-                  disabled={locked}
+                  disabled={reportingReadOnly}
                 />
               </div>
             </Section>
@@ -1974,7 +1934,7 @@ export default async function IncidentDetailPage({
               icon={<Users size={20} />}
               tone="teal"
               actions={
-                !locked ? (
+                !locked && canUpdate ? (
                   <Link href={drawerHref('add-person') as any} scroll={false}>
                     <Button type="button" size="sm">
                       <Plus size={14} /> <GeneratedText id="m_12634c941f2fb6" />
@@ -2028,7 +1988,7 @@ export default async function IncidentDetailPage({
                             </div>
                             <GeneratedValue
                               value={
-                                !locked ? (
+                                !locked && canUpdate ? (
                                   <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
                                     <Link
                                       href={
@@ -2079,7 +2039,7 @@ export default async function IncidentDetailPage({
                     field="criticalInjury"
                     label={tGenerated('m_145ad4ecccb8ca')}
                     initialValue={incident.criticalInjury}
-                    disabled={locked}
+                    disabled={reportingReadOnly}
                   />
                   <LiveToggle
                     field="ministryOfLabourNotified"
@@ -2087,49 +2047,49 @@ export default async function IncidentDetailPage({
                       authority: regulatory.authorityName,
                     })}
                     initialValue={incident.ministryOfLabourNotified}
-                    disabled={locked}
+                    disabled={reportingReadOnly}
                   />
                   <LiveToggle
                     field="emsCalled"
                     label={tGenerated('m_09081dea5ec5bb')}
                     initialValue={incident.emsCalled}
-                    disabled={locked}
+                    disabled={reportingReadOnly}
                   />
                   <LiveToggle
                     field="firstAidGiven"
                     label={tGenerated('m_0d7228f1689c59')}
                     initialValue={incident.firstAidGiven}
-                    disabled={locked}
+                    disabled={reportingReadOnly}
                   />
                   <LiveToggle
                     field="medicalAttentionReceived"
                     label={tGenerated('m_1916246f33213b')}
                     initialValue={incident.medicalAttentionReceived}
-                    disabled={locked}
+                    disabled={reportingReadOnly}
                   />
                   <LiveToggle
                     field="lostTime"
                     label={tGenerated('m_07762fdb1dad26')}
                     initialValue={incident.lostTime}
-                    disabled={locked}
+                    disabled={reportingReadOnly}
                   />
                   <LiveToggle
                     field="modifiedDuty"
                     label={tGenerated('m_18f9bcad979f3b')}
                     initialValue={incident.modifiedDuty}
-                    disabled={locked}
+                    disabled={reportingReadOnly}
                   />
                   <LiveToggle
                     field="externallyReportable"
                     label={tGenerated('m_0ace4bcf5de488')}
                     initialValue={incident.externallyReportable}
-                    disabled={locked}
+                    disabled={reportingReadOnly}
                   />
                   <LiveToggle
                     field="policeNotified"
                     label={tGenerated('m_1fec1e8f5877cf')}
                     initialValue={incident.policeNotified}
-                    disabled={locked}
+                    disabled={reportingReadOnly}
                   />
                 </div>
 
@@ -2145,7 +2105,7 @@ export default async function IncidentDetailPage({
                               ? datetimeLocalValue(incident.emsArrivedAt, ctx.timezone)
                               : ''
                           }
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                       </SubBlock>
                     ) : null
@@ -2160,7 +2120,7 @@ export default async function IncidentDetailPage({
                           field="firstAidProvider"
                           label={tGenerated('m_03ec9dccb4df6b')}
                           initialValue={incident.firstAidProvider}
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                         <LiveField
                           field="firstAidNotes"
@@ -2168,7 +2128,7 @@ export default async function IncidentDetailPage({
                           initialValue={incident.firstAidNotes}
                           multiline
                           rows={2}
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                       </SubBlock>
                     ) : null
@@ -2183,25 +2143,25 @@ export default async function IncidentDetailPage({
                           field="hospitalName"
                           label={tGenerated('m_14ed8013ab807e')}
                           initialValue={incident.hospitalName}
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                         <LiveField
                           field="treatedInCity"
                           label={tGenerated('m_0f8706f757eeb9')}
                           initialValue={incident.treatedInCity}
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                         <LiveField
                           field="transportation"
                           label={tGenerated('m_02abf0d6ea0266')}
                           initialValue={incident.transportation}
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                         <LiveField
                           field="attendingPhysician"
                           label={tGenerated('m_14695b7ef536e2')}
                           initialValue={incident.attendingPhysician}
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                         <LiveDateTime
                           field="hospitalArrivedAt"
@@ -2211,7 +2171,7 @@ export default async function IncidentDetailPage({
                               ? datetimeLocalValue(incident.hospitalArrivedAt, ctx.timezone)
                               : ''
                           }
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                         <LiveDateTime
                           field="dischargedAt"
@@ -2221,7 +2181,7 @@ export default async function IncidentDetailPage({
                               ? datetimeLocalValue(incident.dischargedAt, ctx.timezone)
                               : ''
                           }
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                       </SubBlock>
                     ) : null
@@ -2242,7 +2202,7 @@ export default async function IncidentDetailPage({
                               ? datetimeLocalValue(incident.molNotifiedAt, ctx.timezone)
                               : ''
                           }
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                         <LiveField
                           field="molReportNumber"
@@ -2250,7 +2210,7 @@ export default async function IncidentDetailPage({
                             abbreviation: regulatory.authorityAbbreviation,
                           })}
                           initialValue={incident.molReportNumber}
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                       </SubBlock>
                     ) : null
@@ -2265,13 +2225,13 @@ export default async function IncidentDetailPage({
                           field="policeReportNumber"
                           label={tGenerated('m_13f7c5b2973809')}
                           initialValue={incident.policeReportNumber}
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                         <LiveField
                           field="insuranceClaimNumber"
                           label={tGenerated('m_1db0cce6a15bdd')}
                           initialValue={incident.insuranceClaimNumber}
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                       </SubBlock>
                     ) : null
@@ -2287,14 +2247,14 @@ export default async function IncidentDetailPage({
                           label={tGenerated('m_1c40d052f5b2b3')}
                           type="date"
                           initialValue={incident.lostTimeFirstDay}
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                         <LiveField
                           field="lostTimeLastDay"
                           label={tGenerated('m_141b64436c5327')}
                           type="date"
                           initialValue={incident.lostTimeLastDay}
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                         <LiveField
                           field="lostTimeDays"
@@ -2303,7 +2263,7 @@ export default async function IncidentDetailPage({
                           initialValue={
                             incident.lostTimeDays != null ? String(incident.lostTimeDays) : null
                           }
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                       </SubBlock>
                     ) : null
@@ -2319,14 +2279,14 @@ export default async function IncidentDetailPage({
                           label={tGenerated('m_15f5f067da4642')}
                           type="date"
                           initialValue={incident.modifiedDutyFirstDay}
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                         <LiveField
                           field="modifiedDutyLastDay"
                           label={tGenerated('m_089d5dcb2ef99f')}
                           type="date"
                           initialValue={incident.modifiedDutyLastDay}
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                         <LiveField
                           field="modifiedDutyDays"
@@ -2337,7 +2297,7 @@ export default async function IncidentDetailPage({
                               ? String(incident.modifiedDutyDays)
                               : null
                           }
-                          disabled={locked}
+                          disabled={reportingReadOnly}
                         />
                       </SubBlock>
                     ) : null
@@ -2352,7 +2312,7 @@ export default async function IncidentDetailPage({
                     initialValue={
                       incident.damageEstimate != null ? String(incident.damageEstimate) : null
                     }
-                    disabled={locked}
+                    disabled={reportingReadOnly}
                   />
                 </SubBlock>
               </div>
@@ -2367,7 +2327,7 @@ export default async function IncidentDetailPage({
               icon={<Activity size={20} />}
               tone="rose"
               actions={
-                !locked ? (
+                !locked && canUpdate ? (
                   <Link href={drawerHref('add-injury') as any} scroll={false}>
                     <Button type="button" size="sm">
                       <Plus size={14} /> <GeneratedText id="m_141cf443767ce4" />
@@ -2472,7 +2432,7 @@ export default async function IncidentDetailPage({
                             </div>
                             <GeneratedValue
                               value={
-                                !locked ? (
+                                !locked && canUpdate ? (
                                   <div className="flex items-start gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
                                     <Link
                                       href={
@@ -2519,29 +2479,51 @@ export default async function IncidentDetailPage({
               icon={<Gauge size={20} />}
               tone="amber"
             >
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-                <LiveSeverityRating
-                  field="actualSeverity"
-                  label={tGenerated('m_19cec370baaabb')}
-                  initialValue={incident.actualSeverity}
-                  disabled={locked}
-                />
-                <LiveSeverityRating
-                  field="potentialSeverity"
-                  label={tGenerated('m_04e65f97982772')}
-                  initialValue={incident.potentialSeverity}
-                  disabled={locked}
-                />
-                <LiveSeverityRating
-                  field="severityRating"
-                  label={tGenerated('m_06cdd9cd175160')}
-                  initialValue={incident.severityRating}
-                  disabled={locked}
-                />
+              <div className="space-y-8">
+                {INCIDENT_METRICS.map((metric) => (
+                  <div key={metric.field} className="space-y-3">
+                    {metric.field === 'processExperience' ? (
+                      <LiveField
+                        field="experiencePersonName"
+                        label={tGenerated('m_172a0a6f248697')}
+                        initialValue={incident.experiencePersonName}
+                        placeholder={tGenerated('m_0b61835e6ec722')}
+                        disabled={reportingReadOnly}
+                      />
+                    ) : null}
+                    <LiveMetricRating
+                      field={metric.field}
+                      label={metric.question}
+                      initialValue={incident[metric.field]}
+                      options={metric.options}
+                      help={metric.help}
+                      higherIsBetter={metric.higherIsBetter}
+                      disabled={reportingReadOnly}
+                    />
+                  </div>
+                ))}
               </div>
             </Section>
           </section>
 
+          <section id="section-root-cause" className="scroll-mt-2">
+            <Section
+              title={tGenerated('m_0e04308a7a3472')}
+              subtitle={tGenerated('m_179af3dcf74732')}
+              icon={<HelpCircle size={20} />}
+              tone="purple"
+            >
+              <LiveRichText
+                field="rootCause"
+                label={tGenerated('m_01ba4386c41f82')}
+                initialValue={incident.rootCause}
+                placeholder={tGenerated('m_0e0324f8834c87')}
+                disabled={reportingReadOnly}
+              />
+            </Section>
+          </section>
+          {/* Reporting ends here; the section tabs label the Investigating group. */}
+          <hr className="border-slate-200 dark:border-slate-800" />
           {/* ===================== LOST TIME ===================== */}
           <section id="section-lost-time" className="scroll-mt-2">
             <Section
@@ -2550,9 +2532,9 @@ export default async function IncidentDetailPage({
               icon={<Clock size={20} />}
               tone="blue"
               actions={
-                !locked ? (
+                !locked && canUpdate ? (
                   <Link href={drawerHref('add-lost-time') as any} scroll={false}>
-                    <Button type="button" size="sm">
+                    <Button type="button" size="sm" variant="outline">
                       <Plus size={14} /> <GeneratedText id="m_1eabd71bbc0199" />
                     </Button>
                   </Link>
@@ -2614,7 +2596,7 @@ export default async function IncidentDetailPage({
                             </div>
                             <GeneratedValue
                               value={
-                                !locked ? (
+                                !locked && canUpdate ? (
                                   <form action={deleteLostTimeEvent} className="inline">
                                     <input type="hidden" name="id" value={e.id} />
                                     <input type="hidden" name="incidentId" value={id} />
@@ -2796,7 +2778,7 @@ export default async function IncidentDetailPage({
             </Section>
 
             <Section
-              title={tGenerated('m_1d618ba267da6f')}
+              title={tGenerated('m_06ad38ca267536')}
               subtitle={tGenerated('m_13e191dbfdde54', { value0: whys.length })}
               icon={<HelpCircle size={20} />}
               tone="purple"
@@ -2811,13 +2793,6 @@ export default async function IncidentDetailPage({
               }
             >
               <div className="space-y-5">
-                <LiveRichText
-                  field="rootCause"
-                  label={tGenerated('m_144853fbc930b0')}
-                  initialValue={incident.rootCause}
-                  placeholder={tGenerated('m_00cb435f0a2d5a')}
-                  disabled={locked}
-                />
                 <div>
                   <div className="mb-2 text-xs tracking-wide text-slate-500 uppercase dark:text-slate-400">
                     <GeneratedText id="m_13cb7d7cf77012" />
@@ -3044,14 +3019,14 @@ export default async function IncidentDetailPage({
               <div className="space-y-3">
                 <PhotoGallery
                   photos={galleryPhotos}
-                  editable={!locked}
+                  editable={!locked && canUpdate}
                   onUpdate={updateIncidentPhotoAction}
                   onRemove={removeIncidentPhotoAction}
                   onReorder={reorderIncidentPhotosAction}
                 />
                 <GeneratedValue
                   value={
-                    !locked ? (
+                    !locked && canUpdate ? (
                       <PhotoUploaderSection
                         attachAction={async (ids) => {
                           'use server'
@@ -3265,79 +3240,6 @@ export default async function IncidentDetailPage({
                 : (row.injury.personName ?? 'Unknown'),
             }))}
           />
-        </UrlDrawer>
-
-        {/* Send email */}
-        <UrlDrawer
-          open={drawer === 'send-email'}
-          closeHref={basePath}
-          title={tGenerated('m_1c456341f763fe', { value0: incident.reference })}
-          description={tGenerated('m_059320db1d18da')}
-          size="md"
-          footer={
-            <>
-              <Link href={basePath}>
-                <Button type="button" variant="outline">
-                  <GeneratedText id="m_112e2e8ecda428" />
-                </Button>
-              </Link>
-              <Button type="submit" form="inc-send-email-form">
-                <GeneratedText id="m_09dfca28fc95ba" />
-              </Button>
-            </>
-          }
-        >
-          <OnlineActionForm
-            purpose="finish"
-            id="inc-send-email-form"
-            action={async (fd) => {
-              'use server'
-              fd.set('id', id)
-              await sendEmailAction(fd)
-            }}
-            className="space-y-3"
-          >
-            <div className="space-y-1.5">
-              <Label htmlFor="inc-se-subject">
-                <GeneratedText id="m_155e869f893331" />
-              </Label>
-              <Input
-                id="inc-se-subject"
-                name="subjectPrefix"
-                defaultValue="Update"
-                placeholder={tGenerated('m_1a1fe99effa1f0')}
-              />
-              <p className="text-xs text-slate-500">
-                <GeneratedText id="m_179df8c6e86ca9" />
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="inc-se-recipients">
-                <GeneratedText id="m_0d99b2b56f8b5d" />
-              </Label>
-              <Input
-                id="inc-se-recipients"
-                name="recipients"
-                type="text"
-                required
-                placeholder={tGenerated('m_01747fbecd701f')}
-              />
-              <p className="text-xs text-slate-500">
-                <GeneratedText id="m_0fb66d6a190ad4" />
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="inc-se-message">
-                <GeneratedText id="m_1edfd286d11988" />
-              </Label>
-              <Textarea
-                id="inc-se-message"
-                name="message"
-                rows={4}
-                placeholder={tGenerated('m_03ec1b3acac658')}
-              />
-            </div>
-          </OnlineActionForm>
         </UrlDrawer>
 
         {/* Copy */}

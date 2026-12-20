@@ -177,7 +177,11 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
     subjectType: 'module',
     subjectKey: 'incidents',
     label: 'Incidents',
-    triggers: ['on_create', 'status_change', 'on_lock', 'on_unlock', 'manual'],
+    triggers: ['on_create', 'on_submit', 'status_change', 'manual'],
+    // Report incident STARTS an empty draft that the reporter fills in on the
+    // record page and then submits. Emailing the PDF on create ships a blank report.
+    // Incidents have no manual lock: closing locks and changing status reopens.
+    completionTrigger: 'on_submit',
     actions: [
       'send_email',
       'notify_role',
@@ -246,6 +250,19 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
       { key: 'externally_reportable', label: 'Externally reportable', kind: 'bool' },
       { key: 'actual_severity', label: 'Actual severity (1–5)', kind: 'number' },
       { key: 'potential_severity', label: 'Potential severity (1–5)', kind: 'number' },
+      { key: 'process_experience', label: 'Experience with the process (1–5)', kind: 'number' },
+      { key: 'crew_response', label: 'Crew response (1–5)', kind: 'number' },
+      { key: 'site_conditions', label: 'Site conditions (1–5)', kind: 'number' },
+      { key: 'experience_person_name', label: 'Person assessed', kind: 'text' },
+      { key: 'actual_severity_answer', label: 'Actual severity answer', kind: 'text' },
+      { key: 'potential_severity_answer', label: 'Potential severity answer', kind: 'text' },
+      {
+        key: 'process_experience_answer',
+        label: 'Experience with the process answer',
+        kind: 'text',
+      },
+      { key: 'crew_response_answer', label: 'Crew response answer', kind: 'text' },
+      { key: 'site_conditions_answer', label: 'Site conditions answer', kind: 'text' },
       { key: 'site_name', label: 'Site name', kind: 'text' },
       { key: 'department_name', label: 'Department name', kind: 'text' },
       { key: 'supervisor_name', label: 'Supervisor name', kind: 'text' },
@@ -308,6 +325,14 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
           { key: 'occurred_at', label: 'When', kind: 'text' },
           { key: 'description', label: 'Description', kind: 'text' },
           { key: 'recorded_by_name', label: 'Recorded by', kind: 'text' },
+        ],
+      },
+      {
+        key: 'cause_analysis',
+        label: 'Cause analysis (5 Whys)',
+        fields: [
+          { key: 'ordinal', label: 'Why number', kind: 'number' },
+          { key: 'description', label: 'Description', kind: 'text' },
         ],
       },
       {
@@ -826,6 +851,7 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
       { key: 'reference', label: 'Reference', kind: 'text' },
       { key: 'entry_date', label: 'Entry date', kind: 'date' },
       { key: 'entry_mode', label: 'Entry mode', kind: 'enum' },
+      { key: 'is_odometer', label: 'Odometer log', kind: 'bool' },
       { key: 'driver_name', label: 'Driver', kind: 'text' },
       { key: 'driver_employee_no', label: 'Driver employee #', kind: 'text' },
       { key: 'vehicle_name', label: 'Vehicle', kind: 'text' },
@@ -856,6 +882,8 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
           { key: 'date', label: 'Date', kind: 'date' },
           { key: 'day', label: 'Day', kind: 'number' },
           { key: 'weekday', label: 'Weekday', kind: 'text' },
+          { key: 'is_weekend', label: 'Weekend', kind: 'bool' },
+          { key: 'row_shade', label: 'Row colour (grey on weekends)', kind: 'text' },
           { key: 'site_name', label: 'Customer / site', kind: 'text' },
           { key: 'other_destination', label: 'Other destination', kind: 'text' },
           { key: 'start_odometer', label: 'Start odometer', kind: 'number' },

@@ -230,6 +230,7 @@ export default async function MyWalletPage({
             .select({
               id: trainingRecords.id,
               completedOn: trainingRecords.completedOn,
+              details: trainingRecords.details,
               expiresOn: trainingRecords.expiresOn,
               instructor: trainingRecords.instructor,
               grade: trainingRecords.grade,
@@ -412,6 +413,7 @@ export default async function MyWalletPage({
         recipientPhotoUrl: photoUrl,
         credentialName: r.courseName ?? 'Training credential',
         credentialCode: r.courseCode ?? null,
+        recordDetails: r.details,
         completedOn: r.completedOn,
         expiresOn: r.expiresOn,
         instructor: r.instructor,

@@ -93,7 +93,7 @@ To filter first, then print, open **Reports → Training — Wallet cards**. Add
 
 When a manager marks a class complete, timesheet exports credit only the people marked **Attended**, plus the class instructor when they are an employee in BeaconHS. People marked absent are never credited. If an export to another system fails, the completed class shows a warning with the error. An admin can fix the connection and click **Re-send** on the class or under **Admin → Integrations**.
 
-If your company connected class schedules to another system (an admin sets this up under **Admin → Integrations**), BeaconHS sends that system the full class schedule whenever the roster, dates, class days, hours, or course change. Cancelling or deleting a class tells it to remove the class. The instructor is never sent as an attendee. A person with no employee ID cannot be booked there — the class shows **Not booked: no employee ID** with their name so you can fix their record. If the other system reports rows it skipped, the class shows those notes too.
+If your company connected class schedules to another system (an admin sets this up under **Admin → Integrations**), BeaconHS sends it the full class schedule when the roster, dates, class days, hours, course, or instructor changes. The linked instructor is sent separately from the roster so the other system can book their time. Cancelling or deleting a class tells it to remove the bookings. If the other system skips a booking, the class shows the reason. For **Not booked: no employee ID**, check the person's employee ID.
 
 ## Carry your tickets with you
 
@@ -130,6 +130,7 @@ To send one reminder, choose **Automatic reminder email** on **Details**: **1 da
 1. Open [Training manage](/training/manage), then choose **Card studio**.
 2. Open an existing design, or choose a size under **Add a design**. Card studio supports up to 24 designs.
 3. Use **Insert**, **Layers**, **Style**, and **Print** to build the layout. One artboard can hold up to 240 elements.
+   To show record details, insert a data field such as **Credential name**, **Credential code**, or **Record details**. **Record details** prints the **Details** text on that person's training record; it stays blank when the record has none and on skill-ticket cards.
 4. Choose **Preview PDF** to check the current design with sample data.
 5. Choose **Save designs**. BeaconHS checks names, colours, dimensions, fields, links, and design size before saving. If it finds a problem, it shows the exact design, artboard, or element to fix and leaves the saved designs unchanged.
 
@@ -139,7 +140,9 @@ Course completions use their configured card designs. Skill types generate only 
 
 ## Review skill authorities and holders (managers)
 
-Open **Training** → **Skill types** to create or open a type. Managers can edit its name, code, validity and description, turn **Active** off, or **Delete** it. Move active compliance obligations before retiring a type. Existing ticket history is retained.
+Open **Training** → **Skill types**. Tap **Add skill type** to open the drawer, enter its name and authority, then tap **Create** to open the new record. From an authority’s **Skill types** tab, **Add skill type** opens the same drawer with that authority selected. Managers can edit its name, code, validity and description, turn **Active** off, or **Delete** it. Move active compliance obligations before retiring a type. Existing ticket history is retained.
+
+Open a skill type’s **Files** tab to store reference documents on the type itself. Tap **Upload file**, choose a file kind, upload a file and tap **Save file**. Search by label or filename, filter by kind, or open a file to view or download it. **Remove** detaches a file from this type. These files are separate from each employee’s certificate or skill evidence.
 
 On the type, select which **Cards and certificates to generate**. Set **View opens** to **Uploaded credential** to make the main Skills list open the attached PDF or image. Choose **Generated credential** to open a selected design instead. Use **Use as credential** on a ticket's Files tab to choose the uploaded file.
 
@@ -177,11 +180,18 @@ Your answers save as you go, to this device first, so you can answer with no sig
 
 Use **Actions → Print / PDF** in the assessment header for a paper copy in the same question order as the page, including every answer choice and your selected answer. Results use a green check for correct answers and a red cross for incorrect answers. Training staff can also see the correct answer after submission. A passed assessment also offers **Certificate**.
 
+## Manage an assessment attempt
+
+1. Open an attempt and select **Actions**. Choose **Cancel attempt** to stop an unfinished assessment. Training staff can use **Void assessment** to invalidate a submitted result.
+2. Training staff can choose **Reopen for edits** to unlock answers and clear the result. Confirm before proceeding. Voiding or reopening a submitted assessment revokes any training record and certificate issued by that attempt.
+3. Choose **Delete assessment** to remove the attempt from the regular list and revoke credentials issued by the attempt. To find it again, filter **Assessments** by **Deleted**. Open it and choose **Actions → Restore assessment** to return it to history. Revoked credentials stay revoked.
+4. A quiz used as evidence for a completed course lesson stays locked to protect that course's completion history.
+
 ${CSV_EXPORT_LIMIT_GUIDANCE}
 
 ## Tips
 
-- The **Assigned** tab in [My training](/my/training) reads the same requirements as **My compliance**. It shows courses, assessments, and certificate requirements you still owe, including **Booked** classes. Choose **Open** to continue an item. A passed quiz of the same type counts within the requirement’s completion window even when taken outside the assignment. **Rolling 12 months** follows each person’s completion date. A booking is a remediation plan and does not count as a completed certificate. Anything marked overdue needs attention first.
+- The **Assigned** tab in [My training](/my/training) reads the same requirements as **My compliance**. It shows courses, assessments, and certificate requirements you still owe, including **Booked** classes. Choose **Open** to continue an item. **Open** appears for self-paced and online courses, quizzes, and courses you are enrolled in. Classroom and on-the-job courses that your trainer books show **Your trainer books this** instead, and external certificate courses show **Give your certificate to your trainer**. A passed quiz of the same type counts within the requirement’s completion window even when taken outside the assignment. **Rolling 12 months** follows each person’s completion date. A booking is a remediation plan and does not count as a completed certificate. Anything marked overdue needs attention first.
 - The **Training compliance** dashboard card counts these same training and certification requirements. It does not count the number of certificates in your history.
 - Lessons marked **opt** are optional. Everything else must be completed.`,
   },
@@ -291,6 +301,13 @@ On a class record, open **Actions** for **Email class**, **Print / PDF**, presen
 3. On the **Overview** tab, set the **Name**, **Code**, **Course type**, and **Delivery type**, then tap **Save settings**.
 
 **Course type** is your reporting category, such as Orientation or Safety. **Delivery type** controls how people take and complete the course. Reports can filter on either field.
+
+## Delete a course
+
+1. Open the course.
+2. In the course header, open **Actions** and choose **Delete course**, then confirm.
+
+The course leaves the course list, pickers, and learner views. Everyone's completion records and certificates for it stay. BeaconHS will not delete a course while a compliance requirement still requires it, or while classes for it are still scheduled — turn off or change that requirement, and cancel or finish those classes first.
 
 ## Pick the delivery type
 
@@ -552,8 +569,8 @@ Chapters and sections print as their own divider page and group the contents lis
 
 Open the **Cover** panel on the left. Every book picks its own cover, so a safety manual and a talks compendium can look different.
 
-1. Pick a design in **Cover design** and tap **Save cover**. **Built-in cover** is the plain title page with your company logo.
-2. To create or change a design, tap **Open the PDF template designer**, add a template for **Document book (cover)**, and drag in fields like **Book title** and **Company name**.
+1. Pick a design in **Cover design** and tap **Save cover**. Leaving it on **Default cover** uses your workspace's seeded **Document Book Cover (PDF)** template.
+2. To customize the default cover or create another design, tap **Open the PDF template designer** (or open **Admin → PDF templates**), edit **Document Book Cover (PDF)** or add a template for **Document book (cover)**, and arrange fields like **Book title**, **Company name**, and your company logo.
 
 ### Choosing how a book prints
 
@@ -617,10 +634,11 @@ Imported Word files must be .docx files and 100 MB or smaller.
 
 ## Edit the draft
 
-1. Open the document's **Write** tab. The Word editor opens in Editing mode with its ribbon visible. Use the Editing dropdown at the top right to switch to Viewing mode when you only want to read. The loading screen clears when the editor is ready to show its own progress. Publishing still waits until the document has finished loading and saving.
-2. Page size, headers, footers, images, tables — set them in the editor, exactly like Word.
-3. Use the editor's **Review** menu for track changes and comments while a document is being reviewed.
-4. **Download DOCX** saves the working file; **Replace** swaps in a different Word file.
+1. While a document is **Draft** or **Under review**, open its **Write** tab. The Word editor opens in Editing mode with its ribbon visible. Use the Editing dropdown at the top right to switch to Viewing mode when you only want to read. The loading screen clears when the editor is ready to show its own progress. Publishing still waits until the document has finished loading and saving.
+2. When a document is **Published** or **Archived**, opening it lands on the **PDF** tab showing the latest published PDF. Switching to **Write** opens that published Word snapshot read-only (**Read-only · click Unpublish to edit**), and **AI**, **Replace**, and **Publish** stay hidden until you click **Unpublish**.
+3. Page size, headers, footers, images, tables — set them in the editor, exactly like Word.
+4. Use the editor's **Review** menu for track changes and comments while a document is being reviewed.
+5. **Download DOCX** saves the current Word file (the working draft while unpublished, or the published snapshot while published); **Replace** swaps in a different Word file on a draft.
 
 ## Document header on individual PDFs
 
@@ -819,7 +837,7 @@ Under **Usage counters**, select **Update reading** to update engine hours, kilo
 2. Enter **Completed on** and the reading for each usage condition. Add **Work performed / reference** and **Cost (optional)** if available.
 3. Select **Record completed**.
 
-The next due points advance from the actual completion date and readings. A later equipment reading is kept when recording earlier work. The **Log** keeps completion notes, readings, cost, and previous conditions. Use a maintenance log entry to attach a receipt. Saving setup or editing notes does not record work as completed.
+The next due points advance from the actual completion date and readings. A later equipment reading is kept when recording earlier work. Readings for meters the task does not count on are optional and only update the unit. A reading the task counts on cannot be lower than the one recorded at its last completion. If that meter was replaced or reset, edit the task and select **A meter was replaced or reset** first. The **Log** keeps completion notes, readings, cost, and previous conditions. Use a maintenance log entry to attach a receipt. Saving setup or editing notes does not record work as completed.
 
 In **Inspections**, schedules with a checklist have **Start**. Schedules for outside inspections have **Record completion**: enter the completion date and certificate reference or notes. Saving advances the next due date and adds history. Inspection names and intervals are configured by your company.
 
@@ -863,12 +881,14 @@ The list starts with **In service** equipment. The top-bar search also shows onl
 
 To check a unit in or out yourself, use the station. See [Equipment check-in / check-out](/help/equipment-station).
 
-## Record a custody change (managers)
+## Record a custody change
+
+**Check equipment in/out** is a separate role permission. It allows check-in and check-out from the unit, station and dashboard. **Manage equipment** is still needed for **Transfer**, editing the unit, and changing its setup.
 
 1. Open the unit and select **Location & custody**.
 2. Select **Transfer** to change its site or holder. Add a note, then select **Record transfer**. When changing only the holder, you can leave the current location as it is, including an imported customer location. New locations can be active customers, projects, sites, or areas. New holders must be active people. The movement is added to **Custody history**, and the drawer closes after saving.
 3. Select **Check out** to issue an available unit. Select a person or a **Destination site**. For a truck that stays with an employee, select the person and leave the destination and expected return date blank. The open checkout stays with that person until an explicit check-in, even across multiple job sites. GPS and last-known positions do not change the holder.
-4. Select **Check in** to return equipment that has an open check-out, a holder, or a location away from base. This also works for imported equipment without a check-out record. Choose its condition and add a note. The unit returns to the default check-in location configured for the station and its holder is cleared. A worker can return equipment issued to them; managers can return any unit they manage.
+4. Select **Check in** to return equipment that has an open check-out, a holder, or a location away from base. This also works for imported equipment without a check-out record. Choose its condition and add a note. The unit returns to the default check-in location configured for the station and its holder is cleared. You need **Check equipment in/out** to return a unit, including equipment issued to you.
 
 An open check-out must be checked in before you can use **Transfer** or a bulk site/holder change. Every check-in, check-out, and transfer appears in the same **Custody history** table. Equipment at a base or the default check-in location, without a holder or open check-out, is checked in. Repair, missing, and retired statuses prevent check-out but do not by themselves mean a unit is checked out.
 
@@ -961,7 +981,7 @@ On a unit's page, every field — including company-specific fields — saves to
 ## Tips
 
 - A red **missing** badge means someone reported the unit missing. If you find it, tell your supervisor.
-- Each unit names the **Pre-use inspection** form its crew gets. If that form belongs to a different equipment type, the unit shows a warning — a boom lift handed the scissor-lift checklist is the classic case. Managers set which equipment type a form belongs to under **Manage** → **Inspection types**; a form left unassigned can be used on anything.
+- Each unit names the **Pre-use inspection** form its crew gets. If that form belongs to a different equipment type, the unit shows a warning — a boom lift handed the scissor-lift checklist is the classic case. Crews can still start the form the unit names. To clear the warning, correct the unit's **Type** or pick the right form. Managers set which equipment type a form belongs to under **Manage** → **Inspection types**; a form left unassigned can be used on anything.
 - **Print / PDF** on a unit gives you its asset record sheet. **Actions → QR** prints the tag that goes on the unit — they are two different documents.
 - Need to inspect a unit before use? See [Inspections](/help/equipment-inspections).
 
@@ -998,6 +1018,10 @@ When you take a unit, scan it out under your name. When you bring it back, scan 
 ## Where to find it
 
 Open **Equipment** in the left menu, then go to the **Check-in / out station** at [the station page](/equipment/station). It works with a USB scan gun, your phone camera, or by typing a tag. To search without a scan, type a name, licence plate, VIN, or other equipment detail; select the correct unit from the results.
+
+## Permission
+
+Your role needs **Check equipment in/out** to use the station. An administrator can enable it under **Admin → Roles → your role → Permissions → Equipment**. It is separate from **Manage equipment** and is not automatically granted to all employees. Existing equipment managers keep their check-in/out access.
 
 ## Check a unit out
 
@@ -1133,17 +1157,29 @@ From the dashboard, use **Inspect any unit** on **My equipment** to start this s
 
 Imported or inspection-level evidence appears under **Record photos**. Reopen the inspection before editing, removing, or reordering those photos. Photos added to a checklist item stay on that item and are also available to the submitted-inspection email flow.
 
+## Attach a certificate or other PDF
+
+1. Open the inspection and scroll to **PDF attachments**.
+2. If you have **Manage equipment** permission, tap **Attach PDF** and choose your file. You can do this on a submitted or closed inspection.
+3. Tap a file name to open it. To take a file off the inspection, tap **Remove PDF** and confirm.
+
+Tap **Activity** to see the record's history. The section starts collapsed.
+
 ## Reopen an inspection
 
 If you have permission to perform equipment inspections, open a submitted or closed inspection and tap **Reopen**. The inspection returns to **In progress**, clears its old submission and closure stamps, and recalculates its result when you submit it again.
 
 ## Manage inspections and work orders
 
+The [Inspections](/equipment/inspections) list shows each inspection's **Location**. Tap a column heading to sort by it. The search box also matches the location name.
+
 Managers can **Delete** an inspection and use **Include deleted** to find and **Restore** it. Deleting, restoring or reopening recalculates the unit's inspection schedule. History is retained.
 
 Select a work-order row to open its full drawer. Edit details and work notes, change its status, **Mark complete**, or **Reopen** a closed order. Managers can **Delete** and **Restore** work orders. Equipment records also have **Delete** and **Restore**; check a unit in before deleting it.
 
 On an equipment record, **Condition** uses one to five stars. In **Log entries**, **Kind** sits beside search.
+
+To add a photo of a unit, open the unit. Under the picture at the top of its card, tap **Take photo or upload** to use the camera or choose a picture from your device. The new photo replaces the old one. Tap **Remove photo** to take it off. Equipment managers can change unit photos, and every change is recorded in the unit's history.
 
 In the inspection type builder, open **Settings → Behaviour** and set **Allow N/A**. This applies to new inspections; existing inspections keep their original checklist.
 

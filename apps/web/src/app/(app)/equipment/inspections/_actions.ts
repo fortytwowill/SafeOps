@@ -7,7 +7,7 @@
 // across separate requests.
 
 import { and, asc, eq, inArray, isNull, notInArray } from 'drizzle-orm'
-import { redirect } from 'next/navigation'
+import { redirect, unstable_rethrow } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import {
   attachments,
@@ -20,7 +20,11 @@ import {
   orgUnits,
 } from '@beaconhs/db/schema'
 import { assertCan, type RequestContext } from '@beaconhs/tenant'
+import { pgError } from '@beaconhs/db'
 import { requireRequestContext } from '@/lib/auth'
+import { assertCanManageModule } from '@/lib/module-admin/guard'
+import { finalizeUpload, requestUpload } from '@/lib/uploads'
+import { getGeneratedValueTranslations } from '@/i18n/generated.server'
 import { recordAuditInTransaction } from '@/lib/audit'
 import { validateTenantImageAttachmentIdsInTx } from '@/lib/attachment-validation'
 import { isDailyOrPreUseInspection, formatInterval } from '@/lib/equipment/intervals'
@@ -29,6 +33,7 @@ import { sanitizeFrom } from '@/lib/back-nav'
 import { parsePhotoEdits } from '@/lib/photo-edits'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
 import {
+  equipmentInspectionPdfAttachmentJoin,
   finaliseEquipmentInspection,
   reconcileEquipmentInspectionDatesInTx,
   lockEquipmentInspectionCriterionForMutation,
@@ -44,6 +49,13 @@ function revalidateRecord(id: string) {
   revalidatePath('/equipment/inspections')
   revalidatePath('/equipment/maintenance')
   revalidatePath('/equipment/[id]', 'page')
+}
+
+function recordPhotoAttachmentIds(tx: EquipmentInspectionTx, tenantId: string) {
+  return tx
+    .select({ id: attachments.id })
+    .from(attachments)
+    .where(and(eq(attachments.tenantId, tenantId), eq(attachments.kind, 'image')))
 }
 
 async function withLockedCriterionMutation(
@@ -91,10 +103,32 @@ async function withLockedRecordMutation(
   })
 }
 
-/** Create the record, criteria snapshot, and audit as one atomic unit. */
-export async function startEquipmentInspection(formData: FormData) {
+/**
+ * Create the record, criteria snapshot, and audit as one atomic unit, then
+ * redirect to it. When it cannot start, the reason is returned rather than
+ * thrown: production hides the message of an error thrown from a server
+ * action, so the crew would see a generic React error instead of why.
+ */
+export async function startEquipmentInspection(
+  formData: FormData,
+): Promise<{ ok: false; error: string }> {
   const ctx = await requireRequestContext()
   assertCan(ctx, 'equipment.inspect')
+  try {
+    return await createEquipmentInspection(ctx, formData)
+  } catch (error) {
+    unstable_rethrow(error)
+    return {
+      ok: false,
+      error:
+        !pgError(error) && error instanceof Error
+          ? error.message
+          : 'Could not start the inspection. Try again.',
+    }
+  }
+}
+
+async function createEquipmentInspection(ctx: RequestContext, formData: FormData): Promise<never> {
   const typeId = String(formData.get('typeId') ?? '').trim()
   const targetMode = formData.get('targetMode') === 'rental' ? 'rental' : 'registered'
   const equipmentItemIdRaw = String(formData.get('equipmentItemId') ?? '').trim()
@@ -156,9 +190,6 @@ export async function startEquipmentInspection(formData: FormData) {
         personId: item.currentHolderPersonId,
       })
       if (!visible) throw new Error('Equipment item not found')
-      if (type.appliesToTypeId && item.typeId !== type.appliesToTypeId) {
-        throw new Error('This inspection type does not apply to the selected equipment item')
-      }
       // Rented gear is only ever checked before use — we do not own its
       // periodic certification programme, the rental company does.
       if (item.ownership === 'rented' && !isDailyOrPreUseInspection(type)) {
@@ -185,6 +216,13 @@ export async function startEquipmentInspection(formData: FormData) {
       // a freshly registered unit is still possible.
       if (offered.size > 0 && !offered.has(typeId)) {
         throw new Error('That inspection is not set up on this equipment item')
+      }
+      // What is set up on the unit is the decision of record, even when its
+      // form is bound to another equipment type (the unit page flags that
+      // mismatch to managers). Only a hand-picked type must fit the unit —
+      // never block a crew from the checklist the unit hands them.
+      if (!offered.has(typeId) && type.appliesToTypeId && item.typeId !== type.appliesToTypeId) {
+        throw new Error('This inspection type does not apply to the selected equipment item')
       }
     }
     if (siteOrgUnitIdRaw) {
@@ -497,6 +535,10 @@ export async function updateRecordPhoto(
           eq(equipmentInspectionRecordAttachments.tenantId, ctx.tenantId),
           eq(equipmentInspectionRecordAttachments.recordId, recordId),
           eq(equipmentInspectionRecordAttachments.id, photoId),
+          inArray(
+            equipmentInspectionRecordAttachments.attachmentId,
+            recordPhotoAttachmentIds(tx, ctx.tenantId),
+          ),
         ),
       )
       .limit(1)
@@ -510,6 +552,10 @@ export async function updateRecordPhoto(
           eq(equipmentInspectionRecordAttachments.tenantId, ctx.tenantId),
           eq(equipmentInspectionRecordAttachments.recordId, recordId),
           eq(equipmentInspectionRecordAttachments.id, photoId),
+          inArray(
+            equipmentInspectionRecordAttachments.attachmentId,
+            recordPhotoAttachmentIds(tx, ctx.tenantId),
+          ),
         ),
       )
     await tx
@@ -551,6 +597,10 @@ export async function removeRecordPhoto(
           eq(equipmentInspectionRecordAttachments.tenantId, ctx.tenantId),
           eq(equipmentInspectionRecordAttachments.recordId, recordId),
           eq(equipmentInspectionRecordAttachments.id, photoId),
+          inArray(
+            equipmentInspectionRecordAttachments.attachmentId,
+            recordPhotoAttachmentIds(tx, ctx.tenantId),
+          ),
         ),
       )
       .returning({ id: equipmentInspectionRecordAttachments.id })
@@ -586,6 +636,10 @@ export async function reorderRecordPhotos(
         and(
           eq(equipmentInspectionRecordAttachments.tenantId, ctx.tenantId),
           eq(equipmentInspectionRecordAttachments.recordId, recordId),
+          inArray(
+            equipmentInspectionRecordAttachments.attachmentId,
+            recordPhotoAttachmentIds(tx, ctx.tenantId),
+          ),
         ),
       )
       .orderBy(
@@ -627,6 +681,115 @@ export async function reorderRecordPhotos(
   if (!changed) return { ok: false, error: 'Photos changed before they could be reordered.' }
   revalidateRecord(recordId)
   return { ok: true }
+}
+
+export async function requestInspectionPdfUpload(input: Parameters<typeof requestUpload>[0]) {
+  const ctx = await requireRequestContext()
+  assertCanManageModule(ctx, 'equipment')
+  assertCan(ctx, 'equipment.read.self')
+  if (input?.contentType !== 'application/pdf' || input.kind !== 'document') {
+    const translate = await getGeneratedValueTranslations()
+    return { ok: false as const, error: translate('Choose a PDF file.') }
+  }
+  return requestUpload(input)
+}
+
+export async function finalizeInspectionPdfUpload(
+  recordId: string,
+  input: Parameters<typeof finalizeUpload>[0],
+): ReturnType<typeof finalizeUpload> {
+  const ctx = await requireRequestContext()
+  assertCanManageModule(ctx, 'equipment')
+  assertCan(ctx, 'equipment.read.self')
+  if (!isUuid(recordId)) throw new Error('Equipment inspection not found')
+
+  const uploaded = await finalizeUpload(input)
+  if (!uploaded.ok) return uploaded
+
+  const attached = await ctx.db(async (tx) => {
+    await lockVisibleEquipmentInspectionForMutation(tx, ctx, recordId, { allowFinalized: true })
+    const [pdf] = await tx
+      .select({ id: attachments.id, filename: attachments.filename })
+      .from(attachments)
+      .where(
+        and(
+          eq(attachments.tenantId, ctx.tenantId),
+          eq(attachments.id, uploaded.attachmentId),
+          eq(attachments.uploadedBy, ctx.userId),
+          eq(attachments.kind, 'document'),
+          eq(attachments.contentType, 'application/pdf'),
+        ),
+      )
+      .for('share')
+      .limit(1)
+    if (!pdf) return false
+
+    const [existing] = await tx
+      .select({ id: equipmentInspectionRecordAttachments.id })
+      .from(equipmentInspectionRecordAttachments)
+      .where(
+        and(
+          eq(equipmentInspectionRecordAttachments.tenantId, ctx.tenantId),
+          eq(equipmentInspectionRecordAttachments.recordId, recordId),
+          eq(equipmentInspectionRecordAttachments.attachmentId, pdf.id),
+        ),
+      )
+      .limit(1)
+    if (existing) return true
+
+    await tx.insert(equipmentInspectionRecordAttachments).values({
+      tenantId: ctx.tenantId,
+      recordId,
+      attachmentId: pdf.id,
+    })
+    await recordAuditInTransaction(tx, ctx, {
+      entityType: 'equipment_inspection_record',
+      entityId: recordId,
+      action: 'update',
+      summary: 'Attached PDF to inspection',
+      metadata: { attachmentId: pdf.id, filename: pdf.filename },
+    })
+    return true
+  })
+  if (!attached) {
+    const translate = await getGeneratedValueTranslations()
+    return { ok: false, error: translate('Choose a PDF file.') }
+  }
+  revalidateRecord(recordId)
+  return uploaded
+}
+
+export async function removeInspectionPdf(recordId: string, linkId: string) {
+  const ctx = await requireRequestContext()
+  assertCanManageModule(ctx, 'equipment')
+  assertCan(ctx, 'equipment.read.self')
+  if (!isUuid(recordId) || !isUuid(linkId)) throw new Error('Equipment inspection not found')
+
+  await ctx.db(async (tx) => {
+    await lockVisibleEquipmentInspectionForMutation(tx, ctx, recordId, { allowFinalized: true })
+    const match = and(
+      eq(equipmentInspectionRecordAttachments.tenantId, ctx.tenantId),
+      eq(equipmentInspectionRecordAttachments.recordId, recordId),
+      eq(equipmentInspectionRecordAttachments.id, linkId),
+    )
+    const [pdf] = await tx
+      .select({ id: attachments.id, filename: attachments.filename })
+      .from(equipmentInspectionRecordAttachments)
+      .innerJoin(attachments, equipmentInspectionPdfAttachmentJoin())
+      .where(match)
+      .limit(1)
+    if (!pdf) return
+
+    await tx.delete(equipmentInspectionRecordAttachments).where(match)
+    await recordAuditInTransaction(tx, ctx, {
+      entityType: 'equipment_inspection_record',
+      entityId: recordId,
+      action: 'update',
+      summary: 'Removed PDF from inspection',
+      metadata: { attachmentId: pdf.id, filename: pdf.filename },
+    })
+  })
+  revalidateRecord(recordId)
 }
 
 export async function passAllEquipmentInspection(formData: FormData) {
@@ -755,8 +918,7 @@ export async function reopenEquipmentInspection(formData: FormData) {
         locked: equipmentInspectionRecords.locked,
       })
     if (!updated) throw new Error('Equipment inspection changed before it could be reopened')
-    if (record.equipmentItemId)
-      await reconcileEquipmentInspectionDatesInTx(tx, ctx.tenantId, record.equipmentItemId)
+    await reconcileEquipmentInspectionDatesInTx(tx, ctx.tenantId, record, 'remove')
     await recordAuditInTransaction(tx, ctx, {
       entityType: 'equipment_inspection_record',
       entityId: recordId,

@@ -49,7 +49,8 @@ import {
   materializeEvidenceTargetObligations,
   materializeEvidenceTargetsObligations,
 } from '@beaconhs/compliance'
-import { correctiveActionCreatedEvent, incidentCreatedEvent } from '@beaconhs/integrations'
+import { correctiveActionCreatedEvent } from '@beaconhs/integrations'
+import { recordIncidentCreated } from '@/lib/incident-events'
 import type { RequestContext } from '@beaconhs/tenant'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { dateIsoInTimeZone } from '@/lib/datetime'
@@ -225,7 +226,11 @@ const incidentCreate = z.object({
   medicalAttentionReceived: z.boolean().default(false),
   hospitalName: z.string().max(300).nullish(),
   actualSeverity: z.number().int().min(1).max(5).nullish(),
+  processExperience: z.number().int().min(1).max(5).nullish(),
+  crewResponse: z.number().int().min(1).max(5).nullish(),
+  siteConditions: z.number().int().min(1).max(5).nullish(),
   potentialSeverity: z.number().int().min(1).max(5).nullish(),
+  experiencePersonName: z.string().max(200).nullish(),
   severityRating: z.number().int().min(1).max(5).nullish(),
 })
 
@@ -281,37 +286,15 @@ async function createIncident(ctx: RequestContext, raw: unknown): Promise<WriteR
         medicalAttentionReceived: b.medicalAttentionReceived,
         hospitalName: stripEmpty(b.hospitalName),
         actualSeverity: b.actualSeverity ?? null,
+        processExperience: b.processExperience ?? null,
+        crewResponse: b.crewResponse ?? null,
+        siteConditions: b.siteConditions ?? null,
         potentialSeverity: b.potentialSeverity ?? null,
+        experiencePersonName: stripEmpty(b.experiencePersonName),
         severityRating: b.severityRating ?? null,
       })
       .returning()
-    if (created) {
-      await recordDomainEvent(tx, {
-        tenantId: ctx.tenantId,
-        eventType: 'incident.created',
-        subjectId: created.id,
-        dedupKey: `incident.created:${created.id}`,
-        payload: {
-          notification: { kind: 'incident_reported', incidentId: created.id },
-          integration: incidentCreatedEvent(ctx.tenantId, {
-            id: created.id,
-            reference: created.reference,
-            type: created.type,
-            severity: created.severity,
-            status: created.status,
-            title: created.title,
-            description: created.description,
-            occurredAt: created.occurredAt,
-            location: created.location,
-          }),
-          web: moduleFlowCommand(ctx, {
-            subjectId: created.id,
-            moduleKey: 'incidents',
-            event: 'on_create',
-          }),
-        },
-      })
-    }
+    if (created) await recordIncidentCreated(tx, ctx, created)
     return created
   })
 
@@ -346,6 +329,10 @@ function incidentResult(row: typeof incidents.$inferSelect): WriteResult {
     site_org_unit_id: row.siteOrgUnitId,
     department_id: row.departmentId,
     actual_severity: row.actualSeverity,
+    process_experience: row.processExperience,
+    crew_response: row.crewResponse,
+    site_conditions: row.siteConditions,
+    experience_person_name: row.experiencePersonName,
     potential_severity: row.potentialSeverity,
   }
 }
@@ -413,7 +400,12 @@ async function updateIncident(ctx: RequestContext, id: string, raw: unknown): Pr
     }
     if (hasOwn(b, 'hospitalName')) patch.hospitalName = stripEmpty(b.hospitalName)
     if (hasOwn(b, 'actualSeverity')) patch.actualSeverity = b.actualSeverity ?? null
+    if (hasOwn(b, 'processExperience')) patch.processExperience = b.processExperience ?? null
+    if (hasOwn(b, 'crewResponse')) patch.crewResponse = b.crewResponse ?? null
+    if (hasOwn(b, 'siteConditions')) patch.siteConditions = b.siteConditions ?? null
     if (hasOwn(b, 'potentialSeverity')) patch.potentialSeverity = b.potentialSeverity ?? null
+    if (hasOwn(b, 'experiencePersonName'))
+      patch.experiencePersonName = stripEmpty(b.experiencePersonName)
     if (hasOwn(b, 'severityRating')) patch.severityRating = b.severityRating ?? null
     assertPatchNotEmpty(patch)
 
@@ -497,7 +489,11 @@ const INCIDENT_BODY: Json = {
     medicalAttentionReceived: { type: 'boolean', default: false },
     hospitalName: { type: 'string' },
     actualSeverity: { type: 'integer', minimum: 1, maximum: 5 },
+    processExperience: { type: 'integer', minimum: 1, maximum: 5 },
+    crewResponse: { type: 'integer', minimum: 1, maximum: 5 },
+    siteConditions: { type: 'integer', minimum: 1, maximum: 5 },
     potentialSeverity: { type: 'integer', minimum: 1, maximum: 5 },
+    experiencePersonName: { type: 'string', maxLength: 200 },
     severityRating: { type: 'integer', minimum: 1, maximum: 5 },
   },
 }

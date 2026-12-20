@@ -1,6 +1,8 @@
 import { complianceDate, resolveComplianceClock } from '@beaconhs/compliance'
+import { EquipmentPhotoCard } from './_photo-card'
+import { RecordFlag } from '@/components/record-flag'
 import { setEquipmentDeleted } from '../_lifecycle-actions'
-import { transferLocation } from './_custody-actions'
+import { transferLocation, checkOutFromItem } from './_custody-actions'
 import { EquipmentTelemetryPanel } from '@/components/equipment-telemetry-panel'
 import { activePeopleWhere } from '@beaconhs/db'
 import { CompleteSchedule } from '../_complete-schedule'
@@ -78,7 +80,6 @@ import {
   LiveSelect,
   LiveToggle,
 } from '@/components/live-field'
-import { RawImage } from '@/components/raw-image'
 import {
   OfflineRecordProvider,
   RecordSyncBanner,
@@ -151,11 +152,7 @@ import {
   type ScheduleEditing,
 } from '../_maintenance-drawers'
 import { createEquipmentWorkOrder } from '../work-orders/_lib'
-import {
-  equipmentIsCheckedOutSql,
-  lockEquipmentCustodyRows,
-  refreshEquipmentAvailability,
-} from '@/lib/equipment-custody'
+import { equipmentIsCheckedOutSql, refreshEquipmentAvailability } from '@/lib/equipment-custody'
 
 export const dynamic = 'force-dynamic'
 
@@ -292,103 +289,6 @@ async function reportFound(formData: FormData) {
   })
   revalidatePath(`/equipment/${id}`)
   redirect(`/equipment/${id}`)
-}
-
-async function checkOutFromItem(formData: FormData) {
-  'use server'
-  const ctx = await requireRequestContext()
-  assertCan(ctx, 'equipment.manage')
-  const itemId = requireUuidInput(formData.get('itemId'), 'Equipment item')
-  const holderPersonId = optionalUuidInput(formData.get('holderPersonId'), 'Holder')
-  const destinationOrgUnitId = optionalUuidInput(
-    formData.get('destinationOrgUnitId'),
-    'Check-out destination',
-  )
-  if (!holderPersonId && !destinationOrgUnitId) {
-    throw new Error('Select a holder or a check-out destination')
-  }
-  const expectedReturnOn = optionalDateInput(
-    formData.get('expectedReturnOn'),
-    'Expected return date',
-  )
-  const notes = optionalTextInput(formData.get('notes'), 'Check-out notes', 2_000)
-
-  const coId = await ctx.db(async (tx) => {
-    // Serialize every checkout decision on the equipment row. The database
-    // partial-unique index is the final backstop; this lock gives the operator
-    // a useful domain error instead of a constraint error under normal races.
-    const [item] = await lockEquipmentCustodyRows(tx, [itemId])
-    if (!item || item.deletedAt) throw new Error('Equipment item not found')
-    if (item.status !== 'in_service') {
-      throw new Error(`Cannot check out: item is ${item.status.replace(/_/g, ' ')}`)
-    }
-    if (item.isMissing) throw new Error('Report this item found before checking it out')
-    if (item.isCheckedOut) throw new Error('Check this item in before checking it out again')
-    if (destinationOrgUnitId) {
-      const [destination] = await tx
-        .select({ id: orgUnits.id })
-        .from(orgUnits)
-        .where(and(eq(orgUnits.id, destinationOrgUnitId), isNull(orgUnits.deletedAt)))
-        .limit(1)
-      if (!destination) throw new Error('Select an active check-out destination')
-    }
-    if (holderPersonId) {
-      const [person] = await tx
-        .select({ id: people.id })
-        .from(people)
-        .where(and(eq(people.id, holderPersonId), activePeopleWhere()))
-        .limit(1)
-      if (!person) throw new Error('Select an active holder')
-    }
-
-    const now = new Date()
-    const [row] = await tx
-      .insert(equipmentCheckouts)
-      .values({
-        tenantId: ctx.tenantId,
-        equipmentItemId: itemId,
-        holderPersonId,
-        destinationOrgUnitId,
-        expectedReturnOn,
-        notes,
-        checkedOutByTenantUserId: ctx.membership?.id,
-      })
-      .returning({ id: equipmentCheckouts.id })
-    await tx
-      .update(equipmentItems)
-      .set({
-        currentHolderPersonId: holderPersonId,
-        currentSiteOrgUnitId: destinationOrgUnitId,
-        lastSeenHolderPersonId: holderPersonId,
-        lastSeenSiteOrgUnitId: destinationOrgUnitId,
-        lastSeenAt: now,
-        isAvailableForCheckout: false,
-      })
-      .where(eq(equipmentItems.id, itemId))
-    await tx.insert(equipmentLocationHistory).values({
-      tenantId: ctx.tenantId,
-      itemId,
-      siteOrgUnitId: destinationOrgUnitId,
-      holderPersonId,
-      recordedByTenantUserId: ctx.membership?.id,
-      recordedAt: now,
-      movementKind: 'check_out',
-      note: notes,
-    })
-    return row?.id
-  })
-  await recordAudit(ctx, {
-    entityType: 'equipment_checkout',
-    entityId: coId ?? undefined,
-    action: 'create',
-    summary: 'Checked equipment out',
-    after: { itemId, holderPersonId, destinationOrgUnitId, expectedReturnOn },
-  })
-  revalidatePath(`/equipment/${itemId}`)
-  revalidatePath('/equipment')
-  revalidatePath('/equipment/station')
-  revalidatePath('/dashboard')
-  redirect(`/equipment/${itemId}?tab=location&locationView=custody`)
 }
 
 // Returns issued or imported equipment through the same custody operation as
@@ -1077,14 +977,10 @@ export default async function EquipmentDetailPage({
   const canManageEquipment = canAdminEquipment && !item.deletedAt
   const canCreateWorkOrder = can(ctx, 'equipment.workorder.create') && !item.deletedAt
   const locked = !canManageEquipment || Boolean(item.deletedAt)
-  const canCheckIn =
-    !item.deletedAt &&
-    isCheckedOut &&
-    (canManageEquipment ||
-      (ctx.personId !== null &&
-        (openCheckout?.co.holderPersonId ?? item.currentHolderPersonId) === ctx.personId))
+  const canHandleCustody = can(ctx, 'equipment.custody') && !item.deletedAt
+  const canCheckIn = canHandleCustody && isCheckedOut
   const canTransferCustody = canManageEquipment && !openCheckout
-  const canCheckOut = canManageEquipment && !isCheckedOut && item.isAvailableForCheckout
+  const canCheckOut = canHandleCustody && !isCheckedOut && item.isAvailableForCheckout
 
   // Category-driven field groups + tenant custom fields. Custom fields that
   // target an enabled native group render inside it; the rest render in their
@@ -1229,9 +1125,57 @@ export default async function EquipmentDetailPage({
                 <GeneratedValue
                   value={
                     item.isMissing ? (
-                      <Badge variant="destructive">
-                        <GeneratedText id="m_033d838430bc5f" />
-                      </Badge>
+                      <RecordFlag tone="danger" label={tGeneratedValue('Missing')}>
+                        <p className="font-medium">
+                          <GeneratedText id="m_00ffd43dd757ec" />
+                        </p>
+
+                        <GeneratedValue
+                          value={(() => {
+                            const parts: string[] = []
+                            if (item.missingReportedAt) {
+                              parts.push(
+                                `Reported on ${formatDate(new Date(item.missingReportedAt), ctx.timezone, ctx.locale)}`,
+                              )
+                            }
+                            if (missingReporter?.name) {
+                              parts.push(`by ${missingReporter.name}`)
+                            }
+                            if (item.missingLastSeenAt) {
+                              parts.push(`— last seen ${item.missingLastSeenAt}`)
+                            }
+                            if (item.missingLastSeenLocation) {
+                              parts.push(`at ${item.missingLastSeenLocation}`)
+                            }
+                            const headline = parts.length
+                              ? parts.join(' ')
+                              : `Last seen ${item.lastSeenAt ? formatDateTime(new Date(item.lastSeenAt), ctx.timezone, ctx.locale) : '—'}`
+                            return (
+                              <>
+                                <div>
+                                  <GeneratedValue value={headline} />.
+                                </div>
+                                <GeneratedValue
+                                  value={
+                                    item.missingNotes ? (
+                                      <div className="mt-1 text-xs whitespace-pre-wrap">
+                                        <GeneratedValue value={item.missingNotes} />
+                                      </div>
+                                    ) : null
+                                  }
+                                />
+                                <div className="mt-1 text-xs">
+                                  <GeneratedText id="m_18faed4570d3e8" />{' '}
+                                  <strong>
+                                    <GeneratedText id="m_1b925bd65abff0" />
+                                  </strong>{' '}
+                                  <GeneratedText id="m_0b8398cfc958ca" />
+                                </div>
+                              </>
+                            )
+                          })()}
+                        />
+                      </RecordFlag>
                     ) : null
                   }
                 />
@@ -1319,95 +1263,16 @@ export default async function EquipmentDetailPage({
 
           <RecordSyncBanner />
 
-          <GeneratedValue
-            value={
-              item.isMissing ? (
-                <Alert variant="destructive">
-                  <AlertTitle>
-                    <GeneratedText id="m_00ffd43dd757ec" />
-                  </AlertTitle>
-                  <AlertDescription>
-                    <GeneratedValue
-                      value={(() => {
-                        const parts: string[] = []
-                        if (item.missingReportedAt) {
-                          parts.push(
-                            `Reported on ${formatDate(new Date(item.missingReportedAt), ctx.timezone, ctx.locale)}`,
-                          )
-                        }
-                        if (missingReporter?.name) {
-                          parts.push(`by ${missingReporter.name}`)
-                        }
-                        if (item.missingLastSeenAt) {
-                          parts.push(`— last seen ${item.missingLastSeenAt}`)
-                        }
-                        if (item.missingLastSeenLocation) {
-                          parts.push(`at ${item.missingLastSeenLocation}`)
-                        }
-                        const headline = parts.length
-                          ? parts.join(' ')
-                          : `Last seen ${item.lastSeenAt ? formatDateTime(new Date(item.lastSeenAt), ctx.timezone, ctx.locale) : '—'}`
-                        return (
-                          <>
-                            <div>
-                              <GeneratedValue value={headline} />.
-                            </div>
-                            <GeneratedValue
-                              value={
-                                item.missingNotes ? (
-                                  <div className="mt-1 text-xs whitespace-pre-wrap">
-                                    <GeneratedValue value={item.missingNotes} />
-                                  </div>
-                                ) : null
-                              }
-                            />
-                            <div className="mt-1 text-xs">
-                              <GeneratedText id="m_18faed4570d3e8" />{' '}
-                              <strong>
-                                <GeneratedText id="m_1b925bd65abff0" />
-                              </strong>{' '}
-                              <GeneratedText id="m_0b8398cfc958ca" />
-                            </div>
-                          </>
-                        )
-                      })()}
-                    />
-                  </AlertDescription>
-                </Alert>
-              ) : null
-            }
-          />
-
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
             <aside className="min-w-0 space-y-3">
               <Card>
                 <CardContent className="space-y-3 p-5 text-sm">
-                  <GeneratedValue
-                    value={
-                      photoUrl ? (
-                        <a
-                          href={photoUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="block"
-                          title={tGenerated('m_1facadad2a5607')}
-                        >
-                          {/* object-contain + a capped height shows portrait and
-                        landscape photos in full without cropping; the neutral
-                        backdrop fills the letterbox gap. */}
-                          <RawImage
-                            src={photoUrl}
-                            alt={tGeneratedValue(item.name)}
-                            optimizationReason="authenticated"
-                            className="max-h-56 w-full rounded-md bg-slate-100 object-contain dark:bg-slate-800"
-                          />
-                        </a>
-                      ) : (
-                        <div className="flex h-32 items-center justify-center rounded-md bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
-                          <Truck size={48} />
-                        </div>
-                      )
-                    }
+                  <EquipmentPhotoCard
+                    itemId={item.id}
+                    name={tGeneratedValue(item.name)}
+                    photoUrl={photoUrl}
+                    openLabel={tGenerated('m_1facadad2a5607')}
+                    canEdit={canManageEquipment}
                   />
                   <div className="text-center">
                     <div className="text-base font-semibold">
