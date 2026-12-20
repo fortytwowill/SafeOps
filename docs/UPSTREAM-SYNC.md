@@ -19,6 +19,7 @@ Upstream: `https://github.com/braedonsaunders/beaconhs` (remote `upstream`). For
 | `package.json` scripts, `Dockerfile`, `docker/entrypoint.sh`, `docker-compose.yml`, `.github/workflows/ci.yml`                         | keep ours, then port the upstream intent by hand                                          |
 | `AGENTS.md`, `CLAUDE.md`, `README.md`                                                                                                  | keep ours; port upstream rule changes into "Upstream engineering rules"                   |
 | `apps/web/src/components/brand-logo.tsx`, brand icons, the `brand-in` keyframes in `globals.css`                                       | keep ours                                                                                 |
+| `deploy/collabora-branding.js` accent colours                                                                                          | keep ours (ADR 0007 colour map)                                                           |
 | `packages/i18n/src/messages/{en,fr,es}.json`, `packages/db/drizzle/*`                                                                  | take upstream's                                                                           |
 | `apps/web/src/i18n/client-message-keys.ts`                                                                                             | regenerate: `bun run --filter @beaconhs/web i18n:client-messages`                         |
 

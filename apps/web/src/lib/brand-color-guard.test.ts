@@ -50,6 +50,7 @@ describe('SafeOps colours', () => {
     const roots = [
       'apps/web/src',
       'apps/worker/src',
+      'deploy',
       ...readdirSync(join(repository, 'packages')).map((name) => `packages/${name}/src`),
     ]
     for (const root of roots) {

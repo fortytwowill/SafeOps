@@ -49,7 +49,7 @@
 
 /* --- BeaconHS theme ------------------------------------------------------ */
 ;(function () {
-  var TEAL_RGB = '13, 148, 136' /* app accent #0d9488 */
+  var TEAL_RGB = '28, 126, 214' /* app accent #1c7ed6 */
 
   var css = [
     /* Writer's default hit-test cursor is an arrow until a caret exists.
@@ -60,8 +60,8 @@
     /* Accents (selected tab underline, selection handles, focus rings). */
     ':root, [data-doctype] {',
     '  --doc-type: ' + TEAL_RGB + ' !important;',
-    '  --co-primary-element: #0d9488;',
-    '  --co-primary-element-light: #14b8a6;',
+    '  --co-primary-element: #1c7ed6;',
+    '  --co-primary-element-light: #339af0;',
     '}',
     /* Light mode: white header + slate text, matching the app chrome. The
      * stock branding.css paints the header rgb(var(--doc-type)) !important
@@ -92,7 +92,7 @@
     '  color: #334155 !important;',
     '}',
     'html:not([data-theme=dark]) .main-nav.main-nav .ui-tab.selected.notebookbar {',
-    '  color: #0d9488 !important;',
+    '  color: #1c7ed6 !important;',
     '}',
     /* Stock CODE branding assumes a coloured header and paints the mode
      * label, arrow, border and shortcut icons white. Keep every control
