@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/beaconhs-logo-dark.svg" />
-    <img src=".github/assets/beaconhs-logo.svg" alt="beaconHS" width="520" />
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/safeops-logo-dark.svg" />
+    <img src=".github/assets/safeops-logo.svg" alt="SafeOps" width="520" />
   </picture>
 </p>
 
@@ -11,10 +11,6 @@ SafeOps is a modified version of BeaconHS, © 2026 the BeaconHS contributors, li
 SafeOps modifications are © 2026 the SafeOps contributors, starting 2026-12-19.
 Source: <https://github.com/fortytwowill/beaconhs>. Upstream: <https://github.com/braedonsaunders/beaconhs>.
 The full change history is the git log from `58750511`. See [`NOTICE`](NOTICE) and [ADR 0001](docs/adr/0001-maintain-safeops-as-a-small-seam-fork-of-beaconhs.md).
-
-<p align="center">
-  <img src=".github/codeflow-card.svg" alt="CodeFlow card — codebase scale and structure snapshot" width="100%" />
-</p>
 
 <p align="center">
   <strong>The open-source Health, Safety &amp; Environment platform for industrial construction.</strong><br />
