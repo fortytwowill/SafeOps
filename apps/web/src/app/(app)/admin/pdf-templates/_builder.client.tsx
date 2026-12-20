@@ -36,8 +36,8 @@ const STARTER_HTML =
 const LIGHT_THEME: CSSProperties & Record<string, string> = {
   '--gjs-primary-color': '#f1f5f9',
   '--gjs-secondary-color': '#334155',
-  '--gjs-tertiary-color': '#0d9488',
-  '--gjs-quaternary-color': '#0f766e',
+  '--gjs-tertiary-color': '#1c7ed6',
+  '--gjs-quaternary-color': '#1971c2',
   '--gjs-font-color': '#334155',
   '--gjs-font-color-active': '#0f172a',
   '--gjs-main-dark-color': '#e2e8f0',

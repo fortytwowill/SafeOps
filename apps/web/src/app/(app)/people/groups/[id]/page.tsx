@@ -170,7 +170,7 @@ export default async function GroupDetailPage({
                     id="color"
                     name="color"
                     type="color"
-                    defaultValue={row.color ?? '#0f766e'}
+                    defaultValue={row.color ?? '#1971c2'}
                     className="h-9 w-16 cursor-pointer p-0.5"
                   />
                 </div>

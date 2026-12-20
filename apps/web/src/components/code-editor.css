@@ -19,7 +19,7 @@
 }
 .bhs-code-editor .CodeMirror-selected,
 .bhs-code-editor .CodeMirror-focused .CodeMirror-selected {
-  background: #ccfbf1;
+  background: #d0ebff;
 }
 .bhs-code-editor .CodeMirror-cursor {
   border-left-color: #0f172a;
@@ -28,7 +28,7 @@
   background: rgba(13, 148, 136, 0.15);
 }
 .bhs-code-editor .cm-tag {
-  color: #0f766e;
+  color: #1971c2;
 }
 .bhs-code-editor .cm-bracket {
   color: #64748b;
@@ -95,13 +95,13 @@
 }
 .dark .bhs-code-editor .CodeMirror-selected,
 .dark .bhs-code-editor .CodeMirror-focused .CodeMirror-selected {
-  background: #134e4a;
+  background: #004480;
 }
 .dark .bhs-code-editor .CodeMirror-cursor {
   border-left-color: #e2e8f0;
 }
 .dark .bhs-code-editor .cm-tag {
-  color: #5eead4;
+  color: #74c0fc;
 }
 .dark .bhs-code-editor .cm-bracket {
   color: #94a3b8;

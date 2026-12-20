@@ -23,6 +23,7 @@ import {
 } from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
 import type { VizChartSpec } from '@beaconhs/analytics'
+import { useTheme } from '@/components/theme-provider'
 
 echarts.use([
   BarChart,
@@ -63,29 +64,39 @@ export function VizChart({
   donut?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const dark = useTheme().resolvedTheme === 'dark'
 
   useEffect(() => {
     const el = ref.current
     if (!el) return
     const chart = echarts.init(el, undefined, { renderer: 'svg' })
-    chart.setOption(buildOption(spec, donut))
+    chart.setOption(buildOption(spec, donut, dark))
     const ro = new ResizeObserver(() => chart.resize())
     ro.observe(el)
     return () => {
       ro.disconnect()
       chart.dispose()
     }
-  }, [spec, donut])
+  }, [spec, donut, dark])
 
   return <div ref={ref} style={height ? { height } : undefined} className="h-full min-h-0 w-full" />
 }
 
-function buildOption(spec: VizChartSpec, donut: boolean): echarts.EChartsCoreOption {
+function buildOption(spec: VizChartSpec, donut: boolean, dark: boolean): echarts.EChartsCoreOption {
   const multi = spec.series.length > 1
   const base: echarts.EChartsCoreOption = {
     color: PALETTE,
     textStyle: { fontFamily: 'inherit' },
-    tooltip: { trigger: spec.kind === 'cartesian' || spec.kind === 'scatter' ? 'axis' : 'item' },
+    tooltip: {
+      trigger: spec.kind === 'cartesian' || spec.kind === 'scatter' ? 'axis' : 'item',
+      ...(dark
+        ? {
+            backgroundColor: '#0f172a',
+            borderColor: '#334155',
+            textStyle: { color: '#e2e8f0' },
+          }
+        : {}),
+    },
     legend:
       multi || spec.kind === 'pie'
         ? {

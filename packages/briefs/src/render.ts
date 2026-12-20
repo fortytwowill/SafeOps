@@ -31,7 +31,7 @@ export function escapeHtml(value: string): string {
 const SAFE_COLOR = /^#[0-9a-f]{6}$/i
 
 function accent(input: BriefRenderInput): string {
-  return input.accentColor && SAFE_COLOR.test(input.accentColor) ? input.accentColor : '#0d9488'
+  return input.accentColor && SAFE_COLOR.test(input.accentColor) ? input.accentColor : '#1c7ed6'
 }
 
 function recordUrl(input: BriefRenderInput, ref: string): string | null {

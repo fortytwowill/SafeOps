@@ -126,7 +126,7 @@ export default async function SafeDistancePrintPage({
         .psd-text { font-size: 13px; white-space: pre-wrap; color: #0f172a; background: #f8fafc; border: 1px solid #e2e8f0; padding: 10px; border-radius: 4px; }
         .psd-results { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
         .psd-card { border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; }
-        .psd-card.chosen { border-color: #0f766e; background: #f0fdfa; box-shadow: inset 0 0 0 1px #0f766e; }
+        .psd-card.chosen { border-color: #1971c2; background: #e7f5ff; box-shadow: inset 0 0 0 1px #1971c2; }
         .psd-card .k { font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.03em; }
         .psd-card .s { font-size: 9px; color: #94a3b8; }
         .psd-card .v { font-size: 15px; font-weight: 700; color: #0f172a; margin-top: 2px; }
@@ -136,7 +136,7 @@ export default async function SafeDistancePrintPage({
         .psd-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; background: #f1f5f9; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
         .psd-toolbar a, .psd-toolbar button { background: white; border: 1px solid #cbd5e1; padding: 4px 10px; border-radius: 4px; font-size: 12px; color: #0f172a; cursor: pointer; text-decoration: none; }
         .psd-toolbar button { margin-left: 6px; }
-        .psd-header { display: flex; justify-content: space-between; align-items: end; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid #0f766e; }
+        .psd-header { display: flex; justify-content: space-between; align-items: end; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid #1971c2; }
         .psd-title { font-size: 18px; font-weight: 700; color: #0f172a; }
         .psd-reference { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #475569; }
         .psd-sig { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 36px; }

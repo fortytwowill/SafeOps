@@ -1419,7 +1419,7 @@ export function newElement(
     return { ...base, kind, field: 'verify.qr', background: '#ffffff', foreground: '#0f172a' }
   if (kind === 'seal') return { ...base, kind, fill: '#c2a05c', stroke: '#7a5f2b', text: '' }
   if (kind === 'ellipse')
-    return { ...base, kind, fill: '#ffffff', stroke: '#0f766e', strokeWidth: 0.01 }
+    return { ...base, kind, fill: '#ffffff', stroke: '#1971c2', strokeWidth: 0.01 }
   if (kind === 'line')
     return {
       ...base,
@@ -1433,7 +1433,7 @@ export function newElement(
     ...base,
     kind: 'rect',
     fill: '#ffffff',
-    stroke: '#0f766e',
+    stroke: '#1971c2',
     strokeWidth: 0.01,
     radius: 0.03,
   }

@@ -385,7 +385,7 @@ export default async function AdminSettingsPage() {
                         />
                         <span
                           className="font-semibold"
-                          style={{ color: tenant.branding.primaryColor ?? '#0f766e' }}
+                          style={{ color: tenant.branding.primaryColor ?? '#1971c2' }}
                         >
                           <GeneratedValue value={tenant.name} />
                         </span>

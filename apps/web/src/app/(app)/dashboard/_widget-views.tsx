@@ -474,7 +474,7 @@ function RateTile({
         ? 'text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-100'
         : 'text-rose-700 bg-rose-50 dark:bg-rose-950/40 border-rose-100'
   const DeltaIcon = dir === 'up' ? ArrowUpRight : dir === 'down' ? ArrowDownRight : Minus
-  const sparkStroke = good === false ? '#f43f5e' : good === true ? '#0d9488' : '#94a3b8'
+  const sparkStroke = good === false ? '#f43f5e' : good === true ? '#1c7ed6' : '#94a3b8'
 
   return (
     <Link

@@ -15,6 +15,7 @@ import { useCallback, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { Save, Shapes, Sparkles, Trash2 } from 'lucide-react'
 import { Button, Label, Textarea } from '@beaconhs/ui'
+import { useTheme } from './theme-provider'
 import type { SketchDraftElement, SketchSymbol } from '@beaconhs/forms-core'
 import '@excalidraw/excalidraw/index.css'
 import type {
@@ -234,6 +235,7 @@ export function SketchPad({
 }: SketchPadProps) {
   const tGenerated = useGeneratedTranslations()
   type ChangeArgs = Parameters<NonNullable<ExcalidrawProps['onChange']>>
+  const { resolvedTheme } = useTheme()
   const apiRef = useRef<ExcalidrawImperativeAPI | null>(null)
   const elementsRef = useRef<ChangeArgs[0]>([])
   const appStateRef = useRef<ChangeArgs[1] | null>(null)
@@ -432,6 +434,7 @@ export function SketchPad({
           excalidrawAPI={(api) => {
             apiRef.current = api
           }}
+          theme={resolvedTheme}
           viewModeEnabled={readOnly}
           handleKeyboardGlobally={false}
           onChange={handleChange}

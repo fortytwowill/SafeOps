@@ -1085,7 +1085,7 @@ function inlineShellHtml(body: string, cta: EmailCta | undefined, brandName: str
   const font = "font-family:system-ui,'Segoe UI',Arial,sans-serif;"
   const button = cta
     ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 2px;"><tr>
-        <td style="background:#1b2b4a;border-radius:6px;">
+        <td style="background:#1971c2;border-radius:6px;">
           <a href="${escapeHtml(cta.url)}" style="display:inline-block;padding:10px 18px;${font}font-size:13px;font-weight:600;color:#ffffff;text-decoration:none;">${escapeHtml(cta.label)}</a>
         </td></tr></table>`
     : ''

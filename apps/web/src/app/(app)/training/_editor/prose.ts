@@ -18,7 +18,7 @@ ${s} ul { list-style: disc; }
 ${s} ol { list-style: decimal; }
 ${s} li { margin-top: 0.25em; }
 ${s} li > p { margin: 0; }
-${s} blockquote { border-left: 3px solid #99f6e4; background: #f0fdfa; padding: 0.5em 0.9em; border-radius: 0 0.375rem 0.375rem 0; color: #134e4a; }
+${s} blockquote { border-left: 3px solid #a5d8ff; background: #e7f5ff; padding: 0.5em 0.9em; border-radius: 0 0.375rem 0.375rem 0; color: #004480; }
 ${s} hr { border: none; border-top: 1px solid #e2e8f0; margin: 1.2em 0; }
 ${s} code { background: #f1f5f9; border-radius: 0.25rem; padding: 0.1em 0.35em; font-size: 0.88em; }
 ${s} pre { background: #0f172a; color: #e2e8f0; border-radius: 0.5rem; padding: 0.8em 1em; overflow-x: auto; }
@@ -30,17 +30,17 @@ ${s} th { background: #f8fafc; font-weight: 600; text-align: left; }
 ${s} ul[data-type='taskList'] { list-style: none; padding-left: 0.2em; }
 ${s} ul[data-type='taskList'] li { display: flex; gap: 0.5em; align-items: flex-start; }
 ${s} ul[data-type='taskList'] li > label { margin-top: 0.25em; }
-${s} a { color: #0f766e; text-decoration: underline; text-underline-offset: 2px; }
+${s} a { color: #1971c2; text-decoration: underline; text-underline-offset: 2px; }
 ${s} .ProseMirror:focus { outline: none; }
 ${s} p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: #94a3b8; float: left; height: 0; pointer-events: none; }
 
 :where(.dark) ${s} { color: #e2e8f0; }
-:where(.dark) ${s} blockquote { border-left-color: #2dd4bf; background: rgb(19 78 74 / 0.35); color: #ccfbf1; }
+:where(.dark) ${s} blockquote { border-left-color: #4dabf7; background: rgb(0 68 128 / 0.35); color: #d0ebff; }
 :where(.dark) ${s} hr { border-top-color: #334155; }
 :where(.dark) ${s} code { background: #1e293b; color: #e2e8f0; }
 :where(.dark) ${s} th, :where(.dark) ${s} td { border-color: #334155; }
 :where(.dark) ${s} th { background: #0f172a; }
-:where(.dark) ${s} a { color: #5eead4; }
+:where(.dark) ${s} a { color: #74c0fc; }
 :where(.dark) ${s} p.is-editor-empty:first-child::before { color: #64748b; }
 
 `

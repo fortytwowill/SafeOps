@@ -216,7 +216,7 @@ export async function sendHazidEmail(
       </div>
       ${
         options?.messageOverride
-          ? `<div style="border-left:3px solid #0f766e;padding:8px 12px;background:#ecfdf5;margin-bottom:12px;font-size:13px;">${escapeHtml(options.messageOverride)}</div>`
+          ? `<div style="border-left:3px solid #1971c2;padding:8px 12px;background:#e7f5ff;margin-bottom:12px;font-size:13px;">${escapeHtml(options.messageOverride)}</div>`
           : ''
       }
       <table style="border-collapse:collapse;font-size:13px;margin-bottom:12px;">

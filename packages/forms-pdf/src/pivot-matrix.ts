@@ -108,7 +108,7 @@ function renderBandTableHtml(section: PivotMatrixSection, start: number, end: nu
 
 export function buildPivotMatrixDocumentHtml(input: PivotMatrixDocumentInput): string {
   const t = input.translate ?? ((v: string) => v)
-  const accent = resolveHexColor(input.primaryColor, '#0d9488')
+  const accent = resolveHexColor(input.primaryColor, '#1c7ed6')
   const summaryHtml =
     input.summary && input.summary.length > 0
       ? `<div class="summary-pills">${input.summary
@@ -515,8 +515,8 @@ export function buildPivotMatrixDocumentHtml(input: PivotMatrixDocumentInput): s
       font-weight: 600;
     }
     .cf-teal {
-      background-color: #ccfbf1;
-      color: #115e59;
+      background-color: #d0ebff;
+      color: #1864ab;
       font-weight: 600;
     }
     .cf-blue {
@@ -543,7 +543,7 @@ export function buildPivotMatrixDocumentHtml(input: PivotMatrixDocumentInput): s
       border: 1px solid #fecaca;
     }
     .legend-pill.cf-teal {
-      border: 1px solid #99f6e4;
+      border: 1px solid #a5d8ff;
     }
     .legend-pill.cf-blue {
       border: 1px solid #bfdbfe;

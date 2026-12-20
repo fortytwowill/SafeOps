@@ -1726,7 +1726,7 @@ function SettingRow({
         </span>
         <input
           type="color"
-          value={typeof value === 'string' ? value : '#0f766e'}
+          value={typeof value === 'string' ? value : '#1971c2'}
           onChange={(e) => onChange(e.target.value)}
           className="h-7 w-10 rounded border border-slate-300 dark:border-slate-700"
         />
