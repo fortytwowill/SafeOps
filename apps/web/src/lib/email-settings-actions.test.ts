@@ -50,7 +50,7 @@ const context = {
 const transport = {
   provider: 'sendgrid' as const,
   apiKey: 'SG.must-never-be-audited',
-  from: 'BeaconHS <beacon@example.com>',
+  from: 'SafeOps <beacon@example.com>',
 }
 
 const unchanged = {
@@ -65,7 +65,7 @@ function settingsForm(extra: Record<string, string> = {}) {
   const values = {
     enabled: 'on',
     provider: 'sendgrid',
-    fromName: 'BeaconHS',
+    fromName: 'SafeOps',
     fromEmail: 'beacon@example.com',
     replyTo: '',
     mailgunDomain: '',

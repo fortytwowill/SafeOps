@@ -252,7 +252,7 @@ describe('lazy auth runtime', () => {
     process.env.NODE_ENV = 'development'
     process.env.SMTP_HOST = 'localhost'
     process.env.SMTP_PORT = '1025'
-    process.env.SMTP_FROM = 'BeaconHS <noreply@beaconhs.local>'
+    process.env.SMTP_FROM = 'SafeOps <noreply@beaconhs.local>'
     const { getAuth } = await import('./server')
     getAuth()
 
@@ -270,7 +270,7 @@ describe('lazy auth runtime', () => {
         host: 'localhost',
         port: 1025,
         secure: false,
-        from: 'BeaconHS <noreply@beaconhs.local>',
+        from: 'SafeOps <noreply@beaconhs.local>',
       },
       expect.objectContaining({
         to: 'operator@example.com',

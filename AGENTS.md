@@ -14,7 +14,7 @@ SafeOps is a modified AGPL-3.0-or-later fork of BeaconHS, a live multi-tenant He
 
 ## Fork rules
 
-- Keep the repository name `beaconhs`, the `@beaconhs/*` package scope, database role names, environment variable names and upstream identifiers.
+- The GitHub repository is `fortytwowill/SafeOps` (ADR 0012). Keep the root package name `beaconhs`, the `@beaconhs/*` package scope, database role names, environment variable names and upstream identifiers.
 - Put SafeOps logic in new files or in one choke point many callers already use. Keep edits to upstream files small.
 - Never edit `packages/i18n/src/messages/{en,fr,es}.json`. SafeOps translations are overlays in `packages/i18n/src/messages/safeops/`.
 - Never rename `BeaconHS` inside a catalogued English literal: catalogue keys are hashes of the English text, so the edit breaks the key. The brand seam renders the product name.
@@ -44,7 +44,7 @@ SafeOps is a modified AGPL-3.0-or-later fork of BeaconHS, a live multi-tenant He
 ## Git
 
 - Work on feature branches and open draft pull requests. Never commit on `main`, never push `main`, never force-push.
-- Every `gh pr` command passes `--repo fortytwowill/beaconhs`; without it `gh` targets the upstream repository.
+- Every `gh pr` command passes `--repo fortytwowill/SafeOps`; without it `gh` targets the upstream repository.
 - One focused commit per behaviour. Do not revert or reformat files you did not intend to touch; inspect `git status --short` first.
 - Branches are stacked. Fix a lower branch by committing there and merging it forward; no rebase.
 
@@ -161,7 +161,7 @@ These are BeaconHS's own rules, kept as upstream wrote them (commands changed to
   tenant-bounded unless the feature is truly cross-tenant admin.
 - Permissions use strings with wildcard support, e.g. `incidents.*`.
 - Mutations should be explicit about the permission they require.
-- Better-Auth tables are global; most BeaconHS module tables are tenant-scoped.
+- Better-Auth tables are global; most SafeOps module tables are tenant-scoped.
 
 ## Database and Migrations
 

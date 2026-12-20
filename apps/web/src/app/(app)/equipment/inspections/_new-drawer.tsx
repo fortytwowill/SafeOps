@@ -79,7 +79,8 @@ export function NewEquipmentInspectionDrawer({
       } catch (error) {
         unstable_rethrow(error)
         setError(
-          tGenerated('m_0598e8bbe9e9ea') + (error instanceof Error ? ` ${error.message}` : ''),
+          tGenerated('m_0598e8bbe9e9ea') +
+            (error instanceof Error ? ` ${tGeneratedValue(error.message)}` : ''),
         )
       }
     })

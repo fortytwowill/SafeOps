@@ -1,6 +1,6 @@
 # SafeOps specification
 
-SafeOps is a maintained, modified fork of BeaconHS, an HSE (health, safety, environment) platform for industrial construction. It keeps BeaconHS's tenant isolation, audit trail and form engine while presenting the product under the SafeOps name. The code is licensed AGPL-3.0-or-later. This specification describes the tree pinned to upstream commit `abe32fe4c2d48fee740b88b0756f11c46f58535d` (2026-12-03); the repository and code identifiers still use `beaconhs`.
+SafeOps is a maintained, modified fork of BeaconHS, an HSE (health, safety, environment) platform for industrial construction. It keeps BeaconHS's tenant isolation, audit trail and form engine while presenting the product under the SafeOps name. The code is licensed AGPL-3.0-or-later. This specification describes the tree pinned to upstream commit `abe32fe4c2d48fee740b88b0756f11c46f58535d` (2026-12-03); the GitHub repository is `fortytwowill/SafeOps`, and code identifiers still use `beaconhs`.
 
 ## Modules
 

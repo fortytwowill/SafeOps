@@ -17,7 +17,7 @@ SafeOps runs BullMQ on Redis: 8 queues and 13 cron ticks on the legacy `repeat` 
 
 ## Prototype result
 
-A throwaway package (`prototype/queue-bullmq-postgres`, [pull request 5](https://github.com/fortytwowill/beaconhs/pull/5), never merged) ran each check against real PostgreSQL 19.0 and Redis 7 on Bun 1.5.0 (vitest through `bun --bun`).
+A throwaway package (`prototype/queue-bullmq-postgres`, [pull request 5](https://github.com/fortytwowill/SafeOps/pull/5), never merged) ran each check against real PostgreSQL 19.0 and Redis 7 on Bun 1.5.0 (vitest through `bun --bun`).
 
 | Check              | Result                                                                                                                                  |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |

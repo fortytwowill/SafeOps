@@ -9,7 +9,7 @@
 
 SafeOps is a modified version of BeaconHS, © 2026 the BeaconHS contributors, licensed AGPL-3.0-or-later.
 SafeOps modifications are © 2026 the SafeOps contributors, starting 2026-12-19.
-Source: <https://github.com/fortytwowill/beaconhs>. Upstream: <https://github.com/braedonsaunders/beaconhs>.
+Source: <https://github.com/fortytwowill/SafeOps>. Upstream: <https://github.com/braedonsaunders/beaconhs>.
 The full change history is the git log from `58750511`. See [`NOTICE`](NOTICE) and [ADR 0001](docs/adr/0001-maintain-safeops-as-a-small-seam-fork-of-beaconhs.md).
 
 <p align="center">
@@ -28,14 +28,14 @@ The full change history is the git log from `58750511`. See [`NOTICE`](NOTICE) a
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-1B2B4A" /></a>
-  <a href="https://github.com/fortytwowill/beaconhs/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/fortytwowill/beaconhs/actions/workflows/ci.yml/badge.svg" /></a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-011034" /></a>
+  <a href="https://github.com/fortytwowill/SafeOps/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/fortytwowill/SafeOps/actions/workflows/ci.yml/badge.svg" /></a>
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16-000?logo=next.js&logoColor=white" />
   <img alt="React" src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white" />
   <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind-4-38BDF8?logo=tailwindcss&logoColor=white" />
   <img alt="PostgreSQL RLS" src="https://img.shields.io/badge/PostgreSQL-RLS-4169E1?logo=postgresql&logoColor=white" />
-  <a href="https://github.com/fortytwowill/beaconhs/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/fortytwowill/beaconhs?style=flat&color=F5A623" /></a>
+  <a href="https://github.com/fortytwowill/SafeOps/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/fortytwowill/SafeOps?style=flat&color=FE9703" /></a>
 </p>
 
 ---
@@ -62,7 +62,7 @@ your safety program.**
 - **Multi-tenant from the first line.** PostgreSQL row-level security guards
   every tenant-scoped table. Isolation is enforced at the database, not just the
   app.
-- **Self-serve BI, built in.** A native analytics engine (BHQL query builder,
+- **Self-serve BI, built in.** A native analytics engine (visual query builder,
   visualization suite, shareable dashboards) ships in-app — no third-party
   Metabase to bolt on.
 - **An audit trail by default.** Every mutation writes a before/after diff.
@@ -204,12 +204,20 @@ packages/
   design-studio/ Builder design-time tooling
   compliance/ Unified compliance evaluation + materialization
   reports/    Report library, custom query/run/filter/cadence engine
-  analytics/  Insights BI engine (BHQL) + server split
+  analytics/  Insights BI engine + server split
   ai/         Per-tenant AI provider configuration + clients
   sync/       Inbound data-sync engine + connectors (database/NetSuite/CSV/Nango)
   integrations/ Outbound automation triggers + destinations
   ui/         Shared React component library
   emails/     Transactional email templates
+  email-render/ Flow email rendering: subject, HTML and text
+  sms/        SMS delivery
+  briefs/     AI-written briefs: evidence sources, cited writer, schedules, recipients
+  office/     LibreOffice + poppler document helpers
+  crypto/     AES-256-GCM sealing of tenant credentials
+  i18n/       Locales (en/fr/es), message catalogue, SafeOps overlays
+  safeops-brand/ Product name, source addresses and the brand seam
+  appkit-feedback/ In-app product issue reporter (PII-safe GitHub filing)
 ```
 
 Company-specific migration tooling is private, ignored, and excluded from the
@@ -280,7 +288,7 @@ against current code, as it doubles as product history.
 
 ## Contributing
 
-Contributions are welcome — issues, discussions, and PRs all help.
+Contributions are welcome — issues and PRs both help.
 
 1. Fork the repo and create a feature branch.
 2. `bun install` and follow the [Quick start](#quick-start).
@@ -289,13 +297,13 @@ Contributions are welcome — issues, discussions, and PRs all help.
 4. Open a PR describing the change and the workflow it improves.
 
 If you run an HSE program and something here doesn't match how your crews
-actually work, that feedback is gold — [open an issue](https://github.com/fortytwowill/beaconhs/issues).
+actually work, that feedback is gold — [open an issue](https://github.com/fortytwowill/SafeOps/issues).
 
 ## Security
 
 Tenant isolation is enforced at the database with PostgreSQL row-level security,
 and every mutation is audited. If you discover a vulnerability, please report it
-privately via a [GitHub security advisory](https://github.com/fortytwowill/beaconhs/security/advisories/new)
+privately via a [GitHub security advisory](https://github.com/fortytwowill/SafeOps/security/advisories/new)
 rather than opening a public issue.
 
 ## Dependency maintenance
@@ -305,20 +313,22 @@ together, and move Vite and Vitest as a compatible set. Framework updates must
 preserve the compression drain-listener repair and its regression test until the
 upstream implementation passes that test without the patch.
 
-AI SDK 7 requires migrating every provider to the matching protocol and reviewing
-usage metering and persisted messages. ESLint 10 is blocked by the declared peer
-ranges of the current React, accessibility and import plugins. PDF.js 6 raises
-its documented Safari floor to 18; retain the current reader until the mobile
-browser baseline is reviewed. Dependabot ignores these major-only proposals,
-while continuing to propose supported security, minor and patch releases.
+These packages are held back on purpose; ADRs
+[0010](docs/adr/0010-update-dependencies-within-major-versions.md) and
+[0011](docs/adr/0011-update-major-dependencies.md) record why:
+
+- `next` and `eslint-config-next` stay at 16.4.6, the version `patches/next@16.4.6.patch` applies to.
+- `typescript` stays on 6, `@types/node` on 24 and `codemirror` on 5.63.0.
+- `grapesjs` stays at `^0.22.16`, and `@braedonsaunders/appkit-pdf` is pinned to exactly 0.7.0.
 
 Refresh transitive resolutions before adding an advisory override. The exact
 KaTeX, selector-parser and Vue overrides in the root `package.json` are required by
 pinned upstream edges; remove them when those consumers permit patched versions.
-Word XML transformations use bounded SAX parsing while retaining the original XML bytes. AI reply and citation parsing must avoid unbounded backtracking, and rich text uses the shared sanitizer. Run `bun audit --prod` and all six validation gates before release. The unpatched
-braces advisory is currently limited to trusted build-time globs in Next's ESLint
-plugin, with no production dependency path; do not expose arbitrary glob input
-to that toolchain.
+Word XML transformations use bounded SAX parsing while retaining the original XML bytes. AI reply and citation parsing must avoid unbounded backtracking, and rich text uses the shared sanitizer. Run `bun audit --prod` and all six validation gates before release.
+
+`bun audit --prod` reports one moderate advisory, in `glob@7.2.3`, reached through
+`exceljs` → `archiver` → `archiver-utils`. The 7.x line has no fix;
+[ADR 0009](docs/adr/0009-clear-the-dependency-advisories-inherited-from-upstream.md) records the decision.
 
 ## License
 
@@ -338,9 +348,3 @@ SafeOps modifications are © 2026 the SafeOps contributors, under the same licen
 <p align="center">
   <em>Pre-launch. Self-host it, extend it, or tell us where it does not match how your crews work.</em>
 </p>
-
----
-
-## Also in this suite
-
-SafeOps is safety. [OpenBooks](https://github.com/braedonsaunders/openbooks) is the books. [BidWright](https://github.com/braedonsaunders/bidwright) is estimating. Built to work together for project-based companies. Same design language. Same self-host posture. Each repo is still its own install today.

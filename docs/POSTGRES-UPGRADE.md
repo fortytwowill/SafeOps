@@ -1,6 +1,6 @@
 # Upgrading PostgreSQL 16 to 19 (dump and restore)
 
-This moves a BeaconHS/SafeOps database from a PostgreSQL 16 cluster to a new PostgreSQL 19 cluster. The old cluster is never modified, so rollback is a connection-string change.
+This moves a SafeOps database from a PostgreSQL 16 cluster to a new PostgreSQL 19 cluster. The old cluster is never modified, so rollback is a connection-string change.
 
 A rehearsal of every step below (PostgreSQL 16.16 to 19.0, 206 tables, 107 migrations) is recorded in [ADR 0003](adr/0003-use-postgresql-19.md).
 

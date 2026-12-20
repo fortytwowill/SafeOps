@@ -10,7 +10,7 @@
   version. `kiri compose` reads the repo's `docker-compose.yml`. If `kiri` fails,
   start its daemon (`kiri daemon`).
 - **Chrome, Chromium or Edge** for PDF export (incidents, certificates,
-  reports). BeaconHS finds them in their standard install locations on Linux,
+  reports). SafeOps finds them in their standard install locations on Linux,
   macOS and Windows. Without one, install a headless Chrome and point
   `PUPPETEER_EXECUTABLE_PATH` in `.env` at the path it prints:
 
