@@ -42,6 +42,6 @@ The `ci` job passes every step with Bun: `bun install --frozen-lockfile`, the lo
 
 ## Consequences
 
-- Root scripts never use `bun --bun`: that flag replaces `node` for every child process and would break the Node-only paths.
+- The orchestrating root scripts (`build`, `lint`, `typecheck`, `test`, `dev`) never use `bun --bun`: that flag replaces `node` for every child process and would break the Node-only paths. Only the standalone tools (`prettier`, `knip`, and each package's `tsc`, `eslint` and `next` command) run with `bun --bun`.
 - A new tool that fails only on Bun keeps its upstream command and is added to the list above.
 - The worker image runs TypeScript source (`apps/worker/src`) from `/worker`; the esbuild bundle step and its verifier script were removed.
