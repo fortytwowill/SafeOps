@@ -4,7 +4,11 @@ import { useTransition } from 'react'
 import { Loader2, Trash2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@beaconhs/ui'
-import { GeneratedText, useGeneratedTranslations } from '@/i18n/generated'
+import {
+  GeneratedText,
+  useGeneratedTranslations,
+  useGeneratedValueTranslations,
+} from '@/i18n/generated'
 import { confirmDialog } from '@/lib/confirm'
 import { toast } from '@/lib/toast'
 import { deleteReportDefinition } from './_studio/actions'
@@ -12,6 +16,7 @@ import { deleteReportDefinition } from './_studio/actions'
 export function DeleteReportButton({ id, name }: { id: string; name: string }) {
   const router = useRouter()
   const tGenerated = useGeneratedTranslations()
+  const tGeneratedValue = useGeneratedValueTranslations()
   const [pending, startTransition] = useTransition()
 
   return (
@@ -31,7 +36,7 @@ export function DeleteReportButton({ id, name }: { id: string; name: string }) {
           startTransition(async () => {
             const result = await deleteReportDefinition(id)
             if (!result.ok) {
-              toast.error(result.error)
+              toast.error(tGeneratedValue(result.error))
               return
             }
             toast.success(tGenerated('m_0066ba1d61ce5a'))

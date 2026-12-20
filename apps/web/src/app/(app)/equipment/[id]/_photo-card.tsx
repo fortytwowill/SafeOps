@@ -39,7 +39,7 @@ export function EquipmentPhotoCard({
         await setEquipmentPhoto(itemId, attachmentId)
         router.refresh()
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : t('The photo could not be saved.'))
+        toast.error(t(error instanceof Error ? error.message : t('The photo could not be saved.')))
       }
     })
   }

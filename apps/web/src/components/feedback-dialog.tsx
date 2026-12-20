@@ -207,7 +207,9 @@ export function FeedbackDialog({ appVersion, locale, pathname, onClose }: Feedba
           ) : null}
 
           {view.kind === 'unavailable' ? (
-            <p className="text-sm text-slate-700 dark:text-slate-200">{view.message}</p>
+            <p className="text-sm text-slate-700 dark:text-slate-200">
+              <GeneratedValue value={view.message} />
+            </p>
           ) : null}
         </div>
 

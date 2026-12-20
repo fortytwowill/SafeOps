@@ -46,6 +46,7 @@ export function ConfirmedSubmitButton({
   children: ReactNode
 }) {
   const { pending } = useFormStatus()
+  const tGeneratedValue = useGeneratedValueTranslations()
   return (
     <Button
       variant="outline"
@@ -61,7 +62,11 @@ export function ConfirmedSubmitButton({
             await flushRecordSaves()
             button.form?.requestSubmit(button)
           } catch (error) {
-            toast.error(error instanceof Error ? error.message : 'Save failed. Please retry.')
+            toast.error(
+              tGeneratedValue(
+                error instanceof Error ? error.message : 'Save failed. Please retry.',
+              ),
+            )
           }
         })
       }}
@@ -143,7 +148,9 @@ function CopySubmit({
     } catch (error) {
       unstable_rethrow(error)
       toast.error(
-        error instanceof Error ? error.message : tGeneratedValue('Save failed. Please retry.'),
+        tGeneratedValue(
+          error instanceof Error ? error.message : tGeneratedValue('Save failed. Please retry.'),
+        ),
       )
     } finally {
       busy.current = false

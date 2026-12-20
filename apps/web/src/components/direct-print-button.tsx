@@ -4,7 +4,11 @@ import { useState } from 'react'
 import { Printer } from 'lucide-react'
 import { Button } from '@beaconhs/ui'
 import { PRINT_PROVIDERS, type DirectPrintProvider } from '@beaconhs/design-studio'
-import { GeneratedValue, useGeneratedTranslations } from '@/i18n/generated'
+import {
+  GeneratedValue,
+  useGeneratedTranslations,
+  useGeneratedValueTranslations,
+} from '@/i18n/generated'
 import { toast } from '@/lib/toast'
 
 export function DirectPrintButton({
@@ -20,6 +24,7 @@ export function DirectPrintButton({
 }) {
   const [printing, setPrinting] = useState(false)
   const tGenerated = useGeneratedTranslations()
+  const tGeneratedValue = useGeneratedValueTranslations()
   const providerLabel = PRINT_PROVIDERS.find((item) => item.id === provider)?.label ?? 'printer'
 
   async function print() {
@@ -42,7 +47,9 @@ export function DirectPrintButton({
           : tGenerated('m_11afb9fce35968'),
       )
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : tGenerated('m_10b6c2f119f410'))
+      toast.error(
+        tGeneratedValue(error instanceof Error ? error.message : tGenerated('m_10b6c2f119f410')),
+      )
     } finally {
       setPrinting(false)
     }

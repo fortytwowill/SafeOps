@@ -63,7 +63,7 @@ export function TrainingRecordFilesDrawer({
         })
         if (!result.ok) {
           setError(result.error)
-          toast.error(result.error)
+          toast.error(tGeneratedValue(result.error))
           return
         }
         toast.success(tGenerated('m_101abca7e52179'))

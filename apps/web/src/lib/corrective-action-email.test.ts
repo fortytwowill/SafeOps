@@ -53,10 +53,10 @@ describe('corrective-action summary email', () => {
 
     const fr = renderCorrectiveActionSummaryEmail(input, 'fr')
     expect(fr.text).toContain('MESURE CORRECTIVE')
-    expect(fr.text).toContain('Gravité: high')
-    expect(fr.text).toContain('Statut: open')
-    expect(fr.text).toContain('Assigné à : Operator')
-    expect(fr.text).toContain('Voir le dossier : https://example.test/corrective-actions/1')
+    expect(fr.text).toContain('Gravité : high')
+    expect(fr.text).toContain('Statut : open')
+    expect(fr.text).toContain('Affecté à : Operator')
+    expect(fr.text).toMatch(/Voir le dossier\s: https:\/\/example\.test\/corrective-actions\/1/)
     expect(fr.html).toContain('Ouvrir la mesure corrective')
 
     const es = renderCorrectiveActionSummaryEmail(input, 'es')

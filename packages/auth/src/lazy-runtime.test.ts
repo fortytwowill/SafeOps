@@ -300,7 +300,7 @@ describe('lazy auth runtime', () => {
     expect(mocks.enqueueEmail).toHaveBeenLastCalledWith(
       expect.objectContaining({
         subject: 'Réinitialisez votre mot de passe SafeOps',
-        text: expect.stringContaining('courriel de réinitialisation'),
+        text: expect.stringContaining('réinitialisation de mot de passe'),
       }),
     )
     const es = new Request('https://app.example.test/api/auth/reset-password', {
@@ -315,8 +315,8 @@ describe('lazy auth runtime', () => {
     )
     expect(mocks.enqueueEmail).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        subject: 'Restablece tu contraseña de SafeOps',
-        text: expect.stringContaining('correo electrónico de restablecimiento'),
+        subject: 'Restablezca su contraseña de SafeOps',
+        text: expect.stringContaining('restablecimiento de contraseña'),
       }),
     )
   })
