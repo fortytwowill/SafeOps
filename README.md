@@ -5,6 +5,13 @@
   </picture>
 </p>
 
+## SafeOps fork
+
+SafeOps is a modified version of BeaconHS, © 2026 the BeaconHS contributors, licensed AGPL-3.0-or-later.
+SafeOps modifications are © 2026 the SafeOps contributors, starting 2026-12-19.
+Source: <https://github.com/fortytwowill/beaconhs>. Upstream: <https://github.com/braedonsaunders/beaconhs>.
+The full change history is the git log from `58750511`. See [`NOTICE`](NOTICE) and [ADR 0001](docs/adr/0001-maintain-safeops-as-a-small-seam-fork-of-beaconhs.md).
+
 <p align="center">
   <img src=".github/codeflow-card.svg" alt="CodeFlow card — codebase scale and structure snapshot" width="100%" />
 </p>
@@ -337,6 +344,8 @@ modified version as a network service, you must make your modified source
 available to its users. See [`LICENSE`](LICENSE) for the full terms.
 
 Copyright © 2026 the BeaconHS contributors.
+
+SafeOps modifications are © 2026 the SafeOps contributors, under the same licence; see [`NOTICE`](NOTICE).
 
 ---
 
