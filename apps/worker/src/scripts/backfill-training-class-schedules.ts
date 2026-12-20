@@ -4,7 +4,7 @@
 // system) receive the desired state for classes that were scheduled before
 // the automation existed.
 //
-//   pnpm --filter @beaconhs/worker exec tsx src/scripts/backfill-training-class-schedules.ts --tenant <uuid> [--apply] [--from YYYY-MM-DD]
+//   cd apps/worker && bun src/scripts/backfill-training-class-schedules.ts --tenant <uuid> [--apply] [--from YYYY-MM-DD]
 //
 // Dry-run by default: prints the classes it would emit and changes nothing.
 // With --apply each class's snapshot is recorded in the coalescing domain

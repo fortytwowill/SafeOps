@@ -6,7 +6,7 @@
 // skip — re-running does not pile up duplicate versions.
 //
 // Run with:
-//   pnpm --filter @beaconhs/db exec tsx --env-file=../../apps/web/.env.local src/scripts/reseed-lift-plan.ts
+//   cd packages/db && bun --env-file=../../apps/web/.env.local src/scripts/reseed-lift-plan.ts
 // (or point --env-file at whichever .env holds SUPERADMIN_DATABASE_URL).
 
 import { and, desc, eq } from 'drizzle-orm'

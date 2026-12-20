@@ -4,15 +4,8 @@
 
 - **Node 24 LTS** — any 24.x from 24.18 up (`node -v`). `.nvmrc` pins the
   exact version CI uses; with nvm, `nvm install` picks it up. nvm is optional.
-- **pnpm 10** through Corepack: `corepack enable`. When Node is installed
-  system-wide (apt, NodeSource, the official installer) that command needs root
-  and fails with `EACCES … symlink … /usr/bin/pnpm`. Install the shim into your
-  user instead, and make sure that folder is on your `PATH`:
-
-  ```bash
-  corepack enable --install-directory ~/.local/bin
-  ```
-
+- **Bun 1.5** — <https://bun.sh/docs/installation>. Bun is the package manager and runs
+  the web app and worker. Node 24 stays available for tools that run on Node.
 - **Docker with Compose v2** — `docker compose version` must print a version.
   Ubuntu's `docker.io` package ships without it; add `docker-compose-v2`
   (`sudo apt install docker-compose-v2`).
@@ -25,30 +18,13 @@
   npx @puppeteer/browsers install chrome-headless-shell@stable --path ~/.cache/chrome-headless-shell
   ```
 
-## One-click launchers
-
-From the repo root:
-
-- macOS: double-click `scripts/launchers/dev.command`
-- Windows: double-click `scripts/launchers/dev.bat`
-- Linux: run `scripts/launchers/install-linux-desktop.sh`, then launch
-  **BeaconHS Dev** from your application menu
-
-The launchers install dependencies when needed, start Docker services, run
-`pnpm dev`, and clean up launcher-started processes on exit. They default to
-`BEACONHS_DB_MODE=auto`: existing `.env` files with a remote `DATABASE_URL` keep
-using the remote PG cluster, while fresh local clones use Docker Postgres. They
-also start the Collabora editor when `COLLABORA_URL` in `.env` is local (the
-`.env.example` default).
-
 ## Manual local setup
 
 ```bash
 # 1. Prereqs (see above)
-corepack enable       # pnpm via Corepack
 
 # 2. Install dependencies
-pnpm install
+bun install
 
 # 3. Configure env
 cp .env.example .env
@@ -58,11 +34,11 @@ cp .env.example .env
 docker compose --profile local-db up -d  # postgres:5433, redis:6380, minio:9000/9001, mailpit:8025
 
 # 5. Set up the database
-pnpm db:migrate       # apply migrations + install RLS policies
-pnpm db:seed          # creates a super-admin + a 'demo' tenant with built-in roles
+bun run db:migrate       # apply migrations + install RLS policies
+bun run db:seed          # creates a super-admin + a 'demo' tenant with built-in roles
 
 # 6. Run the app
-pnpm dev              # registers scheduled jobs, then runs web (3000) + worker
+bun run dev              # registers scheduled jobs, then runs web (3000) + worker
 ```
 
 Then open:
@@ -71,9 +47,9 @@ Then open:
 - Mailpit (catches outbound email): <http://localhost:8025>
 - MinIO console: <http://localhost:9001> (login `beaconhs` / `beaconhs-dev-secret`)
 
-`pnpm dev` loads the root `.env`, then registers repeating jobs (such as
+`bun run dev` loads the root `.env`, then registers repeating jobs (such as
 compliance scans, digests, and scheduled reports) in Redis before starting the
-web app and worker in watch mode. `pnpm db:migrate` and `pnpm db:seed` also load
+web app and worker in watch mode. `bun run db:migrate` and `bun run db:seed` also load
 the root `.env`. Shell-exported variables take precedence.
 
 > Postgres is on **5433** and Redis on **6380** so they don't collide with
@@ -93,7 +69,7 @@ Maintainers using the shared dev PG cluster should keep their real `.env`
 
 ```bash
 docker compose up -d
-pnpm dev
+bun run dev
 ```
 
 Containers are named after the Compose project (the checkout folder by default),
@@ -116,7 +92,7 @@ normally.
 
 ## Default super-admin
 
-After `pnpm db:seed`, sign in as `admin@beaconhs.local`. Use the **Magic link**
+After `bun run db:seed`, sign in as `admin@beaconhs.local`. Use the **Magic link**
 tab on the login form — the link will arrive in Mailpit at
 <http://localhost:8025>.
 

@@ -9,7 +9,7 @@
 // Converting the MASTER, not just the render, is the durable fix: the author
 // sees Letter in the editor, and the next save cannot reintroduce A4.
 //
-//   pnpm --filter @beaconhs/worker exec tsx src/scripts/convert-documents-to-letter.ts [--apply] [--limit N]
+//   cd apps/worker && bun src/scripts/convert-documents-to-letter.ts [--apply] [--limit N]
 //
 // Without --apply it reports what it would do and changes nothing. It is
 // idempotent — anything already on the target size is skipped — so it is meant

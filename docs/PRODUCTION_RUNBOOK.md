@@ -333,7 +333,7 @@ unrelated jobs or broadly resend a report to work around a partial delivery.
 
 1. Back up and verify the schema/data before a destructive migration or private
    ETL refresh.
-2. Run all local gates under the pinned Node/pnpm versions:
+2. Run all local gates under the pinned Node and Bun versions:
    `format:check`, `typecheck`, `lint`, `test`, and `build`.
 3. Push an atomic commit to protected `main`.
 4. CI tests the real migration path twice, then calls the reusable deploy
@@ -398,7 +398,7 @@ Verify the redirects before disabling automatic deployment and stopping the old
 Dokploy compose. Keep its database, volumes, and backups until retention expires.
 
 One-time data backfills (`apps/web/scripts/backfill-*.ts`) are run manually
-with `pnpm --filter @beaconhs/web run cutover:run <script>`; they are no longer
+with `bun run --filter @beaconhs/web cutover:run <script>`; they are no longer
 part of the deployment workflow.
 
 The dev compose currently serves Collabora on the BeaconHS app origin through

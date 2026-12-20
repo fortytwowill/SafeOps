@@ -128,7 +128,7 @@ export default function PagedPreview({
         // NOTE: pagedjs's published `exports.import`/`default` point at its raw
         // ESM source, which makes Turbopack bundle its CJS dependency tree
         // (event-emitter → es5-ext) itself — that interop breaks at runtime
-        // (`contains.call is not a function`). A pnpm patch (see
+        // (`contains.call is not a function`). A package patch (see
         // patches/pagedjs@0.4.3.patch) repoints those conditions at the
         // pre-built, self-contained ESM bundle (dist/paged.esm.js), so this
         // plain import loads cleanly in the browser.

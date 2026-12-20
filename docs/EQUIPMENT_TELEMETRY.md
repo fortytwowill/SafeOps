@@ -119,8 +119,8 @@ leave ambiguous identities unassigned for the owner to resolve. Enable the
 five-minute cadence after the initial successful pull and assignment review.
 Confirm both a repeated manual run and an independently scheduled successful run.
 
-Required local gates are `pnpm format:check`, `pnpm typecheck`, `pnpm lint`,
-`pnpm test`, `pnpm deadcode:check`, and `pnpm build`. CI enables the real PostgreSQL
+Required local gates are `bun run format:check`, `bun run typecheck`, `bun run lint`,
+`bun run test`, `bun run deadcode:check`, and `bun run build`. CI enables the real PostgreSQL
 telemetry test with `BEACON_TELEMETRY_DB_TEST=1`; that test refuses non-local database
 hosts. It exercises tenant isolation, binding constraints, monotonic latest fixes,
 history deduplication, preview behavior, and transaction rollback. The production

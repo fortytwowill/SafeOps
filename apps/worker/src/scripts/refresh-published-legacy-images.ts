@@ -6,7 +6,7 @@
 // readers still see no pictures. Publishing a new version would ask everyone
 // to acknowledge again for a change that adds pictures only.
 //
-//   pnpm --filter @beaconhs/worker exec tsx src/scripts/refresh-published-legacy-images.ts [--apply]
+//   cd apps/worker && bun src/scripts/refresh-published-legacy-images.ts [--apply]
 //
 // Scope: documents whose working master was repaired by the embed script (its
 // audit entries). For each, when the working master and the current published

@@ -182,7 +182,7 @@ talks as fully editable, per-tenant templates.
 | Jobs      | BullMQ on Redis (worker + scheduler)                     |
 | Storage   | S3-compatible (MinIO in dev, Cloudflare R2 in prod)      |
 | PDF       | Puppeteer render pipeline (forms, reports, certificates) |
-| Monorepo  | Turborepo + pnpm workspaces                              |
+| Monorepo  | Turborepo + Bun workspaces                               |
 
 ## Architecture
 
@@ -217,7 +217,7 @@ packages/
 ```
 
 Company-specific migration tooling is private, ignored, and excluded from the
-public pnpm workspace. See [`docs/migration/README.md`](docs/migration/README.md)
+public Bun workspace. See [`docs/migration/README.md`](docs/migration/README.md)
 for the maintainer-only boundary.
 
 See [`AGENTS.md`](AGENTS.md) for the full repo map and engineering conventions.
@@ -228,28 +228,18 @@ You'll need:
 
 - **Node 24 LTS** — any 24.x from 24.18 up. `.nvmrc` pins the CI version if
   you use nvm (`nvm install`), but nvm is optional.
-- **pnpm 10** via Corepack — `corepack enable`. If that fails with `EACCES`
-  (Node installed system-wide), run
-  `corepack enable --install-directory ~/.local/bin` instead (with
-  `~/.local/bin` on your `PATH`).
+- **Bun 1.5** — <https://bun.sh/docs/installation>. Bun is the package manager and
+  runs the web app and worker; Node 24 stays available for tools that run on Node.
 - **Docker with Compose v2** — `docker compose version` must work. On Ubuntu's
   `docker.io` package, also install `docker-compose-v2`.
 - **Chrome, Chromium or Edge** for PDF export — found automatically in the
   usual install locations, or set `PUPPETEER_EXECUTABLE_PATH` in `.env`.
 
-One-click launchers live in [`scripts/launchers`](scripts/launchers):
-
-- **macOS** — double-click `scripts/launchers/dev.command`
-- **Windows** — double-click `scripts/launchers/dev.bat`
-- **Linux** — run `scripts/launchers/install-linux-desktop.sh`, then launch
-  **BeaconHS Dev** from your application menu
-
-Or set it up manually:
+Set it up:
 
 ```bash
 # 1. Install dependencies
-corepack enable
-pnpm install
+bun install
 
 # 2. Configure env (local defaults target the docker-compose services)
 cp .env.example .env
@@ -259,11 +249,11 @@ docker compose --profile local-db up -d
 #    Optional: add `--profile collabora` for in-browser Word/PowerPoint editing (~1.9 GB)
 
 # 4. Set up the local database (schema + RLS policies + seed data)
-pnpm db:migrate
-pnpm db:seed
+bun run db:migrate
+bun run db:seed
 
 # 5. Register scheduled jobs, then run the app and worker (reads .env itself)
-pnpm dev
+bun run dev
 ```
 
 Then open:
@@ -297,9 +287,9 @@ against current code, as it doubles as product history.
 Contributions are welcome — issues, discussions, and PRs all help.
 
 1. Fork the repo and create a feature branch.
-2. `pnpm install` and follow the [Quick start](#quick-start).
-3. Keep changes type-safe (`pnpm typecheck`), linted (`pnpm lint`), formatted
-   (`pnpm format:check`), and migrations idempotent.
+2. `bun install` and follow the [Quick start](#quick-start).
+3. Keep changes type-safe (`bun run typecheck`), linted (`bun run lint`), formatted
+   (`bun run format:check`), and migrations idempotent.
 4. Open a PR describing the change and the workflow it improves.
 
 If you run an HSE program and something here doesn't match how your crews
@@ -327,9 +317,9 @@ browser baseline is reviewed. Dependabot ignores these major-only proposals,
 while continuing to propose supported security, minor and patch releases.
 
 Refresh transitive resolutions before adding an advisory override. The exact
-KaTeX, selector-parser and Vue overrides in `pnpm-workspace.yaml` are required by
+KaTeX, selector-parser and Vue overrides in the root `package.json` are required by
 pinned upstream edges; remove them when those consumers permit patched versions.
-Word XML transformations use bounded SAX parsing while retaining the original XML bytes. AI reply and citation parsing must avoid unbounded backtracking, and rich text uses the shared sanitizer. Run `pnpm audit --prod` and all six validation gates before release. The unpatched
+Word XML transformations use bounded SAX parsing while retaining the original XML bytes. AI reply and citation parsing must avoid unbounded backtracking, and rich text uses the shared sanitizer. Run `bun audit --prod` and all six validation gates before release. The unpatched
 braces advisory is currently limited to trusted build-time globs in Next's ESLint
 plugin, with no production dependency path; do not expose arbitrary glob input
 to that toolchain.

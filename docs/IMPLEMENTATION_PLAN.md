@@ -14,7 +14,7 @@ Updated as work lands. `✅` = done, `🟡` = in progress / stub, `⬜` = not ye
 
 ### Phase 0 — Foundations
 
-- ✅ Monorepo (Turbo + pnpm), **Next.js 16.2 (Turbopack) + React 19.2 + Drizzle 0.45 + Better-Auth 1.6 + Tailwind 3 + TypeScript 5.6**, Docker compose (Postgres/Redis/MinIO/Mailpit), CI workflow
+- ✅ Monorepo (Turbo + Bun), **Next.js 16.2 (Turbopack) + React 19.2 + Drizzle 0.45 + Better-Auth 1.6 + Tailwind 3 + TypeScript 5.6**, Docker compose (Postgres/Redis/MinIO/Mailpit), CI workflow
 - ✅ Drizzle schema for every module + RLS policies installed on all tenant-scoped tables
 - ✅ Tenants + Better-Auth (email/password + magic-link via Mailpit) + tenant memberships + 4 built-in roles
 - ✅ Tenant resolution + view-as for super-admin + tenant-switcher UI + impersonation banner
@@ -644,7 +644,7 @@ Plugin-era packages, tables, routes, and compatibility redirects are retired.
 
 ### 11.2 ETL architecture
 
-- Standalone private Node migration project in ignored local `packages/etl`; it is excluded from the pnpm workspace, public lockfile, repository, and app image.
+- Standalone private Node migration project in ignored local `packages/etl`; it is excluded from the Bun workspace, public lockfile, repository, and app image.
 - Reads from SQL Server via `mssql` driver.
 - Writes to the new Postgres via Drizzle.
 - Per-entity migrators, idempotent, can be run repeatedly during dry runs.

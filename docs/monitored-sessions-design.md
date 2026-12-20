@@ -102,5 +102,5 @@ GPS and a note.
   enqueues notification/email; check-in resets the timer.
 - Live (dev server on :3000): drive a monitored app — start (short interval), let it go overdue,
   confirm the scan escalates (worker/queue logs), check-in re-activates, end completes.
-- Per phase: `pnpm --filter @beaconhs/web typecheck`, forms-core/db typecheck, vitest, prettier.
+- Per phase: `bun run --filter @beaconhs/web typecheck`, forms-core/db typecheck, vitest, prettier.
 - Schema is pushed to the dev DB (`db:push`) before live tests.

@@ -5,7 +5,7 @@
 // LibreOffice renders nothing for a linked image, so every published PDF
 // silently lost its pictures — and the links die with the old Azure account.
 //
-//   pnpm --filter @beaconhs/worker exec tsx src/scripts/embed-legacy-azure-images.ts [--apply] [--limit N]
+//   cd apps/worker && bun src/scripts/embed-legacy-azure-images.ts [--apply] [--limit N]
 //
 // Without --apply it downloads nothing and changes nothing: it scans and
 // reports what it would embed. With --apply, per affected file it downloads

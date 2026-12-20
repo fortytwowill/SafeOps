@@ -15,33 +15,31 @@ historical evidence. Agents should leave the app more coherent than they found i
 5. Always unify existing systems and abstract shared behavior when it reduces real duplication or reconciles competing implementations.
 6. No dead code, duplicate implementations, abandoned files, unused exports, stale routes, or shadow systems. Always immediately flag and clean up dead or duplicate code.
 7. Keep the in-app user guide truthful. Whenever you add, change, remove, or rename a user-facing feature, route, button, or flow, update the matching manual article(s) in `apps/web/src/lib/manual/content/*` (and add a new article for a new module) in the same change. If the change moves or renames anything a guided tour points at, update the walkthrough steps in `apps/web/src/lib/walkthroughs/registry.ts` too. See "In-app user guide & walkthroughs" below.
-8. ALWAYS ensure CI is green before you consider work done — never push code that fails a gate. Before committing/pushing, run the full CI gate set locally and make every one pass: `pnpm format:check`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm deadcode:check`, and `pnpm build`. Formatting (`prettier`), linting, typecheck, and tests are non-negotiable — a red pipeline blocks the hard cutover. If you push and CI goes red, drop everything and fix it immediately in a follow-up commit. Do not disable, `--no-verify`, skip, or `eslint-disable`/`ts-ignore` your way around a failing gate to make it pass; fix the underlying issue. Capture each gate's own exit code (don't pipe to `tail` and read `$?`).
+8. ALWAYS ensure CI is green before you consider work done — never push code that fails a gate. Before committing/pushing, run the full CI gate set locally and make every one pass: `bun run format:check`, `bun run typecheck`, `bun run lint`, `bun run test`, `bun run deadcode:check`, and `bun run build`. Formatting (`prettier`), linting, typecheck, and tests are non-negotiable — a red pipeline blocks the hard cutover. If you push and CI goes red, drop everything and fix it immediately in a follow-up commit. Do not disable, `--no-verify`, skip, or `eslint-disable`/`ts-ignore` your way around a failing gate to make it pass; fix the underlying issue. Capture each gate's own exit code (don't pipe to `tail` and read `$?`).
 
 ## Quick Start
 
-- Runtime: Node 24 LTS (`.nvmrc`), pnpm 10.30.3, Docker with Compose v2.
-- Install: `corepack enable` then `pnpm install`.
+- Runtime: Bun 1.5.0 (package manager, web and worker), Node 24 LTS (`.nvmrc`) for Node-only tools, Docker with Compose v2.
+- Install: `bun install`.
 - Env: copy `.env.example` to `.env`.
 - Local infra: `docker compose --profile local-db up -d` starts Postgres on 5433, Redis on 6380, MinIO on 9000/9001, and Mailpit on 8025. Add `--profile collabora` for the in-browser Word/PowerPoint editor on 9980.
-- DB setup: `pnpm db:migrate` then `pnpm db:seed`.
-- Dev app: `pnpm dev` loads the root `.env`, registers scheduled jobs once, then runs the web app and worker through Turbo. `pnpm db:migrate` and `pnpm db:seed` also load the root `.env`. Shell-exported variables take precedence.
+- DB setup: `bun run db:migrate` then `bun run db:seed`.
+- Dev app: `bun run dev` loads the root `.env`, registers scheduled jobs once, then runs the web app and worker through Turbo. `bun run db:migrate` and `bun run db:seed` also load the root `.env`. Shell-exported variables take precedence.
 - App: `http://localhost:3000`.
 - Mailpit: `http://localhost:8025`.
 - Seeded super-admin: `admin@beaconhs.local`; use the Magic link tab and open the link from Mailpit.
 
-Useful launchers also live in `scripts/launchers/`.
-
 ## Validation Commands
 
-- Full build: `pnpm build`.
-- Full typecheck: `pnpm typecheck`.
-- Full lint: `pnpm lint`.
-- Full tests: `pnpm test`.
-- Format check: `pnpm format:check`.
-- Dead code: `pnpm deadcode:check` (knip — unused files, exports, and types). Deleting
+- Full build: `bun run build`.
+- Full typecheck: `bun run typecheck`.
+- Full lint: `bun run lint`.
+- Full tests: `bun run test`.
+- Format check: `bun run format:check`.
+- Dead code: `bun run deadcode:check` (knip — unused files, exports, and types). Deleting
   the last consumer of a component fails this gate, so remove the component too.
-- Targeted package checks: `pnpm --filter @beaconhs/web typecheck`, `pnpm --filter @beaconhs/forms-core test`, etc.
-- Database: `pnpm db:generate`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm db:studio`.
+- Targeted package checks: `bun run --filter @beaconhs/web typecheck`, `bun run --filter @beaconhs/forms-core test`, etc.
+- Database: `bun run db:generate`, `bun run db:migrate`, `bun run db:seed`, `bun run db:studio`.
 
 Run the narrowest meaningful checks while iterating, then broaden when touching
 shared packages, database schema, auth, tenant scoping, workers, or UI primitives.
@@ -49,7 +47,7 @@ shared packages, database schema, auth, tenant scoping, workers, or UI primitive
 CI runs `format:check`, `typecheck`, `lint`, `test`, `deadcode:check`, and `build`
 on every push to `main`. Before you commit and push, run all of them locally and confirm each
 passes — CI must stay green (see Non-Negotiable rule 8). A common miss is
-formatting: always run `pnpm format:check` (or `pnpm exec prettier --write` on the
+formatting: always run `bun run format:check` (or `bun --bun prettier --write` on the
 files you touched) before pushing, since editors and codegen frequently leave
 Prettier violations that fail CI.
 
@@ -86,7 +84,7 @@ Prettier violations that fail CI.
 
 ## Architecture Rules
 
-- This is a pnpm/Turbo workspace. Prefer workspace packages over local copies.
+- This is a Bun/Turbo workspace. Prefer workspace packages over local copies.
 - Use TypeScript strictly. The base config enables `strict`,
   `noUncheckedIndexedAccess`, `noImplicitOverride`, and related checks.
 - Use Drizzle for database access. Do not add ad hoc SQL unless it is the right

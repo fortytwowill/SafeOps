@@ -1,5 +1,5 @@
 // Run against the target database with DATABASE_URL configured:
-// pnpm --filter @beaconhs/db exec tsx src/scripts/install-training-class-email.ts --apply
+// cd packages/db && bun src/scripts/install-training-class-email.ts --apply
 // Without --apply, inspect existing defaults without making changes.
 import postgres from 'postgres'
 import { drizzle } from 'drizzle-orm/postgres-js'

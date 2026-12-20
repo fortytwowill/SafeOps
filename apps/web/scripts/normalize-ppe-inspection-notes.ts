@@ -7,7 +7,7 @@
 // Converts those rows with the same helper the rest of the app uses for legacy
 // rich text, so exports, search, and PDFs agree with the screen.
 //
-//   pnpm --filter @beaconhs/web exec tsx --env-file=../../.env \
+//   cd apps/web && bun --env-file=../../.env \
 //     scripts/normalize-ppe-inspection-notes.ts [--apply]
 //
 // Without --apply it reports what would change and writes nothing.

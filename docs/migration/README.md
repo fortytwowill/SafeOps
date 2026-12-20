@@ -12,13 +12,13 @@ private workspaces or ignored local folders.
 
 No ETL package is shipped in the public repository. Authorized maintainers keep
 the company-specific package in the ignored local `packages/etl` directory. It
-is deliberately excluded from the public pnpm workspace and lockfile so a local
+is deliberately excluded from the public Bun workspace and lockfile so a local
 migration checkout cannot change public dependency resolution or CI behavior.
 Install and validate that package independently:
 
 ```bash
-pnpm install
-pnpm --dir packages/etl install --ignore-workspace --no-lockfile
+bun install
+bun install --cwd packages/etl --no-save
 ```
 
 Follow its private runbook for any source or target access.
