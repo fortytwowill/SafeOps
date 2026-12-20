@@ -20,14 +20,14 @@
     "./incident-metrics": "./src/incident-metrics.ts"
   },
   "scripts": {
-    "generate": "drizzle-kit generate",
-    "migrate": "tsx --env-file=../../.env src/migrate.ts",
-    "push": "drizzle-kit push",
-    "push:ci": "drizzle-kit push --force",
-    "studio": "drizzle-kit studio",
-    "seed": "tsx --env-file=../../.env src/seed.ts",
+    "generate": "bun --bun drizzle-kit generate",
+    "migrate": "bun --env-file=../../.env src/migrate.ts",
+    "push": "bun --bun drizzle-kit push",
+    "push:ci": "bun --bun drizzle-kit push --force",
+    "studio": "bun --bun drizzle-kit studio",
+    "seed": "bun --env-file=../../.env src/seed.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun --bun tsc --noEmit",
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {

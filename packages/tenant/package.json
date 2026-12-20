@@ -12,7 +12,7 @@
     "./journal-scope": "./src/journal-scope.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun --bun tsc --noEmit",
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {

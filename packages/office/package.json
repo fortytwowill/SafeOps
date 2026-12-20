@@ -13,7 +13,7 @@
     "./docx-text": "./src/docx-text.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun --bun tsc --noEmit",
     "clean": "rm -rf dist .turbo",
     "test": "vitest run"
   },

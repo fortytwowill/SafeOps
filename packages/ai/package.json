@@ -10,8 +10,8 @@
     "./tenant-config": "./src/tenant-config.ts"
   },
   "scripts": {
-    "test": "node --import tsx --test src/*.test.ts",
-    "typecheck": "tsc --noEmit",
+    "test": "bun test src",
+    "typecheck": "bun --bun tsc --noEmit",
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {

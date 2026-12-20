@@ -1,0 +1,8 @@
+# Bun never auto-loads .env here: scripts pass --env-file where upstream's Node scripts did.
+env = false
+
+[install]
+# Next.js on Bun resolves symlinked server externals from the root (same reason as Waycheck).
+linker = "hoisted"
+# One day, in seconds, before a new package version can be installed.
+minimumReleaseAge = 86400

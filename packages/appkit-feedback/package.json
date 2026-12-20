@@ -10,8 +10,8 @@
     "./client": "./src/client.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/*.test.ts",
+    "typecheck": "bun --bun tsc --noEmit",
+    "test": "bun test src",
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {
