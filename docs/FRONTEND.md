@@ -1,0 +1,179 @@
+# Frontend how-to
+
+Read [AGENTS.md](../AGENTS.md) first. It holds the engineering rules. This file
+records the current UI wiring so you can make a change without inventing a
+second convention. Paths are from the repository root.
+
+## `@beaconhs/ui`
+
+`packages/ui/src/index.ts` exports the shared kit: `Button`, `Input`,
+`Textarea`, `Select`, `SearchSelect`, `Card`, `Label`, `Badge`, `Alert`,
+`EmptyState`, `Table`, `Skeleton`, `Separator`, `PageHeader`, `Drawer`,
+`Popover`, `FileUploader`, `SignaturePad`, `AnimatedNumber`, `Sparkline`,
+`TabContent`, plus `cn` and the link/text context helpers from `utils.ts`,
+`link-context.tsx` and `text-context.tsx`. Both `apps/web` and the package are
+listed in `transpilePackages` in `apps/web/next.config.ts`.
+
+Shared design tokens are CSS variables in `packages/ui/src/styles.css`:
+`--color-bg`, `--color-fg`, `--color-muted`, `--color-border`, `--color-primary`,
+`--color-primary-fg`, `--color-danger`, `--color-warning`, `--color-success`
+and `--radius`, with a `.dark` override block. That file also defines the
+`bhs-shimmer` keyframe used by `Skeleton`. `apps/web/src/app/globals.css`
+imports it. Use the existing component before adding a local lookalike.
+
+## Tailwind
+
+The app uses Tailwind 4 through `@import 'tailwindcss'` and
+`@config '../../tailwind.config.ts'` in `apps/web/src/app/globals.css`.
+`apps/web/tailwind.config.ts` scans `src`, the UI package and the analytics
+viz folder; it extends `fontFamily.sans` and loads the `forms` and `typography`
+plugins. Dark mode is a custom variant:
+`@custom-variant dark (&:where(.dark, .dark *))`, so `dark:` depends on the
+`.dark` class on `<html>`, not the OS setting. Bare `border` utilities get a
+v4 compatibility default of gray-200 in `globals.css`.
+
+Keep both light and dark states when changing UI. Tokens from
+`packages/ui/src/styles.css` are available through Tailwind's theme variables.
+The operational tables use dense, calm, scannable styling; do not switch to a
+different icon set or component library.
+
+## Icons
+
+Use `lucide-react` only. It is the icon dependency in `apps/web/package.json`,
+`packages/ui/package.json` and `packages/reports/package.json`; no other icon
+package is installed. `ThemeToggle`, for example, uses `Sun`, `Moon` and
+`Monitor` from `lucide-react`.
+
+## Theme mechanism
+
+There are three choices: `light`, `dark` and `system`. The inline `THEME_INIT`
+script in `apps/web/src/app/layout.tsx` runs before paint, reads
+`localStorage.getItem('theme')`, resolves `system` against
+`prefers-color-scheme`, and puts an explicit `.light` or `.dark` class on
+`<html>` to avoid a white flash.
+
+`ThemeProvider` is mounted in `apps/web/src/app/(app)/layout.tsx`. The provider
+itself is `apps/web/src/components/theme-provider.tsx`: it exposes
+`theme`, `resolvedTheme`, `setTheme` and `mounted` through `useTheme()`,
+persists the choice under the `theme` key, follows OS changes in `system`
+mode, and re-applies both classes on change. `ThemeToggle` in
+`apps/web/src/components/theme-toggle.tsx` is a three-way segmented control,
+or a single cycling button when `collapsed`; `AccountMenu` renders it in
+`apps/web/src/components/account-menu.tsx`. UI that needs the resolved mode
+calls `useTheme()` and uses `resolvedTheme`; the provider must be above it.
+
+## i18n and how a string reaches the screen
+
+Stored locales are `en`, `fr` and `es`. `SUPPORTED_LOCALES`, `AppLocale`,
+`LOCALE_OPTIONS` and the locale negotiation helpers are in
+`packages/i18n/src/index.ts`. `apps/web/src/i18n/request.ts` resolves the
+request locale from the request context first, then
+`localeFromAcceptLanguage()`, and hands the catalogue and the user's timezone
+to next-intl. `apps/web/src/i18n/messages.ts` returns
+`getAppMessages(locale)` from `@beaconhs/i18n/messages`.
+
+The catalogue has fixed namespaces such as `Shell`, `Nav` and `Forms`, plus a
+large `Generated` namespace keyed by a hash of the English source text.
+`systemMessageKey()` in `packages/i18n/src/system-key.ts` derives that key;
+`@beaconhs/i18n/key` exposes the same function. `translateSystemCopy()` in
+`packages/i18n/src/messages.ts` hashes the source, looks it up in `Generated`
+and substitutes `{value0}` tokens; unknown source text passes through as
+English. `createSystemTranslator(locale)` wraps it for later calls.
+
+Ways to render a string:
+
+- `useTranslations('Shell')` from `next-intl` is for the normal named
+  namespaces. `ThemeToggle` reads `theme`, `light`, `dark` and `system` this
+  way.
+- `GeneratedText` from `apps/web/src/i18n/generated.tsx` takes a `Generated`
+  key id and optional values, for example on `apps/web/src/app/login/page.tsx`.
+- `GeneratedValue` from the same file wraps a registry or config value that is
+  known system copy. It hashes a string at render time, translates it when the
+  key exists and otherwise renders the original value; `ThemeProvider` uses it
+  for its children.
+- `useGeneratedValueTranslations()` returns the function often named
+  `tGeneratedValue` in components. It translates string values such as error
+  messages while leaving non-strings alone. See
+  `apps/web/src/app/login/login-form.tsx`.
+- On the server, `getGeneratedTranslations()`, `getGeneratedValueTranslations()`
+  and `getGeneratedRawValueTranslations()` live in
+  `apps/web/src/i18n/generated.server.ts`. The last one avoids ICU parsing for
+  Markdown.
+
+Only keys listed in `apps/web/src/i18n/client-message-keys.ts` are serialized
+to the browser; `getClientMessages()` in `apps/web/src/i18n/client-messages.ts`
+filters the full catalogue with that list. Long guide bodies stay server-side.
+
+### Adding a string today
+
+Compute the key from the exact English text, add that key to `Generated` in
+`packages/i18n/src/messages/en.json`, `fr.json` and `es.json`, then use
+`GeneratedText` with the id or leave the English literal in place and wrap it
+with `GeneratedValue`. Do not rename a catalogued English literal: that changes
+its key. After adding client-side copy, regenerate the manifest with
+`bun run --filter @beaconhs/web i18n:client-messages` (it runs
+`apps/web/scripts/generate-client-messages.ts` and rewrites
+`apps/web/src/i18n/client-message-keys.ts`).
+
+The key command, run from the repository root:
+
+```bash
+bun -e "import {systemMessageKey} from './packages/i18n/src/system-key.ts'; console.log(systemMessageKey(process.argv[1]))" "Text"
+# m_1ca9a0811729da
+```
+
+## Formatting rule
+
+`apps/web/src/lib/datetime.ts` owns server-side date formatting.
+`formatDateTime(d, timeZone, locale)` and `formatDate(d, timeZone, locale)` call
+`new Intl.DateTimeFormat(locale, { timeZone, dateStyle, timeStyle })` with an
+`AppLocale` code and the viewer's IANA timezone from `ctx.timezone`. A bare
+`toLocaleString()` on the server uses UTC and shows the wrong hour, so pass both
+values explicitly. `wallClockParts()` uses a fixed `en-US` formatter only to
+round-trip `<input type="datetime-local">` values; `datetimeLocalValue()` and
+`parseDatetimeLocal()` are the helpers for that job.
+
+Today the locale passed to `Intl` is the stored `en` / `fr` / `es` code; there
+is no BCP 47 mapping in the code yet. Numbers are formatted where they are
+used, for example `new Intl.NumberFormat(ctx.locale)` in
+`apps/web/src/app/(app)/reports/briefs/[id]/runs/[runId]/page.tsx` and
+`new Intl.NumberFormat(locale)` in
+`apps/web/src/app/(app)/platform/database/page.tsx`. Always pass a locale
+rather than relying on the runtime default.
+
+## User guide and walkthrough duty
+
+AGENTS.md rule 7 is mandatory: every user-facing change updates its manual
+article in the same commit. Articles are code under
+`apps/web/src/lib/manual/content/*` (`_shared.ts`, `frontline.ts`,
+`getting-started.ts`, `knowledge-assets.ts`, `oversight-admin.ts`), typed by
+`apps/web/src/lib/manual/types.ts` and assembled by
+`apps/web/src/lib/manual/registry.ts`. The registry also supplies
+`searchManualArticles()` to the assistant's guide search tools, so stale text
+becomes wrong assistant advice.
+
+Guided tours live in `apps/web/src/lib/walkthroughs/registry.ts`. Steps target
+`data-walkthrough="…"` attributes and stable `a[href="…"]` selectors; keep
+those selectors when refactoring the surrounding components. Per-tenant tour
+settings live in `walkthrough_settings`.
+
+## List pages
+
+Every table or record list ships with search, relevant filters and pagination,
+driven by the URL. The shared primitives are `parseListParams()` in
+`apps/web/src/lib/list-params.ts`, `SearchInput` in
+`apps/web/src/components/search-input.tsx`, `FilterChips` in
+`apps/web/src/components/filter-bar.tsx`, `SortableTh` in
+`apps/web/src/components/sortable-th.tsx` and `Pagination` in
+`apps/web/src/components/pagination.tsx`. Page shells
+(`PageContainer`, `ListPageLayout`, `DetailPageLayout`, `WizardLayout`) are in
+`apps/web/src/components/page-layout.tsx`. Never render an unbounded or
+unsearchable table.
+
+## Planned SafeOps changes
+
+Not in this branch. Later branches plan a single product-name seam and
+translation overlays (`safeops/brand`), an aliased blue theme and new fonts
+(`safeops/design-theme`), and `INTL_LOCALE` plus public locale preferences
+(`safeops/i18n-foundation`). Until those land, keep using the current
+catalogue, teal palette and stored locale codes described above.
