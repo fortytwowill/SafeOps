@@ -40,7 +40,13 @@ function localeFromRequest(request?: Request | null): AppLocale {
     for (const entry of cookies.split(';')) {
       const [name, ...value] = entry.trim().split('=')
       if (name === PUBLIC_LOCALE_COOKIE) {
-        const parsed = parseAppLocale(decodeURIComponent(value.join('=')))
+        let raw = value.join('=')
+        try {
+          raw = decodeURIComponent(raw)
+        } catch {
+          // a malformed cookie must not stop the email; fall through to Accept-Language
+        }
+        const parsed = parseAppLocale(raw)
         if (parsed) return parsed
       }
     }
