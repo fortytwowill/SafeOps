@@ -115,11 +115,11 @@ The `m_<hex>` id derived from the exact English source string by `systemMessageK
 _Avoid_: Translation id, message id, slug
 
 **Overlay**:
-Planned: a SafeOps translation file under `packages/i18n/src/messages/safeops/` merged over the upstream catalogue in `getAppMessages()`. Overlay values win, so SafeOps can add or replace copy without editing upstream message files.
+A SafeOps translation file under `packages/i18n/src/messages/safeops/` merged over the upstream catalogue in `getAppMessages()`. Overlay values win, so SafeOps can add or replace copy without editing upstream message files.
 _Avoid_: Override file, patch, locale pack
 
 **Brand seam**:
-Planned: a single place, `packages/safeops-brand`, that renders the product name **SafeOps** where upstream catalogued copy says **BeaconHS**, without changing the catalogue key.
+A single place, `packages/safeops-brand`, that renders the product name **SafeOps** where upstream catalogued copy says **BeaconHS**, without changing the catalogue key.
 _Avoid_: Find and replace, rebrand script, theme
 
 ## Terminology
