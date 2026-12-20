@@ -5,6 +5,7 @@
     "m_1d9cab512b3b18": "API publique de {value0}"
   },
   "Shell": {
+    "publicPreferences": "Préférences d'affichage et de langue",
     "sourceAndLicence": "Code source et licence"
   },
   "Source": {

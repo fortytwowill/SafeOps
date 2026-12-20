@@ -273,7 +273,7 @@ export default async function DocumentTypesPage({
                 <Label htmlFor="color">
                   <GeneratedText id="m_1242677f454516" />
                 </Label>
-                <Input id="color" name="color" type="color" defaultValue="#0f766e" />
+                <Input id="color" name="color" type="color" defaultValue="#1971c2" />
               </div>
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="description">
@@ -372,7 +372,7 @@ export default async function DocumentTypesPage({
                                     <Input
                                       name="color"
                                       type="color"
-                                      defaultValue={t.color ?? '#0f766e'}
+                                      defaultValue={t.color ?? '#1971c2'}
                                       className="h-8 w-12 shrink-0 p-0"
                                     />
                                     <Button type="submit" size="sm" variant="outline">
@@ -386,7 +386,7 @@ export default async function DocumentTypesPage({
                                 <TableCell>
                                   <span
                                     className="inline-block h-4 w-8 rounded border border-slate-200 align-middle"
-                                    style={{ background: t.color ?? '#0f766e' }}
+                                    style={{ background: t.color ?? '#1971c2' }}
                                   />
                                 </TableCell>
                                 <TableCell className="text-slate-600">

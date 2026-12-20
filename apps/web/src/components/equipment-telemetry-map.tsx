@@ -121,7 +121,7 @@ export function EquipmentTelemetryMap({
           const group = cluster.indices.map((index) => points[index]!)
           const point = group[0]!
           const fresh = group.some((p) => p.health === 'Reporting')
-          const color = fresh ? '#0f766e' : '#b45309'
+          const color = fresh ? '#1971c2' : '#b45309'
           const marker = document.createElement('div')
           marker.style.cssText = `display:flex;align-items:center;justify-content:center;width:36px;height:36px;border:3px solid white;border-radius:50%;background:${color};color:white;font:700 12px system-ui;box-shadow:0 3px 12px #0f172a40`
           marker.textContent = group.length > 1 ? String(group.length) : '•'
@@ -133,7 +133,7 @@ export function EquipmentTelemetryMap({
             const link = document.createElement('a')
             link.href = entry.href
             link.textContent = entry.label
-            link.style.cssText = 'font-weight:700;color:#0f766e'
+            link.style.cssText = 'font-weight:700;color:#1971c2'
             const status = document.createElement('div')
             status.textContent = entry.healthLabel
             status.style.cssText = 'margin:5px 0;color:#475569'

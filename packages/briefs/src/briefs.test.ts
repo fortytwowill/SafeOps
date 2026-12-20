@@ -364,7 +364,7 @@ describe('rendering', () => {
     expect(html).not.toContain('<img src=x')
     expect(html).toContain('x &amp; y')
     expect(html).toContain('https://app.example/journals/0')
-    expect(html).toContain('#0d9488')
+    expect(html).toContain('#1c7ed6')
     expect(renderBriefText(input)).toContain(
       'Open in SafeOps: https://app.example/reports/briefs/b/runs/r',
     )

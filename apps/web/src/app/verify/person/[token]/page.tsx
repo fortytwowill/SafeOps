@@ -136,12 +136,12 @@ export default async function VerifyPersonPage({ params }: { params: Promise<{ t
 
   if (!result) {
     return (
-      <main className="grid min-h-screen place-items-center bg-slate-100 p-6">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-          <h1 className="text-lg font-semibold text-red-700">
+      <main className="grid min-h-screen place-items-center bg-slate-100 p-6 dark:bg-slate-950">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h1 className="text-lg font-semibold text-red-700 dark:text-red-300">
             <GeneratedText id="m_063993120a3d54" />
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             <GeneratedText id="m_0aecbf978560b4" />
           </p>
         </div>
@@ -178,7 +178,7 @@ export default async function VerifyPersonPage({ params }: { params: Promise<{ t
   const expiredCount = items.filter((i) => i.standing === 'expired').length
 
   return (
-    <main className="min-h-screen bg-slate-100 pb-10">
+    <main className="min-h-screen bg-slate-100 pb-10 dark:bg-slate-950">
       {/* Identity header */}
       <header className="bg-slate-900 px-4 pt-8 pb-14 text-white">
         <div className="mx-auto max-w-md">
@@ -277,27 +277,27 @@ export default async function VerifyPersonPage({ params }: { params: Promise<{ t
       <div className="mx-auto -mt-8 max-w-md space-y-6 px-4">
         {/* Standing summary */}
         <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-xl border border-slate-200 bg-white p-3 text-center shadow-sm">
-            <div className="text-xl font-bold text-emerald-600">
+          <div className="rounded-xl border border-slate-200 bg-white p-3 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400">
               <GeneratedValue value={validCount} />
             </div>
-            <div className="text-[11px] font-medium text-slate-500">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               <GeneratedText id="m_1e418d0475450c" />
             </div>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-3 text-center shadow-sm">
-            <div className="text-xl font-bold text-amber-600">
+          <div className="rounded-xl border border-slate-200 bg-white p-3 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="text-xl font-bold text-amber-600 dark:text-amber-400">
               <GeneratedValue value={expiringCount} />
             </div>
-            <div className="text-[11px] font-medium text-slate-500">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               <GeneratedText id="m_07f7dccfd917d5" />
             </div>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-3 text-center shadow-sm">
-            <div className="text-xl font-bold text-red-600">
+          <div className="rounded-xl border border-slate-200 bg-white p-3 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="text-xl font-bold text-red-600 dark:text-red-400">
               <GeneratedValue value={expiredCount} />
             </div>
-            <div className="text-[11px] font-medium text-slate-500">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               <GeneratedText id="m_13f7150c94b182" />
             </div>
           </div>

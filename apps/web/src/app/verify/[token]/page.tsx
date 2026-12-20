@@ -122,13 +122,13 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
 
   if (!result) {
     return (
-      <main className="grid min-h-screen place-items-center bg-slate-50 p-6">
+      <main className="grid min-h-screen place-items-center bg-slate-50 p-6 dark:bg-slate-950">
         <Card className="max-w-md">
           <CardContent className="space-y-2 pt-6 text-center">
-            <h1 className="text-xl font-semibold text-red-700">
+            <h1 className="text-xl font-semibold text-red-700 dark:text-red-300">
               <GeneratedText id="m_125b6e7b223e5b" />
             </h1>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-slate-600 dark:text-slate-300">
               <GeneratedText id="m_0cb3bd1521b78e" />
             </p>
           </CardContent>
@@ -144,15 +144,15 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
   const expired = result.expiresOn ? result.expiresOn < todayIso : false
 
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-50 p-6">
+    <main className="grid min-h-screen place-items-center bg-slate-50 p-6 dark:bg-slate-950">
       <Card className="w-full max-w-md">
         <CardContent className="space-y-3 pt-6 text-center">
           <div
             className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${
               result.revoked
-                ? 'bg-red-100 text-red-800'
+                ? 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300'
                 : expired
-                  ? 'bg-amber-100 text-amber-800'
+                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
                   : 'bg-green-100 text-green-800'
             }`}
           >
@@ -182,12 +182,12 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
           <h1 className="text-2xl font-semibold">
             <GeneratedValue value={result.personName} />
           </h1>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             <GeneratedValue value={result.credentialCode ? `${result.credentialCode} · ` : ''} />
             <GeneratedValue value={result.credentialName} />
           </p>
           <dl className="mx-auto grid grid-cols-2 gap-2 pt-2 text-left text-sm">
-            <dt className="text-slate-500">
+            <dt className="text-slate-500 dark:text-slate-400">
               <GeneratedText id="m_1bde7809334816" />
             </dt>
             <dd>
@@ -197,7 +197,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
               value={
                 result.expiresOn ? (
                   <>
-                    <dt className="text-slate-500">
+                    <dt className="text-slate-500 dark:text-slate-400">
                       <GeneratedText id="m_14f3858b0a9ad6" />
                     </dt>
                     <dd>
@@ -207,7 +207,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
                 ) : null
               }
             />
-            <dt className="text-slate-500">
+            <dt className="text-slate-500 dark:text-slate-400">
               <GeneratedText id="m_0b16d109958503" />
             </dt>
             <dd>
@@ -217,7 +217,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
               value={
                 result.authorityName ? (
                   <>
-                    <dt className="text-slate-500">
+                    <dt className="text-slate-500 dark:text-slate-400">
                       <GeneratedText id="m_012397255c5bd0" />
                     </dt>
                     <dd>

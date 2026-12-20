@@ -126,7 +126,7 @@ async function main() {
         name: 'Acme Industrial',
         defaultLanguage: 'en',
         enabledLanguages: ['en'],
-        branding: { primaryColor: '#0f766e' },
+        branding: { primaryColor: '#1971c2' },
         riskMatrix: {
           axes: {
             severity: { values: ['Trivial', 'Minor', 'Moderate', 'Major', 'Catastrophic'] },
@@ -2821,7 +2821,7 @@ export async function seedPeopleGroupsAndTitles(tx: any, tenantId: string): Prom
     {
       name: 'JHSC Members',
       description: 'Joint Health & Safety Committee members for monthly inspections + meetings.',
-      color: '#0f766e',
+      color: '#1971c2',
     },
     {
       name: 'First Aid Responders',

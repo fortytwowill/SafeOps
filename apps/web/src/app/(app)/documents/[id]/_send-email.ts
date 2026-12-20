@@ -109,7 +109,7 @@ export async function sendDocumentEmail(
       </div>
       ${
         options?.messageOverride
-          ? `<div style="border-left:3px solid #0f766e;padding:8px 12px;background:#ecfdf5;margin-bottom:12px;font-size:13px;">${escapeHtml(options.messageOverride)}</div>`
+          ? `<div style="border-left:3px solid #1971c2;padding:8px 12px;background:#e7f5ff;margin-bottom:12px;font-size:13px;">${escapeHtml(options.messageOverride)}</div>`
           : ''
       }
       ${
@@ -123,8 +123,8 @@ export async function sendDocumentEmail(
           : ''
       }
       <p style="margin:18px 0 4px;font-size:13px;">
-        <a href="${escapeHtml(docUrl)}" style="background:#0f766e;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;font-weight:600">Open in app</a>
-        ${` <a href="${escapeHtml(attachmentUrl)}" style="margin-left:8px;color:#0f766e;text-decoration:underline;">Download PDF</a>`}
+        <a href="${escapeHtml(docUrl)}" style="background:#1971c2;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;font-weight:600">Open in app</a>
+        ${` <a href="${escapeHtml(attachmentUrl)}" style="margin-left:8px;color:#1971c2;text-decoration:underline;">Download PDF</a>`}
       </p>
     </div>
   `

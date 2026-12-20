@@ -1,15 +1,25 @@
 import { GeneratedValue } from '@/i18n/generated'
 import './globals.css'
 import type { Metadata, Viewport } from 'next'
+import { JetBrains_Mono, Outfit } from 'next/font/google'
 import { headers } from 'next/headers'
 import { NextIntlClientProvider } from 'next-intl'
 import { getLocale, getMessages, getTimeZone } from 'next-intl/server'
 import { AppLinkProvider } from '@/components/app-link-provider'
 import { SplashScreen } from '@/components/brand-splash'
+import { PublicPreferences } from '@/components/public-preferences'
+import { ThemeProvider } from '@/components/theme-provider'
 import { getGeneratedTranslations } from '@/i18n/generated.server'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { getClientMessages } from '@/i18n/client-messages'
 import { BOOT_SPLASH_INIT } from '@/lib/boot-splash'
+
+const outfit = Outfit({ subsets: ['latin'], display: 'swap', variable: '--font-outfit' })
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-jetbrains-mono',
+})
 
 export async function generateMetadata(): Promise<Metadata> {
   const tGenerated = await getGeneratedTranslations()
@@ -60,7 +70,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   ])
   const nonce = headerStore.get('x-nonce') ?? undefined
   return (
-    <html lang={locale} className="h-full" suppressHydrationWarning>
+    <html
+      lang={locale}
+      className={`h-full ${outfit.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />
         <script
@@ -76,9 +90,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           messages={getClientMessages(messages)}
           timeZone={timeZone}
         >
-          <AppLinkProvider>
-            <GeneratedValue value={children} />
-          </AppLinkProvider>
+          <ThemeProvider>
+            <AppLinkProvider>
+              <GeneratedValue value={children} />
+            </AppLinkProvider>
+            <PublicPreferences />
+          </ThemeProvider>
         </NextIntlClientProvider>
         <SplashScreen />
       </body>

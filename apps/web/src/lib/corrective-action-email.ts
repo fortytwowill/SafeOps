@@ -61,7 +61,7 @@ export function renderCorrectiveActionSummaryEmail(input: CorrectiveActionSummar
       </div>
       ${
         input.message
-          ? `<div style="border-left:3px solid #0f766e;padding:8px 12px;background:#ecfdf5;margin-bottom:12px;font-size:13px;">${escapeHtml(input.message)}</div>`
+          ? `<div style="border-left:3px solid #1971c2;padding:8px 12px;background:#e7f5ff;margin-bottom:12px;font-size:13px;">${escapeHtml(input.message)}</div>`
           : ''
       }
       <table style="border-collapse:collapse;font-size:13px;margin-bottom:12px;">
@@ -91,7 +91,7 @@ export function renderCorrectiveActionSummaryEmail(input: CorrectiveActionSummar
           : ''
       }
       <p style="margin:18px 0 0;font-size:13px;">
-        <a href="${escapeHtml(input.url)}" style="color:#0f766e;">Open the corrective action</a>
+        <a href="${escapeHtml(input.url)}" style="color:#1971c2;">Open the corrective action</a>
       </p>
     </div>
   `

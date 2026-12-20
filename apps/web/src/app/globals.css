@@ -2,6 +2,7 @@
 @import '@beaconhs/ui/styles.css';
 @import '@braedonsaunders/appkit-ui/styles.css';
 @config '../../tailwind.config.ts';
+@import './safeops-theme.css';
 
 /* Class-based dark mode: `dark:` variants respond to a `.dark` class on <html>
    (toggled by the theme switcher) instead of the OS `prefers-color-scheme`. */

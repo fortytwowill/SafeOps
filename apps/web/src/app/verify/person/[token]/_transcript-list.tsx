@@ -24,9 +24,18 @@ export type TranscriptItem = {
 }
 
 const STANDING_STYLE: Record<Standing, { chip: string; label: string }> = {
-  valid: { chip: 'bg-emerald-100 text-emerald-800', label: 'Valid' },
-  expiring: { chip: 'bg-amber-100 text-amber-800', label: 'Expiring soon' },
-  expired: { chip: 'bg-red-100 text-red-700', label: 'Expired' },
+  valid: {
+    chip: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
+    label: 'Valid',
+  },
+  expiring: {
+    chip: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+    label: 'Expiring soon',
+  },
+  expired: {
+    chip: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300',
+    label: 'Expired',
+  },
 }
 
 const FILTERS: { value: Standing | 'all'; label: string }[] = [
@@ -51,11 +60,11 @@ function ItemCard({ item }: { item: TranscriptItem }) {
   return (
     <Link
       href={item.href}
-      className="block rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-colors active:bg-slate-50"
+      className="block rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-colors active:bg-slate-50 dark:border-slate-800 dark:bg-slate-900"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-sm font-semibold text-slate-900">
+          <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
             <GeneratedValue value={item.name} />
           </div>
           <GeneratedValue
@@ -73,7 +82,7 @@ function ItemCard({ item }: { item: TranscriptItem }) {
           <ChevronRight size={16} className="text-slate-300" />
         </div>
       </div>
-      <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500">
+      <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
         <span>
           <GeneratedValue
             value={
@@ -85,7 +94,7 @@ function ItemCard({ item }: { item: TranscriptItem }) {
             }
           />
           <GeneratedValue value={' '} />
-          <span className="font-medium text-slate-700">
+          <span className="font-medium text-slate-700 dark:text-slate-300">
             <GeneratedValue value={formatDay(item.completedOn)} />
           </span>
         </span>
@@ -96,7 +105,7 @@ function ItemCard({ item }: { item: TranscriptItem }) {
                 <>
                   <GeneratedText id="m_14f3858b0a9ad6" />
                   <GeneratedValue value={' '} />
-                  <span className="font-medium text-slate-700">
+                  <span className="font-medium text-slate-700 dark:text-slate-300">
                     <GeneratedValue value={formatDay(item.expiresOn)} />
                   </span>
                 </>
@@ -115,7 +124,7 @@ function Section({ title, items }: { title: string; items: TranscriptItem[] }) {
   if (!items.length) return null
   return (
     <section className="space-y-2">
-      <h2 className="px-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+      <h2 className="px-1 text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
         <GeneratedValue value={title} />
       </h2>
       <GeneratedValue
@@ -158,7 +167,7 @@ export function TranscriptList({ items }: { items: TranscriptItem[] }) {
             value={query}
             onChange={(e) => setQuery(e.currentTarget.value)}
             placeholder={tGenerated('m_07d05710d909dd')}
-            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-3 pl-9 text-base text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-3 pl-9 text-base text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-slate-400 focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
           />
         </div>
         <div className="flex gap-1.5">
@@ -176,7 +185,7 @@ export function TranscriptList({ items }: { items: TranscriptItem[] }) {
                   className={`flex-1 rounded-full border px-2 py-1.5 text-xs font-semibold transition-colors ${
                     filter === f.value
                       ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-slate-200 bg-white text-slate-600'
+                      : 'border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
                   }`}
                 >
                   <GeneratedValue value={f.label} />{' '}
@@ -193,7 +202,7 @@ export function TranscriptList({ items }: { items: TranscriptItem[] }) {
       <GeneratedValue
         value={
           filtered.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-5 text-center text-sm text-slate-500 shadow-sm">
+            <div className="rounded-xl border border-slate-200 bg-white p-5 text-center text-sm text-slate-500 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
               <GeneratedText id="m_06b1476a97601e" />
             </div>
           ) : (

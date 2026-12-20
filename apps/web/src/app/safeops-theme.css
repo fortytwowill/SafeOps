@@ -1,0 +1,48 @@
+/* SafeOps: `teal-*` utilities render the SafeOps blue scale (Mantine blue; 700 is the primary).
+   Aliasing the scale keeps upstream's ~1,800 `teal-*` class uses untouched (fork policy: small seams). */
+@theme {
+  --color-teal-50: #e7f5ff;
+  --color-teal-100: #d0ebff;
+  --color-teal-200: #a5d8ff;
+  --color-teal-300: #74c0fc;
+  --color-teal-400: #4dabf7;
+  --color-teal-500: #339af0;
+  --color-teal-600: #1c7ed6;
+  --color-teal-700: #1971c2;
+  --color-teal-800: #1864ab;
+  --color-teal-900: #004480;
+  --color-teal-950: #00294f;
+}
+
+/* AppKit's brand tokens (the one place its brand values live), overridden for light and dark.
+   Light: primary #1971c2, hover #1864ab, active #004480, subtle #e7f5ff. */
+:root {
+  --ch-primary: 25 113 194;
+  --ch-primary-hover: 24 100 171;
+  --ch-primary-active: 0 68 128;
+  --ch-primary-subtle: 231 245 255;
+  --ch-ring: 51 154 240;
+}
+
+.dark {
+  --ch-primary: 77 171 247;
+  --ch-primary-hover: 116 192 252;
+  --ch-primary-active: 165 216 255;
+  --ch-primary-fg: 0 41 79;
+  --ch-primary-subtle: 0 68 128;
+  --ch-ring: 116 192 252;
+}
+
+.safeops-gradient-text {
+  background-image: linear-gradient(105deg, hsl(208 90% 52%), hsl(28 92% 54%));
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+@media (forced-colors: active) {
+  .safeops-gradient-text {
+    background-image: none;
+    color: CanvasText;
+  }
+}

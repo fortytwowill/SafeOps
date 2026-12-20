@@ -29,7 +29,7 @@ ${s} table { border-collapse: collapse; width: 100%; margin: 0 0 12px; table-lay
 ${s} th, ${s} td { border: 1px solid #cbd5e1; padding: 5px 8px; vertical-align: top; }
 ${s} th { background: #f1f5f9; font-weight: 700; text-align: left; }
 ${s} img { max-width: 100%; height: auto; }
-${s} a { color: #0f766e; text-decoration: underline; }
+${s} a { color: #1971c2; text-decoration: underline; }
 ${s} pre { margin: 0 0 12px; background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 6px; overflow: auto; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 ${s} code { background: #f1f5f9; padding: 1px 4px; border-radius: 3px; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 ${s} strong { font-weight: 700; }

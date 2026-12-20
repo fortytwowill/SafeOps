@@ -52,7 +52,7 @@ script in `apps/web/src/app/layout.tsx` runs before paint, reads
 `prefers-color-scheme`, and puts an explicit `.light` or `.dark` class on
 `<html>` to avoid a white flash.
 
-`ThemeProvider` is mounted in `apps/web/src/app/(app)/layout.tsx`. The provider
+`ThemeProvider` is mounted once in `apps/web/src/app/layout.tsx`, so signed-out pages follow the theme too (they get `PublicPreferences`, a settings button, on login, invite, verify and `/source`). The provider
 itself is `apps/web/src/components/theme-provider.tsx`: it exposes
 `theme`, `resolvedTheme`, `setTheme` and `mounted` through `useTheme()`,
 persists the choice under the `theme` key, follows OS changes in `system`
@@ -200,8 +200,16 @@ the "SafeOps" wordmark (Outfit, blue-to-orange gradient). `animated` and `draw` 
 nothing under `prefers-reduced-motion`. Run `bun apps/web/scripts/generate-brand-icons.mjs` to
 regenerate the PNG and SVG icons from the same art.
 
+## Palette, fonts and dark mode
+
+`teal-*` utilities render the SafeOps blue scale: `apps/web/src/app/safeops-theme.css` aliases the
+scale and overrides AppKit's `--ch-primary*` tokens (ADR 0007). Primary is `#1971c2` (dark
+`#4dabf7`). Do not add a second brand colour; use `teal-*` for the accent. Fonts are Outfit
+(`font-sans`) and JetBrains Mono (`font-mono`) from `next/font/google`. `brand-color-guard.test.ts`
+blocks the old teal hexes. Dark mode reaches Sonner (`ThemedToaster`), Excalidraw and ECharts through
+`useTheme().resolvedTheme`. `global-error.tsx` has no providers, so it keeps its own copy and styles.
+
 ## Planned SafeOps changes
 
-Not in this branch. Later branches plan an aliased blue theme and new fonts (`safeops/design-theme`),
-and `INTL_LOCALE` plus public locale preferences (`safeops/i18n-foundation`). Until those land,
-keep using the teal palette and stored locale codes described above.
+Not in this branch: `INTL_LOCALE` plus public locale preferences (`safeops/i18n-foundation`). Until
+that lands, keep using the stored locale codes described above.

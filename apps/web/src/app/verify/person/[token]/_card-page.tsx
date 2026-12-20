@@ -22,15 +22,18 @@ export async function verifyQrDataUrl(url: string): Promise<string> {
 
 export function PublicCardNotFound({ backHref }: { backHref: string }) {
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-100 p-6">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-        <h1 className="text-lg font-semibold text-red-700">
+    <main className="grid min-h-screen place-items-center bg-slate-100 p-6 dark:bg-slate-950">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <h1 className="text-lg font-semibold text-red-700 dark:text-red-300">
           <GeneratedText id="m_125b6e7b223e5b" />
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
           <GeneratedText id="m_1e9f15eeda0d09" />
         </p>
-        <Link href={backHref} className="mt-3 inline-block text-sm font-semibold text-teal-700">
+        <Link
+          href={backHref}
+          className="mt-3 inline-block text-sm font-semibold text-teal-700 dark:text-teal-300"
+        >
           <GeneratedText id="m_1dd8e4c0284375" />
         </Link>
       </div>
@@ -62,7 +65,7 @@ export function PublicCardPage({
   verifyHref: string | null
 }) {
   return (
-    <main className="min-h-screen bg-slate-100 pb-10">
+    <main className="min-h-screen bg-slate-100 pb-10 dark:bg-slate-950">
       <header className="bg-slate-900 px-4 pt-6 pb-12 text-white">
         <div className="mx-auto max-w-md">
           <Link
@@ -98,7 +101,7 @@ export function PublicCardPage({
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
             <GeneratedValue
               value={facts
@@ -108,7 +111,7 @@ export function PublicCardPage({
                     <dt className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
                       <GeneratedValue value={fact.label} />
                     </dt>
-                    <dd className="mt-0.5 text-sm font-medium text-slate-800">
+                    <dd className="mt-0.5 text-sm font-medium text-slate-800 dark:text-slate-200">
                       <GeneratedValue value={fact.value} />
                     </dd>
                   </div>

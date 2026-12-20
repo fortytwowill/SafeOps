@@ -18,7 +18,7 @@ export async function seedDocumentTypesAndCategories(
     {
       key: 'policy',
       name: 'Policy',
-      color: '#0f766e',
+      color: '#1971c2',
       description: 'Company-wide policies and stances.',
     },
     {
