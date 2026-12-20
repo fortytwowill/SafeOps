@@ -273,7 +273,7 @@ worker and database scripts load it with `--env-file`; shell exports win.
 
 ## Local services and ports
 
-`docker compose --profile local-db up -d` starts PostgreSQL 19 (`postgres:19.0-alpine`,
+`kiri compose --profile local-db up -d` starts PostgreSQL 19 (`postgres:19.0-alpine`,
 volume `postgres19-data`), Redis 7, MinIO and Mailpit. Add
 `--profile collabora` for the in-browser Word/PowerPoint editor. Default host
 ports are 5433 (Postgres), 6380 (Redis), 9000 and 9001 (MinIO API and console),

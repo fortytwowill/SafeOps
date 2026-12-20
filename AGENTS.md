@@ -23,10 +23,11 @@ SafeOps is a modified AGPL-3.0-or-later fork of BeaconHS, a live multi-tenant He
 
 ## Commands
 
-- Runtime: Bun 1.5.0 is the package manager and runs the web app and worker. Node 24 LTS (`.nvmrc`) runs vitest and any path listed in `docs/adr/0002-run-on-bun-with-documented-node-only-paths.md`. Docker with Compose v2 runs local services. PostgreSQL is 19.
+- Runtime: Bun 1.5.0 is the package manager and runs the web app and worker. Node 24 LTS (`.nvmrc`) runs vitest and any path listed in `docs/adr/0002-run-on-bun-with-documented-node-only-paths.md`. Kiri runs local services. PostgreSQL is 19.
 - Install: `bun install`. CI and the image use `--frozen-lockfile`.
 - Env: copy `.env.example` to `.env`. Bun does not load `.env` by itself; the root `dev` and `db:*` scripts pass `--env-file`.
-- Local services: `docker compose --profile local-db up -d` (PostgreSQL 5433, Redis 6380, MinIO 9000/9001, Mailpit 1025/8025). Override a busy port with `POSTGRES_HOST_PORT`, `REDIS_HOST_PORT`, `MINIO_HOST_PORT`, `MINIO_CONSOLE_HOST_PORT`, `MAILPIT_SMTP_HOST_PORT`, `MAILPIT_UI_HOST_PORT`.
+- Containers: run on **Kiri** (<https://runkiri.com/>), never Docker Desktop, Colima or OrbStack: `kiri compose …` instead of `docker compose …`, and `kiri run|ps|exec|logs|build|pull|images`. The compose file keeps its standard name, `docker-compose.yml`, which `kiri compose` reads. If `kiri` fails, start its daemon (`kiri daemon`) or app; do not fall back to another engine. CI runs on GitHub runners and keeps `docker compose`.
+- Local services: `kiri compose --profile local-db up -d` (PostgreSQL 5433, Redis 6380, MinIO 9000/9001, Mailpit 1025/8025). Override a busy port with `POSTGRES_HOST_PORT`, `REDIS_HOST_PORT`, `MINIO_HOST_PORT`, `MINIO_CONSOLE_HOST_PORT`, `MAILPIT_SMTP_HOST_PORT`, `MAILPIT_UI_HOST_PORT`.
 - Database: `bun run db:migrate` (run it twice; the second run applies nothing), `bun run db:seed`, `bun run db:generate`, `bun run db:studio`.
 - Dev: `bun run dev` (web on 3000, worker, scheduler registration).
 - Gates: `bun run format:check`, `typecheck`, `lint`, `deadcode:check`, `test`, `build`. Targeted: `bun run --filter @beaconhs/web typecheck`.

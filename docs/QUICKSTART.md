@@ -6,9 +6,9 @@
   exact version CI uses; with nvm, `nvm install` picks it up. nvm is optional.
 - **Bun 1.5** — <https://bun.sh/docs/installation>. Bun is the package manager and runs
   the web app and worker. Node 24 stays available for tools that run on Node.
-- **Docker with Compose v2** — `docker compose version` must print a version.
-  Ubuntu's `docker.io` package ships without it; add `docker-compose-v2`
-  (`sudo apt install docker-compose-v2`).
+- **Kiri** — <https://runkiri.com/download/>; `kiri compose version` must print a
+  version. `kiri compose` reads the repo's `docker-compose.yml`. If `kiri` fails,
+  start its daemon (`kiri daemon`).
 - **Chrome, Chromium or Edge** for PDF export (incidents, certificates,
   reports). BeaconHS finds them in their standard install locations on Linux,
   macOS and Windows. Without one, install a headless Chrome and point
@@ -28,10 +28,10 @@ bun install
 
 # 3. Configure env
 cp .env.example .env
-# (the local defaults work against the docker-compose services below)
+# (the local defaults work against the compose services below)
 
 # 4. Bring up local infra
-docker compose --profile local-db up -d  # postgres:5433, redis:6380, minio:9000/9001, mailpit:8025
+kiri compose --profile local-db up -d  # postgres:5433, redis:6380, minio:9000/9001, mailpit:8025
 
 # 5. Set up the database
 bun run db:migrate       # apply migrations + install RLS policies
@@ -55,7 +55,7 @@ the root `.env`. Shell-exported variables take precedence.
 > Postgres is on **5433** and Redis on **6380** so they don't collide with
 > common local services. `.env.example` already uses those ports. Maintainers
 > with an existing `.env` that points at an external Postgres cluster can run
-> `docker compose up -d` without the `local-db` profile and keep using that
+> `kiri compose up -d` without the `local-db` profile and keep using that
 > database.
 >
 > Fresh local Postgres volumes provision four separate roles automatically:
@@ -68,7 +68,7 @@ Maintainers using the shared dev PG cluster should keep their real `.env`
 `DATABASE_URL` pointed at that cluster and start only the supporting services:
 
 ```bash
-docker compose up -d
+kiri compose up -d
 bun run dev
 ```
 
@@ -84,7 +84,7 @@ Online, a separate ~1.9 GB image that is not started by default. Start it with
 its profile; `.env.example` already points the app at it:
 
 ```bash
-docker compose --profile local-db --profile collabora up -d
+kiri compose --profile local-db --profile collabora up -d
 ```
 
 Without it, those editors show as unavailable and the rest of the app works

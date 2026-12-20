@@ -1,8 +1,8 @@
 # Dev uses DATABASE_URL from .env. Maintainers can keep pointing at the shared
 # PG cluster, while open-source/local clones can opt into Postgres with:
-#   docker compose --profile local-db up -d
+#   kiri compose --profile local-db up -d
 # The in-browser Word/PowerPoint editor (Collabora, ~1.9 GB) is opt-in:
-#   docker compose --profile local-db --profile collabora up -d
+#   kiri compose --profile local-db --profile collabora up -d
 # Container names come from the Compose project (the checkout folder name by
 # default), so several checkouts can coexist; only the published ports collide.
 services:

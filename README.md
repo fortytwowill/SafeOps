@@ -230,8 +230,8 @@ You'll need:
   you use nvm (`nvm install`), but nvm is optional.
 - **Bun 1.5** — <https://bun.sh/docs/installation>. Bun is the package manager and
   runs the web app and worker; Node 24 stays available for tools that run on Node.
-- **Docker with Compose v2** — `docker compose version` must work. On Ubuntu's
-  `docker.io` package, also install `docker-compose-v2`.
+- **Kiri** — <https://runkiri.com/download/>. Use `kiri compose` wherever this
+  repo's docs would say `docker compose`; `kiri compose` reads `docker-compose.yml`.
 - **Chrome, Chromium or Edge** for PDF export — found automatically in the
   usual install locations, or set `PUPPETEER_EXECUTABLE_PATH` in `.env`.
 
@@ -241,11 +241,11 @@ Set it up:
 # 1. Install dependencies
 bun install
 
-# 2. Configure env (local defaults target the docker-compose services)
+# 2. Configure env (local defaults target the compose services)
 cp .env.example .env
 
 # 3. Bring up local infra (Postgres, Redis, MinIO, Mailpit)
-docker compose --profile local-db up -d
+kiri compose --profile local-db up -d
 #    Optional: add `--profile collabora` for in-browser Word/PowerPoint editing (~1.9 GB)
 
 # 4. Set up the local database (schema + RLS policies + seed data)
