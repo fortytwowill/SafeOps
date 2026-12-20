@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/beaconhs-logo-dark.svg" />
-    <img src=".github/assets/beaconhs-logo.svg" alt="beaconHS" width="520" />
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/safeops-logo-dark.svg" />
+    <img src=".github/assets/safeops-logo.svg" alt="SafeOps" width="520" />
   </picture>
 </p>
 
@@ -11,10 +11,6 @@ SafeOps is a modified version of BeaconHS, © 2026 the BeaconHS contributors, li
 SafeOps modifications are © 2026 the SafeOps contributors, starting 2026-12-19.
 Source: <https://github.com/fortytwowill/beaconhs>. Upstream: <https://github.com/braedonsaunders/beaconhs>.
 The full change history is the git log from `58750511`. See [`NOTICE`](NOTICE) and [ADR 0001](docs/adr/0001-maintain-safeops-as-a-small-seam-fork-of-beaconhs.md).
-
-<p align="center">
-  <img src=".github/codeflow-card.svg" alt="CodeFlow card — codebase scale and structure snapshot" width="100%" />
-</p>
 
 <p align="center">
   <strong>The open-source Health, Safety &amp; Environment platform for industrial construction.</strong><br />
@@ -33,31 +29,31 @@ The full change history is the git log from `58750511`. See [`NOTICE`](NOTICE) a
 
 <p align="center">
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-1B2B4A" /></a>
-  <a href="https://github.com/braedonsaunders/beaconhs/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/braedonsaunders/beaconhs/actions/workflows/ci.yml/badge.svg" /></a>
+  <a href="https://github.com/fortytwowill/beaconhs/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/fortytwowill/beaconhs/actions/workflows/ci.yml/badge.svg" /></a>
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16-000?logo=next.js&logoColor=white" />
   <img alt="React" src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white" />
   <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind-4-38BDF8?logo=tailwindcss&logoColor=white" />
   <img alt="PostgreSQL RLS" src="https://img.shields.io/badge/PostgreSQL-RLS-4169E1?logo=postgresql&logoColor=white" />
-  <a href="https://github.com/braedonsaunders/beaconhs/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/braedonsaunders/beaconhs?style=flat&color=F5A623" /></a>
+  <a href="https://github.com/fortytwowill/beaconhs/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/fortytwowill/beaconhs?style=flat&color=F5A623" /></a>
 </p>
 
 ---
 
-## What is BeaconHS?
+## What is SafeOps?
 
-BeaconHS is a multi-tenant HSE platform built for the realities of industrial
+SafeOps is a multi-tenant HSE platform built for the realities of industrial
 construction — crews spread across sites, equipment that moves, certifications
 that expire, permits that have to be signed before anyone enters a space, and an
 auditor who will eventually ask for the paper trail.
 
-BeaconHS is open source — **self-host it, extend it, or run it as the backbone of
+SafeOps is open source — **self-host it, extend it, or run it as the backbone of
 your safety program.**
 
-## Why BeaconHS is different
+## Why SafeOps is different
 
 - **A form engine that replaces modules.** Most safety apps bolt a rigid form
-  tool onto hard-coded screens. BeaconHS inverts that. A single serious
+  tool onto hard-coded screens. SafeOps inverts that. A single serious
   **Builder** — conditional logic, formulas, repeating sections, entity lookups,
   scoring, drawn signatures, multi-step workflows, and a visual automation canvas
   — is powerful enough that job-specific paperwork like lift plans, JSAs,
@@ -147,7 +143,7 @@ itself editable per tenant — modules are registered, not hard-coded.
 
 ## The Builder
 
-The Builder is the heart of BeaconHS — the reason job-specific paperwork doesn't
+The Builder is the heart of SafeOps — the reason job-specific paperwork doesn't
 require a new module.
 
 - **Design visually.** Drag-and-drop layout with a rich field library: text,
@@ -186,7 +182,7 @@ talks as fully editable, per-tenant templates.
 
 ## Architecture
 
-BeaconHS is a Turborepo monorepo: two apps over a set of focused packages.
+SafeOps is a Turborepo monorepo: two apps over a set of focused packages.
 Tenant-scoped data is always accessed through a request-scoped DB executor that
 sets the PostgreSQL RLS context, so isolation holds even if application code has
 a bug.
@@ -293,13 +289,13 @@ Contributions are welcome — issues, discussions, and PRs all help.
 4. Open a PR describing the change and the workflow it improves.
 
 If you run an HSE program and something here doesn't match how your crews
-actually work, that feedback is gold — [open an issue](https://github.com/braedonsaunders/beaconhs/issues).
+actually work, that feedback is gold — [open an issue](https://github.com/fortytwowill/beaconhs/issues).
 
 ## Security
 
 Tenant isolation is enforced at the database with PostgreSQL row-level security,
 and every mutation is audited. If you discover a vulnerability, please report it
-privately via a [GitHub security advisory](https://github.com/braedonsaunders/beaconhs/security/advisories/new)
+privately via a [GitHub security advisory](https://github.com/fortytwowill/beaconhs/security/advisories/new)
 rather than opening a public issue.
 
 ## Dependency maintenance
@@ -326,7 +322,7 @@ to that toolchain.
 
 ## License
 
-BeaconHS is licensed under the
+SafeOps is licensed under the
 **[GNU Affero General Public License v3.0](LICENSE)**.
 
 In plain terms: you're free to use, modify, and self-host it — but if you run a
@@ -347,4 +343,4 @@ SafeOps modifications are © 2026 the SafeOps contributors, under the same licen
 
 ## Also in this suite
 
-BeaconHS is safety. [OpenBooks](https://github.com/braedonsaunders/openbooks) is the books. [BidWright](https://github.com/braedonsaunders/bidwright) is estimating. Built to work together for project-based companies. Same design language. Same self-host posture. Each repo is still its own install today.
+SafeOps is safety. [OpenBooks](https://github.com/braedonsaunders/openbooks) is the books. [BidWright](https://github.com/braedonsaunders/bidwright) is estimating. Built to work together for project-based companies. Same design language. Same self-host posture. Each repo is still its own install today.

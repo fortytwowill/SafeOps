@@ -7,6 +7,3 @@ packages/db/drizzle/*.sql     linguist-generated=true
 
 # Lockfile.
 pnpm-lock.yaml                linguist-generated=true
-
-# CodeFlow card state.
-.github/codeflow-card.json    linguist-generated=true
