@@ -7,11 +7,11 @@ import {
   assertPushJobData,
   sendWebPushNotification,
   validateWebPushSubscription,
+  vapidDetailsFromEnv,
   type PushJobData,
 } from '@beaconhs/jobs'
 
-const publicKey = process.env.VAPID_PUBLIC_KEY
-const privateKey = process.env.VAPID_PRIVATE_KEY
+const vapid = vapidDetailsFromEnv()
 
 export async function processPush(job: Job<PushJobData>): Promise<void> {
   const data = job.data
@@ -32,8 +32,10 @@ export async function processPush(job: Job<PushJobData>): Promise<void> {
     return row ?? null
   })
   if (!subscription) return
-  if (!publicKey || !privateKey) {
-    throw new Error('Web Push is enabled but VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY are not configured')
+  if (!vapid) {
+    throw new Error(
+      'Web Push is enabled but VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are not all configured',
+    )
   }
 
   let validatedSubscription
@@ -62,11 +64,7 @@ export async function processPush(job: Job<PushJobData>): Promise<void> {
     await sendWebPushNotification({
       subscription: validatedSubscription,
       payload: { title: data.title, body: data.body, linkPath: data.linkPath },
-      vapid: {
-        subject: process.env.VAPID_SUBJECT ?? 'mailto:ops@beaconhs.app',
-        publicKey,
-        privateKey,
-      },
+      vapid,
     })
   } catch (error) {
     const statusCode = (error as { statusCode?: number }).statusCode

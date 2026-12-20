@@ -27,6 +27,14 @@ export type WebPushVapidDetails = {
   privateKey: string
 }
 
+/** All three values are required. There is no default contact address. */
+export function vapidDetailsFromEnv(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): WebPushVapidDetails | null {
+  const { VAPID_SUBJECT: subject, VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey } = env
+  return subject && publicKey && privateKey ? { subject, publicKey, privateKey } : null
+}
+
 function decodeBase64Url(value: string, label: string, expectedBytes: number): string {
   const maxEncodedLength = Math.ceil((expectedBytes * 4) / 3) + 2
   if (value.length > maxEncodedLength) {

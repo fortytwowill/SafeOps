@@ -237,39 +237,39 @@ from the worker to prove the path works.
 Copy `.env.example` to `.env`. These are all 31 variables in that file. The
 worker and database scripts load it with `--env-file`; shell exports win.
 
-| Variable                       | Meaning                                                                    |
-| ------------------------------ | -------------------------------------------------------------------------- |
-| `NODE_ENV`                     | Runtime mode; `development` enables direct Mailpit SMTP for auth mail.     |
-| `APP_URL`                      | Public base URL; fallback for worker-to-web calls.                         |
-| `INTERNAL_WEB_URL`             | Worker-to-web address for durable Flow commands.                           |
-| `DATABASE_URL`                 | Runtime DML connection with FORCE RLS.                                     |
-| `SUPERADMIN_DATABASE_URL`      | BYPASSRLS connection for cross-tenant work; falls back to `DATABASE_URL`.  |
-| `MIGRATION_DATABASE_URL`       | Direct migration login that can `SET ROLE` to the owner.                   |
-| `DATABASE_OWNER_ROLE`          | NOLOGIN owner of schema objects, default `beaconhs_owner`.                 |
-| `DATABASE_BACKUP_ROLE`         | Read-only backup role, default `beaconhs_backup`.                          |
-| `REDIS_URL`                    | Redis endpoint for BullMQ queues and the readiness ping.                   |
-| `BETTER_AUTH_SECRET`           | Secret used by Better Auth. Generate with `openssl rand -base64 32`.       |
-| `BETTER_AUTH_URL`              | Base URL for Better Auth callbacks.                                        |
-| `ATTACHMENT_CAPABILITY_SECRET` | HMAC key for private attachment URLs.                                      |
-| `R2_ENDPOINT`                  | S3 endpoint; MinIO locally, R2 in production.                              |
-| `R2_ACCOUNT_ID`                | R2 account id; used to derive the default R2 endpoint.                     |
-| `R2_ACCESS_KEY_ID`             | S3 access key id.                                                          |
-| `R2_SECRET_ACCESS_KEY`         | S3 secret access key.                                                      |
-| `R2_BUCKET`                    | Bucket name.                                                               |
-| `R2_PRIVATE_BUCKET_CONFIRMED`  | Must be `true` for R2 after public access is disabled.                     |
-| `COLLABORA_URL`                | Browser-reachable Collabora server for document and slide editing.         |
-| `COLLABORA_WOPI_URL`           | This app's URL as seen from Collabora for WOPI callbacks.                  |
-| `PUPPETEER_EXECUTABLE_PATH`    | Explicit Chromium-based binary for PDF rendering; empty means auto-detect. |
-| `SMTP_HOST`                    | Local SMTP host used by development auth mail (Mailpit).                   |
-| `SMTP_PORT`                    | Local SMTP port, default local value 1025.                                 |
-| `SMTP_FROM`                    | From header for development auth mail.                                     |
-| `VAPID_PUBLIC_KEY`             | Web Push VAPID public key.                                                 |
-| `VAPID_PRIVATE_KEY`            | Web Push VAPID private key.                                                |
-| `VAPID_SUBJECT`                | Web Push VAPID subject, a `mailto:` address.                               |
-| `SYNC_DATABASE_HOST_ALLOWLIST` | Comma-separated private hosts the SQL connector may reach.                 |
-| `SENTRY_DSN`                   | Sentry ingestion DSN.                                                      |
-| `SENTRY_ENVIRONMENT`           | Environment label sent to Sentry.                                          |
-| `TENANT_PLUGIN_INSTALLATIONS`  | JSON array of tenant-bound operator plugin modules.                        |
+| Variable                       | Meaning                                                                                                                       |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                     | Runtime mode; `development` enables direct Mailpit SMTP for auth mail.                                                        |
+| `APP_URL`                      | Public base URL; fallback for worker-to-web calls.                                                                            |
+| `INTERNAL_WEB_URL`             | Worker-to-web address for durable Flow commands.                                                                              |
+| `DATABASE_URL`                 | Runtime DML connection with FORCE RLS.                                                                                        |
+| `SUPERADMIN_DATABASE_URL`      | BYPASSRLS connection for cross-tenant work; falls back to `DATABASE_URL`.                                                     |
+| `MIGRATION_DATABASE_URL`       | Direct migration login that can `SET ROLE` to the owner.                                                                      |
+| `DATABASE_OWNER_ROLE`          | NOLOGIN owner of schema objects, default `beaconhs_owner`.                                                                    |
+| `DATABASE_BACKUP_ROLE`         | Read-only backup role, default `beaconhs_backup`.                                                                             |
+| `REDIS_URL`                    | Redis endpoint for BullMQ queues and the readiness ping.                                                                      |
+| `BETTER_AUTH_SECRET`           | Secret used by Better Auth. Generate with `openssl rand -base64 32`.                                                          |
+| `BETTER_AUTH_URL`              | Base URL for Better Auth callbacks.                                                                                           |
+| `ATTACHMENT_CAPABILITY_SECRET` | HMAC key for private attachment URLs.                                                                                         |
+| `R2_ENDPOINT`                  | S3 endpoint; MinIO locally, R2 in production.                                                                                 |
+| `R2_ACCOUNT_ID`                | R2 account id; used to derive the default R2 endpoint.                                                                        |
+| `R2_ACCESS_KEY_ID`             | S3 access key id.                                                                                                             |
+| `R2_SECRET_ACCESS_KEY`         | S3 secret access key.                                                                                                         |
+| `R2_BUCKET`                    | Bucket name.                                                                                                                  |
+| `R2_PRIVATE_BUCKET_CONFIRMED`  | Must be `true` for R2 after public access is disabled.                                                                        |
+| `COLLABORA_URL`                | Browser-reachable Collabora server for document and slide editing.                                                            |
+| `COLLABORA_WOPI_URL`           | This app's URL as seen from Collabora for WOPI callbacks.                                                                     |
+| `PUPPETEER_EXECUTABLE_PATH`    | Explicit Chromium-based binary for PDF rendering; empty means auto-detect.                                                    |
+| `SMTP_HOST`                    | Local SMTP host used by development auth mail (Mailpit).                                                                      |
+| `SMTP_PORT`                    | Local SMTP port, default local value 1025.                                                                                    |
+| `SMTP_FROM`                    | From header for development auth mail.                                                                                        |
+| `VAPID_PUBLIC_KEY`             | Web Push VAPID public key.                                                                                                    |
+| `VAPID_PRIVATE_KEY`            | Web Push VAPID private key.                                                                                                   |
+| `VAPID_SUBJECT`                | Web Push VAPID subject: the operator's own `mailto:` or `https:` contact. Required with both keys; push stays off without it. |
+| `SYNC_DATABASE_HOST_ALLOWLIST` | Comma-separated private hosts the SQL connector may reach.                                                                    |
+| `SENTRY_DSN`                   | Sentry ingestion DSN.                                                                                                         |
+| `SENTRY_ENVIRONMENT`           | Environment label sent to Sentry.                                                                                             |
+| `TENANT_PLUGIN_INSTALLATIONS`  | JSON array of tenant-bound operator plugin modules.                                                                           |
 
 ## Local services and ports
 

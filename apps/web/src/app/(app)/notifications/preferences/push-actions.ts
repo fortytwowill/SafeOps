@@ -13,6 +13,7 @@ import {
   validateWebPushEndpoint,
   validateWebPushSubscription,
   validateWebPushSubscriptionForPersistence,
+  vapidDetailsFromEnv,
 } from '@beaconhs/jobs/web-push'
 import { requireRequestContext } from '@/lib/auth'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -108,17 +109,6 @@ export async function removePushSubscription(input: unknown) {
   return { ok: true as const }
 }
 
-function vapidDetails() {
-  const publicKey = process.env.VAPID_PUBLIC_KEY
-  const privateKey = process.env.VAPID_PRIVATE_KEY
-  if (!publicKey || !privateKey) return null
-  return {
-    subject: process.env.VAPID_SUBJECT ?? 'mailto:ops@beaconhs.app',
-    publicKey,
-    privateKey,
-  }
-}
-
 /**
  * Fire a one-off push to all of the caller's subscribed devices so they can
  * confirm enrolment works — sent directly (not via the notify queue) so the
@@ -128,7 +118,7 @@ function vapidDetails() {
 export async function sendTestPush() {
   const ctx = await requireRequestContext()
   const t = createSystemTranslator(ctx.locale)
-  const vapid = vapidDetails()
+  const vapid = vapidDetailsFromEnv()
   if (!vapid) {
     return { ok: false as const, error: t('Push is not configured on this server.') }
   }

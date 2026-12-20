@@ -23,6 +23,7 @@ import {
   sendWebPushNotification,
   validateWebPushSubscription,
   validateWebPushSubscriptionForPersistence,
+  vapidDetailsFromEnv,
 } from './web-push'
 
 function subscription() {
@@ -118,5 +119,24 @@ describe('Web Push delivery policy', () => {
         vapid: { subject: 'mailto:ops@example.com', ...vapid },
       }),
     ).rejects.toMatchObject({ statusCode: 410 })
+  })
+})
+
+describe('VAPID configuration', () => {
+  it('needs the subject as well as both keys', () => {
+    const env = {
+      VAPID_SUBJECT: 'mailto:ops@example.com',
+      VAPID_PUBLIC_KEY: 'public',
+      VAPID_PRIVATE_KEY: 'private',
+    }
+    expect(vapidDetailsFromEnv(env)).toEqual({
+      subject: 'mailto:ops@example.com',
+      publicKey: 'public',
+      privateKey: 'private',
+    })
+    expect(vapidDetailsFromEnv({ ...env, VAPID_SUBJECT: '' })).toBeNull()
+    expect(vapidDetailsFromEnv({ ...env, VAPID_SUBJECT: undefined })).toBeNull()
+    expect(vapidDetailsFromEnv({ ...env, VAPID_PUBLIC_KEY: '' })).toBeNull()
+    expect(vapidDetailsFromEnv({ ...env, VAPID_PRIVATE_KEY: '' })).toBeNull()
   })
 })
