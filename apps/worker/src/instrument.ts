@@ -1,4 +1,4 @@
-import * as Sentry from '@sentry/node'
+import * as Sentry from '@sentry/bun'
 import { NO_PII_DATA_COLLECTION } from './sentry-data-collection'
 
 const dsn = process.env.SENTRY_DSN
