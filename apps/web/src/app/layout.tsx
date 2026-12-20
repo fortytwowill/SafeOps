@@ -34,7 +34,7 @@ export const viewport: Viewport = {
   // Extend under notches/home indicator; safe-area env() padding in the app
   // shell and bottom tab bar keeps content clear of them.
   viewportFit: 'cover',
-  themeColor: '#1B2B4A',
+  themeColor: '#011034',
 }
 
 // Per-request CSP nonces require dynamic rendering. The authenticated shell was
