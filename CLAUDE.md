@@ -2,7 +2,7 @@
 
 ## Status
 
-SafeOps is a maintained fork of BeaconHS (`braedonsaunders/beaconhs`), pinned at upstream commit `abe32fe4c2d48fee740b88b0756f11c46f58535d` (2026-12-03). The repository keeps the name `beaconhs`; the product is called SafeOps.
+SafeOps is a maintained fork of BeaconHS (`braedonsaunders/beaconhs`), pinned at upstream commit `abe32fe4c2d48fee740b88b0756f11c46f58535d` (2026-12-03). The GitHub repository is `fortytwowill/SafeOps`; the root package name and the `@beaconhs/*` scope keep the upstream name.
 
 ## Read order
 

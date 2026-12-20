@@ -1,8 +1,6 @@
 # Syncing upstream BeaconHS into SafeOps
 
-Upstream: `https://github.com/braedonsaunders/beaconhs` (remote `upstream`). Fork: `fortytwowill/beaconhs` (remote `origin`). Never rebase or squash; always merge. Pass `--repo fortytwowill/beaconhs` to every `gh pr` command, because `gh` otherwise targets upstream.
-
-> The Bun commands and the pnpm file rules below apply once branch `safeops/bun-runtime` is merged into `main`. Until then the repository is still on pnpm.
+Upstream: `https://github.com/braedonsaunders/beaconhs` (remote `upstream`). Fork: `fortytwowill/SafeOps` (remote `origin`). Never rebase or squash; always merge. Pass `--repo fortytwowill/SafeOps` to every `gh pr` command, because `gh` otherwise targets upstream.
 
 ## Steps
 
@@ -20,7 +18,7 @@ Upstream: `https://github.com/braedonsaunders/beaconhs` (remote `upstream`). For
 | `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `apps/worker/build.mjs`, `scripts/ci/verify-worker-report-runtime.mjs`, `scripts/launchers/*` | keep deleted; port override and patch changes into root `package.json`; run `bun install` |
 | `package.json` scripts, `Dockerfile`, `docker/entrypoint.sh`, `docker-compose.yml`, `.github/workflows/ci.yml`                         | keep ours, then port the upstream intent by hand                                          |
 | `AGENTS.md`, `CLAUDE.md`, `README.md`                                                                                                  | keep ours; port upstream rule changes into "Upstream engineering rules"                   |
-| `apps/web/src/components/brand-logo.tsx`, brand icons, lighthouse keyframes in `globals.css`                                           | keep ours                                                                                 |
+| `apps/web/src/components/brand-logo.tsx`, brand icons, the `brand-in` keyframes in `globals.css`                                       | keep ours                                                                                 |
 | `packages/i18n/src/messages/{en,fr,es}.json`, `packages/db/drizzle/*`                                                                  | take upstream's                                                                           |
 | `apps/web/src/i18n/client-message-keys.ts`                                                                                             | regenerate: `bun run --filter @beaconhs/web i18n:client-messages`                         |
 
