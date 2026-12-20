@@ -91,14 +91,14 @@ describe('resolveEmailTransport', () => {
       resolveEmailTransport({
         enabled: true,
         provider: 'resend',
-        fromName: 'BeaconHS',
+        fromName: 'SafeOps',
         fromEmail: 'no-reply@b.io',
         ...sealed('re_x'),
       }),
     ).toEqual({
       provider: 'resend',
       apiKey: 're_x',
-      from: 'BeaconHS <no-reply@b.io>',
+      from: 'SafeOps <no-reply@b.io>',
       replyTo: undefined,
     })
 
@@ -688,7 +688,7 @@ describe('sendVia (SMTP)', () => {
       secure: false,
       username: 'smtp-user',
       password: 'smtp-secret',
-      from: 'BeaconHS <sender@example.com>',
+      from: 'SafeOps <sender@example.com>',
       replyTo: 'support@example.com',
     }
 
@@ -714,7 +714,7 @@ describe('sendVia (SMTP)', () => {
       socketTimeout: 30_000,
     })
     expect(nodemailerMock.sendMail).toHaveBeenCalledWith({
-      from: 'BeaconHS <sender@example.com>',
+      from: 'SafeOps <sender@example.com>',
       to: ['dest@example.com'],
       subject: 'Hi',
       text: 'Hi',
@@ -869,13 +869,13 @@ describe('resolveSendIdentity', () => {
   const transport: EmailTransport = {
     provider: 'sendgrid',
     apiKey: 'key',
-    from: 'BeaconHS <no-reply@example.com>',
+    from: 'SafeOps <no-reply@example.com>',
     replyTo: 'support@example.com',
   }
 
   it('keeps the configured identity by default', () => {
     expect(resolveSendIdentity(transport, {})).toEqual({
-      from: 'BeaconHS <no-reply@example.com>',
+      from: 'SafeOps <no-reply@example.com>',
       replyTo: 'support@example.com',
     })
   })

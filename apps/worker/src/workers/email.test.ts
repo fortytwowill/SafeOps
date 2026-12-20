@@ -22,7 +22,7 @@ vi.mock('@beaconhs/emails', () => ({
     input: { senderName?: string; replyTo?: string },
   ) => ({
     from: input.senderName
-      ? `${input.senderName} via BeaconHS <${transport.from.replace(/^.*<|>$/g, '')}>`
+      ? `${input.senderName} via SafeOps <${transport.from.replace(/^.*<|>$/g, '')}>`
       : transport.from,
     replyTo: input.replyTo ?? transport.replyTo,
   }),
@@ -160,7 +160,7 @@ describe('email worker provider policy', () => {
     const transport = {
       provider: 'sendgrid' as const,
       apiKey: 'SG.secret',
-      from: 'BeaconHS <beacon@example.com>',
+      from: 'SafeOps <beacon@example.com>',
     }
     mocks.resolveDelivery.mockResolvedValue({
       kind: 'transport',
@@ -189,7 +189,7 @@ describe('email worker provider policy', () => {
     const transport = {
       provider: 'sendgrid' as const,
       apiKey: 'SG.secret',
-      from: 'BeaconHS <beacon@example.com>',
+      from: 'SafeOps <beacon@example.com>',
       replyTo: 'support@example.com',
     }
     mocks.resolveDelivery.mockResolvedValue({
@@ -206,7 +206,7 @@ describe('email worker provider policy', () => {
 
     expect(mocks.inserted).toContainEqual(
       expect.objectContaining({
-        fromAddr: 'Jane Foreman via BeaconHS <beacon@example.com>',
+        fromAddr: 'Jane Foreman via SafeOps <beacon@example.com>',
         replyToAddr: 'jane@example.com',
       }),
     )
@@ -295,7 +295,7 @@ it.each(['report', 'brief'] as const)(
     const { processEmail } = await import('./email')
     mocks.resolveDelivery.mockResolvedValue({
       kind: 'transport',
-      transport: { provider: 'sendgrid', from: 'BeaconHS <beacon@example.com>' },
+      transport: { provider: 'sendgrid', from: 'SafeOps <beacon@example.com>' },
     })
 
     const recipients = [

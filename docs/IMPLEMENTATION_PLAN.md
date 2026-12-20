@@ -1,4 +1,4 @@
-# BeaconHS
+# SafeOps
 
 > Greenfield rewrite of the legacy Laravel 5.8 BeaconHS Health & Safety platform onto a modern multi-tenant TypeScript stack.
 
@@ -474,7 +474,7 @@ Each field has: `id`, `type`, `label` (i18n), `helpText` (i18n), `required`, `va
 - Tenant configures their risk matrix (none / 3×3 / 5×5 / custom labels + colors) in settings.
 - Form designer can drop a `risk-matrix` field which references the tenant's configured matrix.
 - Repeating section for tasks → for each task, repeating section for hazards → for each hazard, controls + residual risk.
-- Goal: today's BeaconHS JSHA reproducible by template configuration alone.
+- Goal: today's SafeOps JSHA reproducible by template configuration alone.
 
 ### 6.3 Confined Space (specialty)
 
@@ -575,7 +575,7 @@ Each field has: `id`, `type`, `label` (i18n), `helpText` (i18n), `required`, `va
 
 ## 9. Integrations
 
-BeaconHS provides a small trusted server extension host for operator-installed,
+SafeOps provides a small trusted server extension host for operator-installed,
 tenant-bound toolbar actions. Company-specific UI descriptors and business logic
 are built and deployed separately from the public repository and base image.
 See [Tenant extensions](TENANT_EXTENSIONS.md) for the contract and installation.
