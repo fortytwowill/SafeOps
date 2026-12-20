@@ -7,6 +7,7 @@ import {
 } from '@/i18n/generated'
 
 import { GeneratedText } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 // Learner course player — curriculum sidebar + lesson viewer. Rich content is
 // sanitized HTML; quiz lessons hand off to the native assessment engine;
@@ -107,6 +108,7 @@ export function CoursePlayer({
   /** Whether finishing here issues the record, or the instructor issues it later. */
   issuesRecord: boolean
 }) {
+  const intlTag = useIntlLocale()
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const router = useRouter()
@@ -437,7 +439,7 @@ export function CoursePlayer({
                                     <GeneratedValue
                                       value={
                                         current.evaluation.completedAt
-                                          ? ` · ${new Date(current.evaluation.completedAt).toLocaleDateString()}`
+                                          ? ` · ${new Date(current.evaluation.completedAt).toLocaleDateString(intlTag)}`
                                           : ''
                                       }
                                     />

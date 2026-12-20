@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation'
 import { Clock } from 'lucide-react'
 import { and, asc, count, desc, eq, gte, ilike, lt, or, type SQL } from 'drizzle-orm'
 import { can } from '@beaconhs/tenant'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import {
   Badge,
   EmptyState,
@@ -64,6 +65,7 @@ export default async function KioskHistoryPage({
   })
   const kindFilter = pickString(sp.kind)
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   // Attendance data covers every person in the tenant — restrict to people/user
   // administrators and audit readers rather than any authenticated member.
   if (!can(ctx, 'admin.users.manage') && !can(ctx, 'admin.audit.read')) notFound()
@@ -198,7 +200,7 @@ export default async function KioskHistoryPage({
                       <TableRow key={row.scan.id}>
                         <TableCell className="text-slate-600 dark:text-slate-300">
                           <GeneratedValue
-                            value={new Date(row.scan.scannedAt).toLocaleTimeString([], {
+                            value={new Date(row.scan.scannedAt).toLocaleTimeString(intlTag, {
                               hour: '2-digit',
                               minute: '2-digit',
                               timeZone: tz,

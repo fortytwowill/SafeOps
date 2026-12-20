@@ -7,6 +7,7 @@ import {
   useGeneratedTranslations,
   useGeneratedValueTranslations,
 } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -42,6 +43,7 @@ export function DocumentReader({
 }) {
   const tGenerated = useGeneratedTranslations()
   const tGeneratedValue = useGeneratedValueTranslations()
+  const intlTag = useIntlLocale()
   const router = useRouter()
   const [sig, setSig] = useState<string | null>(null)
   const [sigOpen, setSigOpen] = useState(false)
@@ -138,7 +140,7 @@ export function DocumentReader({
                     selfAckedAt ? (
                       <AlertDescription>
                         <GeneratedText id="m_03bc5bb7f90899" />{' '}
-                        <GeneratedValue value={new Date(selfAckedAt).toLocaleString()} />.
+                        <GeneratedValue value={new Date(selfAckedAt).toLocaleString(intlTag)} />.
                       </AlertDescription>
                     ) : null
                   }

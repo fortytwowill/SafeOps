@@ -6,6 +6,7 @@ import {
   GeneratedValue,
   useGeneratedValueTranslations,
 } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 // Person ID-badge design studio — the same canvas editor the training
 // credential and equipment-label designers use (shared parts in
@@ -84,6 +85,7 @@ export function PersonBadgeStudio({
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   const [doc, setDoc] = useState<DesignDocument>(initialDocument)
   const [artboardIndex, setArtboardIndex] = useState(0)
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null)
@@ -159,7 +161,7 @@ export function PersonBadgeStudio({
       try {
         const saved = await onSave(doc)
         setDoc(saved)
-        setSavedAt(new Date().toLocaleTimeString())
+        setSavedAt(new Date().toLocaleTimeString(intlTag))
       } catch (e) {
         setError(tGeneratedValue(e instanceof Error ? e.message : tGenerated('m_0731204fbd1b17')))
       }
@@ -181,7 +183,7 @@ export function PersonBadgeStudio({
           setDoc(fresh)
           setArtboardIndex(0)
           setSelectedElementId(null)
-          setSavedAt(new Date().toLocaleTimeString())
+          setSavedAt(new Date().toLocaleTimeString(intlTag))
         } catch (e) {
           setError(tGeneratedValue(e instanceof Error ? e.message : tGenerated('m_04eaf1aebf3fec')))
         }

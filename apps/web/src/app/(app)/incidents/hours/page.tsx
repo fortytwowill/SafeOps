@@ -25,6 +25,7 @@ import {
 } from '@beaconhs/ui'
 import { incidentHoursPeriods, orgUnits } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { requireModuleManage, assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAudit } from '@/lib/audit'
 import { mergeHref, parseListParams, pickString } from '@/lib/list-params'
@@ -58,6 +59,7 @@ async function saveHoursPeriod(input: {
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   'use server'
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   assertCanManageModule(ctx, 'incidents')
   if (!input.periodStart || !input.periodEnd)
     return { ok: false, error: 'Start and end dates are required.' }
@@ -120,7 +122,7 @@ async function saveHoursPeriod(input: {
         entityType: 'incident_hours_period',
         entityId: row.id,
         action: 'create',
-        summary: `Logged ${input.totalHours.toLocaleString()} hours (${input.periodStart} → ${input.periodEnd})`,
+        summary: `Logged ${input.totalHours.toLocaleString(intlTag)} hours (${input.periodStart} → ${input.periodEnd})`,
         after: {
           periodStart: input.periodStart,
           periodEnd: input.periodEnd,
@@ -178,6 +180,7 @@ export default async function HoursPage({
   const drawerParam = pickString(sp.drawer)
   const siteParam = pickString(sp.site)
   const ctx = await requireModuleManage('incidents')
+  const intlTag = INTL_LOCALE[ctx.locale]
 
   const dir = params.dir === 'asc' ? asc : desc
   const orderBy =
@@ -245,7 +248,7 @@ export default async function HoursPage({
     today,
     start: lastMonthStart.toISOString().slice(0, 10),
     end: lastMonthEnd.toISOString().slice(0, 10),
-    label: lastMonthStart.toLocaleString(ctx.locale, { month: 'long', year: 'numeric' }),
+    label: lastMonthStart.toLocaleString(intlTag, { month: 'long', year: 'numeric' }),
   }
 
   const editingRow =
@@ -283,8 +286,11 @@ export default async function HoursPage({
           />
           <IncidentsSubNav active="hours" />
           <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600 dark:text-slate-400">
-            <Stat label={tGenerated('m_150e10bc14ef29')} value={total.toLocaleString()} />
-            <Stat label={tGenerated('m_19256885a442f5')} value={totalHours.toLocaleString()} />
+            <Stat label={tGenerated('m_150e10bc14ef29')} value={total.toLocaleString(intlTag)} />
+            <Stat
+              label={tGenerated('m_19256885a442f5')}
+              value={totalHours.toLocaleString(intlTag)}
+            />
           </div>
           <TableToolbar>
             <SearchInput placeholder={tGenerated('m_09fb5ab487381c')} />
@@ -395,7 +401,9 @@ export default async function HoursPage({
                           />
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
-                          <GeneratedValue value={Number(period.totalHours).toLocaleString()} />
+                          <GeneratedValue
+                            value={Number(period.totalHours).toLocaleString(intlTag)}
+                          />
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
                           <GeneratedValue value={period.employeeCount} />

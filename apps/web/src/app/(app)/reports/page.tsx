@@ -12,6 +12,7 @@ import {
   TableRow,
 } from '@beaconhs/ui'
 import { can } from '@beaconhs/tenant'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { FilterChips } from '@/components/filter-bar'
 import { ListPageLayout } from '@/components/page-layout'
 import { Pagination } from '@/components/pagination'
@@ -34,6 +35,7 @@ export default async function ReportsPage({
 }) {
   const tGenerated = await getGeneratedTranslations()
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   const params = await searchParams
   const query = typeof params.q === 'string' ? params.q.trim().toLowerCase() : ''
   const category = typeof params.category === 'string' ? params.category : ''
@@ -126,7 +128,7 @@ export default async function ReportsPage({
                   <TableCell>
                     <Badge variant="outline">{definition.category.replaceAll('_', ' ')}</Badge>
                   </TableCell>
-                  <TableCell>{definition.updatedAt.toLocaleDateString()}</TableCell>
+                  <TableCell>{definition.updatedAt.toLocaleDateString(intlTag)}</TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1">
                       <Button asChild variant="ghost" size="sm">

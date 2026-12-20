@@ -25,6 +25,7 @@ import {
 } from '@beaconhs/db/schema'
 import { eq } from 'drizzle-orm'
 import { can } from '@beaconhs/tenant'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { requireRequestContext } from '@/lib/auth'
 import { pickString } from '@/lib/list-params'
 import { ListPageLayout } from '@/components/page-layout'
@@ -69,8 +70,8 @@ function shiftMonth(year: number, month: number, delta: number): { year: number;
   return { year: d.getFullYear(), month: d.getMonth() + 1 }
 }
 
-function monthLabel(year: number, month: number): string {
-  return new Date(year, month - 1, 1).toLocaleString(undefined, {
+function monthLabel(year: number, month: number, intlTag: string): string {
+  return new Date(year, month - 1, 1).toLocaleString(intlTag, {
     month: 'long',
     year: 'numeric',
   })
@@ -140,6 +141,7 @@ export default async function TrainingClassesCalendarPage({
   const sp = await searchParams
   const { year, month } = parseMonth(pickString(sp.month))
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   const canManageClasses = can(ctx, 'training.class.manage')
 
   // Window: [first of visible month minus the leading Sundays] .. [last grid day + 1]
@@ -279,7 +281,7 @@ export default async function TrainingClassesCalendarPage({
                 </Button>
               </Link>
               <div className="min-w-[10rem] text-center text-sm font-medium text-slate-800 dark:text-slate-200">
-                <GeneratedValue value={monthLabel(year, month)} />
+                <GeneratedValue value={monthLabel(year, month, intlTag)} />
               </div>
               <Link
                 href={`/training/classes/calendar?month=${fmtMonth(next.year, next.month)}`}
@@ -395,7 +397,7 @@ export default async function TrainingClassesCalendarPage({
                           >
                             <span className="text-[10px] text-slate-500 tabular-nums dark:text-slate-400">
                               <GeneratedValue
-                                value={c.start.toLocaleTimeString([], {
+                                value={c.start.toLocaleTimeString(intlTag, {
                                   hour: '2-digit',
                                   minute: '2-digit',
                                   timeZone: ctx.timezone,
@@ -458,7 +460,7 @@ export default async function TrainingClassesCalendarPage({
               <CalendarDays size={14} className="text-slate-400" />
               <span>
                 <GeneratedText id="m_18ab7c10f93054" />{' '}
-                <GeneratedValue value={monthLabel(year, month)} />.
+                <GeneratedValue value={monthLabel(year, month, intlTag)} />.
               </span>
               <Badge variant="outline" className="ml-auto">
                 <GeneratedText id="m_1daba91d100651" />

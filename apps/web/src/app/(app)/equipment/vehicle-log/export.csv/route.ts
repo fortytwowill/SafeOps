@@ -85,7 +85,7 @@ export async function GET(req: NextRequest) {
     return { trucks: t, rows: r }
   })
 
-  const overflow = csvExportOverflowResponse(trucks.length)
+  const overflow = csvExportOverflowResponse(trucks.length, ctx.locale)
   if (overflow) return overflow
 
   type MonthRollup = { km: number; days: number }

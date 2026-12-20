@@ -6,6 +6,7 @@ import {
   GeneratedValue,
   useGeneratedValueTranslations,
 } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 import { useMemo, useState, useTransition, type ReactNode } from 'react'
 import {
@@ -137,6 +138,7 @@ export function CredentialDesignStudio({
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   const initial = initialOutputs.length ? initialOutputs : DEFAULT_CREDENTIAL_OUTPUTS
   const [outputs, setOutputs] = useState<CredentialOutput[]>(
     initial.map((output) => ensureDocument(output)),
@@ -406,7 +408,7 @@ export function CredentialDesignStudio({
         setActiveId((current) =>
           current ? (saved.find((output) => output.id === current)?.id ?? null) : null,
         )
-        setSavedAt(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))
+        setSavedAt(new Date().toLocaleTimeString(intlTag, { hour: 'numeric', minute: '2-digit' }))
       } catch (error) {
         console.error('[credential-designs] save request failed', error)
         toast.error(tGenerated('m_01e59cb935b111'))

@@ -39,6 +39,7 @@ import {
   Textarea,
 } from '@beaconhs/ui'
 import { documentCategories, documents } from '@beaconhs/db/schema'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { requireModuleManage } from '@/lib/module-admin/guard'
 import { ListPageLayout } from '@/components/page-layout'
 import { ConfirmButton } from '@/components/confirm-button'
@@ -83,6 +84,7 @@ export default async function DocumentCategoriesPage({
   const categoryError = pickString(sp.categoryError)
   const returnTo = mergeHref(BASE, sp, { categoryError: undefined })
   const ctx = await requireModuleManage('documents')
+  const intlTag = INTL_LOCALE[ctx.locale]
   const parent = alias(documentCategories, 'document_category_parent')
 
   const { rows, total, page, counts, initialParentOptions } = await ctx.db(async (tx) => {
@@ -311,7 +313,7 @@ export default async function DocumentCategoriesPage({
                 <CardHeader>
                   <CardTitle>
                     <GeneratedText id="m_115bbcbb07484f" />
-                    <GeneratedValue value={total.toLocaleString()} />)
+                    <GeneratedValue value={total.toLocaleString(intlTag)} />)
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
@@ -386,7 +388,9 @@ export default async function DocumentCategoriesPage({
                                 <Badge
                                   variant={Number(row.usageCount) > 0 ? 'secondary' : 'outline'}
                                 >
-                                  <GeneratedValue value={Number(row.usageCount).toLocaleString()} />
+                                  <GeneratedValue
+                                    value={Number(row.usageCount).toLocaleString(intlTag)}
+                                  />
                                   <GeneratedValue value={' '} />
                                   <GeneratedValue
                                     value={

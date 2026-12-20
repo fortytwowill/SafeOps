@@ -1,6 +1,7 @@
 import { composePdf, countPages, pageGeometry, type ComposePart } from '@beaconhs/office'
 import type { DocumentBookPrintSettings } from '@beaconhs/db/schema'
 import { resolveBookPrintSettings } from '@beaconhs/db'
+import { INTL_LOCALE, type AppLocale } from '@beaconhs/i18n'
 import { renderHtmlDocumentPdf } from '@beaconhs/forms-pdf'
 import { documentAccentColor, documentControlHeaderHtml } from '../lib/document-control-header'
 import { CONTROLLED_HEADER_BAND_PT } from '@beaconhs/office/docx-page-size'
@@ -67,6 +68,7 @@ export type ComposeBookInput = {
   entries: ComposeBookNode[]
   /** IANA zone for the printed-at stamp and document dates. */
   timeZone: string
+  locale?: AppLocale
   now?: Date
   designedCover?: DesignedCover | null
 }
@@ -94,27 +96,31 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;')
 }
 
-function formatMonthYear(value: Date | null | undefined, timeZone: string): string {
+function formatMonthYear(
+  value: Date | null | undefined,
+  timeZone: string,
+  intlTag: string,
+): string {
   if (!value) return '—'
-  return new Intl.DateTimeFormat('en-CA', { month: 'long', year: 'numeric', timeZone }).format(
+  return new Intl.DateTimeFormat(intlTag, { month: 'long', year: 'numeric', timeZone }).format(
     value,
   )
 }
 
-function formatStamp(value: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
+function formatStamp(value: Date, timeZone: string, intlTag: string): string {
+  return new Intl.DateTimeFormat(intlTag, {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone,
   }).format(value)
 }
 
-function coverHtml(input: ComposeBookInput, accent: string): string {
+function coverHtml(input: ComposeBookInput, accent: string, intlTag: string): string {
   const logo = input.logoUrl
     ? `<img src="${escapeHtml(input.logoUrl)}" alt="" style="max-height:150px;max-width:70%;object-fit:contain" />`
     : ''
   const issued = input.publishedAt
-    ? `<div style="margin-top:6px;font-size:12px;color:#64748b">Issued ${escapeHtml(formatMonthYear(input.publishedAt, input.timeZone))}</div>`
+    ? `<div style="margin-top:6px;font-size:12px;color:#64748b">Issued ${escapeHtml(formatMonthYear(input.publishedAt, input.timeZone, intlTag))}</div>`
     : ''
   // Centred on the sheet with a generous rule under the title — a title page
   // should look deliberate, not like the first page of the contents.
@@ -213,6 +219,7 @@ function tableOfContentsHtml(rows: TocRow[], accent: string): string {
  * long the contents runs to, and one pass settles it.
  */
 export async function composeDocumentBook(input: ComposeBookInput): Promise<Buffer> {
+  const intlTag = INTL_LOCALE[input.locale ?? 'en']
   const settings = resolveBookPrintSettings(input.settings)
   const accent = documentAccentColor(input.accentColor)
   const now = input.now ?? new Date()
@@ -345,7 +352,7 @@ export async function composeDocumentBook(input: ComposeBookInput): Promise<Buff
       bytes: await renderHtmlDocumentPdf({
         ...paper,
         marginMm: cover ? cover.marginMm : 0,
-        bodyHtml: cover ? cover.html : coverHtml(input, accent),
+        bodyHtml: cover ? cover.html : coverHtml(input, accent, intlTag),
       }),
       unnumbered: true,
     })
@@ -388,7 +395,7 @@ export async function composeDocumentBook(input: ComposeBookInput): Promise<Buff
     })
   }
 
-  const stamp = formatStamp(now, input.timeZone)
+  const stamp = formatStamp(now, input.timeZone, intlTag)
   return composePdf({
     geometry,
     parts,

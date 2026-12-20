@@ -15,6 +15,7 @@ import {
   type PivotMatrixDocumentInput,
 } from '@beaconhs/forms-pdf'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { resolveReportLayout } from '@beaconhs/reports'
 import { NextResponse, type NextRequest } from 'next/server'
 import { runAuthorizedBhql } from '@/lib/analytics-access'
@@ -100,6 +101,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!isUuid(id)) return new Response('Not found', { status: 404 })
 
   const ctx = await requireExportContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   if (!canViewInsights(ctx)) return new Response('Forbidden', { status: 403 })
   const card = await loadCard(ctx, id)
   if (!card) return new Response('Not found', { status: 404 })
@@ -183,7 +185,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         }
         pdf = await renderPivotMatrixPdf(matrixInput)
       } else {
-        const document = flatCardDocument(result)
+        const document = flatCardDocument(result, intlTag)
         rowCount = document.rowCount
         pdf = await renderReportPdf({
           tenantName: branding.name,

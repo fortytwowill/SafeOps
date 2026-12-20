@@ -11,6 +11,7 @@ import { and, eq } from 'drizzle-orm'
 import { Badge, Card, CardContent, CardHeader, CardTitle, DetailHeader } from '@beaconhs/ui'
 import { db, withSuperAdmin, type Database } from '@beaconhs/db'
 import { emailLog, tenants } from '@beaconhs/db/schema'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { requireRequestContext } from '@/lib/auth'
 import { formatDateTime } from '@/lib/datetime'
 import { DetailGrid } from '@/components/detail-grid'
@@ -49,6 +50,7 @@ export async function EmailLogDetailView({
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
 
   const loadRow = async (tx: Database) => {
     const [r] = await tx
@@ -240,11 +242,11 @@ export async function EmailLogDetailView({
               },
               {
                 label: 'HTML size',
-                value: `${log.htmlSize.toLocaleString()} bytes`,
+                value: `${log.htmlSize.toLocaleString(intlTag)} bytes`,
               },
               {
                 label: 'Text size',
-                value: `${log.textSize.toLocaleString()} bytes`,
+                value: `${log.textSize.toLocaleString(intlTag)} bytes`,
               },
             ]}
           />

@@ -10,6 +10,7 @@ import { and, eq } from 'drizzle-orm'
 import { Badge, Card, CardContent, CardHeader, CardTitle, DetailHeader } from '@beaconhs/ui'
 import { db, withSuperAdmin, type Database } from '@beaconhs/db'
 import { smsLog, tenants } from '@beaconhs/db/schema'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { requireRequestContext } from '@/lib/auth'
 import { formatDateTime } from '@/lib/datetime'
 import { DetailGrid } from '@/components/detail-grid'
@@ -46,6 +47,7 @@ export async function SmsLogDetailView({
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
 
   const loadRow = async (tx: Database) => {
     const [r] = await tx
@@ -165,7 +167,7 @@ export async function SmsLogDetailView({
               },
               {
                 label: 'Length',
-                value: `${log.bodyLength.toLocaleString()} chars`,
+                value: `${log.bodyLength.toLocaleString(intlTag)} chars`,
               },
             ]}
           />

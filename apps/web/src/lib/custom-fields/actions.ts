@@ -21,6 +21,7 @@ import {
   type CustomFieldEntityKind,
   type CustomFieldType,
 } from '@beaconhs/forms-core'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import {
   customFieldDefinitions,
   equipmentItems,
@@ -357,11 +358,12 @@ function isSaveInputShape(value: unknown): value is SaveCustomFieldInput {
 function validateDefinitionInput(
   input: SaveCustomFieldInput,
   meta: (typeof CUSTOM_FIELD_TYPE_META)[CustomFieldType],
+  intlTag: string,
 ): string | null {
   if (input.label.trim().length > CUSTOM_FIELD_LIMITS.label)
     return `Label must be ${CUSTOM_FIELD_LIMITS.label} characters or fewer.`
   if ((input.helpText?.trim().length ?? 0) > CUSTOM_FIELD_LIMITS.helpText)
-    return `Help text must be ${CUSTOM_FIELD_LIMITS.helpText.toLocaleString()} characters or fewer.`
+    return `Help text must be ${CUSTOM_FIELD_LIMITS.helpText.toLocaleString(intlTag)} characters or fewer.`
   if ((input.groupLabel?.trim().length ?? 0) > CUSTOM_FIELD_LIMITS.groupLabel)
     return `Group name must be ${CUSTOM_FIELD_LIMITS.groupLabel} characters or fewer.`
   if (
@@ -442,6 +444,7 @@ function definitionSnapshot(
 /** Create or update a custom-field definition. */
 export async function saveCustomFieldDefAction(input: SaveCustomFieldInput): Promise<SaveResult> {
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   if (!isSaveInputShape(input)) return { ok: false, error: 'Invalid custom field input.' }
   if (!isEntityKind(input.kind)) return { ok: false, error: 'Unknown entity kind.' }
   const cfg = entityConfig(input.kind)
@@ -453,7 +456,7 @@ export async function saveCustomFieldDefAction(input: SaveCustomFieldInput): Pro
     return { ok: false, error: 'Invalid field type.' }
 
   const meta = CUSTOM_FIELD_TYPE_META[input.fieldType]
-  const validationError = validateDefinitionInput(input, meta)
+  const validationError = validateDefinitionInput(input, meta, intlTag)
   if (validationError) return { ok: false, error: validationError }
   const config = normalizeCustomFieldConfig(input.fieldType, input.config)
   if (meta.hasOptions && (!config?.options || config.options.length === 0))

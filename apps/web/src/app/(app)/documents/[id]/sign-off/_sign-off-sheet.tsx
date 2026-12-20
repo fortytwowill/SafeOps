@@ -23,6 +23,7 @@ import { Button, Input, Label, Textarea } from '@beaconhs/ui'
 import { RemoteSearchSelect } from '@/components/remote-search-select'
 import { addSignOffSigner, completeSignOffSession, removeSignOffSigner } from '../_ack-actions'
 import { RawImage } from '@/components/raw-image'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 export type SheetSigner = {
   ackId: string
@@ -67,6 +68,7 @@ export function SignOffSheet({
   backHref: string
 }) {
   const router = useRouter()
+  const intlTag = useIntlLocale()
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const [sessionId, setSessionId] = useState<string | null>(initialSessionId)
@@ -344,7 +346,7 @@ export function SignOffSheet({
                         </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400">
                           <GeneratedValue
-                            value={new Date(r.acknowledgedAt).toLocaleTimeString([], {
+                            value={new Date(r.acknowledgedAt).toLocaleTimeString(intlTag, {
                               hour: '2-digit',
                               minute: '2-digit',
                             })}

@@ -6,6 +6,7 @@ import {
   GeneratedValue,
   useGeneratedValueTranslations,
 } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 // Manager-only acknowledgments roster: who signed, when, which version, and
 // whether it was individual or a group session. Signatures open as evidence —
@@ -67,6 +68,7 @@ export function AcknowledgmentsPanel({
 }) {
   const tGenerated = useGeneratedTranslations()
   const tGeneratedValue = useGeneratedValueTranslations()
+  const intlTag = useIntlLocale()
   const basePath = `/documents/${documentId}`
 
   return (
@@ -86,7 +88,10 @@ export function AcknowledgmentsPanel({
                             <>
                               {' · '}
                               <GeneratedText id="m_03bc5bb7f90899" />{' '}
-                              <GeneratedValue value={new Date(selfAckedAt).toLocaleString()} />.
+                              <GeneratedValue
+                                value={new Date(selfAckedAt).toLocaleString(intlTag)}
+                              />
+                              .
                             </>
                           ) : null
                         }
@@ -195,10 +200,12 @@ export function AcknowledgmentsPanel({
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
                             className="text-xs text-slate-500 dark:text-slate-400"
-                            title={tGeneratedValue(new Date(row.acknowledgedAt).toLocaleString())}
+                            title={tGeneratedValue(
+                              new Date(row.acknowledgedAt).toLocaleString(intlTag),
+                            )}
                           >
                             <GeneratedValue
-                              value={new Date(row.acknowledgedAt).toLocaleDateString()}
+                              value={new Date(row.acknowledgedAt).toLocaleDateString(intlTag)}
                             />
                           </span>
                           <GeneratedValue

@@ -1,6 +1,7 @@
 'use client'
 
 import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 // KPI / number renderer — the big-figure scalar. Optional period-over-period
 // delta when a second measure (compare) is present. Dark-mode aware.
@@ -9,17 +10,23 @@ import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import { cn } from '@beaconhs/ui'
 import type { FlatResult, VizSettings } from '@beaconhs/analytics'
 
-function format(v: unknown, decimals: number | undefined, prefix: string, suffix: string): string {
+function format(
+  v: unknown,
+  decimals: number | undefined,
+  prefix: string,
+  suffix: string,
+  intlTag: string,
+): string {
   if (v === null || typeof v === 'undefined') return '—'
   const n = Number(v)
   if (!Number.isFinite(n)) return String(v)
   const body =
     typeof decimals === 'number'
-      ? n.toLocaleString(undefined, {
+      ? n.toLocaleString(intlTag, {
           minimumFractionDigits: decimals,
           maximumFractionDigits: decimals,
         })
-      : n.toLocaleString(undefined, { maximumFractionDigits: 2 })
+      : n.toLocaleString(intlTag, { maximumFractionDigits: 2 })
   return `${prefix}${body}${suffix}`
 }
 
@@ -32,6 +39,7 @@ export function ScalarCard({
   settings?: VizSettings
   label?: string
 }) {
+  const intlTag = useIntlLocale()
   const measures = result.columns.filter((c) => c.role === 'measure')
   const valueKey = (settings.valueField as string) || measures[0]?.key
   // Only show a delta when the user EXPLICITLY picks a compare field — never
@@ -59,7 +67,7 @@ export function ScalarCard({
       </span>
       <div className="flex items-end gap-2">
         <span className="text-3xl font-bold text-slate-900 tabular-nums dark:text-slate-100">
-          <GeneratedValue value={format(value, decimals, prefix, suffix)} />
+          <GeneratedValue value={format(value, decimals, prefix, suffix, intlTag)} />
         </span>
         <GeneratedValue
           value={
@@ -80,7 +88,7 @@ export function ScalarCard({
                   value={delta > 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
                 />
                 <GeneratedValue
-                  value={Math.abs(delta).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                  value={Math.abs(delta).toLocaleString(intlTag, { maximumFractionDigits: 2 })}
                 />
               </span>
             ) : null

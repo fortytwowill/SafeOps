@@ -1,3 +1,5 @@
+import { INTL_LOCALE } from '@beaconhs/i18n'
+
 export const MAX_JOURNAL_AI_SOURCE_LENGTH = 8_000
 export const MAX_JOURNAL_AI_TONE_LENGTH = 100
 export const MAX_JOURNAL_AI_CONTEXT_LENGTH = 2_000
@@ -11,7 +13,10 @@ type JournalAiTextInput = {
 type JournalAiTextInputResult =
   { ok: true; value: JournalAiTextInput } | { ok: false; error: string }
 
-export function parseJournalAiTextInput(value: unknown): JournalAiTextInputResult {
+export function parseJournalAiTextInput(
+  value: unknown,
+  intlTag: string = INTL_LOCALE.en,
+): JournalAiTextInputResult {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return { ok: false, error: 'Bad request' }
   }
@@ -23,7 +28,7 @@ export function parseJournalAiTextInput(value: unknown): JournalAiTextInputResul
   if (candidate.text.length > MAX_JOURNAL_AI_SOURCE_LENGTH) {
     return {
       ok: false,
-      error: `Select ${MAX_JOURNAL_AI_SOURCE_LENGTH.toLocaleString()} characters or fewer for AI assist`,
+      error: `Select ${MAX_JOURNAL_AI_SOURCE_LENGTH.toLocaleString(intlTag)} characters or fewer for AI assist`,
     }
   }
 

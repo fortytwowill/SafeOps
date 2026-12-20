@@ -11,6 +11,7 @@ import { SmartBackLink } from '@/components/smart-back-link'
 import { PageContainer } from '@/components/page-layout'
 import { Pagination } from '@/components/pagination'
 import { contextualizeDocumentDiff, diffDocumentText } from '@/lib/document-text-diff'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,6 +32,7 @@ export default async function DocumentVersionChangesPage({
   ])
 
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   assertCan(ctx, 'documents.read')
   const includeUnpublished = can(ctx, 'documents.manage')
 
@@ -129,11 +131,11 @@ export default async function DocumentVersionChangesPage({
           ) : diff ? (
             <div className="flex flex-wrap gap-2">
               <Badge variant="success">
-                <GeneratedValue value={diff.additions.toLocaleString()} />{' '}
+                <GeneratedValue value={diff.additions.toLocaleString(intlTag)} />{' '}
                 <GeneratedValue value="added lines" />
               </Badge>
               <Badge variant="destructive">
-                <GeneratedValue value={diff.removals.toLocaleString()} />{' '}
+                <GeneratedValue value={diff.removals.toLocaleString(intlTag)} />{' '}
                 <GeneratedValue value="removed lines" />
               </Badge>
             </div>
@@ -153,7 +155,7 @@ export default async function DocumentVersionChangesPage({
                         key={`skip-${index}`}
                         className="border-y border-slate-200 bg-slate-50 px-4 py-1.5 text-center text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400"
                       >
-                        <GeneratedValue value={row.count.toLocaleString()} />{' '}
+                        <GeneratedValue value={row.count.toLocaleString(intlTag)} />{' '}
                         <GeneratedValue value="unchanged lines" />
                       </div>
                     ) : (

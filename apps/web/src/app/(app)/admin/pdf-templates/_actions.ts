@@ -7,6 +7,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { and, desc, eq, isNull } from 'drizzle-orm'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { can } from '@beaconhs/tenant'
 import { db, withSuperAdmin, type Database, type DocumentBookCoverToken } from '@beaconhs/db'
 import { documentBookItems, documentBooks, pdfTemplates, tenants } from '@beaconhs/db/schema'
@@ -200,6 +201,7 @@ export async function loadPdfPreviewData(
   templateId: string,
 ): Promise<{ values: Record<string, unknown> | null; sampleRef: string | null }> {
   const ctx = await requireManage()
+  const intlTag = INTL_LOCALE[ctx.locale]
   if (!isUuid(templateId)) return { values: null, sampleRef: null }
   const tpl = await loadTenantPdfTemplate(ctx, templateId)
   if (
@@ -246,7 +248,7 @@ export async function loadPdfPreviewData(
         'Company policies, safe work procedures, and orientation reference documents.',
       tenant_name: tenant?.name ?? `${PRODUCT_NAME}`,
       tenant_logo_url: logoUrl ?? '',
-      issued_month_year: new Intl.DateTimeFormat('en-CA', {
+      issued_month_year: new Intl.DateTimeFormat(intlTag, {
         month: 'long',
         year: 'numeric',
         timeZone: 'America/Toronto',

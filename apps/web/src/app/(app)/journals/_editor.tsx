@@ -6,6 +6,7 @@ import {
   GeneratedValue,
   useGeneratedValueTranslations,
 } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 // The JournalEditor — an elevated TipTap surface: headings, lists, checklists,
 // highlight, smart typography, markdown shortcuts, voice dictation, and
@@ -98,6 +99,7 @@ export function JournalEditor({
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   const runOnline = useOnlineAction()
   // The HTML the editor currently shows: what it last emitted, or last loaded.
   const shownRef = useRef(value)
@@ -180,7 +182,9 @@ export function JournalEditor({
     }
     if (source.length > MAX_JOURNAL_AI_SOURCE_LENGTH) {
       toast.error(
-        tGenerated('m_100fe28d9e38c7', { value0: MAX_JOURNAL_AI_SOURCE_LENGTH.toLocaleString() }),
+        tGenerated('m_100fe28d9e38c7', {
+          value0: MAX_JOURNAL_AI_SOURCE_LENGTH.toLocaleString(intlTag),
+        }),
       )
       return
     }

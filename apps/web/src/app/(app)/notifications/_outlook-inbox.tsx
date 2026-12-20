@@ -6,6 +6,7 @@ import {
   GeneratedValue,
   useGeneratedValueTranslations,
 } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 // Outlook-style inbox. Three regions — a folder/tag rail, the message list, and
 // a reading pane. On desktop all three sit side by side; on mobile the list is
@@ -69,7 +70,7 @@ function useIsDesktop() {
   return isDesktop
 }
 
-function relativeTime(iso: string): string {
+function relativeTime(iso: string, intlTag: string): string {
   const ms = Date.now() - new Date(iso).getTime()
   const m = Math.floor(ms / 60_000)
   if (m < 1) return 'now'
@@ -78,11 +79,11 @@ function relativeTime(iso: string): string {
   if (h < 24) return `${h}h`
   const d = Math.floor(h / 24)
   if (d < 7) return `${d}d`
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  return new Date(iso).toLocaleDateString(intlTag, { month: 'short', day: 'numeric' })
 }
 
-function fullDate(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
+function fullDate(iso: string, intlTag: string): string {
+  return new Date(iso).toLocaleString(intlTag, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -332,6 +333,7 @@ function MessageRow({
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   const meta = categoryMeta(item.category)
   const Icon = meta.Icon
   return (
@@ -385,7 +387,7 @@ function MessageRow({
             suppressHydrationWarning
             className="ml-auto shrink-0 text-[11px] whitespace-nowrap text-slate-400 group-hover:opacity-0 dark:text-slate-500"
           >
-            <GeneratedValue value={relativeTime(item.occurredAt)} />
+            <GeneratedValue value={relativeTime(item.occurredAt, intlTag)} />
           </time>
         </div>
         <p
@@ -546,6 +548,7 @@ function ReadingPane({
 }) {
   const tGenerated = useGeneratedTranslations()
   const router = useRouter()
+  const intlTag = useIntlLocale()
 
   if (!item) {
     return (
@@ -655,7 +658,7 @@ function ReadingPane({
               }
             />
             <span suppressHydrationWarning>
-              <GeneratedValue value={fullDate(item.occurredAt)} />
+              <GeneratedValue value={fullDate(item.occurredAt, intlTag)} />
             </span>
           </div>
         </div>

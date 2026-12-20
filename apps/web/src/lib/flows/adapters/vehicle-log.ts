@@ -18,6 +18,7 @@ import {
   users,
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { buildRecordSummaryPdfJob } from '../pdf-summary'
 import { fmtDate, personName } from '../format'
 import type { FlowSubjectAdapter } from '../types'
@@ -36,10 +37,10 @@ function monthRange(entryDate: string): { start: string; endExclusive: string; k
   }
 }
 
-function monthLabel(key: string): string {
+function monthLabel(key: string, intlTag: string): string {
   const [y, m] = key.split('-').map(Number)
   if (!y || !m) return key
-  return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+  return new Date(y, m - 1, 1).toLocaleDateString(intlTag, { month: 'long', year: 'numeric' })
 }
 
 function num(value: number | null | undefined): number | '' {
@@ -50,6 +51,7 @@ export function createVehicleLogFlowAdapter(
   ctx: RequestContext,
   entryId: string,
 ): FlowSubjectAdapter {
+  const intlTag = INTL_LOCALE[ctx.locale]
   return {
     subjectType: 'module',
     subjectKey: 'vehicle-log',
@@ -123,7 +125,7 @@ export function createVehicleLogFlowAdapter(
         return {
           date: fmtDate(entryDate, ctx.timezone),
           day: dateObj.getUTCDate(),
-          weekday: dateObj.toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' }),
+          weekday: dateObj.toLocaleDateString(intlTag, { weekday: 'short', timeZone: 'UTC' }),
           is_weekend: [0, 6].includes(dateObj.getUTCDay()),
           // The sheet's row colour: weekends print grey, like the legacy log.
           row_shade: [0, 6].includes(dateObj.getUTCDay()) ? '#d1d5db' : '#ffffff',
@@ -163,7 +165,7 @@ export function createVehicleLogFlowAdapter(
         total_km: r.kmDriven,
         notes: r.notes ?? '',
         month_key: range.key,
-        month_label: monthLabel(range.key),
+        month_label: monthLabel(range.key, intlTag),
         month_days_logged: monthRows.length,
         month_business_km: monthBusiness,
         month_personal_km: monthPersonal,

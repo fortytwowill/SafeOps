@@ -8,6 +8,7 @@ import {
   GeneratedValue,
   useGeneratedValueTranslations,
 } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 // The course page IS the builder — one surface, the App-Builder convention:
 //   left 1/3  : course rail — tabs for Overview / Build (element palette) /
@@ -271,6 +272,7 @@ export function CourseWorkspace({
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   const router = useRouter()
   const search = useSearchParams()
   // Delivery type lives in parent state so the whole workspace (tabs, build
@@ -727,6 +729,7 @@ export function CourseWorkspace({
                     page={classPage}
                     perPage={classPerPage}
                     currentParams={currentParams}
+                    intlTag={intlTag}
                   />
                 ) : null
               }
@@ -1434,6 +1437,7 @@ function ClassesPanel({
   page,
   perPage,
   currentParams,
+  intlTag,
 }: {
   courseId: string
   classes: ClassLite[]
@@ -1442,6 +1446,7 @@ function ClassesPanel({
   page: number
   perPage: number
   currentParams: Record<string, string | string[] | undefined>
+  intlTag: string
 }) {
   const tGenerated = useGeneratedTranslations()
   return (
@@ -1517,7 +1522,7 @@ function ClassesPanel({
                   <GeneratedValue value={c.title} />
                 </div>
                 <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                  <GeneratedValue value={new Date(c.startsAt).toLocaleString()} />
+                  <GeneratedValue value={new Date(c.startsAt).toLocaleString(intlTag)} />
                 </div>
               </Link>
             ))

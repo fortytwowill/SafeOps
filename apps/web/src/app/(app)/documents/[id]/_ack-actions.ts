@@ -24,6 +24,7 @@ import {
 } from '@beaconhs/compliance'
 import { recordModuleFlowEvent } from '@beaconhs/events'
 import type { RequestContext } from '@beaconhs/tenant'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { assertCan, can } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAuditInTransaction } from '@/lib/audit'
@@ -70,13 +71,20 @@ function optionalUuidInput(value: unknown, label: string): string | null {
   return uuidInput(value, label)
 }
 
-function optionalTextInput(value: unknown, label: string, max: number): string | null {
+function optionalTextInput(
+  value: unknown,
+  label: string,
+  max: number,
+  intlTag: string,
+): string | null {
   if (value == null || value === '') return null
   if (typeof value !== 'string') throw new AcknowledgmentError(`${label} is invalid`)
   const normalized = value.trim()
   if (!normalized) return null
   if (normalized.length > max) {
-    throw new AcknowledgmentError(`${label} must be ${max.toLocaleString()} characters or fewer`)
+    throw new AcknowledgmentError(
+      `${label} must be ${max.toLocaleString(intlTag)} characters or fewer`,
+    )
   }
   return normalized
 }
@@ -259,6 +267,7 @@ export async function addSignOffSigner(
   input: unknown,
 ): Promise<Ok<{ sessionId: string; signer: SignerRow }> | Err> {
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   if (!canFacilitateDocumentSignoff(ctx)) throw new Error('Document sign-off permission required')
 
   try {
@@ -269,13 +278,24 @@ export async function addSignOffSigner(
     const signatureDataUrl = signatureInput(values.signatureDataUrl, true)!
     const sessionInput = inputRecord(values.session ?? {}, 'Session')
     const requestedSessionId = optionalUuidInput(sessionInput.id, 'Session')
-    const title = optionalTextInput(sessionInput.title, 'Session title', MAX_SESSION_TITLE_CHARS)
+    const title = optionalTextInput(
+      sessionInput.title,
+      'Session title',
+      MAX_SESSION_TITLE_CHARS,
+      intlTag,
+    )
     const location = optionalTextInput(
       sessionInput.location,
       'Session location',
       MAX_SESSION_LOCATION_CHARS,
+      intlTag,
     )
-    const notes = optionalTextInput(sessionInput.notes, 'Session notes', MAX_SESSION_NOTES_CHARS)
+    const notes = optionalTextInput(
+      sessionInput.notes,
+      'Session notes',
+      MAX_SESSION_NOTES_CHARS,
+      intlTag,
+    )
 
     const out = await withStoredSignatureAttachment(
       ctx,
@@ -496,19 +516,21 @@ export async function removeSignOffSigner(input: unknown): Promise<Ok | Err> {
 /** Finalize a group sign-off and fire its configured Flows exactly once. */
 export async function completeSignOffSession(input: unknown): Promise<Ok | Err> {
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   if (!canFacilitateDocumentSignoff(ctx)) throw new Error('Document sign-off permission required')
 
   try {
     const values = inputRecord(input, 'Group sign-off')
     const documentId = uuidInput(values.documentId, 'Document')
     const sessionId = uuidInput(values.sessionId, 'Session')
-    const title = optionalTextInput(values.title, 'Session title', MAX_SESSION_TITLE_CHARS)
+    const title = optionalTextInput(values.title, 'Session title', MAX_SESSION_TITLE_CHARS, intlTag)
     const location = optionalTextInput(
       values.location,
       'Session location',
       MAX_SESSION_LOCATION_CHARS,
+      intlTag,
     )
-    const notes = optionalTextInput(values.notes, 'Session notes', MAX_SESSION_NOTES_CHARS)
+    const notes = optionalTextInput(values.notes, 'Session notes', MAX_SESSION_NOTES_CHARS, intlTag)
     const siteOrgUnitId = optionalUuidInput(values.siteOrgUnitId, 'Site')
 
     await ctx.db(async (tx) => {

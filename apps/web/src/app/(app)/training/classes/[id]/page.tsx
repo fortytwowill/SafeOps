@@ -44,6 +44,7 @@ import {
 } from '@beaconhs/db/schema'
 import { primaryPersonTitleName } from '@beaconhs/db'
 import { can } from '@beaconhs/tenant'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { requireRequestContext } from '@/lib/auth'
 import { datetimeLocalValue, formatDateTime } from '@/lib/datetime'
 import {
@@ -117,6 +118,7 @@ export default async function TrainingClassPage({
   const completionPage = clamp(Number(pickString(sp.completionPage) ?? '1'), 1, 10_000)
   const completionPerPage = 25
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
 
   const data = await ctx.db(async (tx) => {
     const [cls] = await tx.select().from(trainingClasses).where(eq(trainingClasses.id, id)).limit(1)
@@ -747,11 +749,13 @@ export default async function TrainingClassPage({
                             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                               <p className="text-slate-600 dark:text-slate-300">
                                 <strong className="font-medium text-slate-900 dark:text-slate-100">
-                                  <GeneratedValue value={reviewedAttendeeCount.toLocaleString()} />
+                                  <GeneratedValue
+                                    value={reviewedAttendeeCount.toLocaleString(intlTag)}
+                                  />
                                 </strong>
                                 <GeneratedValue value={' '} />
                                 <GeneratedText id="m_00e704d1194796" />{' '}
-                                <GeneratedValue value={attendeeCount.toLocaleString()} />{' '}
+                                <GeneratedValue value={attendeeCount.toLocaleString(intlTag)} />{' '}
                                 <GeneratedText id="m_053245ab492054" />
                               </p>
                               <Badge
@@ -769,7 +773,7 @@ export default async function TrainingClassPage({
                                         values={{
                                           value0: (
                                             attendeeCount - reviewedAttendeeCount
-                                          ).toLocaleString(),
+                                          ).toLocaleString(intlTag),
                                         }}
                                       />
                                     )

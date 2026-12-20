@@ -16,6 +16,7 @@ import {
 } from '@beaconhs/ui'
 import { formResponses, formTemplates, tenantUsers, users as user } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { getEffectiveRoleKeys } from '@/lib/effective-roles'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { parseListParams, pickString } from '@/lib/list-params'
@@ -76,6 +77,7 @@ export default async function MonitoredSessionsPage({
   const statusFilter = STATUS_OPTIONS.find((option) => option.value === requestedStatus)?.value as
     (typeof formResponses.$inferSelect)['monitorStatus'] | undefined
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   const effectiveRoleKeys = await getEffectiveRoleKeys(ctx)
 
   const { rows, total, page } = await ctx.db(async (tx) => {
@@ -167,7 +169,7 @@ export default async function MonitoredSessionsPage({
   })
 
   const fmt = (d: Date) =>
-    d.toLocaleString([], { dateStyle: 'short', timeStyle: 'short', timeZone: ctx.timezone })
+    d.toLocaleString(intlTag, { dateStyle: 'short', timeStyle: 'short', timeZone: ctx.timezone })
   const sortProps = { basePath: '/apps/sessions', currentParams: sp, dir: params.dir }
 
   return (

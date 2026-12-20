@@ -8,6 +8,7 @@
 
 import type { Job } from 'bullmq'
 import { PRODUCT_NAME } from '@beaconhs/safeops-brand'
+import { INTL_LOCALE, type AppLocale } from '@beaconhs/i18n'
 import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import {
   db,
@@ -281,7 +282,7 @@ async function recordPdfEmailFailure(
   })
 }
 
-async function dispatchPdf(data: PdfJobData): Promise<unknown> {
+async function dispatchPdf(data: PdfJobData, locale: AppLocale = 'en'): Promise<unknown> {
   switch (data.kind) {
     case 'record_summary':
       return await renderRecordSummary(data)
@@ -294,7 +295,7 @@ async function dispatchPdf(data: PdfJobData): Promise<unknown> {
     case 'document_version_pdf':
       return await renderDocumentVersionPdf(data)
     case 'document_book':
-      return await renderDocumentBook(data.tenantId, data.bookId)
+      return await renderDocumentBook(data.tenantId, data.bookId, locale)
     case 'document_bundle':
       return await renderDocumentBundle(data)
   }
@@ -654,7 +655,26 @@ async function storeTransientPdfArtifact(args: PdfArtifactInput): Promise<Stored
 // published version. Missing pins, versions, attachment metadata, or PDF bytes
 // fail the render; a book must never silently omit part of its publication.
 
-async function renderDocumentBook(tenantId: string, bookId: string): Promise<StoredPdfResult> {
+function isoDateInZone(date: Date, timeZone: string): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat(INTL_LOCALE.en, {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      timeZone,
+    })
+      .formatToParts(date)
+      .map((part) => [part.type, part.value]),
+  )
+  return `${parts.year}-${parts.month}-${parts.day}`
+}
+
+async function renderDocumentBook(
+  tenantId: string,
+  bookId: string,
+  locale: AppLocale = 'en',
+): Promise<StoredPdfResult> {
+  const intlTag = INTL_LOCALE[locale]
   const data = await withTenant(db, tenantId, async (tx) => {
     const [row] = await tx
       .select({ b: documentBooks, tenant: tenants })
@@ -865,7 +885,7 @@ async function renderDocumentBook(tenantId: string, bookId: string): Promise<Sto
   const logoUrl = await loadBrandingLogoDataUrl(data.tenant.branding?.logoUrl)
   const accentColor = documentAccentColor(data.tenant.branding?.primaryColor)
   const issuedMonthYear = b.publishedAt
-    ? new Intl.DateTimeFormat('en-CA', {
+    ? new Intl.DateTimeFormat(intlTag, {
         month: 'long',
         year: 'numeric',
         timeZone: BOOK_PRINT_TIMEZONE,
@@ -883,14 +903,8 @@ async function renderDocumentBook(tenantId: string, bookId: string): Promise<Sto
     issued_month_year: issuedMonthYear,
     // The same print clock as the issued month: a UTC slice turns an evening
     // publish into the next day.
-    published_at: b.publishedAt
-      ? new Intl.DateTimeFormat('en-CA', {
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-          timeZone: BOOK_PRINT_TIMEZONE,
-        }).format(b.publishedAt)
-      : '',
+    // A yyyy-mm-dd token for the cover template, the same in every language.
+    published_at: b.publishedAt ? isoDateInZone(b.publishedAt, BOOK_PRINT_TIMEZONE) : '',
     document_count: data.entries.filter((entry) => entry.kind === 'document').length,
     chapter_count: data.entries.filter((entry) => entry.kind === 'chapter').length,
     section_count: data.entries.filter((entry) => entry.kind === 'section').length,

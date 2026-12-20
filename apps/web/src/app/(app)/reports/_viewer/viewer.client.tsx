@@ -15,6 +15,7 @@ import {
 import { ReportFilterTree, ReportResultView } from '@beaconhs/reports/react'
 import { Button, PageHeader, Select } from '@beaconhs/ui'
 import { GeneratedText, useGeneratedTranslations } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 import { runReportWithControls } from './actions'
 
 const EMPTY_FILTERS: ReportRuleGroup = { combinator: 'and', rules: [] }
@@ -69,6 +70,7 @@ export function BeaconReportViewer({
   canBuild: boolean
 }) {
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   const savedFilters = definition.query.filters ?? EMPTY_FILTERS
   const savedGroupBy = definition.query.groupBy ?? ''
   const savedSort = resolveInitialViewerSort(definition.query)
@@ -272,7 +274,7 @@ export function BeaconReportViewer({
                 >
                   <GeneratedText
                     id="m_002b68d8bfe1f1"
-                    values={{ value0: result.rowCount.toLocaleString() }}
+                    values={{ value0: result.rowCount.toLocaleString(intlTag) }}
                   />
                 </div>
               ) : null}

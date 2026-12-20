@@ -31,7 +31,7 @@ import {
   Users,
 } from 'lucide-react'
 import { Badge, Button, DetailHeader, EmptyState, Input, Label, UrlDrawer } from '@beaconhs/ui'
-import type { AppLocale } from '@beaconhs/i18n'
+import { INTL_LOCALE, type AppLocale } from '@beaconhs/i18n'
 import {
   attachments,
   correctiveActions,
@@ -3375,10 +3375,11 @@ function PrevStepStatusBadge({ status }: { status: PrevStepStatus }) {
 }
 
 function formatRel(d: Date | string, timeZone: string, locale: AppLocale): string {
+  const intlTag = INTL_LOCALE[locale]
   const date = typeof d === 'string' ? new Date(d) : d
   const ms = Date.now() - date.getTime()
   const days = Math.round(ms / 86_400_000)
-  const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+  const relative = new Intl.RelativeTimeFormat(intlTag, { numeric: 'auto' })
   if (days < 1) return relative.format(0, 'day')
   if (days < 2) return relative.format(-1, 'day')
   if (days < 30) return relative.format(-days, 'day')

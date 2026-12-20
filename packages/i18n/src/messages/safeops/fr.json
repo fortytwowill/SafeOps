@@ -1,8 +1,17 @@
 {
   "Generated": {
+    "m_0754a3825b3fce": "Recevez les incidents, les actions en retard et les escalades sur cet appareil, même lorsque SafeOps n'est pas ouvert.",
+    "m_07959822d6f476": "Les liens de formation ne peuvent pas pointer vers SafeOps ni vers son éditeur de documents.",
+    "m_0dd4c870f57835": "Obligatoire. SafeOps enregistre les identifiants renvoyés afin qu'une nouvelle tentative partielle puisse retirer les insertions terminées avant de réessayer.",
     "m_0f556162c337a4": "Courriel de test de {value0}",
     "m_18a043590bb9b6": "Ceci est un courriel de test de {value0}, envoyé par {value1}. Si vous l’avez reçu, votre fournisseur de courriel est correctement configuré.",
-    "m_1d9cab512b3b18": "API publique de {value0}"
+    "m_18ec465ea5c2f3": "Votre courriel a été vérifié, mais SafeOps n'a pas pu activer l'adhésion en toute sécurité. Demandez à votre administrateur de renvoyer l'invitation.",
+    "m_1d9cab512b3b18": "API publique de {value0}",
+    "m_1e0c8d65acebfb": "Votre adhésion est active. Continuez vers SafeOps."
+  },
+  "Languages": {
+    "fr": "Français (Canada)",
+    "es": "Espagnol (Amérique latine)"
   },
   "Shell": {
     "publicPreferences": "Préférences d'affichage et de langue",

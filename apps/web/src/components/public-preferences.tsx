@@ -1,16 +1,18 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Code2, Settings2 } from 'lucide-react'
-import { useTranslations } from 'next-intl'
-import { Popover } from '@beaconhs/ui'
+import { useLocale, useTranslations } from 'next-intl'
+import { LOCALE_OPTIONS } from '@beaconhs/i18n'
+import { Popover, Select } from '@beaconhs/ui'
+import { setPublicLocale } from '@/lib/public-locale'
 import { GeneratedValue, useGeneratedValueTranslations } from '@/i18n/generated'
 import { ThemeToggle } from './theme-toggle'
 
 // Signed-out pages sit outside the app shell, so they get their own entry point for the
-// display preferences. S8 adds the language select here.
+// display preferences: theme, language and the source-code link.
 const PUBLIC_PREFIXES = [
   '/login',
   '/forgot-password',
@@ -25,6 +27,9 @@ export function PublicPreferences() {
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
   const t = useTranslations('Shell')
+  const tAccount = useTranslations('Account')
+  const locale = useLocale()
+  const [pending, startTransition] = useTransition()
   const tGeneratedValue = useGeneratedValueTranslations()
   if (!PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null
 
@@ -51,6 +56,26 @@ export function PublicPreferences() {
           <GeneratedValue value={t('theme')} />
         </div>
         <ThemeToggle />
+        <label className="mt-3 block">
+          <span className="mb-1.5 block text-xs font-medium text-slate-500 dark:text-slate-400">
+            <GeneratedValue value={tAccount('language')} />
+          </span>
+          <Select
+            value={locale}
+            disabled={pending}
+            onChange={(event) => {
+              const value = event.target.value
+              startTransition(() => setPublicLocale(value))
+            }}
+            className="h-9 w-full pl-3 text-sm"
+          >
+            {LOCALE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value} lang={option.value}>
+                {option.nativeLabel}
+              </option>
+            ))}
+          </Select>
+        </label>
         <Link
           href="/source"
           onClick={() => setOpen(false)}

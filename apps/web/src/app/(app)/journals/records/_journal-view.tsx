@@ -1,4 +1,5 @@
 import { GeneratedText, GeneratedValue, useGeneratedValueTranslations } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 // Read-only journal viewer rendered inside the records-list flyout (UrlDrawer).
 // A server component — no client state, just a beautifully laid-out render of
 // the authored HTML (body_html, or body_text for migrated entries) plus its
@@ -49,8 +50,8 @@ function Avatar({ name, size = 44 }: { name: string | null; size?: number }) {
   )
 }
 
-function fmtTimestamp(iso: string, locale: AppLocale): string {
-  return new Date(iso).toLocaleString(locale, {
+function fmtTimestamp(iso: string, intlTag: string): string {
+  return new Date(iso).toLocaleString(intlTag, {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -68,6 +69,7 @@ export function JournalView({
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const locale = useLocale() as AppLocale
+  const intlTag = useIntlLocale()
   const status = statusMeta(entry.status, locale)
   // Sanitise at render too (defence in depth for rows written before the
   // server-side write sanitiser existed) — never inject stored HTML raw.
@@ -119,14 +121,14 @@ export function JournalView({
             entry.submittedAt ? (
               <span>
                 <GeneratedText id="m_0c823c3949ebd6" />{' '}
-                <GeneratedValue value={fmtTimestamp(entry.submittedAt, locale)} />
+                <GeneratedValue value={fmtTimestamp(entry.submittedAt, intlTag)} />
               </span>
             ) : null
           }
         />
         <span>
           <GeneratedText id="m_014ca61c68ab13" />{' '}
-          <GeneratedValue value={fmtTimestamp(entry.updatedAt, locale)} />
+          <GeneratedValue value={fmtTimestamp(entry.updatedAt, intlTag)} />
         </span>
       </div>
 

@@ -35,6 +35,7 @@ import type { JournalFieldValues } from './_editor-pane'
 import { formatLongDate } from './_format'
 import { isJournalDate, journalDateChoices } from './_dates'
 import type { AppLocale } from '@beaconhs/i18n'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 /** An entry's field values (what the record saver owns). */
 function fieldValues(entry: JournalEntryDetail): JournalFieldValues {
@@ -79,6 +80,7 @@ export function JournalWorkspace({
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const locale = useLocale() as AppLocale
+  const intlTag = useIntlLocale()
   const timeZone = useTimeZone() ?? 'America/Toronto'
   const runOnline = useOnlineAction()
   const [data, setData] = useState(initialData)
@@ -463,7 +465,7 @@ export function JournalWorkspace({
                   onClick={() => openDate(dateChoices[choice])}
                 >
                   <span className="block first-letter:uppercase">
-                    {new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(index, 'day')}
+                    {new Intl.RelativeTimeFormat(intlTag, { numeric: 'auto' }).format(index, 'day')}
                   </span>
                   <span className="text-xs font-normal">
                     {formatLongDate(dateChoices[choice], locale)}

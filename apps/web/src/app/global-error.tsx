@@ -1,6 +1,6 @@
 'use client'
 
-import { localeFromAcceptLanguage, type AppLocale } from '@beaconhs/i18n'
+import { INTL_LOCALE, localeFromAcceptLanguage, type AppLocale } from '@beaconhs/i18n'
 import { captureBrowserDiagnostic } from '@/lib/browser-diagnostics'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { useEffect, useState } from 'react'
@@ -73,7 +73,7 @@ export default function GlobalError({
 
   const [heading, body, reference, retry] = COPY[locale]
   return (
-    <html lang={locale}>
+    <html lang={INTL_LOCALE[locale]}>
       <body className="ge-body">
         <style>{STYLES}</style>
         <main className="ge-main">

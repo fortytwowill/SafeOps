@@ -15,6 +15,7 @@ import {
 } from '@beaconhs/ui'
 import { aiUsageEvents, tenantUsers } from '@beaconhs/db/schema'
 import { can } from '@beaconhs/tenant'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { FilterChips } from '@/components/filter-bar'
 import { PageContainer } from '@/components/page-layout'
 import { Pagination } from '@/components/pagination'
@@ -61,6 +62,7 @@ export default async function AiUsagePage({
 }) {
   const tGenerated = await getGeneratedTranslations()
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   if (!ctx.isSuperAdmin && !can(ctx, 'admin.settings.manage')) redirect('/admin')
   const sp = await searchParams
   const params = parseListParams(sp, {
@@ -168,9 +170,9 @@ export default async function AiUsagePage({
   const budgetPct =
     isCurrent && budget.limit ? Math.min(100, Math.round((budget.used / budget.limit) * 100)) : null
   const sortProps = { basePath: BASE, currentParams: sp, dir: params.dir }
-  const numberFormat = new Intl.NumberFormat(ctx.locale)
+  const numberFormat = new Intl.NumberFormat(intlTag)
   const tokens = (n: number) => numberFormat.format(n)
-  const seconds = new Intl.NumberFormat(ctx.locale, {
+  const seconds = new Intl.NumberFormat(intlTag, {
     style: 'unit',
     unit: 'second',
     unitDisplay: 'narrow',
@@ -193,7 +195,7 @@ export default async function AiUsagePage({
           allLabel={tGenerated('m_11542ea506a7f5')}
           options={months.slice(1).map((value) => ({
             value,
-            label: new Intl.DateTimeFormat(ctx.locale, {
+            label: new Intl.DateTimeFormat(intlTag, {
               timeZone: 'UTC',
               month: 'long',
               year: 'numeric',

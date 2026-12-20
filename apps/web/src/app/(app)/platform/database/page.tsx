@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, Database } from 'lucide-react'
 import { Button, Card, CardContent, DetailHeader, Input, cn } from '@beaconhs/ui'
 import { MAINTENANCE_TABLES, resolveRetentionDays } from '@beaconhs/db'
 import { getRequestContext } from '@/lib/auth'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { formatDateTime } from '@/lib/datetime'
 import { PageContainer } from '@/components/page-layout'
 import {
@@ -21,10 +22,10 @@ export async function generateMetadata() {
   return { title: tGenerated('m_1a74b5af3582f5') }
 }
 
-function formatRows(rows: number, locale: string): string {
+function formatRows(rows: number, intlTag: string): string {
   if (rows >= 1_000_000) return `${(rows / 1_000_000).toFixed(1)}M`
   if (rows >= 10_000) return `${(rows / 1_000).toFixed(0)}K`
-  return new Intl.NumberFormat(locale).format(rows)
+  return new Intl.NumberFormat(intlTag).format(rows)
 }
 
 // Authorization is enforced once by /platform/layout.tsx (super-admin only).
@@ -39,7 +40,8 @@ export default async function PlatformDatabasePage() {
   const requestContext = await getRequestContext()
   const timeZone = requestContext?.timezone ?? 'UTC'
   const locale = requestContext?.locale ?? 'en'
-  const numberFmt = new Intl.NumberFormat(locale)
+  const intlTag = INTL_LOCALE[locale]
+  const numberFmt = new Intl.NumberFormat(intlTag)
   const lastRun = settings.lastRun
 
   return (
@@ -105,7 +107,7 @@ export default async function PlatformDatabasePage() {
                                 size ? numberFmt.format(size.rows) : undefined,
                               )}
                             >
-                              <GeneratedValue value={size ? formatRows(size.rows, locale) : '—'} />
+                              <GeneratedValue value={size ? formatRows(size.rows, intlTag) : '—'} />
                             </td>
                             <td className="px-3 py-2">
                               <Input

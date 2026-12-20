@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  INTL_LOCALE,
   localeFromAcceptLanguage,
   localizeText,
   normalizeLocalePolicy,
@@ -65,5 +66,23 @@ describe('localizeText', () => {
   it('returns the explicit fallback for empty content', () => {
     expect(localizeText({ en: ' ' }, 'en', 'field')).toBe('field')
     expect(localizeText(null, 'en', 'field')).toBe('field')
+  })
+})
+
+describe('INTL_LOCALE', () => {
+  it('formats French as Canadian and Spanish as Latin American', () => {
+    const date = new Date(Date.UTC(2026, 0, 31, 15, 0))
+    const format = (locale: keyof typeof INTL_LOCALE) => ({
+      date: new Intl.DateTimeFormat(INTL_LOCALE[locale], {
+        timeZone: 'UTC',
+        dateStyle: 'long',
+      }).format(date),
+      number: new Intl.NumberFormat(INTL_LOCALE[locale]).format(1234567.5),
+    })
+    expect(format('en')).toEqual({ date: 'January 31, 2026', number: '1,234,567.5' })
+    expect(format('fr').date).toBe('31 janvier 2026')
+    expect(format('fr').number).toMatch(/^1\s234\s567,5$/u)
+    expect(format('es').date).toBe('31 de enero de 2026')
+    expect(format('es').number).toBe('1,234,567.5')
   })
 })

@@ -31,6 +31,7 @@ import {
   trainingRecords,
   trainingSkillAssignments,
 } from '@beaconhs/db/schema'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { requireRequestContext } from '@/lib/auth'
 import { latestTrainingRecordOnly } from '@/lib/training-latest'
 import { PageContainer } from '@/components/page-layout'
@@ -99,6 +100,7 @@ export default async function MyLandingPage() {
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   const membershipId = ctx.membership?.id ?? null
 
   const counts = await ctx.db(async (tx) => {
@@ -403,7 +405,7 @@ export default async function MyLandingPage() {
                         value={
                           typeof tile.count === 'number' ? (
                             <div className="text-3xl font-semibold text-slate-900 tabular-nums dark:text-slate-100">
-                              <GeneratedValue value={tile.count.toLocaleString()} />
+                              <GeneratedValue value={tile.count.toLocaleString(intlTag)} />
                             </div>
                           ) : null
                         }

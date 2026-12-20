@@ -24,6 +24,7 @@ import {
   TableRow,
 } from '@beaconhs/ui'
 import { requireRequestContext } from '@/lib/auth'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { mergeHref, parseListParams, pickString } from '@/lib/list-params'
 import { ListPageLayout } from '@/components/page-layout'
 import { Pagination } from '@/components/pagination'
@@ -67,6 +68,7 @@ export default async function PpeInspectionsPage({
 }) {
   const tGenerated = await getGeneratedTranslations()
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   assertCan(ctx, 'ppe.manage')
   const sp = await searchParams
   const params = parseListParams(sp, {
@@ -144,7 +146,7 @@ export default async function PpeInspectionsPage({
         <>
           <PageHeader
             title={tGenerated('m_1219871c3f3a8f')}
-            description={tGenerated('m_188bba91bd3aac', { value0: total.toLocaleString() })}
+            description={tGenerated('m_188bba91bd3aac', { value0: total.toLocaleString(intlTag) })}
             actions={
               can(ctx, 'ppe.inspect') ? (
                 <Link href={`${BASE}?drawer=inspect-other`} scroll={false}>

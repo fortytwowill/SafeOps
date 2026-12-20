@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, INTL_LOCALE, type AppLocale } from '@beaconhs/i18n'
+
 export const INSIGHT_DASHBOARD_NAME_MAX_LENGTH = 60
 export const INSIGHT_CARD_NAME_MAX_LENGTH = 120
 export const INSIGHT_CARD_DESCRIPTION_MAX_LENGTH = 500
@@ -15,7 +17,9 @@ function validMaximum(maxLength: number): boolean {
 export function validateRequiredPersistedText(
   value: unknown,
   options: { label: string; maxLength: number },
+  locale: AppLocale = DEFAULT_LOCALE,
 ): PersistedTextResult {
+  const intlTag = INTL_LOCALE[locale]
   if (!validMaximum(options.maxLength)) throw new Error('Invalid persisted-text maximum.')
   if (typeof value !== 'string') return { ok: false, error: `${options.label} is required.` }
   const normalized = value.trim()
@@ -23,7 +27,7 @@ export function validateRequiredPersistedText(
   if (normalized.length > options.maxLength) {
     return {
       ok: false,
-      error: `${options.label} must be ${options.maxLength.toLocaleString('en-US')} characters or fewer.`,
+      error: `${options.label} must be ${options.maxLength.toLocaleString(intlTag)} characters or fewer.`,
     }
   }
   return { ok: true, value: normalized }
@@ -32,7 +36,9 @@ export function validateRequiredPersistedText(
 export function validateOptionalPersistedText(
   value: unknown,
   options: { label: string; maxLength: number },
+  locale: AppLocale = DEFAULT_LOCALE,
 ): OptionalPersistedTextResult {
+  const intlTag = INTL_LOCALE[locale]
   if (value === undefined || value === null || value === '') return { ok: true, value: null }
   if (!validMaximum(options.maxLength)) throw new Error('Invalid persisted-text maximum.')
   if (typeof value !== 'string') return { ok: false, error: `${options.label} must be text.` }
@@ -41,7 +47,7 @@ export function validateOptionalPersistedText(
   if (normalized.length > options.maxLength) {
     return {
       ok: false,
-      error: `${options.label} must be ${options.maxLength.toLocaleString('en-US')} characters or fewer.`,
+      error: `${options.label} must be ${options.maxLength.toLocaleString(intlTag)} characters or fewer.`,
     }
   }
   return { ok: true, value: normalized }

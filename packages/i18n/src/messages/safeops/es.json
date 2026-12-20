@@ -1,8 +1,17 @@
 {
   "Generated": {
+    "m_0754a3825b3fce": "Recibe incidentes, acciones vencidas y escalamientos en este dispositivo, incluso cuando SafeOps no esté abierto.",
+    "m_07959822d6f476": "Los enlaces de capacitación no pueden apuntar a SafeOps ni a su editor de documentos.",
+    "m_0dd4c870f57835": "Obligatorio. SafeOps registra los identificadores devueltos para que un reintento parcial pueda quitar las inserciones completadas antes de volver a intentarlo.",
     "m_0f556162c337a4": "Correo electrónico de prueba de {value0}",
     "m_18a043590bb9b6": "Este es un correo electrónico de prueba de {value0}, enviado mediante {value1}. Si lo recibió, su proveedor de correo electrónico está configurado correctamente.",
-    "m_1d9cab512b3b18": "API pública de {value0}"
+    "m_18ec465ea5c2f3": "Tu correo se verificó, pero SafeOps no pudo activar la membresía de forma segura. Pide a tu administrador que vuelva a enviar la invitación.",
+    "m_1d9cab512b3b18": "API pública de {value0}",
+    "m_1e0c8d65acebfb": "Tu membresía está activa. Continúa a SafeOps."
+  },
+  "Languages": {
+    "fr": "Francés (Canadá)",
+    "es": "Español (Latinoamérica)"
   },
   "Shell": {
     "publicPreferences": "Preferencias de visualización e idioma",
