@@ -6,6 +6,7 @@ import { and, asc, eq, inArray, isNull, max } from 'drizzle-orm'
 import { trainingAssessmentTypeQuestions, trainingAssessmentTypes } from '@beaconhs/db/schema'
 import { assertComplianceTargetCanRetire } from '@beaconhs/compliance'
 import { requireRequestContext } from '@/lib/auth'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAuditInTransaction } from '@/lib/audit'
 import {
@@ -25,7 +26,8 @@ export async function createAssessmentType(formData: FormData) {
   if (!ctx.tenantId) throw new Error('No active tenant')
   const tenantId: string = ctx.tenantId
 
-  const name = String(formData.get('name') ?? '').trim() || 'Untitled assessment'
+  const t = createSystemTranslator(ctx.locale)
+  const name = String(formData.get('name') ?? '').trim() || t('Untitled assessment')
   const description = String(formData.get('description') ?? '').trim() || null
   const passingRaw = String(formData.get('passingScore') ?? '80').trim()
   const passingScore = clamp(Number(passingRaw), 0, 100)

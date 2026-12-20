@@ -301,6 +301,7 @@ export async function runDocumentAiTurn(
   try {
     const result = await runDocAgent(aiConfig, {
       messages: chat,
+      locale: ctx.locale,
       docText: (await extractText()).slice(0, 16_000),
       tools: {
         readDocument: extractText,

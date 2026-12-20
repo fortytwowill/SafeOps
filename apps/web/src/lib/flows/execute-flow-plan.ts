@@ -590,6 +590,7 @@ export async function executeFlowPlan(
               brandName: (await tenantName()) ?? undefined,
             }
           }
+          spec.locale = ctx.defaultLocale
           const { subject, html, text } = renderEmail(spec, values)
 
           // SMS / in-app channels address people by user (not email): resolve to
@@ -726,13 +727,15 @@ export async function executeFlowPlan(
             failed.push('notify_role (no users)')
             break
           }
+          const title = interpolate(action.message, values) || 'Notification'
           await enqueueNotification(
             {
               tenantId: ctx.tenantId,
               userIds,
               category: adapter.notifyCategory,
               type: 'flow.notify',
-              title: interpolate(action.message, values) || 'Notification',
+              title,
+              i18n: title === 'Notification' ? { title: { source: 'Notification' } } : undefined,
               channels:
                 action.channel === 'email'
                   ? ['email']
@@ -860,6 +863,9 @@ export async function executeFlowPlan(
               category: adapter.notifyCategory,
               type: 'flow.approval',
               title: `Approval needed: ${gate.title}`,
+              i18n: {
+                title: { source: 'Approval needed: {value0}', values: { value0: gate.title } },
+              },
               linkPath: adapter.deepLink(),
               channels: ['in_app'],
             },

@@ -12,6 +12,8 @@
 
 import DOMPurify from 'isomorphic-dompurify'
 import { PRODUCT_NAME } from '@beaconhs/safeops-brand'
+import type { AppLocale } from '@beaconhs/i18n'
+import { translateSystemCopy } from '@beaconhs/i18n/messages'
 import { EMAIL_SUBJECT_LIMITS, normalizeEmailSubject } from './subject'
 
 export { EMAIL_SUBJECT_LIMITS, normalizeEmailSubject } from './subject'
@@ -1059,10 +1061,22 @@ export type EmailCta = { url: string; label: string }
 
 export type RenderableEmail =
   // Inline body: plain text with {{tokens}}, rendered into the shared shell.
-  | { mode: 'inline'; subject: string; bodyTemplate: string; cta?: EmailCta; brandName?: string }
+  | {
+      mode: 'inline'
+      subject: string
+      bodyTemplate: string
+      cta?: EmailCta
+      brandName?: string
+      locale?: AppLocale
+    }
   // A saved library template OR a one-off design: pre-sanitized, compiled HTML
   // with {{tokens}} / {{#each}} blocks still embedded.
-  | { mode: 'template' | 'design'; subjectTemplate: string; compiledHtml: string }
+  | {
+      mode: 'template' | 'design'
+      subjectTemplate: string
+      compiledHtml: string
+      locale?: AppLocale
+    }
 
 export type RenderedEmail = { subject: string; html: string; text: string }
 
@@ -1080,7 +1094,12 @@ function dropEmptyLabelLines(text: string): string {
 
 /** The shared shell for inline flow emails: a clean card that renders the plain
  *  body with real line breaks (clients ignore `white-space` CSS) + optional CTA. */
-function inlineShellHtml(body: string, cta: EmailCta | undefined, brandName: string): string {
+function inlineShellHtml(
+  body: string,
+  cta: EmailCta | undefined,
+  brandName: string,
+  locale: AppLocale,
+): string {
   const bodyHtml = escapeHtml(body).replace(/\n/g, '<br/>')
   const font = "font-family:system-ui,'Segoe UI',Arial,sans-serif;"
   const button = cta
@@ -1094,7 +1113,11 @@ function inlineShellHtml(body: string, cta: EmailCta | undefined, brandName: str
     <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;">
       <tr><td style="padding:0 6px 10px;${font}font-size:13px;font-weight:700;letter-spacing:.4px;color:#475569;">${escapeHtml(brandName)}</td></tr>
       <tr><td style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:24px 28px;${font}font-size:14px;line-height:1.65;color:#0f172a;">${bodyHtml}${button}</td></tr>
-      <tr><td style="padding:10px 6px 0;${font}font-size:11px;color:#94a3b8;">This message was sent automatically by ${escapeHtml(brandName)}.</td></tr>
+      <tr><td style="padding:10px 6px 0;${font}font-size:11px;color:#94a3b8;">${escapeHtml(
+        translateSystemCopy(locale, 'This message was sent automatically by {value0}.', {
+          value0: brandName,
+        }),
+      )}</td></tr>
     </table>
   </td></tr></table>
 </div>`
@@ -1103,12 +1126,14 @@ function inlineShellHtml(body: string, cta: EmailCta | undefined, brandName: str
 }
 
 export function renderEmail(spec: RenderableEmail, values: Record<string, unknown>): RenderedEmail {
+  const locale = spec.locale ?? 'en'
+  const notificationSubject = translateSystemCopy(locale, 'Notification')
   if (spec.mode === 'inline') {
-    const subject = normalizeEmailSubject(interpolate(spec.subject, values)) || 'Notification'
+    const subject = normalizeEmailSubject(interpolate(spec.subject, values)) || notificationSubject
     const body = dropEmptyLabelLines(interpolate(spec.bodyTemplate, values))
     const text = spec.cta ? `${body}\n\n${spec.cta.label}: ${spec.cta.url}` : body
     assertLength(text, EMAIL_RENDER_LIMITS.plainTextChars, 'Plain-text email body')
-    const html = inlineShellHtml(body, spec.cta, spec.brandName?.trim() || PRODUCT_NAME)
+    const html = inlineShellHtml(body, spec.cta, spec.brandName?.trim() || PRODUCT_NAME, locale)
     return { subject, html, text }
   }
   // template | design — render {{tokens}} + {{#each}} blocks (escaped values)
@@ -1116,7 +1141,7 @@ export function renderEmail(spec: RenderableEmail, values: Record<string, unknow
   const subject =
     normalizeEmailSubject(
       renderTemplate(spec.subjectTemplate, values, { allowRawValues: false }),
-    ) || 'Notification'
+    ) || notificationSubject
   const html = renderTemplate(spec.compiledHtml, values, { escapeHtml: true })
   const text = htmlToPlainText(html)
   return { subject, html, text }

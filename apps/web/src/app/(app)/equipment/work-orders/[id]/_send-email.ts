@@ -13,6 +13,7 @@ import {
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
 import { INTL_LOCALE } from '@beaconhs/i18n'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { formatDateTime } from '@/lib/datetime'
 import { actingUserEmailIdentity } from '@/lib/email-sender'
 import { recordAudit } from '@/lib/audit'
@@ -70,9 +71,10 @@ export async function sendWorkOrderEmail(
   if (to.length === 0) return null
   if (to.length > 100) throw new Error('A work-order email may have at most 100 recipients')
   const intlTag = INTL_LOCALE[ctx.defaultLocale]
+  const t = createSystemTranslator(ctx.defaultLocale)
 
   const assigneeName =
-    data.assigneeUser?.name ?? data.assigneeMembership?.displayName ?? 'Unassigned'
+    data.assigneeUser?.name ?? data.assigneeMembership?.displayName ?? t('Unassigned')
   const reporterName = data.reporter ? `${data.reporter.firstName} ${data.reporter.lastName}` : '—'
   const equipmentLine = data.item
     ? `${data.item.assetTag ?? ''} ${data.item.name ?? ''}`.trim()
@@ -80,29 +82,38 @@ export async function sendWorkOrderEmail(
 
   const subject =
     (options?.subjectPrefix ? `${options.subjectPrefix} · ` : '') +
-    `Work Order ${data.wo.reference} · ${data.wo.summary}`
+    t('Work Order {value0} · {value1}', {
+      value0: data.wo.reference,
+      value1: data.wo.summary,
+    })
 
   const text = [
-    `WORK ORDER`,
+    t('WORK ORDER'),
     `${data.wo.reference} · ${data.wo.summary}`,
     ``,
-    `Status: ${data.wo.status}`,
-    `Priority: ${data.wo.priority}`,
-    `Equipment: ${equipmentLine}`,
-    `Assignee: ${assigneeName}`,
-    `Reported by: ${reporterName}`,
-    `Opened: ${formatDateTime(new Date(data.wo.openedAt), ctx.timezone, ctx.defaultLocale)}`,
+    t('Status: {value0}', { value0: data.wo.status }),
+    t('Priority: {value0}', { value0: data.wo.priority }),
+    t('Equipment: {value0}', { value0: equipmentLine }),
+    t('Assignee: {value0}', { value0: assigneeName }),
+    t('Reported by: {value0}', { value0: reporterName }),
+    t('Opened: {value0}', {
+      value0: formatDateTime(new Date(data.wo.openedAt), ctx.timezone, ctx.defaultLocale),
+    }),
     data.wo.closedAt
-      ? `Closed: ${formatDateTime(new Date(data.wo.closedAt), ctx.timezone, ctx.defaultLocale)}`
+      ? t('Closed: {value0}', {
+          value0: formatDateTime(new Date(data.wo.closedAt), ctx.timezone, ctx.defaultLocale),
+        })
       : '',
-    data.wo.cost ? `Cost: $${Number(data.wo.cost).toLocaleString(intlTag)}` : '',
+    data.wo.cost
+      ? t('Cost: {value0}', { value0: `$${Number(data.wo.cost).toLocaleString(intlTag)}` })
+      : '',
     ``,
-    options?.messageOverride ? `Note: ${options.messageOverride}\n` : '',
-    `Description:`,
-    data.wo.description ?? '(none)',
+    options?.messageOverride ? `${t('Note: {value0}', { value0: options.messageOverride })}\n` : '',
+    t('Description:'),
+    data.wo.description ?? t('(none)'),
     ``,
-    `Action taken:`,
-    data.wo.actionTaken ?? '(none)',
+    t('Action taken:'),
+    data.wo.actionTaken ?? t('(none)'),
   ]
     .filter((s) => s !== '')
     .join('\n')
@@ -112,9 +123,9 @@ export async function sendWorkOrderEmail(
       <h2 style="margin:0 0 4px;font-size:18px;">${escapeHtml(data.wo.summary)}</h2>
       <div style="color:#64748b;font-size:13px;margin-bottom:12px;">
         <span style="font-family:monospace">${escapeHtml(data.wo.reference)}</span> ·
-        priority ${escapeHtml(data.wo.priority)} ·
-        status ${escapeHtml(data.wo.status)}
-        ${data.wo.closedAt ? ` · closed ${escapeHtml(formatDateTime(new Date(data.wo.closedAt), ctx.timezone, ctx.defaultLocale))}` : ''}
+        ${t('priority {value0}', { value0: escapeHtml(data.wo.priority) })} ·
+        ${t('status {value0}', { value0: escapeHtml(data.wo.status) })}
+        ${data.wo.closedAt ? ` · ${t('closed {value0}', { value0: escapeHtml(formatDateTime(new Date(data.wo.closedAt), ctx.timezone, ctx.defaultLocale)) })}` : ''}
       </div>
       ${
         options?.messageOverride
@@ -122,25 +133,25 @@ export async function sendWorkOrderEmail(
           : ''
       }
       <table style="border-collapse:collapse;font-size:13px;margin-bottom:12px;">
-        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">Equipment</td>
+        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">${t('Equipment')}</td>
             <td style="padding:4px 0;">${escapeHtml(equipmentLine)}</td></tr>
-        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">Assignee</td>
+        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">${t('Assignee')}</td>
             <td style="padding:4px 0;">${escapeHtml(assigneeName)}</td></tr>
-        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">Reported by</td>
+        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">${t('Reported by')}</td>
             <td style="padding:4px 0;">${escapeHtml(reporterName)}</td></tr>
-        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">Opened</td>
+        <tr><td style="padding:4px 12px 4px 0;color:#64748b;">${t('Opened')}</td>
             <td style="padding:4px 0;">${escapeHtml(formatDateTime(new Date(data.wo.openedAt), ctx.timezone, ctx.defaultLocale))}</td></tr>
         ${
           data.wo.cost
-            ? `<tr><td style="padding:4px 12px 4px 0;color:#64748b;">Cost</td>
+            ? `<tr><td style="padding:4px 12px 4px 0;color:#64748b;">${t('Cost')}</td>
                  <td style="padding:4px 0;">$${escapeHtml(Number(data.wo.cost).toLocaleString(intlTag))}</td></tr>`
             : ''
         }
       </table>
-      <h3 style="margin:18px 0 4px;font-size:14px;">Description</h3>
-      <div style="font-size:13px;white-space:pre-wrap;margin-bottom:12px;">${escapeHtml(data.wo.description ?? '(none)')}</div>
-      <h3 style="margin:18px 0 4px;font-size:14px;">Action taken</h3>
-      <div style="font-size:13px;white-space:pre-wrap;margin-bottom:12px;">${escapeHtml(data.wo.actionTaken ?? '(none)')}</div>
+      <h3 style="margin:18px 0 4px;font-size:14px;">${t('Description')}</h3>
+      <div style="font-size:13px;white-space:pre-wrap;margin-bottom:12px;">${escapeHtml(data.wo.description ?? t('(none)'))}</div>
+      <h3 style="margin:18px 0 4px;font-size:14px;">${t('Action taken')}</h3>
+      <div style="font-size:13px;white-space:pre-wrap;margin-bottom:12px;">${escapeHtml(data.wo.actionTaken ?? t('(none)'))}</div>
     </div>
   `
 
@@ -164,7 +175,10 @@ export async function sendWorkOrderEmail(
     entityType: 'equipment_work_order',
     entityId: workOrderId,
     action: 'export',
-    summary: `Emailed work order to ${to.length} recipient${to.length === 1 ? '' : 's'}`,
+    summary: t('Emailed work order to {value0} {value1}', {
+      value0: to.length,
+      value1: t(to.length === 1 ? 'recipient' : 'recipients'),
+    }),
     metadata: { recipients: primary, cc, deliveredTo: to, channel: 'email' },
   })
   return { recipientCount: to.length }

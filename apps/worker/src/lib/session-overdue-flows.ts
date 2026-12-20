@@ -14,6 +14,7 @@ import type { Database } from '@beaconhs/db'
 import { planAutomation, type EmailTarget } from '@beaconhs/forms-core'
 import { formAutomations, roleAssignments, roles, tenantUsers, users } from '@beaconhs/db/schema'
 import { enqueueEmail, enqueueNotification } from '@beaconhs/jobs'
+import { tenantDefaultLocale } from '@beaconhs/tenant/recipient-locale'
 import { renderEmail } from '@beaconhs/email-render'
 
 export function interpolate(tpl: string, values: Record<string, unknown>): string {
@@ -113,6 +114,9 @@ export async function runSessionOverdueFlows(args: {
               category: 'monitored_session',
               type: 'monitored_session.overdue',
               title: interpolate(action.message, data) || 'Monitored session check-in overdue',
+              i18n: action.message
+                ? undefined
+                : { title: { source: 'Monitored session check-in overdue' } },
               linkPath: `/apps/responses/${responseId}`,
               isCritical: true,
               channels: action.channel === 'email' ? ['in_app', 'email'] : ['in_app'],
@@ -129,6 +133,7 @@ export async function runSessionOverdueFlows(args: {
               mode: 'inline',
               subject: action.subject || 'Monitored session check-in overdue',
               bodyTemplate: action.bodyTemplate ?? '',
+              locale: await tenantDefaultLocale(tx, tenantId),
             },
             data,
           )

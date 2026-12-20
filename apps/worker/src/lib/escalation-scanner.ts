@@ -150,11 +150,21 @@ export async function scanEscalations(): Promise<EscalationScanResult> {
                 userIds,
                 category: 'compliance',
                 type: 'compliance.escalation',
-                title: `Escalation: ${r.title} overdue ${daysOverdue}d`.slice(0, 500),
-                body: `Overdue ${daysOverdue} day${daysOverdue === 1 ? '' : 's'} — escalated to ${roleKeys.join(', ')}.`.slice(
+                title: `Escalation: ${r.title} (overdue by ${daysOverdue} days)`.slice(0, 500),
+                body: `Overdue by ${daysOverdue} days — escalated to ${roleKeys.join(', ')}.`.slice(
                   0,
                   20_000,
                 ),
+                i18n: {
+                  title: {
+                    source: 'Escalation: {value0} (overdue by {value1} days)',
+                    values: { value0: r.title, value1: daysOverdue },
+                  },
+                  body: {
+                    source: 'Overdue by {value0} days — escalated to {value1}.',
+                    values: { value0: daysOverdue, value1: roleKeys.join(', ') },
+                  },
+                },
                 linkPath: `/compliance/obligations/${r.obligationId}`,
                 data: { obligationId: r.obligationId, subjectKey: r.subjectKey, step, daysOverdue },
                 isCritical: daysOverdue >= 14,

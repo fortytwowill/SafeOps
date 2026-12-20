@@ -59,6 +59,7 @@ describe('assistant plate', () => {
       userName: 'Adam',
       today: '2026-10-09',
       canWrite: false,
+      locale: 'en',
     })
     expect(prompt).toContain('list_my_open_items')
     expect(prompt).toContain('documents to acknowledge')

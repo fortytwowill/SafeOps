@@ -22,7 +22,11 @@ vi.mock('@/i18n/generated', () => ({
   useGeneratedTranslations: () => (key: string) => key,
   useGeneratedValueTranslations: () => (value: string) => value,
 }))
-vi.mock('next-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key: string) => key }))
+vi.mock('next-intl', () => ({
+  useLocale: () => 'en',
+  useMessages: () => ({ Generated: {} }),
+  useTranslations: () => (key: string) => key,
+}))
 vi.mock('next/link', () => ({ default: ({ children }: { children: ReactNode }) => children }))
 vi.mock('next/dynamic', () => ({ default: () => () => null }))
 vi.mock('@/lib/uploads', () => ({ finalizeUpload: vi.fn(), requestUpload: vi.fn() }))

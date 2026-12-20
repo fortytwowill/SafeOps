@@ -18,6 +18,7 @@
     "@beaconhs/db": "workspace:*",
     "@beaconhs/events": "workspace:*",
     "@beaconhs/forms-core": "workspace:*",
+    "@beaconhs/i18n": "workspace:*",
     "@beaconhs/reports": "workspace:*",
     "@beaconhs/safeops-brand": "workspace:*",
     "@beaconhs/tenant": "workspace:*",

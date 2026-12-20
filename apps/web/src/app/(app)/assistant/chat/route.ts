@@ -138,6 +138,7 @@ export async function POST(req: Request): Promise<Response> {
     userName: ctx.membership?.displayName ?? null,
     today: new Date().toISOString().slice(0, 10),
     canWrite: can(ctx, 'assistant.write'),
+    locale: ctx.locale,
   })
 
   if (!conversationId) {

@@ -14,6 +14,7 @@ import {
 import { assertCan } from '@beaconhs/tenant'
 import { recordModuleFlowEvent } from '@beaconhs/events'
 import { requireRequestContext } from '@/lib/auth'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
 
@@ -26,7 +27,8 @@ import { isUuid } from '@/lib/list-params'
 export async function createManagementReview(formData: FormData): Promise<void> {
   const ctx = await requireRequestContext()
   assertCan(ctx, 'documents.manage')
-  const title = String(formData.get('title') ?? '').trim() || 'Untitled review'
+  const t = createSystemTranslator(ctx.locale)
+  const title = String(formData.get('title') ?? '').trim() || t('Untitled review')
   const periodEnd =
     String(formData.get('periodEnd') ?? '').trim() || new Date().toISOString().slice(0, 10)
   const id = await ctx.db(async (tx) => {

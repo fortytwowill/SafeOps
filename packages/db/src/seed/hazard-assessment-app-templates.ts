@@ -3,6 +3,7 @@
 // while preserving the native assessment as the parent work document.
 
 import { and, eq } from 'drizzle-orm'
+import { localized } from '@beaconhs/i18n/messages'
 import type { Database } from '../client'
 import { formTemplates, formTemplateVersions } from '../schema'
 import type { FormSchemaV1 } from '../schema/forms'
@@ -13,18 +14,18 @@ const HAZID_FALL_PROTECTION_APP_KEY = 'hazid-fall-protection-plan'
 
 const submitterStep = (key: string, title: string) => ({
   key,
-  title: { en: title },
+  title: localized(title),
   assignee: { type: 'expression' as const, expr: '$submitter' },
 })
 
 const yesNo = (id: string, label: string, required = true) => ({
   id,
   type: 'yes_no_comment' as const,
-  label: { en: label },
+  label: localized(label),
   required,
 })
 
-const opt = (value: string, label: string) => ({ value, label: { en: label } })
+const opt = (value: string, label: string) => ({ value, label: localized(label) })
 const optsFrom = (values: readonly string[]) => values.map((v) => opt(v, v))
 
 // Working-at-heights vocabularies (mirror the retired native WAH sub-form).
@@ -70,48 +71,48 @@ const WAH_EQUIPMENT_OPTIONS = [
 
 const HAZID_CONFINED_SPACE_APP_SCHEMA: FormSchemaV1 = {
   schemaVersion: 1,
-  title: { en: 'Confined Space Entry Plan' },
-  description: {
-    en: 'Permit-required confined-space entry plan with isolation, atmospheric readings, entry log, rescue planning, and sign-off.',
-  },
+  title: localized('Confined Space Entry Plan'),
+  description: localized(
+    'Permit-required confined-space entry plan with isolation, atmospheric readings, entry log, rescue planning, and sign-off.',
+  ),
   sections: [
     {
       id: 'entry_setup',
-      title: { en: 'Entry setup' },
+      title: localized('Entry setup'),
       step: 'setup',
       fields: [
         {
           id: 'space_name',
           type: 'text',
-          label: { en: 'Space / vessel / equipment' },
+          label: localized('Space / vessel / equipment'),
           required: true,
         },
-        { id: 'permit_number', type: 'text', label: { en: 'Permit number' } },
+        { id: 'permit_number', type: 'text', label: localized('Permit number') },
         {
           id: 'entry_date',
           type: 'date',
-          label: { en: 'Entry date' },
+          label: localized('Entry date'),
           required: true,
           defaultValue: { kind: 'today' },
         },
         {
           id: 'supervisor',
           type: 'person_picker',
-          label: { en: 'Entry supervisor' },
+          label: localized('Entry supervisor'),
           required: true,
         },
-        { id: 'attendant', type: 'person_picker', label: { en: 'Attendant' }, required: true },
+        { id: 'attendant', type: 'person_picker', label: localized('Attendant'), required: true },
         {
           id: 'entrants',
           type: 'multi_person_picker',
-          label: { en: 'Authorized entrants' },
+          label: localized('Authorized entrants'),
           required: true,
         },
       ],
     },
     {
       id: 'controls',
-      title: { en: 'Controls' },
+      title: localized('Controls'),
       step: 'controls',
       fields: [
         yesNo('isolated_verified', 'All energy sources isolated and verified?'),
@@ -121,7 +122,7 @@ const HAZID_CONFINED_SPACE_APP_SCHEMA: FormSchemaV1 = {
         {
           id: 'communication_method',
           type: 'select',
-          label: { en: 'Primary communication method' },
+          label: localized('Primary communication method'),
           required: true,
           validation: {
             options: [
@@ -136,7 +137,7 @@ const HAZID_CONFINED_SPACE_APP_SCHEMA: FormSchemaV1 = {
         {
           id: 'rescue_method',
           type: 'select',
-          label: { en: 'Rescue method' },
+          label: localized('Rescue method'),
           required: true,
           validation: {
             options: [
@@ -149,7 +150,7 @@ const HAZID_CONFINED_SPACE_APP_SCHEMA: FormSchemaV1 = {
         {
           id: 'rescue_equipment',
           type: 'multi_select',
-          label: { en: 'Rescue equipment available' },
+          label: localized('Rescue equipment available'),
           required: true,
           validation: {
             options: [
@@ -166,36 +167,41 @@ const HAZID_CONFINED_SPACE_APP_SCHEMA: FormSchemaV1 = {
     },
     {
       id: 'atmospheric_readings',
-      title: { en: 'Atmospheric readings' },
-      description: { en: 'Record pre-entry and periodic readings at the work face.' },
+      title: localized('Atmospheric readings'),
+      description: localized('Record pre-entry and periodic readings at the work face.'),
       step: 'readings',
       repeating: true,
       rowLabelTemplate: 'Reading #{index+1}',
       fields: [
-        { id: 'reading_time', type: 'time', label: { en: 'Time' }, required: true },
-        { id: 'oxygen_pct', type: 'number', label: { en: 'O2 %' }, required: true },
-        { id: 'lel_pct', type: 'number', label: { en: 'LEL %' }, required: true },
-        { id: 'h2s_ppm', type: 'number', label: { en: 'H2S ppm' }, required: true },
-        { id: 'co_ppm', type: 'number', label: { en: 'CO ppm' }, required: true },
-        { id: 'reading_ok', type: 'pass_fail_na', label: { en: 'Within limits?' }, required: true },
-        { id: 'notes', type: 'text', label: { en: 'Notes' } },
+        { id: 'reading_time', type: 'time', label: localized('Time'), required: true },
+        { id: 'oxygen_pct', type: 'number', label: localized('O2 %'), required: true },
+        { id: 'lel_pct', type: 'number', label: localized('LEL %'), required: true },
+        { id: 'h2s_ppm', type: 'number', label: localized('H2S ppm'), required: true },
+        { id: 'co_ppm', type: 'number', label: localized('CO ppm'), required: true },
+        {
+          id: 'reading_ok',
+          type: 'pass_fail_na',
+          label: localized('Within limits?'),
+          required: true,
+        },
+        { id: 'notes', type: 'text', label: localized('Notes') },
       ],
     },
     {
       id: 'entry_log',
-      title: { en: 'Entry log' },
-      description: { en: 'Track every entrant in and out of the space.' },
+      title: localized('Entry log'),
+      description: localized('Track every entrant in and out of the space.'),
       step: 'entry_log',
       repeating: true,
       rowLabelTemplate: 'Entrant #{index+1}',
       fields: [
-        { id: 'entrant', type: 'person_picker', label: { en: 'Entrant' }, required: true },
-        { id: 'time_in', type: 'time', label: { en: 'Time in' }, required: true },
-        { id: 'time_out', type: 'time', label: { en: 'Time out' } },
+        { id: 'entrant', type: 'person_picker', label: localized('Entrant'), required: true },
+        { id: 'time_in', type: 'time', label: localized('Time in'), required: true },
+        { id: 'time_out', type: 'time', label: localized('Time out') },
         {
           id: 'role',
           type: 'select',
-          label: { en: 'Role' },
+          label: localized('Role'),
           validation: {
             options: [
               opt('entrant', 'Entrant'),
@@ -208,20 +214,20 @@ const HAZID_CONFINED_SPACE_APP_SCHEMA: FormSchemaV1 = {
     },
     {
       id: 'sign_off',
-      title: { en: 'Sign-off' },
+      title: localized('Sign-off'),
       step: 'signoff',
       fields: [
         yesNo('all_entrants_out', 'All entrants are accounted for / signed out?'),
         {
           id: 'supervisor_signature',
           type: 'signature',
-          label: { en: 'Supervisor signature' },
+          label: localized('Supervisor signature'),
           required: true,
         },
         {
           id: 'attendant_signature',
           type: 'signature',
-          label: { en: 'Attendant signature' },
+          label: localized('Attendant signature'),
           required: true,
         },
       ],
@@ -240,54 +246,64 @@ const HAZID_CONFINED_SPACE_APP_SCHEMA: FormSchemaV1 = {
 
 const HAZID_ARC_FLASH_APP_SCHEMA: FormSchemaV1 = {
   schemaVersion: 1,
-  title: { en: 'Arc Flash Work Plan' },
-  description: {
-    en: 'Electrical work planning app for arc-flash hazard details, boundaries, controls, PPE, and qualified-person sign-off.',
-  },
+  title: localized('Arc Flash Work Plan'),
+  description: localized(
+    'Electrical work planning app for arc-flash hazard details, boundaries, controls, PPE, and qualified-person sign-off.',
+  ),
   sections: [
     {
       id: 'equipment',
-      title: { en: 'Equipment & job' },
+      title: localized('Equipment & job'),
       fields: [
-        { id: 'equipment_name', type: 'text', label: { en: 'Equipment / panel' }, required: true },
+        {
+          id: 'equipment_name',
+          type: 'text',
+          label: localized('Equipment / panel'),
+          required: true,
+        },
         {
           id: 'work_date',
           type: 'date',
-          label: { en: 'Work date' },
+          label: localized('Work date'),
           required: true,
           defaultValue: { kind: 'today' },
         },
         {
           id: 'qualified_person',
           type: 'person_picker',
-          label: { en: 'Qualified person' },
+          label: localized('Qualified person'),
           required: true,
         },
         yesNo('energized_work', 'Will work be performed energized?'),
         {
           id: 'scope',
           type: 'long_text',
-          label: { en: 'Scope of electrical work' },
+          label: localized('Scope of electrical work'),
           required: true,
         },
       ],
     },
     {
       id: 'arc_flash_study',
-      title: { en: 'Arc-flash study' },
+      title: localized('Arc-flash study'),
       fields: [
-        { id: 'nominal_voltage', type: 'text', label: { en: 'Nominal voltage' }, required: true },
-        { id: 'incident_energy', type: 'number', label: { en: 'Incident energy (cal/cm2)' } },
+        {
+          id: 'nominal_voltage',
+          type: 'text',
+          label: localized('Nominal voltage'),
+          required: true,
+        },
+        { id: 'incident_energy', type: 'number', label: localized('Incident energy (cal/cm2)') },
         {
           id: 'arc_flash_boundary',
           type: 'text',
-          label: { en: 'Arc-flash boundary' },
+          label: localized('Arc-flash boundary'),
           required: true,
         },
         {
           id: 'ppe_category',
           type: 'select',
-          label: { en: 'PPE category' },
+          label: localized('PPE category'),
           required: true,
           validation: {
             options: [
@@ -302,7 +318,7 @@ const HAZID_ARC_FLASH_APP_SCHEMA: FormSchemaV1 = {
         {
           id: 'shock_boundaries',
           type: 'table',
-          label: { en: 'Shock approach boundaries' },
+          label: localized('Shock approach boundaries'),
           config: {
             rowMode: 'fixed',
             rows: [
@@ -320,7 +336,7 @@ const HAZID_ARC_FLASH_APP_SCHEMA: FormSchemaV1 = {
     },
     {
       id: 'controls',
-      title: { en: 'Controls & PPE' },
+      title: localized('Controls & PPE'),
       fields: [
         yesNo('loto_complete', 'Lockout/tagout completed where possible?'),
         yesNo('test_before_touch', 'Test-before-touch completed with verified meter?'),
@@ -332,7 +348,7 @@ const HAZID_ARC_FLASH_APP_SCHEMA: FormSchemaV1 = {
         {
           id: 'required_ppe',
           type: 'multi_select',
-          label: { en: 'Required arc-rated PPE' },
+          label: localized('Required arc-rated PPE'),
           required: true,
           validation: {
             options: [
@@ -349,24 +365,24 @@ const HAZID_ARC_FLASH_APP_SCHEMA: FormSchemaV1 = {
         {
           id: 'special_controls',
           type: 'long_text',
-          label: { en: 'Special controls / switching procedure' },
+          label: localized('Special controls / switching procedure'),
         },
       ],
     },
     {
       id: 'sign_off',
-      title: { en: 'Sign-off' },
+      title: localized('Sign-off'),
       fields: [
         {
           id: 'qualified_signature',
           type: 'signature',
-          label: { en: 'Qualified person signature' },
+          label: localized('Qualified person signature'),
           required: true,
         },
         {
           id: 'supervisor_signature',
           type: 'signature',
-          label: { en: 'Supervisor signature' },
+          label: localized('Supervisor signature'),
           required: true,
         },
       ],
@@ -448,41 +464,41 @@ async function ensureTemplate(
 
 const HAZID_FALL_PROTECTION_APP_SCHEMA: FormSchemaV1 = {
   schemaVersion: 1,
-  title: { en: 'Fall Protection Plan' },
-  description: {
-    en: 'Working-at-heights plan: access method, communication, fall-protection equipment, anchorage, and rescue.',
-  },
+  title: localized('Fall Protection Plan'),
+  description: localized(
+    'Working-at-heights plan: access method, communication, fall-protection equipment, anchorage, and rescue.',
+  ),
   sections: [
     {
       id: 'wah_setup',
-      title: { en: 'Work at heights' },
+      title: localized('Work at heights'),
       step: 'setup',
       fields: [
         {
           id: 'work_description',
           type: 'long_text',
-          label: { en: 'Work description' },
+          label: localized('Work description'),
           required: true,
         },
         {
           id: 'wah_type',
           type: 'select',
-          label: { en: 'Type of work at heights' },
+          label: localized('Type of work at heights'),
           required: true,
           validation: { options: optsFrom(WAH_TYPE_OPTIONS) },
         },
-        { id: 'permit_number', type: 'text', label: { en: 'Permit number (if applicable)' } },
-        { id: 'supervisor', type: 'person_picker', label: { en: 'Supervisor' }, required: true },
+        { id: 'permit_number', type: 'text', label: localized('Permit number (if applicable)') },
+        { id: 'supervisor', type: 'person_picker', label: localized('Supervisor'), required: true },
         {
           id: 'workers',
           type: 'multi_person_picker',
-          label: { en: 'Workers at height' },
+          label: localized('Workers at height'),
           required: true,
         },
         {
           id: 'work_date',
           type: 'date',
-          label: { en: 'Date' },
+          label: localized('Date'),
           required: true,
           defaultValue: { kind: 'today' },
         },
@@ -490,20 +506,20 @@ const HAZID_FALL_PROTECTION_APP_SCHEMA: FormSchemaV1 = {
     },
     {
       id: 'wah_access',
-      title: { en: 'Access & communication' },
+      title: localized('Access & communication'),
       step: 'access',
       fields: [
         {
           id: 'access_methods',
           type: 'multi_select',
-          label: { en: 'Access methods' },
+          label: localized('Access methods'),
           required: true,
           validation: { options: optsFrom(WAH_ACCESS_OPTIONS) },
         },
         {
           id: 'communication',
           type: 'multi_select',
-          label: { en: 'Communication' },
+          label: localized('Communication'),
           required: true,
           validation: { options: optsFrom(WAH_COMMUNICATION_OPTIONS) },
         },
@@ -517,35 +533,35 @@ const HAZID_FALL_PROTECTION_APP_SCHEMA: FormSchemaV1 = {
     },
     {
       id: 'wah_protection',
-      title: { en: 'Rescue' },
+      title: localized('Rescue'),
       step: 'protection',
       fields: [
         {
           id: 'equipment',
           type: 'multi_select',
-          label: { en: 'Rescue equipment', fr: 'Équipement de sauvetage', es: 'Equipo de rescate' },
+          label: localized('Rescue equipment'),
           required: true,
           validation: { options: optsFrom(WAH_EQUIPMENT_OPTIONS) },
         },
         {
           id: 'rescue_plan',
           type: 'long_text',
-          label: { en: 'Rescue plan' },
+          label: localized('Rescue plan'),
           required: true,
-          helpText: { en: 'How will a suspended worker be rescued, and by whom?' },
+          helpText: localized('How will a suspended worker be rescued, and by whom?'),
         },
       ],
     },
     {
       id: 'wah_signoff',
-      title: { en: 'Sign-off' },
+      title: localized('Sign-off'),
       step: 'signoff',
       fields: [
         yesNo('workers_briefed', 'All workers briefed on this plan and the rescue procedure?'),
         {
           id: 'supervisor_signature',
           type: 'signature',
-          label: { en: 'Supervisor signature' },
+          label: localized('Supervisor signature'),
           required: true,
         },
       ],

@@ -19,6 +19,7 @@ import {
 } from '@beaconhs/reports/server'
 import { assertCan } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { recordAuditInTransaction } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
 import { loadAuthorizedReportCatalogInTransaction } from '@/lib/report-catalog'
@@ -48,7 +49,8 @@ export async function saveReportDefinition(
     assertCustomReportDefinition(definition)
     const creating = definition.id === 'new'
     const definitionId = creating ? randomUUID() : definition.id
-    const name = definition.name.trim() || 'Untitled report'
+    const t = createSystemTranslator(ctx.locale)
+    const name = definition.name.trim() || t('Untitled report')
 
     await ctx.db(async (tx) => {
       const catalog = await loadAuthorizedReportCatalogInTransaction(ctx, tx)

@@ -1,4 +1,5 @@
 import { brandCopy } from '@beaconhs/safeops-brand'
+import { formatSystemMessage } from './catalog-translator'
 import type { AppLocale } from './index'
 import en from './messages/en.json'
 import es from './messages/es.json'
@@ -9,6 +10,7 @@ import safeopsFr from './messages/safeops/fr.json'
 import { systemMessageKey } from './system-key'
 
 export { systemMessageKey } from './system-key'
+export { createCatalogTranslator, formatSystemMessage } from './catalog-translator'
 
 export type AppMessages = typeof en & typeof safeopsEn
 type SystemMessageValues = Readonly<Record<string, unknown>>
@@ -52,18 +54,6 @@ export function getAppMessages(locale: AppLocale): AppMessages {
   return messages
 }
 
-function formatSystemMessage(message: string, values: SystemMessageValues): string {
-  let formatted = message.replace(/\{(value\d+)\}/g, (token, name: string) => {
-    const value = values[name]
-    return value === null || value === undefined ? token : String(value)
-  })
-  formatted = formatted.replace(/'(\{\{[^{}]+\}\})'/g, '$1')
-  if (formatted.startsWith("'{") && formatted.endsWith("}'")) {
-    formatted = formatted.slice(1, -1).replaceAll("''", "'")
-  }
-  return formatted
-}
-
 /** Translate known first-party copy; tenant/user-authored values pass through. */
 export function translateSystemCopy(
   locale: AppLocale,
@@ -78,4 +68,46 @@ export function translateSystemCopy(
 export function createSystemTranslator(locale: AppLocale) {
   return (source: string, values?: SystemMessageValues) =>
     translateSystemCopy(locale, source, values)
+}
+
+/** First-party copy as data, so it can be stored in a queue payload and translated where it is read. */
+export type SystemCopy = {
+  source: string
+  /** A `{ copy }` value is itself translated; any other value is inserted as is. */
+  values?: Record<string, string | number | { copy: string }>
+}
+
+export function renderSystemCopy(locale: AppLocale, copy: SystemCopy): string {
+  const values: Record<string, unknown> = {}
+  for (const [name, value] of Object.entries(copy.values ?? {})) {
+    values[name] = typeof value === 'object' ? translateSystemCopy(locale, value.copy) : value
+  }
+  return translateSystemCopy(locale, copy.source, values)
+}
+
+/**
+ * `{ en, fr, es }` for first-party copy that is stored (seed templates). Throws when a translation is
+ * missing, so a seed cannot silently ship English in a French tenant. Server-only: it carries the
+ * full catalogues.
+ */
+export function localized(source: string): Record<AppLocale, string> {
+  const key = systemMessageKey(source)
+  const entry = (locale: AppLocale) => {
+    if (locale === 'en') return brandCopy(source)
+    const value = (getAppMessages(locale).Generated as Record<string, string | undefined>)[key]
+    if (value === undefined) throw new Error(`No ${locale} translation for: ${source}`)
+    return value
+  }
+  return { en: entry('en'), fr: entry('fr'), es: entry('es') }
+}
+
+const RESPONSE_LANGUAGE: Record<AppLocale, string> = {
+  en: 'Respond in English.',
+  fr: 'Respond in Canadian French (français québécois).',
+  es: 'Respond in Latin American Spanish.',
+}
+
+/** The sentence that makes a model answer in the reader's language. */
+export function responseLanguageDirective(locale: AppLocale): string {
+  return `${RESPONSE_LANGUAGE[locale]} Use the user's language if they write in another one.`
 }

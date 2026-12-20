@@ -33,6 +33,7 @@ import { assertCan } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAuditInTransaction } from '@/lib/audit'
 import { csvRow } from '@/lib/csv'
+import { csvColumns } from '@/lib/export-columns'
 import { dateIsoInTimeZone } from '@/lib/datetime'
 import { addMonthsIso } from '../_lib/dates'
 import { newBulkActionBatchId, parseBulkActionIds } from '@/lib/bulk-actions'
@@ -620,18 +621,21 @@ export async function bulkExportTrainingRecordsCsv(args: {
   if (!selected.ok) return selected
   const rows = selected.rows
 
-  const headers = [
-    'Last name',
-    'First name',
-    'Employee #',
-    'Course code',
-    'Course name',
-    'Completed on',
-    'Expires on',
-    'Source',
-    'Score',
-    'Grade',
-  ]
+  const headers = csvColumns(
+    [
+      'Last name',
+      'First name',
+      'Employee #',
+      'Course code',
+      'Course name',
+      'Completed on',
+      'Expires on',
+      'Source',
+      'Score',
+      'Grade',
+    ],
+    ctx.locale,
+  ).map((column) => column.header)
   const csvLines = [csvRow(headers)]
   for (const { record, person, course } of rows) {
     csvLines.push(

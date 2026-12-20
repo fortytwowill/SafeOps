@@ -17,6 +17,7 @@
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {
+    "@beaconhs/i18n": "workspace:*",
     "@beaconhs/safeops-brand": "workspace:*",
     "isomorphic-dompurify": "^3.18.0"
   },

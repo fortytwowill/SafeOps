@@ -14,30 +14,31 @@ import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { generatedTemplateKey } from '@/app/(app)/apps/_lib/template-key.server'
 import { getCanonicalTemplate } from '@beaconhs/db/canonical-templates'
+import { localized } from '@beaconhs/i18n/messages'
 
 export type AppKind = 'form' | 'wizard' | 'checklist' | 'register' | 'mini_app'
 
 const txt = (id: string, label: string) => ({
   id,
   type: 'text' as const,
-  label: { en: label },
+  label: localized(label),
   required: false,
 })
 const long = (id: string, label: string) => ({
   id,
   type: 'long_text' as const,
-  label: { en: label },
+  label: localized(label),
   required: false,
 })
 const yesno = (id: string, label: string) => ({
   id,
   type: 'yes_no_comment' as const,
-  label: { en: label },
+  label: localized(label),
   required: false,
 })
 const submitterStep = (key: string, title: string) => ({
   key,
-  title: { en: title },
+  title: localized(title),
   assignee: { type: 'expression' as const, expr: '$submitter' },
 })
 
@@ -56,19 +57,19 @@ function starterSchema(kind: AppKind, name: string, description: string | null):
         sections: [
           {
             id: 'sec_step1',
-            title: { en: 'Step 1' },
+            title: localized('Step 1'),
             step: 'step_1',
             fields: [txt('field_a', 'First field')],
           },
           {
             id: 'sec_step2',
-            title: { en: 'Step 2' },
+            title: localized('Step 2'),
             step: 'step_2',
             fields: [txt('field_b', 'Second field')],
           },
           {
             id: 'sec_review',
-            title: { en: 'Review & submit' },
+            title: localized('Review & submit'),
             step: 'step_review',
             fields: [long('field_notes', 'Anything else?')],
           },
@@ -88,8 +89,8 @@ function starterSchema(kind: AppKind, name: string, description: string | null):
         sections: [
           {
             id: 'sec_checks',
-            title: { en: 'Checklist' },
-            description: { en: 'Each item captures a Yes/No answer with an optional comment.' },
+            title: localized('Checklist'),
+            description: localized('Each item captures a Yes/No answer with an optional comment.'),
             fields: [
               yesno('check_1', 'Item 1 in good condition?'),
               yesno('check_2', 'Item 2 in good condition?'),
@@ -106,13 +107,13 @@ function starterSchema(kind: AppKind, name: string, description: string | null):
         sections: [
           {
             id: 'sec_log',
-            title: { en: 'Register' },
-            description: { en: 'An append-and-browse log. Add a row per entry.' },
+            title: localized('Register'),
+            description: localized('An append-and-browse log. Add a row per entry.'),
             fields: [
               {
                 id: 'entries',
                 type: 'table' as const,
-                label: { en: 'Entries' },
+                label: localized('Entries'),
                 required: false,
                 config: {
                   rowMode: 'addable',
@@ -137,7 +138,7 @@ function starterSchema(kind: AppKind, name: string, description: string | null):
         sections: [
           {
             id: 'sec_1',
-            title: { en: 'Dashboard' },
+            title: localized('Dashboard'),
             canvas: {
               cols: 12,
               rowHeight: 40,
@@ -152,7 +153,7 @@ function starterSchema(kind: AppKind, name: string, description: string | null):
               {
                 id: 'w_title',
                 type: 'heading' as const,
-                label: { en: 'App title' },
+                label: localized('App title'),
                 required: false,
               },
               txt('field_a', 'Field A'),
@@ -171,7 +172,7 @@ function starterSchema(kind: AppKind, name: string, description: string | null):
         sections: [
           {
             id: 'sec_intro',
-            title: { en: 'Details' },
+            title: localized('Details'),
             fields: [txt('field_title', 'Title'), long('field_notes', 'Notes')],
           },
         ],

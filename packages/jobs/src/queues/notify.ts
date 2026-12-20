@@ -1,5 +1,6 @@
 import { Queue, type JobsOptions } from 'bullmq'
 import { createHash } from 'node:crypto'
+import type { SystemCopy } from '@beaconhs/i18n/messages'
 import { getConnection } from '../connection'
 import {
   assertIdentifier,
@@ -24,6 +25,8 @@ export type NotifyJobData = {
   isCritical?: boolean
   // Channel hints (still subject to user preferences)
   channels?: ('in_app' | 'email' | 'push' | 'sms')[]
+  /** First-party copy rendered at delivery time in each recipient's language. */
+  i18n?: { title: SystemCopy; body?: SystemCopy }
 }
 
 let notifyQueue: Queue<NotifyJobData> | undefined
@@ -52,6 +55,11 @@ export function normalizeNotifyJobData(data: NotifyJobData): NotifyJobData {
   assertIdentifier(data.type, 'Notification type', 150)
   assertString(data.title, 'Notification title', { min: 1, max: 500 })
   assertOptionalString(data.body, 'Notification body', 20_000)
+  if (data.i18n) {
+    assertString(data.i18n.title.source, 'Notification i18n title', { min: 1, max: 20_000 })
+    if (data.i18n.body)
+      assertString(data.i18n.body.source, 'Notification i18n body', { min: 1, max: 20_000 })
+  }
   assertRelativeAppPath(data.linkPath, 'Notification linkPath')
   assertJsonBytes(data.data ?? {}, 'Notification data', 64 * 1_024)
   if (data.delivery !== undefined && data.delivery !== 'immediate')

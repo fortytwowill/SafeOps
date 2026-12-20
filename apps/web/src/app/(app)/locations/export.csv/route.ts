@@ -70,16 +70,10 @@ export async function GET(req: NextRequest) {
     },
   })
 
-  const columns = csvColumns([
-    'Name',
-    'Code',
-    'Level',
-    'Address line 1',
-    'City',
-    'Region',
-    'Postal code',
-    'Country',
-  ])
+  const columns = csvColumns(
+    ['Name', 'Code', 'Level', 'Address line 1', 'City', 'Region', 'Postal code', 'Country'],
+    ctx.locale,
+  )
   const selection = selectCsvColumns(url.searchParams, columns)
 
   return csvResponse({

@@ -203,6 +203,7 @@ export async function generateBrief(input: GenerateBriefInput): Promise<Generate
     orgName: input.ai.config?.org?.name ?? null,
     spec,
     compare: spec.compareWithPrevious && input.previous !== null,
+    locale: input.ctx.defaultLocale,
   })
   const baseMeta: BriefAiMeta = {
     provider: input.ai.config?.provider ?? null,

@@ -14,6 +14,15 @@ import { htmlToText } from './text'
 
 export type ValidationError = { fieldId: string; sectionId?: string; message: string }
 
+type ValidatorTranslator = (source: string, values?: Record<string, unknown>) => string
+
+/** forms-core cannot import the catalogues; callers pass their own translator. */
+const englishTranslator: ValidatorTranslator = (source, values) =>
+  source.replace(/\{(value\d+)\}/g, (token, name: string) => {
+    const value = values?.[name]
+    return value === null || value === undefined ? token : String(value)
+  })
+
 const MAX_REPEATING_ROWS = 500
 const MAX_TABLE_ROWS = 500
 const MAX_SELECTIONS = 100
@@ -38,6 +47,7 @@ export function validateResponse(
   schema: FormSchemaV1,
   values: FieldValueMap,
   stage: 'draft' | 'submit' = 'submit',
+  t: ValidatorTranslator = englishTranslator,
 ): ValidationError[] {
   const errors: ValidationError[] = []
 
@@ -52,7 +62,7 @@ export function validateResponse(
   }
   for (const key of Object.keys(values)) {
     if (!allowedTopLevelKeys.has(key)) {
-      errors.push({ fieldId: key, message: 'Unknown response field' })
+      errors.push({ fieldId: key, message: t('Unknown response field') })
     }
   }
 
@@ -71,7 +81,7 @@ export function validateResponse(
       errors.push({
         fieldId: section.id,
         sectionId: section.id,
-        message: 'Must be a list of rows',
+        message: t('Must be a list of rows'),
       })
       rows[section.id] = []
       continue
@@ -80,7 +90,7 @@ export function validateResponse(
       errors.push({
         fieldId: section.id,
         sectionId: section.id,
-        message: `Use no more than ${MAX_REPEATING_ROWS} rows`,
+        message: t('Use no more than {value0} rows', { value0: MAX_REPEATING_ROWS }),
       })
     }
 
@@ -94,7 +104,7 @@ export function validateResponse(
         errors.push({
           fieldId: `${section.id}.${rowIndex}`,
           sectionId: section.id,
-          message: 'Repeating row must be an object',
+          message: t('Repeating row must be an object'),
         })
         return {}
       }
@@ -103,7 +113,7 @@ export function validateResponse(
           errors.push({
             fieldId: `${section.id}.${rowIndex}.${key}`,
             sectionId: section.id,
-            message: 'Unknown response field',
+            message: t('Unknown response field'),
           })
         }
       }
@@ -127,7 +137,10 @@ export function validateResponse(
         errors.push({
           fieldId: `__section_${section.id}`,
           sectionId: section.id,
-          message: `Add at least ${section.minRows} row${section.minRows === 1 ? '' : 's'}`,
+          message:
+            section.minRows === 1
+              ? t('Add at least {value0} row', { value0: section.minRows })
+              : t('Add at least {value0} rows', { value0: section.minRows }),
         })
       }
       sectionRows.forEach((row, rowIndex) => {
@@ -139,7 +152,7 @@ export function validateResponse(
           if (!storesResponseValue(field)) continue
           const fieldVisible =
             sectionVisible && (!field.showIf || evaluateLogicRule(field.showIf, rowCtx))
-          const error = validateFieldValue(field, row[field.id], fieldVisible ? stage : 'draft')
+          const error = validateFieldValue(field, row[field.id], fieldVisible ? stage : 'draft', t)
           if (error) {
             errors.push({
               fieldId: `${section.id}.${rowIndex}.${field.id}`,
@@ -155,7 +168,7 @@ export function validateResponse(
     for (const field of section.fields) {
       if (!storesResponseValue(field)) continue
       const fieldVisible = sectionVisible && (!field.showIf || evaluateLogicRule(field.showIf, ctx))
-      const error = validateFieldValue(field, values[field.id], fieldVisible ? stage : 'draft')
+      const error = validateFieldValue(field, values[field.id], fieldVisible ? stage : 'draft', t)
       if (error) errors.push({ fieldId: field.id, sectionId: section.id, message: error })
     }
   }
@@ -758,17 +771,17 @@ function isFieldValueEmpty(field: FormField, value: unknown): boolean {
   }
 }
 
-function requiredMessage(field: FormField): string {
+function requiredMessage(field: FormField, t: ValidatorTranslator): string {
   if (field.validation?.message) return field.validation.message
   switch (field.type) {
     case 'matrix':
-      return 'Rate at least one row'
+      return t('Rate at least one row')
     case 'photo':
-      return 'Add a photo'
+      return t('Add a photo')
     case 'sketch':
-      return 'Add a diagram'
+      return t('Add a diagram')
     default:
-      return 'Required'
+      return t('Required')
   }
 }
 
@@ -781,6 +794,7 @@ export function validateFieldValue(
   field: FormField,
   value: unknown,
   stage: 'draft' | 'submit' = 'submit',
+  t: ValidatorTranslator = englishTranslator,
 ): string | null {
   if (!storesResponseValue(field)) return null
 
@@ -788,12 +802,17 @@ export function validateFieldValue(
   // Effective `required` is the union of `field.required` and the optional
   const required = field.required || v?.required
   const isEmpty = isFieldValueEmpty(field, value)
-  if (required && stage === 'submit' && isEmpty) return requiredMessage(field)
+  if (required && stage === 'submit' && isEmpty) return requiredMessage(field, t)
   if (isEmpty) {
     const tableMinRows =
       field.type === 'table' && typeof field.config?.minRows === 'number' ? field.config.minRows : 0
     if (stage === 'submit' && tableMinRows > 0) {
-      return v?.message ?? `Add at least ${tableMinRows} row${tableMinRows === 1 ? '' : 's'}`
+      return (
+        v?.message ??
+        (tableMinRows === 1
+          ? t('Add at least {value0} row', { value0: tableMinRows })
+          : t('Add at least {value0} rows', { value0: tableMinRows }))
+      )
     }
     return null
   }
@@ -803,10 +822,16 @@ export function validateFieldValue(
     case 'rating':
     case 'slider': {
       if (typeof value !== 'number' || !Number.isFinite(value))
-        return v?.message ?? 'Must be a number'
+        return v?.message ?? t('Must be a number')
       const n = value
       if (Math.abs(n) > MAX_NUMERIC_ABS) {
-        return v?.message ?? `Must be between -${MAX_NUMERIC_ABS} and ${MAX_NUMERIC_ABS}`
+        return (
+          v?.message ??
+          t('Must be between -{value0} and {value1}', {
+            value0: MAX_NUMERIC_ABS,
+            value1: MAX_NUMERIC_ABS,
+          })
+        )
       }
       if (field.type === 'rating') {
         const configuredMax = field.config?.max
@@ -824,7 +849,13 @@ export function validateFieldValue(
         const min = Math.max(1, validationMin ?? 1)
         const max = Math.min(scaleMax, validationMax ?? scaleMax)
         if (!Number.isInteger(n) || n < min || n > max) {
-          return v?.message ?? `Must be a whole-number rating from ${min} to ${max}`
+          return (
+            v?.message ??
+            t('Must be a whole-number rating from {value0} to {value1}', {
+              value0: min,
+              value1: max,
+            })
+          )
         }
         return null
       }
@@ -856,8 +887,10 @@ export function validateFieldValue(
           : validationMax === undefined
             ? configuredMax
             : Math.min(configuredMax, validationMax)
-      if (min !== undefined && n < min) return v?.message ?? `Must be >= ${min}`
-      if (max !== undefined && n > max) return v?.message ?? `Must be <= ${max}`
+      if (min !== undefined && n < min)
+        return v?.message ?? t('Must be >= {value0}', { value0: min })
+      if (max !== undefined && n > max)
+        return v?.message ?? t('Must be <= {value0}', { value0: max })
       const configuredStep = numericConfig?.step
       const step =
         typeof configuredStep === 'number' && Number.isFinite(configuredStep) && configuredStep > 0
@@ -868,21 +901,21 @@ export function validateFieldValue(
       if (step !== undefined) {
         const base = configuredMin ?? 0
         if (!isStepAligned(n, base, step)) {
-          return v?.message ?? `Must use increments of ${step}`
+          return v?.message ?? t('Must use increments of {value0}', { value0: step })
         }
       }
       return null
     }
     case 'rich_text': {
-      if (typeof value !== 'string') return v?.message ?? 'Must be text'
-      if (value.length > MAX_RICH_TEXT_HTML_LENGTH) return v?.message ?? 'Text is too long'
+      if (typeof value !== 'string') return v?.message ?? t('Must be text')
+      if (value.length > MAX_RICH_TEXT_HTML_LENGTH) return v?.message ?? t('Text is too long')
       const text = htmlToText(value)
-      if (text.length > MAX_LONG_TEXT_LENGTH) return v?.message ?? 'Text is too long'
+      if (text.length > MAX_LONG_TEXT_LENGTH) return v?.message ?? t('Text is too long')
       if (v?.minLength !== undefined && text.length < v.minLength)
-        return v?.message ?? `Min ${v.minLength} chars`
+        return v?.message ?? t('Min {value0} chars', { value0: v.minLength })
       if (v?.maxLength !== undefined && text.length > v.maxLength)
-        return v?.message ?? `Max ${v.maxLength} chars`
-      return validateTextPattern(field, text)
+        return v?.message ?? t('Max {value0} chars', { value0: v.maxLength })
+      return validateTextPattern(field, text, t)
     }
     case 'text':
     case 'long_text':
@@ -893,7 +926,7 @@ export function validateFieldValue(
     case 'datetime':
     case 'time':
     case 'qr_scanner': {
-      if (typeof value !== 'string') return v?.message ?? 'Must be text'
+      if (typeof value !== 'string') return v?.message ?? t('Must be text')
       const hardLimit =
         field.type === 'long_text'
           ? MAX_LONG_TEXT_LENGTH
@@ -906,93 +939,106 @@ export function validateFieldValue(
                 : ['date', 'datetime', 'time'].includes(field.type)
                   ? 50
                   : MAX_SHORT_TEXT_LENGTH
-      if (value.length > hardLimit) return v?.message ?? 'Text is too long'
+      if (value.length > hardLimit) return v?.message ?? t('Text is too long')
       if (v?.minLength !== undefined && value.length < v.minLength)
-        return v?.message ?? `Min ${v.minLength} chars`
+        return v?.message ?? t('Min {value0} chars', { value0: v.minLength })
       if (v?.maxLength !== undefined && value.length > v.maxLength)
-        return v?.message ?? `Max ${v.maxLength} chars`
-      const patternError = validateTextPattern(field, value)
+        return v?.message ?? t('Max {value0} chars', { value0: v.maxLength })
+      const patternError = validateTextPattern(field, value, t)
       if (patternError) return patternError
       if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
-        return v?.message ?? 'Invalid email'
-      if (field.type === 'url' && !/^https?:\/\/.+/.test(value)) return v?.message ?? 'Invalid URL'
-      if (field.type === 'date' && !isValidDate(value)) return v?.message ?? 'Invalid date'
+        return v?.message ?? t('Invalid email')
+      if (field.type === 'url' && !/^https?:\/\/.+/.test(value))
+        return v?.message ?? t('Invalid URL')
+      if (field.type === 'date' && !isValidDate(value)) return v?.message ?? t('Invalid date')
       if (field.type === 'datetime' && !isValidDateTime(value))
-        return v?.message ?? 'Invalid date and time'
-      if (field.type === 'time' && !isValidTime(value)) return v?.message ?? 'Invalid time'
+        return v?.message ?? t('Invalid date and time')
+      if (field.type === 'time' && !isValidTime(value)) return v?.message ?? t('Invalid time')
       return null
     }
     case 'select':
     case 'radio': {
-      if (typeof value !== 'string' || value.length > 500) return v?.message ?? 'Must be a choice'
+      if (typeof value !== 'string' || value.length > 500)
+        return v?.message ?? t('Must be a choice')
       if (v?.options && !v.options.some((o) => o.value === value) && !v.allowOther) {
-        return v?.message ?? 'Not a valid choice'
+        return v?.message ?? t('Not a valid choice')
       }
       return null
     }
     case 'multi_select':
     case 'checkbox_group': {
-      if (!isNonBlankStringArray(value)) return v?.message ?? 'Must be a list of choices'
-      if (new Set(value).size !== value.length) return v?.message ?? 'Choices must be unique'
+      if (!isNonBlankStringArray(value)) return v?.message ?? t('Must be a list of choices')
+      if (new Set(value).size !== value.length) return v?.message ?? t('Choices must be unique')
       if (
         v?.options &&
         !v.allowOther &&
         value.some((entry) => !v.options!.some((option) => option.value === entry))
       ) {
-        return v.message ?? 'Not a valid choice'
+        return v.message ?? t('Not a valid choice')
       }
       return null
     }
     case 'ranking': {
-      if (!isNonBlankStringArray(value)) return v?.message ?? 'Must be a list of choices'
-      if (new Set(value).size !== value.length) return v?.message ?? 'Choices must be unique'
+      if (!isNonBlankStringArray(value)) return v?.message ?? t('Must be a list of choices')
+      if (new Set(value).size !== value.length) return v?.message ?? t('Choices must be unique')
       if (
         v?.options &&
         value.some((entry) => !v.options!.some((option) => option.value === entry))
       ) {
-        return v.message ?? 'Not a valid choice'
+        return v.message ?? t('Not a valid choice')
       }
       return null
     }
     case 'data_table': {
-      if (!isNonBlankStringArray(value)) return v?.message ?? 'Must be a list of selections'
-      if (new Set(value).size !== value.length) return v?.message ?? 'Selections must be unique'
+      if (!isNonBlankStringArray(value)) return v?.message ?? t('Must be a list of selections')
+      if (new Set(value).size !== value.length) return v?.message ?? t('Selections must be unique')
       return null
     }
     case 'multi_person_picker': {
       if (!Array.isArray(value) || value.length > MAX_SELECTIONS || !value.every(isUuid)) {
-        return v?.message ?? 'Must be a list of people'
+        return v?.message ?? t('Must be a list of people')
       }
-      if (new Set(value).size !== value.length) return v?.message ?? 'Selections must be unique'
+      if (new Set(value).size !== value.length) return v?.message ?? t('Selections must be unique')
       return null
     }
     case 'file':
     case 'video':
     case 'audio': {
-      if (!isAttachmentArray(value)) return v?.message ?? 'Invalid attachment list'
+      if (!isAttachmentArray(value)) return v?.message ?? t('Invalid attachment list')
       return null
     }
     case 'table': {
-      if (!Array.isArray(value)) return v?.message ?? 'Must be a table'
+      if (!Array.isArray(value)) return v?.message ?? t('Must be a table')
       if (value.length > MAX_TABLE_ROWS)
-        return v?.message ?? `Use no more than ${MAX_TABLE_ROWS} rows`
-      if (!isValidTableValue(field, value)) return v?.message ?? 'Invalid table row or cell value'
+        return v?.message ?? t('Use no more than {value0} rows', { value0: MAX_TABLE_ROWS })
+      if (!isValidTableValue(field, value))
+        return v?.message ?? t('Invalid table row or cell value')
       const minRows = typeof field.config?.minRows === 'number' ? field.config.minRows : undefined
       const maxRows = typeof field.config?.maxRows === 'number' ? field.config.maxRows : undefined
       if (stage === 'submit' && minRows !== undefined && value.length < minRows) {
-        return v?.message ?? `Add at least ${minRows} row${minRows === 1 ? '' : 's'}`
+        return (
+          v?.message ??
+          (minRows === 1
+            ? t('Add at least {value0} row', { value0: minRows })
+            : t('Add at least {value0} rows', { value0: minRows }))
+        )
       }
       if (maxRows !== undefined && value.length > maxRows) {
-        return v?.message ?? `Use no more than ${maxRows} row${maxRows === 1 ? '' : 's'}`
+        return (
+          v?.message ??
+          (maxRows === 1
+            ? t('Use no more than {value0} row', { value0: maxRows })
+            : t('Use no more than {value0} rows', { value0: maxRows }))
+        )
       }
       return null
     }
     case 'address':
-      return isAddressValue(value) ? null : (v?.message ?? 'Must be an address')
+      return isAddressValue(value) ? null : (v?.message ?? t('Must be an address'))
     case 'matrix':
-      return isMatrixValue(field, value) ? null : (v?.message ?? 'Must be a rating grid')
+      return isMatrixValue(field, value) ? null : (v?.message ?? t('Must be a rating grid'))
     case 'photo':
-      if (!isPhotoValue(value)) return v?.message ?? 'Invalid photo value'
+      if (!isPhotoValue(value)) return v?.message ?? t('Invalid photo value')
       {
         const configuredMax =
           field.config?.multiple === false
@@ -1002,7 +1048,10 @@ export function validateFieldValue(
               : 10
         if (value.attachments.length > configuredMax) {
           return (
-            v?.message ?? `Use no more than ${configuredMax} photo${configuredMax === 1 ? '' : 's'}`
+            v?.message ??
+            (configuredMax === 1
+              ? t('Use no more than {value0} photo', { value0: configuredMax })
+              : t('Use no more than {value0} photos', { value0: configuredMax }))
           )
         }
       }
@@ -1010,9 +1059,9 @@ export function validateFieldValue(
     case 'sketch':
       return isSketchValue(value) && nonBlankString(value.attachmentId)
         ? null
-        : (v?.message ?? 'Invalid diagram')
+        : (v?.message ?? t('Invalid diagram'))
     case 'gps': {
-      if (!isGpsValue(value)) return v?.message ?? 'Invalid location'
+      if (!isGpsValue(value)) return v?.message ?? t('Invalid location')
       const lat = value.lat
       const lng = value.lng
       if (
@@ -1025,59 +1074,59 @@ export function validateFieldValue(
         lng < -180 ||
         lng > 180
       ) {
-        return v?.message ?? 'Invalid location'
+        return v?.message ?? t('Invalid location')
       }
       return null
     }
     case 'signature':
       return isSignatureValue(value) && nonBlankString(value.attachmentId)
         ? null
-        : (v?.message ?? 'Invalid signature')
+        : (v?.message ?? t('Invalid signature'))
     case 'yes_no_comment': {
       if (!isYesNoCommentValue(value) || !nonBlankString(value.answer)) {
-        return v?.message ?? 'Choose Yes or No'
+        return v?.message ?? t('Choose Yes or No')
       }
       if (stage === 'submit' && value.answer === 'no' && !nonBlankString(value.comment)) {
-        return v?.message ?? 'Add a comment'
+        return v?.message ?? t('Add a comment')
       }
       return null
     }
     case 'typed_attestation': {
-      if (!isAttestationValue(value)) return v?.message ?? 'Invalid attestation'
+      if (!isAttestationValue(value)) return v?.message ?? t('Invalid attestation')
       if (typeof value.name === 'string' && value.name.length > 500) {
-        return v?.message ?? 'Name is too long'
+        return v?.message ?? t('Name is too long')
       }
       if (stage === 'draft') return null
-      if (!nonBlankString(value.name)) return v?.message ?? 'Type your full name'
-      if (value.agreed !== true) return v?.message ?? 'Confirm the attestation'
+      if (!nonBlankString(value.name)) return v?.message ?? t('Type your full name')
+      if (value.agreed !== true) return v?.message ?? t('Confirm the attestation')
       return null
     }
     case 'risk_matrix': {
-      if (!isRiskMatrixValue(value)) return v?.message ?? 'Invalid risk rating'
+      if (!isRiskMatrixValue(value)) return v?.message ?? t('Invalid risk rating')
       if (stage === 'draft') return null
       if (typeof value.severity !== 'number' || typeof value.likelihood !== 'number') {
-        return v?.message ?? 'Complete the risk rating'
+        return v?.message ?? t('Complete the risk rating')
       }
       return null
     }
     case 'pass_fail_na':
       return typeof value === 'string' && ['pass', 'fail', 'n_a'].includes(value)
         ? null
-        : (v?.message ?? 'Choose Pass, Fail, or N/A')
+        : (v?.message ?? t('Choose Pass, Fail, or N/A'))
     case 'traffic_light':
       return typeof value === 'string' && ['green', 'yellow', 'red'].includes(value)
         ? null
-        : (v?.message ?? 'Choose Green, Yellow, or Red')
+        : (v?.message ?? t('Choose Green, Yellow, or Red'))
     case 'person_picker':
     case 'customer_picker':
     case 'project_picker':
     case 'site_picker':
     case 'area_picker':
-      return isUuid(value) ? null : (v?.message ?? 'Must be a selection')
+      return isUuid(value) ? null : (v?.message ?? t('Must be a selection'))
     case 'lookup':
       return nonBlankString(value) && value.length <= 500
         ? null
-        : (v?.message ?? 'Must be a selection')
+        : (v?.message ?? t('Must be a selection'))
     case 'formula':
     case 'heading':
     case 'paragraph':
@@ -1091,12 +1140,16 @@ export function validateFieldValue(
   }
 }
 
-function validateTextPattern(field: FormField, value: string): string | null {
+function validateTextPattern(
+  field: FormField,
+  value: string,
+  t: ValidatorTranslator,
+): string | null {
   const pattern = field.validation?.pattern
   if (!pattern) return null
 
   // Historical/imported schemas may bypass canonical parsing. Fail closed
   // without ever executing an unsafe expression at the submission boundary.
-  if (validationPatternError(pattern)) return field.validation?.message ?? 'Invalid format'
-  return new RegExp(pattern).test(value) ? null : (field.validation?.message ?? 'Invalid format')
+  if (validationPatternError(pattern)) return field.validation?.message ?? t('Invalid format')
+  return new RegExp(pattern).test(value) ? null : (field.validation?.message ?? t('Invalid format'))
 }

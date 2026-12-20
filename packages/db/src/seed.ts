@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { and, eq, sql } from 'drizzle-orm'
+import { localized } from '@beaconhs/i18n/messages'
 import { createSuperClient } from './client'
 import {
   correctiveActions,
@@ -679,40 +680,45 @@ async function main() {
       .returning()
     const toolboxSchema: FormSchemaV1 = {
       schemaVersion: 1,
-      title: { en: 'Daily Toolbox Talk' },
+      title: localized('Daily Toolbox Talk'),
       sections: [
         {
           id: 'crew',
-          title: { en: 'Crew & Site' },
+          title: localized('Crew & Site'),
           fields: [
-            { id: 'site', type: 'site_picker', label: { en: 'Site' }, required: true },
-            { id: 'foreman', type: 'person_picker', label: { en: 'Foreman' }, required: true },
-            { id: 'attendees', type: 'person_picker', label: { en: 'Attendees' }, required: true },
+            { id: 'site', type: 'site_picker', label: localized('Site'), required: true },
+            { id: 'foreman', type: 'person_picker', label: localized('Foreman'), required: true },
+            {
+              id: 'attendees',
+              type: 'person_picker',
+              label: localized('Attendees'),
+              required: true,
+            },
           ],
         },
         {
           id: 'topics',
-          title: { en: 'Topics Covered' },
+          title: localized('Topics Covered'),
           repeating: true,
           fields: [
-            { id: 'topic', type: 'text', label: { en: 'Topic' }, required: true },
-            { id: 'discussion', type: 'long_text', label: { en: 'Discussion notes' } },
+            { id: 'topic', type: 'text', label: localized('Topic'), required: true },
+            { id: 'discussion', type: 'long_text', label: localized('Discussion notes') },
           ],
         },
         {
           id: 'signoff',
-          title: { en: 'Sign-off' },
+          title: localized('Sign-off'),
           fields: [
             {
               id: 'incidentsDiscussed',
               type: 'yes_no_comment',
-              label: { en: 'Were recent incidents reviewed?' },
+              label: localized('Were recent incidents reviewed?'),
               required: true,
             },
             {
               id: 'signature',
               type: 'signature',
-              label: { en: 'Foreman signature' },
+              label: localized('Foreman signature'),
               required: true,
             },
           ],
@@ -722,7 +728,7 @@ async function main() {
         steps: [
           {
             key: 'submit',
-            title: { en: 'Submit' },
+            title: localized('Submit'),
             assignee: { type: 'expression', expr: '$submitter' },
           },
         ],

@@ -25,6 +25,7 @@ import {
 } from '@/lib/csv'
 import { isUuid, parseListParams, pickString } from '@/lib/list-params'
 import { selectCsvColumns } from '@/lib/export-columns'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { getEffectiveRoleKeys } from '@/lib/effective-roles'
 import { templateAccessWhere } from '../../_lib/access'
 import {
@@ -165,9 +166,10 @@ export async function GET(req: NextRequest) {
     },
   })
 
+  const t = createSystemTranslator(ctx.locale)
   const selection = selectCsvColumns(
     url.searchParams,
-    rows.columns.map((column) => ({ key: column.key, header: column.label })),
+    rows.columns.map((column) => ({ key: column.key, header: t(column.label) })),
   )
 
   return csvResponse({

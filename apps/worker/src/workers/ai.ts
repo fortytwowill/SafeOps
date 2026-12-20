@@ -30,6 +30,8 @@ import {
   type ResolvedBriefWindow,
 } from '@beaconhs/briefs'
 import { can } from '@beaconhs/tenant'
+import { resolveLocale } from '@beaconhs/i18n'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { renderHtmlDocumentPdf } from '@beaconhs/forms-pdf'
 import { deleteObject, newAttachmentKey, putObject, resolveTenantLogoUrl } from '@beaconhs/storage'
 import { appBaseUrl } from '../lib/app-base-url'
@@ -90,6 +92,10 @@ async function notifyOwnerOfFailure(
       type: 'brief.failed',
       title: `Brief failed: ${run.briefName}`,
       body: 'Open the run to see the error and run it again.',
+      i18n: {
+        title: { source: 'Brief failed: {value0}', values: { value0: run.briefName } },
+        body: { source: 'Open the run to see the error and run it again.' },
+      },
       linkPath: `/reports/briefs/${run.briefId}/runs/${runId}`,
       channels: ['in_app', 'email'],
       delivery: 'immediate',
@@ -200,6 +206,12 @@ async function runBrief(tenantId: string, runId: string): Promise<void> {
     runPath,
     generatedAt: new Date(),
     modelLabel: generated.aiMeta.model,
+    translate: createSystemTranslator(
+      resolveLocale({
+        defaultLocale: tenant.defaultLanguage,
+        enabledLocales: tenant.enabledLanguages,
+      }),
+    ),
   }
 
   // Store the PDF with the run so the archive keeps exactly what was sent.
@@ -317,6 +329,12 @@ async function runBrief(tenantId: string, runId: string): Promise<void> {
           type: 'brief.delivered',
           title: `${run.briefName} — ${run.windowLabel}`,
           body: generated.result.headline,
+          i18n: {
+            title: {
+              source: '{value0} — {value1}',
+              values: { value0: run.briefName, value1: run.windowLabel },
+            },
+          },
           linkPath: runPath,
           channels: ['in_app', 'push'],
           delivery: 'immediate',

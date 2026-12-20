@@ -51,7 +51,7 @@ import {
   resolveTenantLogoUrl,
 } from '@beaconhs/storage'
 import { appBaseUrl } from '../lib/app-base-url'
-import { resolveRunAsContext } from '../lib/run-as-context'
+import { resolveRunAsContext, type RunAsContext } from '../lib/run-as-context'
 import { escapeHtml } from '../lib/escape-html'
 
 // Attach the rendered PDF to recipient emails up to this size; larger reports
@@ -116,26 +116,34 @@ export async function processReportRun(job: Job<ReportRunJobData>): Promise<void
     assertReportRecipientLimit(recipientUserIds, recipientEmails)
     assertBoundedReportFilters(snapshot.filters)
     const intlTag = INTL_LOCALE[ctx.tenant.defaultLanguage as AppLocale]
-    const rangeLabel = `As of ${new Intl.DateTimeFormat(intlTag, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'UTC',
-    }).format(ctx.run.scheduledFor)} UTC`
+    const runAs = await withTenant(db, tenantId, (tx) =>
+      resolveRunAsContext(
+        tx,
+        tenantId,
+        { tenantUserId: snapshot.runAsTenantUserId, roleId: snapshot.runAsRoleId },
+        'Scheduled report',
+      ),
+    )
+    const { locale } = runAs
+    const tr = createSystemTranslator(locale)
+    const rangeLabel = tr('As of {value0} UTC', {
+      value0: new Intl.DateTimeFormat(intlTag, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: 'UTC',
+      }).format(ctx.run.scheduledFor),
+    })
     let artifact = await loadArtifact(tenantId, ctx.run.pdfAttachmentId, ctx.run.rowCount)
 
     if (!artifact) {
-      const { result, locale, requestCtx } = await withTenant(db, tenantId, async (tx) => {
-        const { catalog, locale, requestCtx } = await resolveScheduledReportContext(
-          tx,
-          tenantId,
-          snapshot,
-        )
+      const { result, requestCtx } = await withTenant(db, tenantId, async (tx) => {
+        const { catalog, requestCtx } = await resolveScheduledReportContext(tx, snapshot, runAs)
         const result = await runBeaconReport(tx, tenantId, snapshot.definition.query, catalog, {
           maxRows: 10_000,
           layout: snapshot.definition.layout,
           runtimeFilters: normalizeReportRuntimeFilters(snapshot.filters),
         })
-        return { result, locale, requestCtx }
+        return { result, requestCtx }
       })
       const rowCount = result.rowCount
       const printCredentialFronts = reportExportsCredentialFronts(snapshot.definition.layout)
@@ -164,7 +172,7 @@ export async function processReportRun(job: Job<ReportRunJobData>): Promise<void
             locale,
             summary: result.summary,
             groups: result.groups,
-            translate: createSystemTranslator(locale),
+            translate: tr,
             layout: resolveReportLayout(snapshot.definition.layout),
           })
       if (pdf.length === 0 || pdf.length > MAX_REPORT_PDF_BYTES) {
@@ -293,22 +301,28 @@ export async function processReportRun(job: Job<ReportRunJobData>): Promise<void
     })
     const attachPdf = artifact.pdf !== null
     const footnote = attachPdf
-      ? 'The PDF is attached to this email and stored on the run record. The download link is valid for 7 days.'
-      : 'The PDF was too large to attach — use the download link (valid for 7 days) or the run record in the app.'
+      ? tr(
+          'The PDF is attached to this email and stored on the run record. The download link is valid for 7 days.',
+        )
+      : tr(
+          'The PDF was too large to attach — use the download link (valid for 7 days) or the run record in the app.',
+        )
     const customMessage = snapshot.emailMessage?.trim() ?? ''
     const customHtml = customMessage
       ? `<p>${escapeHtml(customMessage).replace(/\r?\n/g, '<br/>')}</p>`
       : ''
-    const html = `${customHtml}<p>Your scheduled report <strong>${escapeHtml(snapshot.scheduleName || snapshot.definition.name)}</strong> is ready.</p>
-      <p>${escapeHtml(rangeLabel)}<br/>Rows: ${artifact.rowCount}</p>
-      <p><a href="${escapeHtml(runLink)}">View in app</a> &middot; <a href="${escapeHtml(pdfLink)}">Download PDF</a></p>
-      <p style="color:#666;font-size:12px;">${footnote}</p>`
-    const text = `${customMessage ? `${customMessage}\n\n` : ''}Your scheduled report "${snapshot.scheduleName || snapshot.definition.name}" is ready.
+    const reportName = snapshot.scheduleName || snapshot.definition.name
+    const rowsLabel = tr('Rows: {value0}', { value0: artifact.rowCount })
+    const html = `${customHtml}<p>${escapeHtml(tr('Your scheduled report {value0} is ready.', { value0: reportName }))}</p>
+      <p>${escapeHtml(rangeLabel)}<br/>${escapeHtml(rowsLabel)}</p>
+      <p><a href="${escapeHtml(runLink)}">${escapeHtml(tr('View in app'))}</a> &middot; <a href="${escapeHtml(pdfLink)}">${escapeHtml(tr('Download PDF'))}</a></p>
+      <p style="color:#666;font-size:12px;">${escapeHtml(footnote)}</p>`
+    const text = `${customMessage ? `${customMessage}\n\n` : ''}${tr('Your scheduled report "{value0}" is ready.', { value0: reportName })}
 ${rangeLabel}
-Rows: ${artifact.rowCount}
+${rowsLabel}
 
-View in app: ${runLink}
-Download PDF (valid for 7 days): ${pdfLink}`
+${tr('View in app')}: ${runLink}
+${tr('Download PDF (valid for 7 days)')}: ${pdfLink}`
 
     const attachments_ = attachPdf
       ? [
@@ -453,15 +467,10 @@ async function loadArtifact(
 
 async function resolveScheduledReportContext(
   tx: Database,
-  tenantId: string,
   snapshot: ReportRunRequestSnapshot,
+  runAs: RunAsContext,
 ) {
-  const { requestCtx, locale, roleKeys } = await resolveRunAsContext(
-    tx,
-    tenantId,
-    { tenantUserId: snapshot.runAsTenantUserId, roleId: snapshot.runAsRoleId },
-    'Scheduled report',
-  )
+  const { requestCtx, roleKeys } = runAs
   if (
     !requestCtx.isSuperAdmin &&
     !can(requestCtx, 'reports.read') &&
@@ -490,7 +499,6 @@ async function resolveScheduledReportContext(
 
   return {
     catalog: await loadBeaconReportCatalog(tx, sources),
-    locale,
     requestCtx,
   }
 }

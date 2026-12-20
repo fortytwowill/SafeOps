@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./messages": "./src/messages.ts",
+    "./catalog": "./src/catalog-translator.ts",
     "./key": "./src/system-key.ts"
   },
   "scripts": {

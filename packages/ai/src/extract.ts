@@ -1,9 +1,10 @@
 // Structured metadata extraction from an entry's text — drives the AI summary
 // and auto-tags (the "smart tree"). No hazard detection — that lives in HazID.
 
+import type { AppLocale } from '@beaconhs/i18n'
 import { z } from 'zod'
 import { getModel, type AiConfig } from './client'
-import { JOURNAL_SYSTEM } from './prompts'
+import { journalSystem } from './prompts'
 import { generateStructured } from './structured'
 
 export const entryMetaSchema = z.object({
@@ -21,6 +22,7 @@ export type EntryMeta = z.infer<typeof entryMetaSchema>
 export async function extractEntryMeta(
   config: AiConfig | null | undefined,
   bodyText: string,
+  locale: AppLocale,
 ): Promise<EntryMeta | null> {
   const model = getModel(config, 'fast', 'journals.entry')
   if (!model) return null
@@ -30,7 +32,7 @@ export async function extractEntryMeta(
   const object = await generateStructured({
     model,
     schema: entryMetaSchema,
-    system: JOURNAL_SYSTEM,
+    system: journalSystem(locale),
     prompt: `Read this daily field-safety journal entry and extract a one-paragraph summary and topic tags. Use only information present in the text. Return JSON { "summary": string, "tags": string[] }.\n\n---\n${text}`,
     temperature: 0.2,
   })

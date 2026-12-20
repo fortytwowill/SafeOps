@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Job } from 'bullmq'
 import type { NotifyJobData } from '@beaconhs/jobs'
 import { eq } from 'drizzle-orm'
@@ -50,6 +50,10 @@ vi.mock('@beaconhs/jobs', () => ({
   enqueuePush: mocks.enqueuePush,
   normalizeNotifyJobData: (data: NotifyJobData) => data,
 }))
+vi.mock('@beaconhs/tenant/recipient-locale', () => ({
+  recipientLocales: async (_tx: unknown, _tenantId: string, userIds: readonly string[]) =>
+    new Map(userIds.map((id) => [id, id === 'user-fr' ? 'fr' : 'es'])),
+}))
 vi.mock('@beaconhs/sms', () => ({ sendSmsVia: mocks.sendSmsVia }))
 vi.mock('../lib/resolve-sms-transport', () => ({
   resolveSmsDelivery: mocks.resolveSmsDelivery,
@@ -67,6 +71,11 @@ beforeEach(() => {
     }),
   })
 })
+
+// The worker imports the message catalogues for per-recipient text; the first import is slow on a loaded runner.
+beforeAll(async () => {
+  await import('./notify')
+}, 60_000)
 
 describe('notification worker tenant category kill switch', () => {
   it('drops a queued automatic notification before creating or delivering any channel', async () => {
@@ -209,6 +218,86 @@ describe('manual signature notification delivery', () => {
         ),
       }),
     )
+  })
+})
+
+it('renders one notification in each recipient’s language', async () => {
+  const inserted: Row[][] = []
+  queries(
+    [{ enabled: true, channels: ['in_app', 'email', 'push'] }],
+    [],
+    [
+      { id: 'user-fr', email: 'fr@example.com' },
+      { id: 'user-es', email: 'es@example.com' },
+    ],
+    [],
+    [
+      { id: 'sub-fr', userId: 'user-fr' },
+      { id: 'sub-es', userId: 'user-es' },
+    ],
+  )
+  mocks.insert.mockImplementation(() => ({
+    values: (rows: Row[]) => {
+      inserted.push(rows)
+      return { onConflictDoNothing: async () => undefined }
+    },
+  }))
+  const { processNotification } = await import('./notify')
+  await processNotification({
+    id: 'i18n|durable',
+    data: {
+      tenantId: 'tenant-1',
+      userIds: ['user-fr', 'user-es'],
+      category: 'incident',
+      type: 'incident.reported',
+      title: 'Incident reported: INC-1',
+      body: 'Pump leak (severity: first_aid_only)',
+      linkPath: '/incidents/incident-1',
+      channels: ['in_app', 'email', 'push'],
+      delivery: 'immediate',
+      i18n: {
+        title: { source: 'Incident reported: {value0}', values: { value0: 'INC-1' } },
+        body: {
+          source: '{value0} (severity: {value1})',
+          values: { value0: 'Pump leak', value1: { copy: 'first_aid_only' } },
+        },
+      },
+    },
+  } as unknown as Job<NotifyJobData>)
+
+  expect(inserted[0]).toEqual([
+    expect.objectContaining({
+      userId: 'user-fr',
+      title: 'Incident signalé : INC-1',
+      body: 'Pump leak (gravité : premiers soins seulement)',
+    }),
+    expect.objectContaining({
+      userId: 'user-es',
+      title: 'Incidente reportado: INC-1',
+      body: 'Pump leak (gravedad: solo primeros auxilios)',
+    }),
+  ])
+  expect(mocks.enqueueEmail).toHaveBeenCalledTimes(2)
+  expect(mocks.enqueueEmail.mock.calls[0]![0]).toMatchObject({
+    to: 'fr@example.com',
+    subject: 'Incident signalé : INC-1',
+    html: expect.stringContaining('Ouvrir dans l’application'),
+  })
+  expect(mocks.enqueueEmail.mock.calls[1]![0]).toMatchObject({
+    to: 'es@example.com',
+    subject: 'Incidente reportado: INC-1',
+    html: expect.stringContaining('Abrir en la aplicación'),
+  })
+  expect(mocks.enqueuePush).toHaveBeenCalledTimes(2)
+  expect(mocks.enqueuePush.mock.calls[0]![0]).toMatchObject({
+    userId: 'user-fr',
+    title: 'Incident signalé : INC-1',
+    body: 'Pump leak (gravité : premiers soins seulement)',
+  })
+  expect(mocks.enqueuePush.mock.calls[1]![0]).toMatchObject({
+    userId: 'user-es',
+    title: 'Incidente reportado: INC-1',
+    body: 'Pump leak (gravedad: solo primeros auxilios)',
   })
 })
 

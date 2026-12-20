@@ -20,6 +20,7 @@
     "@beaconhs/compliance": "workspace:*",
     "@beaconhs/db": "workspace:*",
     "@beaconhs/emails": "workspace:*",
+    "@beaconhs/i18n": "workspace:*",
     "@beaconhs/jobs": "workspace:*",
     "@beaconhs/safeops-brand": "workspace:*",
     "bcryptjs": "^3.0.3",

@@ -134,9 +134,11 @@ describe('SafeOps brand seam', () => {
       userName: 'Sam',
       today: '2026-12-20',
       canWrite: true,
+      locale: 'fr',
     })
     expect(prompt).toContain('SafeOps')
     expect(prompt).not.toContain(UPSTREAM_PRODUCT_NAME)
+    expect(prompt).toContain('Respond in Canadian French')
   })
 
   it('renders every user-guide article under the SafeOps name in every locale', () => {

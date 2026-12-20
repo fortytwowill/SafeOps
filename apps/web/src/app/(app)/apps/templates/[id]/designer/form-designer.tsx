@@ -275,7 +275,7 @@ function emptyField(type: FieldType): FormField {
 function emptyStep(): FormWorkflowStep {
   return {
     key: newId('step'),
-    title: { en: 'New step' },
+    title: { en: 'New step', fr: 'Nouvelle étape', es: 'Nuevo paso' },
     assignee: { type: 'expression', expr: '$submitter' },
   }
 }
@@ -460,7 +460,7 @@ export function FormDesigner({
     update((draft) => {
       draft.sections.push({
         id,
-        title: { en: 'New section' },
+        title: { en: 'New section', fr: 'Nouvelle section', es: 'Nueva sección' },
         fields: [],
         // New sections land in the active designer tab (if the app uses tabs).
         ...(draft.tabs?.length ? { tabId: designerTab || draft.tabs[0]!.id } : {}),
@@ -476,7 +476,11 @@ export function FormDesigner({
     const id = newId('tab')
     update((draft) => {
       const tabs = draft.tabs ?? []
-      const title = { en: `Tab ${tabs.length + 1}` }
+      const title = {
+        en: `Tab ${tabs.length + 1}`,
+        fr: `Onglet ${tabs.length + 1}`,
+        es: `Pestaña ${tabs.length + 1}`,
+      }
       if (tabs.length === 0) {
         // First tab: pull every existing section into it so nothing is orphaned.
         draft.tabs = [{ id, title }]

@@ -41,7 +41,7 @@ import {
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { unstable_rethrow } from 'next/navigation'
-import { useLocale, useTranslations } from 'next-intl'
+import { useLocale, useMessages, useTranslations } from 'next-intl'
 import {
   AlertTriangle,
   Check,
@@ -103,6 +103,7 @@ import {
   type TableConfig,
 } from '@beaconhs/forms-core'
 import { localizeText } from '@beaconhs/i18n'
+import { createCatalogTranslator } from '@beaconhs/i18n/catalog'
 import {
   analyzePhotos,
   draftSketchDiagram,
@@ -291,6 +292,9 @@ export function FormRenderer({
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const locale = useLocale()
+  const messages = useMessages() as { Generated?: Record<string, string> }
+  const generated = messages.Generated
+  const tSystem = useMemo(() => createCatalogTranslator(generated ?? {}), [generated])
   // Per-step progress so users can click back into completed steps.
   const [completedSteps, setCompletedSteps] = useState<Set<string>>(new Set())
   // Per-mount org-unit options cache shared by every org-unit picker in this
@@ -704,7 +708,9 @@ export function FormRenderer({
         if (sec.minRows !== undefined && rows.length < sec.minRows) {
           errs.set(
             `__section_${sec.id}`,
-            `Add at least ${sec.minRows} row${sec.minRows === 1 ? '' : 's'}`,
+            sec.minRows === 1
+              ? tSystem('Add at least {value0} row', { value0: sec.minRows })
+              : tSystem('Add at least {value0} rows', { value0: sec.minRows }),
           )
         }
         for (let i = 0; i < rows.length; i++) {
@@ -714,7 +720,7 @@ export function FormRenderer({
             if (f.showIf && !evaluateLogicRule(f.showIf, rowCtx)) continue
             // Computed fields are derived, never user-validated.
             if (f.type === 'formula') continue
-            const error = validateFieldValue(f, rows[i]![f.id])
+            const error = validateFieldValue(f, rows[i]![f.id], 'submit', tSystem)
             if (error) errs.set(`${sec.id}.${i}.${f.id}`, error)
           }
         }
@@ -723,7 +729,7 @@ export function FormRenderer({
           if (f.showIf && !evaluateLogicRule(f.showIf, evalCtx)) continue
           // Formula fields are auto-computed and never validated against the user.
           if (f.type === 'formula') continue
-          const error = validateFieldValue(f, values[f.id])
+          const error = validateFieldValue(f, values[f.id], 'submit', tSystem)
           if (error) errs.set(f.id, error)
         }
       }
@@ -779,7 +785,7 @@ export function FormRenderer({
     const payload = buildPayload()
     // Full-form revalidation via the shared @beaconhs/forms-core validator
     // against the *combined* payload (so the server sees the same shape).
-    const globalErrs = validateResponse(schema, payload, 'submit')
+    const globalErrs = validateResponse(schema, payload, 'submit', tSystem)
     if (globalErrs.length > 0) {
       const map = new Map<string, string>()
       for (const e of globalErrs) map.set(e.fieldId, e.message)
@@ -871,7 +877,7 @@ export function FormRenderer({
     // first. Invalid values are never queued; `quiet` defers showing the
     // error until the worker leaves the field.
     const saveField = (field: FormField, v: unknown, quiet = false) => {
-      const err = validateFieldValue(field, v)
+      const err = validateFieldValue(field, v, 'submit', tSystem)
       setErrors((m) => {
         if (err ? quiet || m.get(field.id) === err : !m.has(field.id)) return m
         const next = new Map(m)

@@ -9,7 +9,8 @@
     ".": "./src/index.ts",
     "./regulatory": "./src/regulatory.ts",
     "./visibility": "./src/visibility.ts",
-    "./journal-scope": "./src/journal-scope.ts"
+    "./journal-scope": "./src/journal-scope.ts",
+    "./recipient-locale": "./src/recipient-locale.ts"
   },
   "scripts": {
     "typecheck": "bun --bun tsc --noEmit",

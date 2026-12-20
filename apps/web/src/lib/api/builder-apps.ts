@@ -36,6 +36,7 @@ import {
 import { extractScores, normalizeFormResponseData, validateResponse } from '@beaconhs/forms-core'
 import type { RequestContext } from '@beaconhs/tenant'
 import { DEFAULT_LOCALE, localizeText, type AppLocale } from '@beaconhs/i18n'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { computeFormScore } from '@/app/(app)/apps/_lib/score-router'
 import { repopulateParticipants } from '@/app/(app)/apps/_lib/participants'
 import { recordAudit } from '@/lib/audit'
@@ -673,11 +674,21 @@ export async function updateBuilderAppResponse(
     assertKnownDataKeys(row.schema, rawNextData)
     const validationStage =
       row.response.status === 'draft' || row.response.status === 'in_progress' ? 'draft' : 'submit'
-    const rawErrors = validateResponse(row.schema, rawNextData, validationStage)
+    const rawErrors = validateResponse(
+      row.schema,
+      rawNextData,
+      validationStage,
+      createSystemTranslator(ctx.locale),
+    )
     if (rawErrors.length > 0) throw ApiError.invalid('Validation failed', rawErrors)
 
     const nextData = normalizeFormResponseData(row.schema, rawNextData)
-    const errors = validateResponse(row.schema, nextData, validationStage)
+    const errors = validateResponse(
+      row.schema,
+      nextData,
+      validationStage,
+      createSystemTranslator(ctx.locale),
+    )
     if (errors.length > 0) throw ApiError.invalid('Validation failed', errors)
 
     const verdict = computeFormScore(row.schema, nextData, repeatingRows(row.schema, nextData))

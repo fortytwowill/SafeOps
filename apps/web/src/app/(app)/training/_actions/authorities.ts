@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { trainingSkillAuthorities } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAudit } from '@/lib/audit'
 
@@ -15,7 +16,8 @@ import { recordAudit } from '@/lib/audit'
 export async function createAuthority(formData: FormData): Promise<void> {
   const ctx = await requireRequestContext()
   assertCanManageModule(ctx, 'training')
-  const name = String(formData.get('name') ?? '').trim() || 'Untitled authority'
+  const t = createSystemTranslator(ctx.locale)
+  const name = String(formData.get('name') ?? '').trim() || t('Untitled authority')
   const code = String(formData.get('code') ?? '').trim() || null
   const jurisdiction = String(formData.get('jurisdiction') ?? '').trim() || null
   const notes = String(formData.get('notes') ?? '').trim() || null

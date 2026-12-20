@@ -71,4 +71,16 @@ describe('manual search', () => {
     expect(keywordOnly?.article.slug).toBe('hazard-assessments')
     expect(keywordOnly?.excerpt).toBe('')
   })
+
+  it('matches a French query against the reader-locale article title', () => {
+    const frCtx = { ...ctx, locale: 'fr' as const }
+    const results = searchManualArticles(frCtx, 'Bienvenue à SafeOps')
+    expect(results[0]?.article.slug).toBe('getting-started')
+    expect(results[0]?.article.title).toBe('Bienvenue à SafeOps')
+  })
+
+  it('finds the welcome article by the SafeOps brand name', () => {
+    const results = searchManualArticles(ctx, 'SafeOps')
+    expect(results.map((hit) => hit.article.slug)).toContain('getting-started')
+  })
 })

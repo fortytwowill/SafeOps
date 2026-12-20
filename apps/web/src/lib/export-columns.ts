@@ -1,3 +1,6 @@
+import type { AppLocale } from '@beaconhs/i18n'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
+
 export type ExportColumn = {
   key: string
   label: string
@@ -31,10 +34,11 @@ export function exportColumns(labels: readonly string[]): ExportColumn[] {
   })
 }
 
-export function csvColumns(labels: readonly string[]): CsvColumn[] {
+export function csvColumns(labels: readonly string[], locale: AppLocale): CsvColumn[] {
+  const t = createSystemTranslator(locale)
   return exportColumns(labels).map((column) => ({
     key: column.key,
-    header: column.label,
+    header: t(column.label),
   }))
 }
 

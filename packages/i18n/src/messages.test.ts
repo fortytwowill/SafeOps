@@ -3,8 +3,12 @@ import en from './messages/en.json'
 import es from './messages/es.json'
 import fr from './messages/fr.json'
 import {
+  createCatalogTranslator,
   createSystemTranslator,
   getAppMessages,
+  localized,
+  renderSystemCopy,
+  responseLanguageDirective,
   systemMessageKey,
   translateSystemCopy,
 } from './messages'
@@ -77,5 +81,36 @@ describe('merged catalogue', () => {
     for (const locale of ['en', 'fr', 'es'] as const) {
       expect(getAppMessages(locale).Generated.m_1721f79d9a7f66).toBe('SafeOps')
     }
+  })
+})
+
+describe('stored and shipped copy helpers', () => {
+  it('renders a nested copy value in each reader language', () => {
+    const copy = { source: 'Status: {value0}', values: { value0: { copy: 'Open' } } }
+    expect(renderSystemCopy('en', copy)).toBe('Status: Open')
+    expect(renderSystemCopy('fr', copy)).not.toBe('Status: Open')
+    expect(renderSystemCopy('fr', copy)).toContain(translateSystemCopy('fr', 'Open'))
+  })
+
+  it('translates over a map the caller holds, with the English fallback', () => {
+    const key = systemMessageKey('No data.')
+    const t = createCatalogTranslator({ [key]: 'Aucune donnée.' })
+    expect(t('No data.')).toBe('Aucune donnée.')
+    expect(t('Not in the map')).toBe('Not in the map')
+  })
+
+  it('builds { en, fr, es } from the catalogues and throws on a missing translation', () => {
+    expect(localized('No data.')).toEqual({
+      en: 'No data.',
+      fr: translateSystemCopy('fr', 'No data.'),
+      es: translateSystemCopy('es', 'No data.'),
+    })
+    expect(() => localized('A sentence nobody translated')).toThrow('No fr translation')
+  })
+
+  it('names the reply language for each locale', () => {
+    expect(responseLanguageDirective('fr')).toContain('Canadian French')
+    expect(responseLanguageDirective('es')).toContain('Latin American Spanish')
+    expect(responseLanguageDirective('en')).toMatch(/^Respond in English\./)
   })
 })

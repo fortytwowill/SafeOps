@@ -35,6 +35,7 @@ import {
 } from '@beaconhs/db/schema'
 import { presignGet } from '@beaconhs/storage'
 import type { RequestContext } from '@beaconhs/tenant'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { spawnCorrectiveActionCore, spawnIncidentCore } from '@/app/(app)/apps/_lib/spawn-core'
 import { analyzePhotoAttachments } from '@/app/(app)/apps/_lib/analyze-photos'
 import {
@@ -428,13 +429,25 @@ export function createFormFlowAdapter(ctx: RequestContext, responseId: string): 
             data[k] = resolveDefaultValue(expr, evalCtx)
           }
         }
-        const rawErrors = validateResponse(target.ver.schema, data, 'draft')
+        const rawErrors = validateResponse(
+          target.ver.schema,
+          data,
+          'draft',
+          createSystemTranslator(ctx.locale),
+        )
         if (rawErrors.length > 0) {
           failed.push('create_response (invalid prefill)')
           return { ran, failed }
         }
         const canonicalData = normalizeFormResponseData(target.ver.schema, data)
-        if (validateResponse(target.ver.schema, canonicalData, 'draft').length > 0) {
+        if (
+          validateResponse(
+            target.ver.schema,
+            canonicalData,
+            'draft',
+            createSystemTranslator(ctx.locale),
+          ).length > 0
+        ) {
           failed.push('create_response (invalid canonical prefill)')
           return { ran, failed }
         }

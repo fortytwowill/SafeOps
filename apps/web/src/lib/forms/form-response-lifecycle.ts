@@ -21,6 +21,7 @@ import {
 import { recordDomainEvent } from '@beaconhs/events'
 import { formSubmittedEvent } from '@beaconhs/integrations'
 import type { RequestContext } from '@beaconhs/tenant'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { canEditResponsePayload } from '@/app/(app)/apps/_lib/access-policy'
 import { computeFormScore, type ComputeFormScoreResult } from '@/app/(app)/apps/_lib/score-router'
 import { repopulateParticipants } from '@/app/(app)/apps/_lib/participants'
@@ -223,14 +224,24 @@ export async function submitFormResponseLifecycle(
     // normalizer intentionally removes unknown keys, so validating only the
     // normalized object would silently accept fields that are not in the
     // published schema.
-    const rawErrors = validateResponse(version.schema, args.data, 'submit')
+    const rawErrors = validateResponse(
+      version.schema,
+      args.data,
+      'submit',
+      createSystemTranslator(ctx.locale),
+    )
     if (rawErrors.length > 0) return { ok: false as const, errors: rawErrors }
 
     const data = normalizeFormResponseData(version.schema, args.data)
 
     // Sanitization can turn a previously non-empty value into an empty one.
     // Revalidate the canonical payload before scoring or persistence.
-    const errors = validateResponse(version.schema, data, 'submit')
+    const errors = validateResponse(
+      version.schema,
+      data,
+      'submit',
+      createSystemTranslator(ctx.locale),
+    )
     if (errors.length > 0) return { ok: false as const, errors }
 
     const entityRefs = collectResponseEntityReferences(version.schema, data)

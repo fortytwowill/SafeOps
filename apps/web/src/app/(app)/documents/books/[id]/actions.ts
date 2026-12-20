@@ -14,6 +14,7 @@ import {
 import { DocumentBookPublicationError, MAX_DOCUMENT_BOOK_ITEMS } from '@beaconhs/db'
 import { assertCan } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { recordAuditInTransaction } from '@/lib/audit'
 import {
   livePublishedDocumentIds,
@@ -34,11 +35,6 @@ const MAX_HEADING_TITLE = 120
 const HEADING_KINDS = ['chapter', 'section'] as const
 type HeadingKind = (typeof HEADING_KINDS)[number]
 
-const DEFAULT_HEADING_TITLE: Record<HeadingKind, string> = {
-  chapter: 'Untitled chapter',
-  section: 'Untitled section',
-}
-
 type BookTx = Parameters<Parameters<Awaited<ReturnType<typeof requireRequestContext>>['db']>[0]>[0]
 
 /**
@@ -49,7 +45,8 @@ type BookTx = Parameters<Parameters<Awaited<ReturnType<typeof requireRequestCont
 export async function createBook(formData: FormData): Promise<void> {
   const ctx = await requireRequestContext()
   assertCan(ctx, 'documents.manage')
-  const title = String(formData.get('title') ?? '').trim() || 'Untitled book'
+  const t = createSystemTranslator(ctx.locale)
+  const title = String(formData.get('title') ?? '').trim() || t('Untitled book')
   const description = String(formData.get('description') ?? '').trim() || null
 
   const bookId = await ctx.db(async (tx) => {
@@ -177,7 +174,8 @@ export async function addBookHeadingAction(bookId: string, kind: HeadingKind): P
   assertCan(ctx, 'documents.manage')
   if (!isUuid(bookId)) throw new Error('Document book not found.')
   if (!HEADING_KINDS.includes(kind)) throw new Error('Choose a chapter or a section.')
-  const title = DEFAULT_HEADING_TITLE[kind]
+  const t = createSystemTranslator(ctx.locale)
+  const title = t(kind === 'chapter' ? 'Untitled chapter' : 'Untitled section')
 
   const itemId = await ctx.db(async (tx) => {
     await lockDraftDocumentBook(tx, ctx.tenantId, bookId)

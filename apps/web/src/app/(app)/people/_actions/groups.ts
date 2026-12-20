@@ -19,6 +19,7 @@ import {
   tenantNotificationSettings,
 } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAuditInTransaction } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
@@ -47,7 +48,8 @@ function parseIds(values: FormDataEntryValue[]): string[] {
 export async function createGroup(formData: FormData): Promise<void> {
   const ctx = await requireRequestContext()
   assertCanManageModule(ctx, 'people')
-  const name = normalizeCatalogDisplayName(formData.get('name')) ?? 'Untitled group'
+  const t = createSystemTranslator(ctx.locale)
+  const name = normalizeCatalogDisplayName(formData.get('name')) ?? t('Untitled group')
   const description = String(formData.get('description') ?? '').trim() || null
   const color = String(formData.get('color') ?? '').trim() || null
   let row: typeof personGroups.$inferSelect | undefined

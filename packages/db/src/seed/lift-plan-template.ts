@@ -31,6 +31,7 @@
 // reseed script, which publishes a new version instead of inserting.)
 
 import { and, eq } from 'drizzle-orm'
+import { localized } from '@beaconhs/i18n/messages'
 import type { Database } from '../client'
 import { formTemplates, formTemplateVersions } from '../schema'
 import type { FormSchemaV1 } from '../schema/forms'
@@ -42,22 +43,22 @@ export const LIFT_PLAN_TEMPLATE_NAME = 'Lift Plan'
 
 // Pre-lift checklist items — value keys match the legacy checklist_json keys.
 const PRE_LIFT_CHECKLIST_OPTIONS = [
-  { value: 'rigging_inspected', label: { en: 'Rigging Inspected' } },
-  { value: 'jha_completed', label: { en: 'JSA Completed' } },
-  { value: 'swing_check', label: { en: 'Swing Check / Clearance' } },
-  { value: 'load_chart_on_crane', label: { en: 'Load Chart on Crane' } },
-  { value: 'tag_lines', label: { en: 'Tag Lines' } },
-  { value: 'outriggers_pads', label: { en: 'Outriggers / Pads' } },
-  { value: 'site_control', label: { en: 'Site Control / Barriers' } },
-  { value: 'certified_operator', label: { en: 'Certified Operator' } },
-  { value: 'crane_inspected', label: { en: 'Crane Inspected' } },
+  { value: 'rigging_inspected', label: localized('Rigging Inspected') },
+  { value: 'jha_completed', label: localized('JSA Completed') },
+  { value: 'swing_check', label: localized('Swing Check / Clearance') },
+  { value: 'load_chart_on_crane', label: localized('Load Chart on Crane') },
+  { value: 'tag_lines', label: localized('Tag Lines') },
+  { value: 'outriggers_pads', label: localized('Outriggers / Pads') },
+  { value: 'site_control', label: localized('Site Control / Barriers') },
+  { value: 'certified_operator', label: localized('Certified Operator') },
+  { value: 'crane_inspected', label: localized('Crane Inspected') },
 ]
 
 // Free-text unit for the load / rigging weights (legacy placeholder kg/lb/ton).
 const WEIGHT_UNIT_OPTIONS = [
-  { value: 'kg', label: { en: 'kg' } },
-  { value: 'lb', label: { en: 'lb' } },
-  { value: 'ton', label: { en: 'ton' } },
+  { value: 'kg', label: localized('kg') },
+  { value: 'lb', label: localized('lb') },
+  { value: 'ton', label: localized('ton') },
 ]
 
 /**
@@ -67,50 +68,50 @@ const WEIGHT_UNIT_OPTIONS = [
  */
 export const LIFT_PLAN_TEMPLATE_SCHEMA: FormSchemaV1 = {
   schemaVersion: 1,
-  title: { en: 'Lift Plan' },
-  description: {
-    en: 'Crane lift plan: job, personnel, loads & weights, description, rigging/hardware, pre-lift checklist, crane data, and a lift diagram.',
-  },
+  title: localized('Lift Plan'),
+  description: localized(
+    'Crane lift plan: job, personnel, loads & weights, description, rigging/hardware, pre-lift checklist, crane data, and a lift diagram.',
+  ),
   sections: [
     // 1. Lift details (legacy meta grid) ------------------------------------
     {
       id: 'lift_details',
-      title: { en: 'Lift details' },
+      title: localized('Lift details'),
       step: 'complete',
       layout: { columns: 2 },
       fields: [
         {
           id: 'job_number',
           type: 'project_picker',
-          label: { en: 'Job Number' },
+          label: localized('Job Number'),
           required: true,
         },
         {
           id: 'lift_date',
           type: 'date',
-          label: { en: 'Date' },
+          label: localized('Date'),
           defaultValue: { kind: 'today' },
         },
-        { id: 'created_by', type: 'text', label: { en: 'Created By' } },
-        { id: 'crane_operator', type: 'text', label: { en: 'Crane Operator' } },
-        { id: 'qualified_rigger', type: 'text', label: { en: 'Qualified Rigger' } },
-        { id: 'signal_person', type: 'text', label: { en: 'Signal Person' } },
-        { id: 'other_person_1', type: 'text', label: { en: 'Other Person 1' } },
-        { id: 'other_person_2', type: 'text', label: { en: 'Other Person 2' } },
-        { id: 'load_to_be_lifted', type: 'text', label: { en: 'Load to be lifted' } },
-        { id: 'load_dimensions', type: 'text', label: { en: 'Load Dimensions' } },
-        { id: 'load_weight_value', type: 'number', label: { en: 'Load Weight' } },
+        { id: 'created_by', type: 'text', label: localized('Created By') },
+        { id: 'crane_operator', type: 'text', label: localized('Crane Operator') },
+        { id: 'qualified_rigger', type: 'text', label: localized('Qualified Rigger') },
+        { id: 'signal_person', type: 'text', label: localized('Signal Person') },
+        { id: 'other_person_1', type: 'text', label: localized('Other Person 1') },
+        { id: 'other_person_2', type: 'text', label: localized('Other Person 2') },
+        { id: 'load_to_be_lifted', type: 'text', label: localized('Load to be lifted') },
+        { id: 'load_dimensions', type: 'text', label: localized('Load Dimensions') },
+        { id: 'load_weight_value', type: 'number', label: localized('Load Weight') },
         {
           id: 'load_weight_unit',
           type: 'select',
-          label: { en: 'Load Weight — unit' },
+          label: localized('Load Weight — unit'),
           validation: { options: WEIGHT_UNIT_OPTIONS },
         },
-        { id: 'rigging_weight_value', type: 'number', label: { en: 'Rigging Weight' } },
+        { id: 'rigging_weight_value', type: 'number', label: localized('Rigging Weight') },
         {
           id: 'rigging_weight_unit',
           type: 'select',
-          label: { en: 'Rigging Weight — unit' },
+          label: localized('Rigging Weight — unit'),
           validation: { options: WEIGHT_UNIT_OPTIONS },
         },
       ],
@@ -118,27 +119,27 @@ export const LIFT_PLAN_TEMPLATE_SCHEMA: FormSchemaV1 = {
     // 2. Description of Lift -------------------------------------------------
     {
       id: 'description',
-      title: { en: 'Description of Lift' },
+      title: localized('Description of Lift'),
       step: 'complete',
       fields: [
         {
           id: 'description_of_lift',
           type: 'rich_text',
-          label: { en: 'Description of Lift' },
+          label: localized('Description of Lift'),
         },
       ],
     },
     // 3. Rigging / Hardware (repeating) -------------------------------------
     {
       id: 'rigging_hardware',
-      title: { en: 'Rigging / Hardware' },
-      description: { en: 'One row per rigging item or piece of hardware.' },
+      title: localized('Rigging / Hardware'),
+      description: localized('One row per rigging item or piece of hardware.'),
       step: 'complete',
       fields: [
         {
           id: 'rigging_items',
           type: 'table',
-          label: { en: 'Rigging / Hardware' },
+          label: localized('Rigging / Hardware'),
           config: {
             rowMode: 'addable',
             minRows: 0,
@@ -155,55 +156,57 @@ export const LIFT_PLAN_TEMPLATE_SCHEMA: FormSchemaV1 = {
     // 4. Pre-Lift Checklist -------------------------------------------------
     {
       id: 'pre_lift_checklist',
-      title: { en: 'Pre-Lift Checklist' },
+      title: localized('Pre-Lift Checklist'),
       step: 'complete',
       fields: [
         {
           id: 'pre_lift_checklist',
           type: 'checkbox_group',
-          label: { en: 'Confirm each item before the lift begins' },
+          label: localized('Confirm each item before the lift begins'),
           validation: { options: PRE_LIFT_CHECKLIST_OPTIONS },
         },
         {
           id: 'wind_conditions',
           type: 'text',
-          label: { en: 'Wind Conditions' },
-          helpText: { en: 'e.g., 12 km/h NW' },
+          label: localized('Wind Conditions'),
+          helpText: localized('e.g., 12 km/h NW'),
         },
       ],
     },
     // 5. Crane Data ---------------------------------------------------------
     {
       id: 'crane_data',
-      title: { en: 'Crane Data' },
+      title: localized('Crane Data'),
       step: 'complete',
       layout: { columns: 2 },
       fields: [
-        { id: 'crane_model', type: 'text', label: { en: 'Crane Model' } },
-        { id: 'boom_length_ft', type: 'number', label: { en: 'Boom Length (ft)' } },
-        { id: 'radius_ft', type: 'number', label: { en: 'Radius (ft)' } },
+        { id: 'crane_model', type: 'text', label: localized('Crane Model') },
+        { id: 'boom_length_ft', type: 'number', label: localized('Boom Length (ft)') },
+        { id: 'radius_ft', type: 'number', label: localized('Radius (ft)') },
         {
           id: 'configuration',
           type: 'text',
-          label: { en: 'Configuration' },
-          helpText: { en: 'sling angle, etc.' },
+          label: localized('Configuration'),
+          helpText: localized('sling angle, etc.'),
         },
-        { id: 'crane_capacity_tons', type: 'text', label: { en: 'Crane Capacity (tons)' } },
-        { id: 'crane_boom_angle', type: 'text', label: { en: 'Crane Boom Angle' } },
-        { id: 'crane_notes', type: 'text', label: { en: 'Notes' }, colSpan: 2 },
+        { id: 'crane_capacity_tons', type: 'text', label: localized('Crane Capacity (tons)') },
+        { id: 'crane_boom_angle', type: 'text', label: localized('Crane Boom Angle') },
+        { id: 'crane_notes', type: 'text', label: localized('Notes'), colSpan: 2 },
       ],
     },
     // 6. Diagram / Sketch ---------------------------------------------------
     {
       id: 'diagram',
-      title: { en: 'Diagram / Sketch' },
+      title: localized('Diagram / Sketch'),
       step: 'complete',
       fields: [
         {
           id: 'diagram',
           type: 'sketch',
-          label: { en: 'Diagram / Sketch' },
-          helpText: { en: 'Draw the lift: crane, load, rigging, clearances, and exclusion zone.' },
+          label: localized('Diagram / Sketch'),
+          helpText: localized(
+            'Draw the lift: crane, load, rigging, clearances, and exclusion zone.',
+          ),
         },
       ],
     },
@@ -212,7 +215,7 @@ export const LIFT_PLAN_TEMPLATE_SCHEMA: FormSchemaV1 = {
     steps: [
       {
         key: 'complete',
-        title: { en: 'Complete' },
+        title: localized('Complete'),
         assignee: { type: 'expression', expr: '$submitter' },
       },
     ],

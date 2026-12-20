@@ -70,6 +70,18 @@ describe('renderEmail — inline', () => {
     expect(r.subject).toBe('Notification')
     expect(r.html).toContain('a &quot;b&quot; &amp; c')
   })
+  it('renders the shell footer in the reader language', () => {
+    const fr = renderEmail(
+      { mode: 'inline', subject: 's', bodyTemplate: 'Corps', locale: 'fr', brandName: 'Acme' },
+      {},
+    )
+    expect(fr.html).toContain('envoyé automatiquement par Acme')
+    const es = renderEmail(
+      { mode: 'inline', subject: 's', bodyTemplate: 'Cuerpo', locale: 'es', brandName: 'Acme' },
+      {},
+    )
+    expect(es.html).toContain('enviado automáticamente por Acme')
+  })
 })
 
 describe('interpolate', () => {

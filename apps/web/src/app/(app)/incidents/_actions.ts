@@ -18,6 +18,7 @@ import { can } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { csvRow } from '@/lib/csv'
+import { csvColumns } from '@/lib/export-columns'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { isBulkActionId, newBulkActionBatchId, parseBulkActionIds } from '@/lib/bulk-actions'
 
@@ -240,17 +241,20 @@ export async function bulkExportIncidentsCsv(args: {
   })
   if (rows.length === 0) return { ok: false, error: 'No exportable incidents in the selection.' }
 
-  const headers = [
-    'Reference',
-    'Occurred',
-    'Type',
-    'Severity',
-    'Status',
-    'Title',
-    'Site',
-    'Description',
-    'Location',
-  ]
+  const headers = csvColumns(
+    [
+      'Reference',
+      'Occurred',
+      'Type',
+      'Severity',
+      'Status',
+      'Title',
+      'Site',
+      'Description',
+      'Location',
+    ],
+    ctx.locale,
+  ).map((column) => column.header)
   const csvLines = [csvRow(headers)]
   for (const { incident, site } of rows) {
     csvLines.push(

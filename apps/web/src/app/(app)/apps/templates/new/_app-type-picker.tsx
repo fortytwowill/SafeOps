@@ -25,7 +25,17 @@ import {
 import { Button, Input, Label } from '@beaconhs/ui'
 import { toast } from '@/lib/toast'
 import { createApp, type AppKind } from './_actions'
-import { CANONICAL_TEMPLATES } from '@beaconhs/db/canonical-templates'
+
+// Gallery identity only. The schema stays server-side so the full catalogue
+// carried by @beaconhs/i18n/messages never enters this client bundle.
+const CANONICAL_TEMPLATES = [
+  {
+    key: 'wah_rescue_v1',
+    name: 'Working at Heights Rescue Plan',
+    description:
+      'Pre-job rescue plan for any work at height: fall hazards, rescue equipment, rescue team roles & training, sign-off.',
+  },
+]
 
 type TypeDef = {
   kind: AppKind

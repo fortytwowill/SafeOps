@@ -21,7 +21,7 @@ import {
   withSuperAdmin,
   type Database,
 } from '@beaconhs/db'
-import { enqueueEmail, enqueueNotification } from '@beaconhs/jobs'
+import { enqueueEmail, enqueueNotification, type NotifyJobData } from '@beaconhs/jobs'
 import { isNotificationCategoryEnabled, resolveNotificationAudienceUserIds } from './recipients'
 import { complianceRollupEmailHtml, maintenanceRollupEmailHtml } from './email-html'
 import {
@@ -227,6 +227,18 @@ export async function deliverDomainNotification(
           type: 'hazid.signature_requested',
           title: `Review and sign: ${target.reference}`,
           body: `Review the job hazards and sign your crew space.${target.location ? ` Location: ${target.location}.` : ''}`,
+          i18n: {
+            title: {
+              source: 'Review and sign: {value0}',
+              values: { value0: target.reference ?? '' },
+            },
+            body: target.location
+              ? {
+                  source: 'Review the job hazards and sign your crew space. Location: {value0}.',
+                  values: { value0: target.location },
+                }
+              : { source: 'Review the job hazards and sign your crew space.' },
+          },
           linkPath: `/hazard-assessments/sign/${event.signatureId}?tenantId=${tenantId}`,
           data: {
             assessmentId: event.assessmentId,
@@ -265,6 +277,16 @@ export async function deliverDomainNotification(
           type: 'incident.reported',
           title: `Incident reported: ${incident.reference}`,
           body: `${incident.title} (severity: ${incident.severity})`,
+          i18n: {
+            title: {
+              source: 'Incident reported: {value0}',
+              values: { value0: incident.reference ?? '' },
+            },
+            body: {
+              source: '{value0} (severity: {value1})',
+              values: { value0: incident.title, value1: { copy: incident.severity } },
+            },
+          },
           linkPath,
           data: { incidentId: incident.id, severity: incident.severity },
           isCritical: incident.severity === 'fatality',
@@ -300,6 +322,15 @@ export async function deliverDomainNotification(
           type: 'incident.status_changed',
           title: `Incident ${incident.reference} → ${event.toStatus.replace(/_/g, ' ')}`,
           body: incident.title,
+          i18n: {
+            title: {
+              source: 'Incident {value0} → {value1}',
+              values: {
+                value0: incident.reference ?? '',
+                value1: { copy: event.toStatus.replace(/_/g, ' ') },
+              },
+            },
+          },
           linkPath: `/incidents/${incident.id}`,
           data: {
             incidentId: incident.id,
@@ -345,6 +376,34 @@ export async function deliverDomainNotification(
           : assigneeName
             ? `Assigned to ${assigneeName}. `
             : ''
+      const i18nBody: NonNullable<NotifyJobData['i18n']>['body'] = assignment
+        ? assignerName && ca.dueOn
+          ? {
+              source: 'Assigned to {value0} by {value1}. {value2} (due {value3})',
+              values: {
+                value0: assigneeName ?? '',
+                value1: assignerName,
+                value2: ca.title,
+                value3: ca.dueOn,
+              },
+            }
+          : assignerName
+            ? {
+                source: 'Assigned to {value0} by {value1}. {value2}',
+                values: { value0: assigneeName ?? '', value1: assignerName, value2: ca.title },
+              }
+            : ca.dueOn
+              ? {
+                  source: 'Assigned to {value0}. {value1} (due {value2})',
+                  values: { value0: assigneeName ?? '', value1: ca.title, value2: ca.dueOn },
+                }
+              : {
+                  source: 'Assigned to {value0}. {value1}',
+                  values: { value0: assigneeName ?? '', value1: ca.title },
+                }
+        : ca.dueOn
+          ? { source: '{value0} (due {value1})', values: { value0: ca.title, value1: ca.dueOn } }
+          : undefined
       const linkPath = `/corrective-actions/${ca.id}`
       await enqueueNotification(
         {
@@ -354,6 +413,13 @@ export async function deliverDomainNotification(
           type: 'ca.assigned',
           title: `Corrective action assigned: ${ca.reference}`,
           body: `${assignment}${ca.title}${ca.dueOn ? ` (due ${ca.dueOn})` : ''}`,
+          i18n: {
+            title: {
+              source: 'Corrective action assigned: {value0}',
+              values: { value0: ca.reference ?? '' },
+            },
+            body: i18nBody,
+          },
           linkPath,
           data: { caId: ca.id, dueOn: ca.dueOn, severity: ca.severity },
           isCritical: ca.severity === 'critical',
@@ -395,6 +461,15 @@ export async function deliverDomainNotification(
           type: 'ca.completed',
           title: `CA ${ca.reference}: ${ca.status.replace(/_/g, ' ')}`,
           body: ca.title,
+          i18n: {
+            title: {
+              source: 'CA {value0}: {value1}',
+              values: {
+                value0: ca.reference ?? '',
+                value1: { copy: ca.status.replace(/_/g, ' ') },
+              },
+            },
+          },
           linkPath,
           data: { caId: ca.id, status: ca.status },
         },
@@ -528,6 +603,15 @@ export async function emitComplianceTransitions(
         type: `compliance.${t.to}`,
         title: `${ob.title} ${verb}`,
         body: t.dueOn ? `Due ${t.dueOn}.` : 'Action required.',
+        i18n: {
+          title: {
+            source: '{value0} {value1}',
+            values: { value0: ob.title, value1: { copy: verb } },
+          },
+          body: t.dueOn
+            ? { source: 'Due {value0}.', values: { value0: t.dueOn } }
+            : { source: 'Action required.' },
+        },
         linkPath: selfLinkPath,
         data: { obligationId: ob.id, subjectKey: t.subjectKey, status: t.to, self: true },
       },
@@ -553,6 +637,37 @@ export async function emitComplianceTransitions(
         type: 'compliance.rollup',
         title,
         body,
+        i18n: {
+          title:
+            overdue && expiring
+              ? {
+                  source: '{value0}: {value1} {value2} · {value3} {value4}',
+                  values: {
+                    value0: ob.title,
+                    value1: overdue,
+                    value2: { copy: 'newly overdue' },
+                    value3: expiring,
+                    value4: { copy: 'newly due soon' },
+                  },
+                }
+              : {
+                  source: '{value0}: {value1} {value2}',
+                  values: {
+                    value0: ob.title,
+                    value1: overdue || expiring,
+                    value2: { copy: overdue ? 'newly overdue' : 'newly due soon' },
+                  },
+                },
+          body:
+            overdue && expiring
+              ? {
+                  source: 'Newly overdue: {value0} · Newly due soon: {value1}.',
+                  values: { value0: overdue, value1: expiring },
+                }
+              : overdue
+                ? { source: 'Newly overdue: {value0}.', values: { value0: overdue } }
+                : { source: 'Newly due soon: {value0}.', values: { value0: expiring } },
+        },
         linkPath,
         data: { obligationId: ob.id, overdue, expiring },
       },
@@ -634,6 +749,13 @@ export async function emitEquipmentMaintenanceDue(
         type: 'equipment.reminder_due',
         title: `${e.title} is due`,
         body: `${e.itemName} (${e.assetTag}) — due ${e.dueOn}.`,
+        i18n: {
+          title: { source: '{value0} is due', values: { value0: e.title } },
+          body: {
+            source: '{value0} ({value1}) — due {value2}.',
+            values: { value0: e.itemName, value1: e.assetTag, value2: e.dueOn ?? '' },
+          },
+        },
         linkPath: `/equipment/${e.equipmentItemId}?tab=inspections`,
         data: { equipmentItemId: e.equipmentItemId, dueOn: e.dueOn, self: true },
       },
@@ -653,9 +775,19 @@ export async function emitEquipmentMaintenanceDue(
     const maintenance = entries.filter((e) => e.kind === 'maintenance').length
     const reminders = entries.filter((e) => e.kind === 'reminder').length
     const parts: string[] = []
-    if (inspections) parts.push(`${inspections} inspection${inspections === 1 ? '' : 's'}`)
-    if (maintenance) parts.push(`${maintenance} service task${maintenance === 1 ? '' : 's'}`)
-    if (reminders) parts.push(`${reminders} reminder${reminders === 1 ? '' : 's'}`)
+    const selected: { word: string; count: number }[] = []
+    if (inspections) {
+      parts.push(`${inspections} inspection${inspections === 1 ? '' : 's'}`)
+      selected.push({ word: 'inspections', count: inspections })
+    }
+    if (maintenance) {
+      parts.push(`${maintenance} service task${maintenance === 1 ? '' : 's'}`)
+      selected.push({ word: 'service tasks', count: maintenance })
+    }
+    if (reminders) {
+      parts.push(`${reminders} reminder${reminders === 1 ? '' : 's'}`)
+      selected.push({ word: 'reminders', count: reminders })
+    }
     const title = `Equipment maintenance due: ${parts.join(' · ')}`
     const linkPath = '/equipment/maintenance'
     const url = appUrl(linkPath)
@@ -667,6 +799,15 @@ export async function emitEquipmentMaintenanceDue(
         type: 'equipment.maintenance_due',
         title,
         body: 'Open the maintenance cockpit for the full work list.',
+        i18n: {
+          title: {
+            source: `Equipment maintenance due: ${selected.map((part, index) => `{value${index}} ${part.word}`).join(' · ')}`,
+            values: Object.fromEntries(
+              selected.map((part, index) => [`value${index}`, part.count]),
+            ),
+          },
+          body: { source: 'Open the maintenance cockpit for the full work list.' },
+        },
         linkPath,
         data: { inspections, maintenance, reminders },
       },

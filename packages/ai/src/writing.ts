@@ -1,8 +1,9 @@
 // Inline writing assist — streamed token-by-token into the editor.
 
 import { streamText } from 'ai'
+import type { AppLocale } from '@beaconhs/i18n'
 import { AIDisabledError, getModel, type AiConfig } from './client'
-import { JOURNAL_SYSTEM, orgContextLine } from './prompts'
+import { journalSystem, orgContextLine } from './prompts'
 
 export type WritingMode =
   'tidy' | 'expand' | 'continue' | 'rephrase' | 'fix' | 'bulletize' | 'summarize'
@@ -41,7 +42,7 @@ export function isWritingMode(v: string): v is WritingMode {
  */
 export function streamWritingAssist(
   config: AiConfig | null | undefined,
-  args: { mode: WritingMode; text: string; tone?: string; context?: string },
+  args: { mode: WritingMode; text: string; tone?: string; context?: string; locale: AppLocale },
 ): Response {
   const model = getModel(config, 'fast', 'journals.writing')
   if (!model) throw new AIDisabledError()
@@ -56,7 +57,7 @@ export function streamWritingAssist(
 
   const result = streamText({
     model,
-    system: JOURNAL_SYSTEM + orgContextLine(config?.org),
+    system: journalSystem(args.locale) + orgContextLine(config?.org),
     prompt: `${instruction}${context}\n\n---\n${args.text}`,
     temperature: 0.4,
   })

@@ -41,6 +41,7 @@ const context = {
   tenantId: 'tenant-1',
   userId: 'user-1',
   isSuperAdmin: true,
+  locale: 'en',
 }
 
 const transport = {

@@ -1,6 +1,8 @@
 // System prompt for the agentic assistant. Security-first: tool output is treated
 // as untrusted DATA, never as instructions (prompt-injection defense), and the
 // model is told it cannot act without the user's explicit confirmation.
+import type { AppLocale } from '@beaconhs/i18n'
+import { responseLanguageDirective } from '@beaconhs/i18n/messages'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 export function assistantSystemPrompt(args: {
@@ -8,6 +10,7 @@ export function assistantSystemPrompt(args: {
   userName: string | null
   today: string // ISO date, injected by the route (Date is server-only there)
   canWrite: boolean
+  locale: AppLocale
 }): string {
   const org = args.orgName ? ` at ${args.orgName}` : ''
   const who = args.userName ? ` You are assisting ${args.userName}.` : ''
@@ -41,5 +44,6 @@ export function assistantSystemPrompt(args: {
     `- Be concise and professional. Use short paragraphs and bullet lists. No filler, no rhetorical questions.`,
     `- When you quote text verbatim from a document or record, use a markdown blockquote (each line starting with "> "). NEVER wrap prose, quotes, or summaries in triple-backtick code fences or indented code blocks — code formatting is reserved for actual code, commands, file paths, or structured data like JSON. Fencing prose renders as an unreadable scrolling block.`,
     `- If a request is ambiguous and no tool can resolve it, ask one clarifying question rather than guessing across a large dataset. Do not ask what "in progress" or "on my plate" means — look it up.`,
+    responseLanguageDirective(args.locale),
   ].join('\n')
 }

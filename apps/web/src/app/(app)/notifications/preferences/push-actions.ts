@@ -15,6 +15,8 @@ import {
   validateWebPushSubscriptionForPersistence,
 } from '@beaconhs/jobs/web-push'
 import { requireRequestContext } from '@/lib/auth'
+import { PRODUCT_NAME } from '@/lib/brand'
+import { createSystemTranslator } from '@beaconhs/i18n/messages'
 
 const SaveSchema = z.object({
   endpoint: z.string().url().max(2048),
@@ -25,9 +27,10 @@ const SaveSchema = z.object({
 
 export async function savePushSubscription(input: unknown) {
   const ctx = await requireRequestContext()
+  const t = createSystemTranslator(ctx.locale)
   const parsed = SaveSchema.safeParse(input)
   if (!parsed.success) {
-    return { ok: false as const, error: 'Invalid subscription payload.' }
+    return { ok: false as const, error: t('Invalid subscription payload.') }
   }
   const { userAgent } = parsed.data
   let subscription: Awaited<ReturnType<typeof validateWebPushSubscriptionForPersistence>>
@@ -37,7 +40,7 @@ export async function savePushSubscription(input: unknown) {
       keys: { p256dh: parsed.data.p256dh, auth: parsed.data.auth },
     })
   } catch {
-    return { ok: false as const, error: 'Invalid subscription payload.' }
+    return { ok: false as const, error: t('Invalid subscription payload.') }
   }
   const { endpoint, keys } = subscription
 
@@ -124,21 +127,22 @@ function vapidDetails() {
  */
 export async function sendTestPush() {
   const ctx = await requireRequestContext()
+  const t = createSystemTranslator(ctx.locale)
   const vapid = vapidDetails()
   if (!vapid) {
-    return { ok: false as const, error: 'Push is not configured on this server.' }
+    return { ok: false as const, error: t('Push is not configured on this server.') }
   }
 
   const subs = await ctx.db((tx) =>
     tx.select().from(webpushSubscriptions).where(eq(webpushSubscriptions.userId, ctx.userId)),
   )
   if (subs.length === 0) {
-    return { ok: false as const, error: 'No subscribed devices found. Enable push first.' }
+    return { ok: false as const, error: t('No subscribed devices found. Enable push first.') }
   }
 
   const payload = {
-    title: 'BeaconHS test',
-    body: 'Push notifications are working on this device.',
+    title: t('{value0} test', { value0: PRODUCT_NAME }),
+    body: t('Push notifications are working on this device.'),
     linkPath: '/notifications/preferences',
   }
 

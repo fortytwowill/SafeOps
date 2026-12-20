@@ -81,15 +81,18 @@ export async function GET(req: NextRequest) {
     metadata: { format: 'csv', filters: { q: params.q ?? null, delivery: deliveryFilter ?? null } },
   })
 
-  const columns = csvColumns([
-    'Name',
-    'Code',
-    'Delivery type',
-    'Duration (min)',
-    'Validity (months)',
-    'Requires evaluator',
-    'Description',
-  ])
+  const columns = csvColumns(
+    [
+      'Name',
+      'Code',
+      'Delivery type',
+      'Duration (min)',
+      'Validity (months)',
+      'Requires evaluator',
+      'Description',
+    ],
+    ctx.locale,
+  )
   const selection = selectCsvColumns(url.searchParams, columns)
 
   return csvResponse({
