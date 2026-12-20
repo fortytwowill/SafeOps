@@ -7,7 +7,7 @@
 // Mirrors the leaf-package discipline of writing.ts / doc-chat.ts: NO imports
 // from @beaconhs/tenant or the DB schema. The app layer supplies the tools.
 
-import { stepCountIs, streamText, type ModelMessage, type ToolSet, type UIMessage } from 'ai'
+import { isStepCount, streamText, type ModelMessage, type ToolSet, type UIMessage } from 'ai'
 import { AIDisabledError, getModel, type AiConfig, type ModelTier } from './client'
 
 export type AgentTurnResult = {
@@ -53,10 +53,10 @@ export function runAgentTurn(
     system: args.system,
     messages: args.messages,
     tools: args.tools,
-    // CRITICAL: the SDK default is stepCountIs(1) — without raising it the model
+    // CRITICAL: the SDK default is isStepCount(1) — without raising it the model
     // calls a single tool and stops before ever using the result. THIS is the
     // line that makes the loop genuinely agentic.
-    stopWhen: stepCountIs(Math.max(2, args.maxSteps ?? DEFAULT_MAX_STEPS)),
+    stopWhen: isStepCount(Math.max(2, args.maxSteps ?? DEFAULT_MAX_STEPS)),
     temperature: args.temperature ?? 0.3,
     abortSignal: args.abortSignal,
   })

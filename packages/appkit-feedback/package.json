@@ -15,7 +15,7 @@
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {
-    "ai": "^6.0.224",
+    "ai": "^7.1.15",
     "zod": "^4.6.6"
   },
   "devDependencies": {
