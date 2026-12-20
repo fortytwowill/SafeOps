@@ -68,10 +68,14 @@ if [ -f "$checksum_file" ]; then
 fi
 
 pg_restore --list "$archive" >/dev/null
-archive_creates_public_schema=$(
-  pg_restore --list "$archive" |
-    awk '$4 == "SCHEMA" && $5 == "-" && $6 == "public" { print "true"; exit }'
-)
+# pg_restore only emits CREATE SCHEMA public for some archives; for others it
+# prints "-- *not* creating schema, since initdb creates it" (PostgreSQL 16 and
+# 19 both do this for a BeaconHS dump). Ask pg_restore what it will really run.
+archive_creates_public_schema=false
+if pg_restore --schema-only --no-owner --no-privileges --file=- "$archive" |
+  grep -q '^CREATE SCHEMA public;'; then
+  archive_creates_public_schema=true
+fi
 
 createdb --maintenance-db="$admin_database" --template=template0 --owner="$owner_role" "$database"
 # PostgreSQL creates public in every new database. A pg_dump archive also owns
