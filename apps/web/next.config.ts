@@ -69,4 +69,9 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts')
 
 export default withSentryConfig(withNextIntl(nextConfig), {
   silent: true,
+  // Sentry 11's build-time instrumentation rule makes Turbopack feed
+  // src/instrumentation.ts through PostCSS ("CssSyntaxError: Unknown word
+  // Instrumentation") under the Bun runtime. It only adds diagnostics-channel
+  // spans, which Sentry does not support on Bun without a preload anyway.
+  buildTimeInstrumentation: false,
 })
