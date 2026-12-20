@@ -1,0 +1,24 @@
+{
+  "name": "@beaconhs/safeops-queue-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway prototype: BullMQ 6 PostgreSQL backend checks for ADR 0004. Nothing imports this package.",
+  "scripts": {
+    "typecheck": "bun --bun tsc --noEmit",
+    "test": "vitest run",
+    "clean": "rm -rf dist .turbo"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.2",
+    "@types/pg": "8.23.1",
+    "typescript": "^6.0.3",
+    "vite": "8.1.6",
+    "vitest": "4.1.12"
+  },
+  "dependencies": {
+    "bullmq": "6.9.0",
+    "ioredis": "5.11.1",
+    "pg": "8.23.1"
+  }
+}

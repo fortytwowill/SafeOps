@@ -1,0 +1,26 @@
+# Services for the queue prototype tests. Ports avoid the main compose file's.
+#   docker compose -f packages/safeops-queue-prototype/compose.yaml up -d --wait
+#   QUEUE_PROTO_DATABASE_URL=postgres://postgres:postgres@localhost:5439/queue_proto \
+#   QUEUE_PROTO_REDIS_URL=redis://localhost:6389 bun run --filter @beaconhs/safeops-queue-prototype test
+services:
+  postgres:
+    image: postgres:19.0-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: queue_proto
+    ports:
+      - '5439:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d queue_proto']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6389:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      timeout: 3s
+      retries: 20

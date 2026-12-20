@@ -48,6 +48,8 @@ jobs:
       ATTACHMENT_CAPABILITY_SECRET: ci-attachment-capability-secret-32-chars
       BETTER_AUTH_URL: http://localhost:3000
       APP_URL: http://localhost:3000
+      QUEUE_PROTO_DATABASE_URL: postgres://postgres:postgres@localhost:5432/queue_proto
+      QUEUE_PROTO_REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -68,6 +70,10 @@ jobs:
       - name: Lockfile keeps upstream's removal overrides
         run: |
           ! grep -q '"sass@[0-9]' bun.lock && test "$(grep -o '"@napi-rs/canvas@[0-9][^"]*"' bun.lock | sort -u | wc -l | tr -d ' ')" = 1
+      - name: Create the queue prototype database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE queue_proto'
       - name: Provision isolated owner, migration, and RLS roles
         env:
           PGPASSWORD: postgres

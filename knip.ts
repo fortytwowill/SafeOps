@@ -40,6 +40,10 @@ const config: KnipConfig = {
         'src/scripts/backfill-document-book-pins.ts',
       ],
     },
+    'packages/safeops-queue-prototype': {
+      // Spawned by the crash test through a file URL.
+      entry: ['src/crash-worker.ts'],
+    },
     'packages/sync': {
       ignoreDependencies: ['mssql'],
     },

@@ -6,3 +6,5 @@ env = false
 linker = "hoisted"
 # One day, in seconds, before a new package version can be installed.
 minimumReleaseAge = 86400
+# Prototype branch only: bullmq 6.9.0 was published less than a day before this install.
+minimumReleaseAgeExcludes = ["bullmq"]
