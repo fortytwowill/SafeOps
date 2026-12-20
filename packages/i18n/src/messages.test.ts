@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 import en from './messages/en.json'
 import es from './messages/es.json'
 import fr from './messages/fr.json'
-import { createSystemTranslator, systemMessageKey, translateSystemCopy } from './messages'
+import {
+  createSystemTranslator,
+  getAppMessages,
+  systemMessageKey,
+  translateSystemCopy,
+} from './messages'
 
 function leafPaths(value: unknown, prefix = ''): string[] {
   if (typeof value === 'string') return [prefix]
@@ -53,5 +58,24 @@ describe('application message catalogs', () => {
     expect(createSystemTranslator('es')('No data.')).not.toBe('No data.')
     expect(translateSystemCopy('fr', 'North Yard')).toBe('North Yard')
     expect(systemMessageKey('No data.')).toMatch(/^m_[a-f0-9]{14}$/)
+  })
+})
+
+describe('merged catalogue', () => {
+  it('returns the same object for a locale on every call', () => {
+    expect(getAppMessages('fr')).toBe(getAppMessages('fr'))
+  })
+
+  it('lets the SafeOps overlay win over the upstream catalogue and keeps upstream keys', () => {
+    expect(fr.Languages.fr).toBe('Français')
+    expect(getAppMessages('fr').Languages.fr).toBe('Français (Canada)')
+    expect(getAppMessages('es').Languages.es).toBe('Español (Latinoamérica)')
+    expect(getAppMessages('fr').Languages.en).toBe(fr.Languages.en)
+  })
+
+  it('renders the product under the SafeOps name in every locale', () => {
+    for (const locale of ['en', 'fr', 'es'] as const) {
+      expect(getAppMessages(locale).Generated.m_1721f79d9a7f66).toBe('SafeOps')
+    }
   })
 })

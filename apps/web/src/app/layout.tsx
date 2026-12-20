@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from 'next'
 import { JetBrains_Mono, Outfit } from 'next/font/google'
 import { headers } from 'next/headers'
 import { NextIntlClientProvider } from 'next-intl'
+import { INTL_LOCALE, type AppLocale } from '@beaconhs/i18n'
 import { getLocale, getMessages, getTimeZone } from 'next-intl/server'
 import { AppLinkProvider } from '@/components/app-link-provider'
 import { SplashScreen } from '@/components/brand-splash'
@@ -71,7 +72,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const nonce = headerStore.get('x-nonce') ?? undefined
   return (
     <html
-      lang={locale}
+      lang={INTL_LOCALE[locale as AppLocale]}
       className={`h-full ${outfit.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >

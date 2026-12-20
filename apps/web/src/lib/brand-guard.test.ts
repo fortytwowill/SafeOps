@@ -35,23 +35,6 @@ const ALLOWED: ReadonlyArray<{ file: string; snippet: string; reason: string }> 
     snippet: UPSTREAM_PRODUCT_NAME,
     reason: 'guide text; manual/registry.ts renders it as SafeOps (checked below)',
   },
-  // Uncatalogued UI copy; branch safeops/i18n-foundation catalogues these and removes the entries.
-  { file: 'apps/web/src/app/invite/status/page.tsx', snippet: UPSTREAM_PRODUCT_NAME, reason: 'UI' },
-  {
-    file: 'apps/web/src/app/(app)/notifications/preferences/_push-toggle.tsx',
-    snippet: UPSTREAM_PRODUCT_NAME,
-    reason: 'UI',
-  },
-  {
-    file: 'apps/web/src/app/(app)/admin/integrations/outbound/[id]/_builder.client.tsx',
-    snippet: UPSTREAM_PRODUCT_NAME,
-    reason: 'UI',
-  },
-  {
-    file: 'apps/web/src/lib/training-external-url.ts',
-    snippet: UPSTREAM_PRODUCT_NAME,
-    reason: 'UI',
-  },
 ]
 
 function packageSourceRoots(): string[] {
@@ -124,7 +107,7 @@ describe('SafeOps brand seam', () => {
           const allowed = ALLOWED.some(
             (entry) => path.startsWith(entry.file) && literal.includes(entry.snippet),
           )
-          const catalogued = upstreamCatalogue[systemMessageKey(literal)] !== undefined
+          const catalogued = catalogue[systemMessageKey(literal)] !== undefined
           if (!allowed && !catalogued) violations.push(`${path}: ${literal.slice(0, 80)}`)
         }
       }

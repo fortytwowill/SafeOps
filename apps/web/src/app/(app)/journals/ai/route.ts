@@ -4,6 +4,7 @@
 
 import { isWritingMode, streamWritingAssist, AIDisabledError } from '@beaconhs/ai'
 import { can } from '@beaconhs/tenant'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { requireRequestContext } from '@/lib/auth'
 import { getTenantAiConfig } from '@/lib/ai-config'
 import { parseJournalAiTextInput } from '@/lib/journal-ai-policy'
@@ -23,6 +24,7 @@ const REQUEST_TIMEOUT_MS = 15_000
 export async function POST(req: Request): Promise<Response> {
   const ctx = await requireRequestContext().catch(() => null)
   if (!ctx) return new Response('Unauthorized', { status: 401 })
+  const intlTag = INTL_LOCALE[ctx.locale]
   if (
     !ctx.isSuperAdmin &&
     !can(ctx, 'journals.create') &&
@@ -57,7 +59,7 @@ export async function POST(req: Request): Promise<Response> {
   const b = body as Record<string, unknown>
   const mode = typeof b.mode === 'string' ? b.mode : ''
   if (!isWritingMode(mode)) return new Response('Invalid mode', { status: 400 })
-  const parsed = parseJournalAiTextInput(body)
+  const parsed = parseJournalAiTextInput(body, intlTag)
   if (!parsed.ok) return new Response(parsed.error, { status: 400 })
 
   const aiConfig = await getTenantAiConfig(ctx)

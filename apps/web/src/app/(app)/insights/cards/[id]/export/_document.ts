@@ -44,7 +44,10 @@ function reportColumn(key: string, label: string, dataType = 'string'): ReportCo
   }
 }
 
-export function flatCardDocument(result: FlatResult): {
+export function flatCardDocument(
+  result: FlatResult,
+  intlTag: string,
+): {
   groups: ReportGroup[]
   summary: ReportSummaryItem[]
   rowCount: number
@@ -58,7 +61,7 @@ export function flatCardDocument(result: FlatResult): {
         kind: 'results',
         title: 'Results',
         subtitle: result.truncated
-          ? `Showing the first ${rowCount.toLocaleString()} rows`
+          ? `Showing the first ${rowCount.toLocaleString(intlTag)} rows`
           : undefined,
         columns: result.columns.map((column) =>
           reportColumn(column.key, column.label, column.dataType),

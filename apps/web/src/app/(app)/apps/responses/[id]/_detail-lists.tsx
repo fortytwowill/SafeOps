@@ -8,6 +8,7 @@ import Link from 'next/link'
 import { MapPin, MessageSquare } from 'lucide-react'
 import { Badge, Card, CardContent, CardHeader, CardTitle, EmptyState } from '@beaconhs/ui'
 import type { AppLocale } from '@beaconhs/i18n'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 import { ActivityFeed } from '@/components/activity-feed'
 import { FilterChips } from '@/components/filter-bar'
 import { Pagination } from '@/components/pagination'
@@ -173,10 +174,11 @@ function SpawnedList({
   statusOptions: { value: string; label: string }[]
 }) {
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   return (
     <div className="min-w-0">
       <div className="mb-2 text-xs font-medium tracking-wide text-slate-500 uppercase dark:text-slate-400">
-        <GeneratedValue value={title} /> (<GeneratedValue value={total.toLocaleString()} />)
+        <GeneratedValue value={title} /> (<GeneratedValue value={total.toLocaleString(intlTag)} />)
       </div>
       <TableToolbar className="mb-3">
         <SearchInput
@@ -267,12 +269,13 @@ export function CommentsPanel({
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   return (
     <Card>
       <CardHeader>
         <CardTitle>
           <GeneratedText id="m_18063a9246a7f4" />
-          <GeneratedValue value={data.total.toLocaleString()} />)
+          <GeneratedValue value={data.total.toLocaleString(intlTag)} />)
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -368,13 +371,14 @@ export function CheckinHistory({
   locale: AppLocale
 }) {
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   if (data.total === 0) return null
 
   return (
     <div className="mt-3 border-t border-slate-100 pt-3 dark:border-slate-800">
       <div className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">
         <GeneratedText id="m_1a08d9a6536a48" />
-        <GeneratedValue value={data.total.toLocaleString()} />)
+        <GeneratedValue value={data.total.toLocaleString(intlTag)} />)
       </div>
       <TableToolbar className="mb-3">
         <SearchInput
@@ -481,12 +485,13 @@ export function AuditTrailPanel({
   locale: AppLocale
 }) {
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   return (
     <Card>
       <CardHeader>
         <CardTitle>
           <GeneratedText id="m_067d0504ff1603" />
-          <GeneratedValue value={data.total.toLocaleString()} />)
+          <GeneratedValue value={data.total.toLocaleString(intlTag)} />)
         </CardTitle>
       </CardHeader>
       <CardContent>

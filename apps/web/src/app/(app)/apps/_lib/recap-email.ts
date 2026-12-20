@@ -19,7 +19,7 @@ import {
   type FormSchemaV1,
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
-import { localizeText, type AppLocale } from '@beaconhs/i18n'
+import { INTL_LOCALE, localizeText, type AppLocale } from '@beaconhs/i18n'
 import { recordAudit } from '@/lib/audit'
 
 function esc(s: string | null | undefined): string {
@@ -137,9 +137,10 @@ export async function sendFormResponseRecapEmail(
 
   const { row, parts, schema, siteName } = data
   const locale = ctx.defaultLocale
+  const intlTag = INTL_LOCALE[locale]
   const copy = RECAP_COPY[locale]
   const date = row.response.submittedAt
-    ? new Intl.DateTimeFormat(locale, {
+    ? new Intl.DateTimeFormat(intlTag, {
         timeZone: ctx.timezone,
         dateStyle: 'medium',
       }).format(row.response.submittedAt)

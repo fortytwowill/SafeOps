@@ -6,6 +6,7 @@ import {
   GeneratedValue,
   useGeneratedValueTranslations,
 } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 // Vehicle log workspace — the legacy Beacon truck log rebuilt for speed.
 // Column layout matches the legacy app exactly, one input per column:
@@ -232,8 +233,8 @@ function plural(value: number, singular: string, pluralLabel = `${singular}s`) {
   return `${value} ${value === 1 ? singular : pluralLabel}`
 }
 
-function formatKm(value: number) {
-  return value.toLocaleString()
+function formatKm(value: number, intlTag: string) {
+  return value.toLocaleString(intlTag)
 }
 
 // --- Grid cells -------------------------------------------------------------
@@ -433,6 +434,7 @@ export function VehicleLogWorkspaceClient({
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const scopeKey = vehicleLogScopeKey(workspace)
@@ -861,7 +863,7 @@ export function VehicleLogWorkspaceClient({
               <GeneratedText id="m_07d6406a0fddce" />
             </Badge>
             <Badge variant="outline">
-              <GeneratedValue value={formatKm(computed.grand)} />{' '}
+              <GeneratedValue value={formatKm(computed.grand, intlTag)} />{' '}
               <GeneratedText id="m_052eec8e5ae8ca" />
             </Badge>
             <GeneratedValue
@@ -1006,6 +1008,7 @@ export function VehicleLogWorkspaceClient({
                             canEdit={canEdit}
                             colCount={colCount}
                             personalTint={personalTint}
+                            intlTag={intlTag}
                             updateDraft={updateDraft}
                             updateAndSave={updateAndSave}
                             saveRow={saveRow}
@@ -1034,17 +1037,17 @@ export function VehicleLogWorkspaceClient({
                                 <GeneratedText id="m_07f605af5a8c18" />
                               </td>
                               <td className="px-2 py-2.5 text-right tabular-nums">
-                                <GeneratedValue value={formatKm(computed.business)} />
+                                <GeneratedValue value={formatKm(computed.business, intlTag)} />
                               </td>
                             </>
                           )
                         }
                       />
                       <td className={cn('px-2 py-2.5 text-right tabular-nums', personalTint)}>
-                        <GeneratedValue value={formatKm(computed.personal)} />
+                        <GeneratedValue value={formatKm(computed.personal, intlTag)} />
                       </td>
                       <td className="px-3 py-2.5 text-right tabular-nums">
-                        <GeneratedValue value={formatKm(computed.grand)} />{' '}
+                        <GeneratedValue value={formatKm(computed.grand, intlTag)} />{' '}
                         <GeneratedText id="m_052eec8e5ae8ca" />
                       </td>
                     </tr>
@@ -1092,7 +1095,7 @@ export function VehicleLogWorkspaceClient({
                                 total != null ? (
                                   <GeneratedText
                                     id="m_18b955084b2153"
-                                    values={{ value0: formatKm(total) }}
+                                    values={{ value0: formatKm(total, intlTag) }}
                                   />
                                 ) : (
                                   '—'
@@ -1242,7 +1245,7 @@ export function VehicleLogWorkspaceClient({
                       <GeneratedText id="m_07f605af5a8c18" />
                     </span>
                     <span className="tabular-nums">
-                      <GeneratedValue value={formatKm(computed.grand)} />{' '}
+                      <GeneratedValue value={formatKm(computed.grand, intlTag)} />{' '}
                       <GeneratedText id="m_052eec8e5ae8ca" />
                     </span>
                   </div>
@@ -1252,16 +1255,16 @@ export function VehicleLogWorkspaceClient({
                         isOdometer ? (
                           <span>
                             <GeneratedText id="m_1b2eb1ab6d7edc" />{' '}
-                            <GeneratedValue value={formatKm(computed.personal)} />{' '}
+                            <GeneratedValue value={formatKm(computed.personal, intlTag)} />{' '}
                             <GeneratedText id="m_052eec8e5ae8ca" />
                           </span>
                         ) : (
                           <span>
                             <GeneratedText id="m_1b346fbac4521e" />{' '}
-                            <GeneratedValue value={formatKm(computed.business)} />{' '}
+                            <GeneratedValue value={formatKm(computed.business, intlTag)} />{' '}
                             <GeneratedText id="m_16a5f986b41d8a" />
                             <GeneratedValue value={' '} />
-                            <GeneratedValue value={formatKm(computed.personal)} />{' '}
+                            <GeneratedValue value={formatKm(computed.personal, intlTag)} />{' '}
                             <GeneratedText id="m_052eec8e5ae8ca" />
                           </span>
                         )
@@ -1306,6 +1309,7 @@ function VehicleLogTableRow({
   canEdit,
   colCount,
   personalTint,
+  intlTag,
   updateDraft,
   updateAndSave,
   saveRow,
@@ -1322,6 +1326,7 @@ function VehicleLogTableRow({
   canEdit: boolean
   colCount: number
   personalTint: string
+  intlTag: string
   updateDraft: (date: string, patch: Partial<VehicleLogEntryDraft>) => void
   updateAndSave: (date: string, patch: Partial<VehicleLogEntryDraft>) => void
   saveRow: (date: string) => Promise<void>
@@ -1461,7 +1466,7 @@ function VehicleLogTableRow({
                 : 'text-slate-300 dark:text-slate-600',
             )}
           >
-            <GeneratedValue value={total != null ? formatKm(total) : '—'} />
+            <GeneratedValue value={total != null ? formatKm(total, intlTag) : '—'} />
           </span>
         </td>
       </tr>

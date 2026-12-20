@@ -5,6 +5,7 @@ import { Bot, Download, Loader2 } from 'lucide-react'
 import { Button, Card, CardContent, DetailHeader } from '@beaconhs/ui'
 import { briefRunDeliveries, tenantUsers } from '@beaconhs/db/schema'
 import { can } from '@beaconhs/tenant'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { BriefView } from '@/components/briefs/brief-view'
 import { DeliveryStatusTable } from '@/components/delivery-status-table'
 import { DetailGrid } from '@/components/detail-grid'
@@ -32,6 +33,7 @@ export default async function BriefRunPage({
   const { id, runId } = await params
   if (!isUuid(id) || !isUuid(runId)) notFound()
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   if (!canReadBriefs(ctx)) redirect('/reports')
   const row = await loadBriefRun(ctx, id, runId)
   if (!row) notFound()
@@ -62,7 +64,7 @@ export default async function BriefRunPage({
     ),
   ])
   const meta = run.aiMeta
-  const numberFormat = new Intl.NumberFormat(ctx.locale)
+  const numberFormat = new Intl.NumberFormat(intlTag)
   const base = `/reports/briefs/${id}/runs/${runId}`
   const askHref = `/assistant?q=${encodeURIComponent(
     `Read brief run ${run.id} ("${run.briefName}", ${run.windowLabel}) and help me act on it.`,

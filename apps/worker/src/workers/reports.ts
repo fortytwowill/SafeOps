@@ -22,6 +22,7 @@ import {
   type ReportRunRequestSnapshot,
 } from '@beaconhs/db/schema'
 import { assertReportRunJobData, enqueueEmail, type ReportRunJobData } from '@beaconhs/jobs'
+import { INTL_LOCALE, type AppLocale } from '@beaconhs/i18n'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import {
   assertBoundedReportFilters,
@@ -114,7 +115,8 @@ export async function processReportRun(job: Job<ReportRunJobData>): Promise<void
     const recipientEmails = normalizeReportRecipientEmails(snapshot.recipientEmails)
     assertReportRecipientLimit(recipientUserIds, recipientEmails)
     assertBoundedReportFilters(snapshot.filters)
-    const rangeLabel = `As of ${new Intl.DateTimeFormat('en-CA', {
+    const intlTag = INTL_LOCALE[ctx.tenant.defaultLanguage as AppLocale]
+    const rangeLabel = `As of ${new Intl.DateTimeFormat(intlTag, {
       dateStyle: 'medium',
       timeStyle: 'short',
       timeZone: 'UTC',

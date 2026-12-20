@@ -10,6 +10,7 @@ import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 import { useState } from 'react'
 import { Loader2, Sparkles } from 'lucide-react'
 import { runInsightAiCard, type InsightAiResult } from '../_ai-actions'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 const TONE: Record<string, string> = {
   positive: 'border-green-400 bg-green-50/50 dark:border-green-500/40 dark:bg-green-500/5',
@@ -19,6 +20,7 @@ const TONE: Record<string, string> = {
 }
 
 export function AiCardView({ cardId, prompt }: { cardId: string; prompt?: string | null }) {
+  const intlTag = useIntlLocale()
   const [loading, setLoading] = useState(false)
   const [res, setRes] = useState<InsightAiResult | null>(null)
 
@@ -113,7 +115,7 @@ export function AiCardView({ cardId, prompt }: { cardId: string; prompt?: string
                 </ul>
                 <p className="pt-1 text-[11px] text-slate-400 dark:text-slate-500">
                   <GeneratedText id="m_19cc31ccb3f179" />{' '}
-                  <GeneratedValue value={res.rowCount.toLocaleString()} />{' '}
+                  <GeneratedValue value={res.rowCount.toLocaleString(intlTag)} />{' '}
                   <GeneratedText id="m_028ec4c46538e4" />
                 </p>
               </div>

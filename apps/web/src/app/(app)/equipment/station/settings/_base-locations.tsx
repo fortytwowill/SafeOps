@@ -14,6 +14,7 @@ import { FilterChips } from '@/components/filter-bar'
 import { Pagination } from '@/components/pagination'
 import { SearchInput } from '@/components/search-input'
 import { setStationBaseLocation } from './_actions'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 const BASE_PATH = '/equipment/station/settings'
 
@@ -41,6 +42,7 @@ export function StationBaseLocationsManager({
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const router = useRouter()
+  const intlTag = useIntlLocale()
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
@@ -86,7 +88,8 @@ export function StationBaseLocationsManager({
           ]}
         />
         <span className="text-sm text-slate-500 dark:text-slate-400">
-          <GeneratedValue value={total.toLocaleString()} /> <GeneratedText id="m_1628f9f6204c4f" />
+          <GeneratedValue value={total.toLocaleString(intlTag)} />{' '}
+          <GeneratedText id="m_1628f9f6204c4f" />
           <GeneratedValue value={total === 1 ? '' : <GeneratedText id="m_00ded356f0f424" />} />
         </span>
       </div>

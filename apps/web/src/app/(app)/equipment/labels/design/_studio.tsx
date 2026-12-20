@@ -6,6 +6,7 @@ import {
   GeneratedValue,
   useGeneratedValueTranslations,
 } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 // Equipment QR-label design studio — the same canvas editor the training
 // credential designer uses (shared parts in @/components/design-studio),
@@ -85,6 +86,7 @@ export function EquipmentLabelStudio({
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   const [doc, setDoc] = useState<DesignDocument>(initialDocument)
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null)
   const [tab, setTab] = useState<RailTab>('inspector')
@@ -158,7 +160,7 @@ export function EquipmentLabelStudio({
       try {
         const saved = await onSave(doc)
         setDoc(saved)
-        setSavedAt(new Date().toLocaleTimeString())
+        setSavedAt(new Date().toLocaleTimeString(intlTag))
       } catch (e) {
         setError(tGeneratedValue(e instanceof Error ? e.message : tGenerated('m_0731204fbd1b17')))
       }

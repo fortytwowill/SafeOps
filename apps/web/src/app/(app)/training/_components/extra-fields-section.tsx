@@ -15,6 +15,7 @@ import {
 // The two server actions (add / delete) are passed in from the RSC parent.
 
 import { useState, useTransition } from 'react'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Loader2, Plus, Trash2 } from 'lucide-react'
@@ -93,10 +94,11 @@ export function ExtraFieldsSection({
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   const countLabel =
     list.filteredTotal === list.total
-      ? list.total.toLocaleString()
-      : `${list.filteredTotal.toLocaleString()} of ${list.total.toLocaleString()}`
+      ? list.total.toLocaleString(intlTag)
+      : `${list.filteredTotal.toLocaleString(intlTag)} of ${list.total.toLocaleString(intlTag)}`
   const isOutOfRange = list.filteredTotal > 0 && rows.length === 0
 
   return (

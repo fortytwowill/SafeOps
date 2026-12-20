@@ -30,6 +30,7 @@ import {
   users as user,
 } from '@beaconhs/db/schema'
 import { htmlToSnippet } from '@beaconhs/forms-core'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { requireRequestContext } from '@/lib/auth'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { isUuid, mergeHref, parseListParams, pickString } from '@/lib/list-params'
@@ -114,6 +115,7 @@ export default async function WorkOrdersPage({
   const openedFromRaw = pickString(sp.openedFrom)
   const openedToRaw = pickString(sp.openedTo)
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   const includeDeleted = canManageModule(ctx, 'equipment') && pickString(sp.deleted) === '1'
   const workOrderId = pickString(sp.workOrderId)
   const closeHref = mergeHref('/equipment/work-orders', sp, {
@@ -597,7 +599,7 @@ export default async function WorkOrdersPage({
                           </TableCell>
                           <TableCell className="text-xs text-slate-600 tabular-nums dark:text-slate-300">
                             <GeneratedValue
-                              value={wo.cost ? `$${Number(wo.cost).toLocaleString()}` : '—'}
+                              value={wo.cost ? `$${Number(wo.cost).toLocaleString(intlTag)}` : '—'}
                             />
                           </TableCell>
                         </RecordTableRow>

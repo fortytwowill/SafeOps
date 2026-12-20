@@ -1,5 +1,6 @@
 import type { DocumentControlHeader } from '@beaconhs/db/schema'
 import { resolveHexColor } from '@beaconhs/forms-pdf'
+import { INTL_LOCALE, type AppLocale } from '@beaconhs/i18n'
 
 export function documentAccentColor(primaryColor?: string | null): string {
   return resolveHexColor(primaryColor, '#0f172a')
@@ -34,10 +35,14 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
 }
-function formatHeaderDate(value: Date | string | null | undefined, timeZone: string): string {
+function formatHeaderDate(
+  value: Date | string | null | undefined,
+  timeZone: string,
+  intlTag: string,
+): string {
   if (!value) return '—'
   const dateOnly = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
-  return new Intl.DateTimeFormat('en-CA', {
+  return new Intl.DateTimeFormat(intlTag, {
     month: 'long',
     day: 'numeric',
     year: 'numeric',
@@ -50,7 +55,9 @@ export function documentControlHeaderHtml(
   accent: string,
   timeZone: string,
   ownPage: boolean,
+  locale?: AppLocale,
 ): string {
+  const intlTag = INTL_LOCALE[locale ?? 'en']
   const pad = ownPage ? '6px 10px' : '3px 8px'
   const titleFont = ownPage ? 21 : entry.title.length > 80 ? 11 : 15
   const categoryFont = ownPage || (entry.category?.length ?? 0) <= 60 ? 11 : 9
@@ -65,12 +72,12 @@ export function documentControlHeaderHtml(
           <tr>
             <td style="${cell}text-transform:uppercase;letter-spacing:.06em;color:#334155;font-size:${categoryFont}px;">${escapeHtml(entry.category ?? '')}</td>
             <td style="${label}">Issue date</td>
-            <td style="${value}">${escapeHtml(formatHeaderDate(entry.issuedAt, timeZone))}</td>
+            <td style="${value}">${escapeHtml(formatHeaderDate(entry.issuedAt, timeZone, intlTag))}</td>
           </tr>
           <tr>
             <td rowspan="4" style="${cell}background:${accent};color:${titleInk(accent)};font-size:${titleFont}px;font-weight:700;line-height:1.2;">${escapeHtml(entry.title)}</td>
             <td style="${label}">Revision date</td>
-            <td style="${value}">${escapeHtml(formatHeaderDate(entry.revisedAt, timeZone))}</td>
+            <td style="${value}">${escapeHtml(formatHeaderDate(entry.revisedAt, timeZone, intlTag))}</td>
           </tr>
           <tr>
             <td style="${label}">Approved by</td>

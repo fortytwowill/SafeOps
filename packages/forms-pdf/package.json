@@ -16,6 +16,7 @@
   "dependencies": {
     "@beaconhs/db": "workspace:*",
     "@beaconhs/design-studio": "workspace:*",
+    "@beaconhs/i18n": "workspace:*",
     "@beaconhs/reports": "workspace:*",
     "@beaconhs/storage": "workspace:*",
     "@beaconhs/sync": "workspace:*",

@@ -8,6 +8,8 @@
 
 export { resolveHexColor } from './color'
 
+import { INTL_LOCALE, type AppLocale } from '@beaconhs/i18n'
+
 import {
   type CredentialDesignData,
   type DesignDocument,
@@ -144,7 +146,8 @@ export async function renderReportPdf(
 ): Promise<Buffer> {
   const layout = resolveReportLayout(input.layout)
   const bottomMargin = `${Math.max(layout.marginMm, 12)}mm`
-  const printedAt = new Intl.DateTimeFormat(input.locale ?? 'en-CA', {
+  const intlTag = INTL_LOCALE[(input.locale ?? 'en') as AppLocale] ?? input.locale ?? 'en'
+  const printedAt = new Intl.DateTimeFormat(intlTag, {
     timeZone: input.timezone ?? 'UTC',
     year: 'numeric',
     month: 'short',

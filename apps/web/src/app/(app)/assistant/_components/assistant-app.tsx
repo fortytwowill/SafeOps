@@ -6,6 +6,7 @@ import {
   GeneratedValue,
   useGeneratedValueTranslations,
 } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 // The assistant experience: multi-conversation sidebar + streaming thread with
 // tool-use cards + composer. Streams via the UI-message protocol (readUIMessageStream)
@@ -132,6 +133,7 @@ export function AssistantApp({
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   const router = useRouter()
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages)
   const [olderCursor, setOlderCursor] = useState(initialOlderCursor)
@@ -218,7 +220,9 @@ export function AssistantApp({
       if (!text || abortRef.current || !canSend) return
       if (text.length > MAX_ASSISTANT_PROMPT_CHARS) {
         setError(
-          tGenerated('m_15d27b24cf9391', { value0: MAX_ASSISTANT_PROMPT_CHARS.toLocaleString() }),
+          tGenerated('m_15d27b24cf9391', {
+            value0: MAX_ASSISTANT_PROMPT_CHARS.toLocaleString(intlTag),
+          }),
         )
         return
       }
@@ -330,7 +334,16 @@ export function AssistantApp({
         }
       }
     },
-    [canSend, currentId, reconcileMessages, router, scrollToBottom, tGenerated, tGeneratedValue],
+    [
+      canSend,
+      currentId,
+      intlTag,
+      reconcileMessages,
+      router,
+      scrollToBottom,
+      tGenerated,
+      tGeneratedValue,
+    ],
   )
 
   // Auto-send a prompt passed via ?q= (from the ⌘K launcher) once per distinct

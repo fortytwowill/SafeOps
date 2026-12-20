@@ -8,16 +8,21 @@
 // attachment header so browsers prompt a download.
 
 import { NextResponse } from 'next/server'
+import { INTL_LOCALE, type AppLocale } from '@beaconhs/i18n'
 
 export const CSV_EXPORT_MAX_ROWS = 10_000
 export const CSV_EXPORT_QUERY_LIMIT = CSV_EXPORT_MAX_ROWS + 1
 
 /** Refuse a partial CSV rather than silently presenting it as a complete export. */
-export function csvExportOverflowResponse(rowCount: number): NextResponse | null {
+export function csvExportOverflowResponse(
+  rowCount: number,
+  locale?: AppLocale,
+): NextResponse | null {
+  const intlTag = INTL_LOCALE[locale ?? 'en']
   if (rowCount <= CSV_EXPORT_MAX_ROWS) return null
   return NextResponse.json(
     {
-      error: `This export has more than ${CSV_EXPORT_MAX_ROWS.toLocaleString()} matching rows. Narrow the search or filters and try again.`,
+      error: `This export has more than ${CSV_EXPORT_MAX_ROWS.toLocaleString(intlTag)} matching rows. Narrow the search or filters and try again.`,
     },
     {
       status: 422,

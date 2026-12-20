@@ -133,13 +133,14 @@ values explicitly. `wallClockParts()` uses a fixed `en-US` formatter only to
 round-trip `<input type="datetime-local">` values; `datetimeLocalValue()` and
 `parseDatetimeLocal()` are the helpers for that job.
 
-Today the locale passed to `Intl` is the stored `en` / `fr` / `es` code; there
-is no BCP 47 mapping in the code yet. Numbers are formatted where they are
-used, for example `new Intl.NumberFormat(ctx.locale)` in
-`apps/web/src/app/(app)/reports/briefs/[id]/runs/[runId]/page.tsx` and
-`new Intl.NumberFormat(locale)` in
-`apps/web/src/app/(app)/platform/database/page.tsx`. Always pass a locale
-rather than relying on the runtime default.
+SafeOps formats with a BCP 47 tag, not the stored code. `INTL_LOCALE` in `@beaconhs/i18n` maps
+`en` → `en`, `fr` → `fr-CA`, `es` → `es-419`; stored codes and the database do not change. Every
+user-visible `toLocaleString`, `toLocaleDateString`, `toLocaleTimeString` and `new Intl.*` takes a
+variable named `intlTag` as its first argument: `useIntlLocale()` (`apps/web/src/i18n/use-intl-locale.ts`)
+in client code, `INTL_LOCALE[ctx.locale]` on the server, `INTL_LOCALE[ctx.defaultLocale]` for one
+message to many people. `safeops-format-guard.test.ts` fails on a missing tag, `undefined`, `[]`, a
+string literal or a bare `locale`; stable machine formats (ISO day keys, zone arithmetic) are listed
+by file in that test.
 
 ## User guide and walkthrough duty
 
@@ -209,7 +210,10 @@ scale and overrides AppKit's `--ch-primary*` tokens (ADR 0007). Primary is `#197
 blocks the old teal hexes. Dark mode reaches Sonner (`ThemedToaster`), Excalidraw and ECharts through
 `useTheme().resolvedTheme`. `global-error.tsx` has no providers, so it keeps its own copy and styles.
 
-## Planned SafeOps changes
+## Public language and missing keys
 
-Not in this branch: `INTL_LOCALE` plus public locale preferences (`safeops/i18n-foundation`). Until
-that lands, keep using the stored locale codes described above.
+A signed-out visitor picks a language in the preferences button (`PublicPreferences`); that calls
+`setPublicLocale` and stores the `safeops-locale` cookie. `apps/web/src/i18n/request.ts` resolves the
+locale as signed-in session, then that cookie, then `Accept-Language`. A missing message key throws
+outside production and is logged with `console.error` in production; the visible fallback is the
+English catalogue value.

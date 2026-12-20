@@ -1,4 +1,5 @@
 import { buildReportDocumentFontCss, REPORT_DOCUMENT_FONT_FAMILY } from '@beaconhs/reports/document'
+import { INTL_LOCALE, type AppLocale } from '@beaconhs/i18n'
 import { resolveHexColor } from './color'
 import { escapeHtml, getBrowser, newPdfPage, setPdfContent } from './util'
 
@@ -107,6 +108,7 @@ function renderBandTableHtml(section: PivotMatrixSection, start: number, end: nu
 }
 
 export function buildPivotMatrixDocumentHtml(input: PivotMatrixDocumentInput): string {
+  const intlTag = INTL_LOCALE[(input.locale ?? 'en') as AppLocale] ?? input.locale ?? 'en'
   const t = input.translate ?? ((v: string) => v)
   const accent = resolveHexColor(input.primaryColor, '#1c7ed6')
   const summaryHtml =
@@ -192,7 +194,7 @@ export function buildPivotMatrixDocumentHtml(input: PivotMatrixDocumentInput): s
     for (let start = 0; start < section.columns.length; start += step) {
       const end = Math.min(section.columns.length, start + step)
       const rangeText = multiBand
-        ? `${t('Columns')} ${(start + 1).toLocaleString()}–${end.toLocaleString()} ${t('of')} ${section.columns.length.toLocaleString()}`
+        ? `${t('Columns')} ${(start + 1).toLocaleString(intlTag)}–${end.toLocaleString(intlTag)} ${t('of')} ${section.columns.length.toLocaleString(intlTag)}`
         : ''
       const metaLabel = [section.title, rangeText].filter(Boolean).join(' · ')
       const breakClass = bandIndex > 0 ? ' pivot-band-break' : ''
@@ -568,7 +570,8 @@ export function buildPivotMatrixDocumentHtml(input: PivotMatrixDocumentInput): s
 
 export async function renderPivotMatrixPdf(input: PivotMatrixDocumentInput): Promise<Buffer> {
   const html = buildPivotMatrixDocumentHtml(input)
-  const printedAt = new Intl.DateTimeFormat(input.locale ?? 'en-CA', {
+  const intlTag = INTL_LOCALE[(input.locale ?? 'en') as AppLocale] ?? input.locale ?? 'en'
+  const printedAt = new Intl.DateTimeFormat(intlTag, {
     timeZone: input.timezone ?? 'UTC',
     year: 'numeric',
     month: 'short',

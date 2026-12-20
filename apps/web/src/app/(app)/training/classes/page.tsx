@@ -24,6 +24,7 @@ import {
 } from '@beaconhs/db/schema'
 import { can } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { formatDate } from '@/lib/datetime'
 import { isUuid, parseListParams, pickString } from '@/lib/list-params'
 import { trackClassCustomerInTransaction } from '@/lib/training-class-settings'
@@ -69,6 +70,7 @@ export default async function TrainingClassesPage({
   const customerParam = pickString(sp.customer)
   const customerFilter = customerParam && isUuid(customerParam) ? customerParam : null
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   // Only class managers get the create affordances; viewing the schedule stays
   // open. Scheduling itself is enforced server-side in startClass.
   const canManageClasses = can(ctx, 'training.class.manage')
@@ -303,7 +305,7 @@ export default async function TrainingClassesPage({
                             </div>
                             <div className="text-xs text-slate-400">
                               <GeneratedValue
-                                value={startedAt.toLocaleTimeString([], {
+                                value={startedAt.toLocaleTimeString(intlTag, {
                                   hour: '2-digit',
                                   minute: '2-digit',
                                   timeZone: ctx.timezone,

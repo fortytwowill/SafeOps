@@ -2,7 +2,7 @@ import { htmlToText } from '@beaconhs/forms-core'
 import { RawImage } from './raw-image'
 import { GeneratedValue } from '@/i18n/generated'
 import { Activity, Check, Pencil, Plus, Signature, Trash2 } from 'lucide-react'
-import { DEFAULT_LOCALE, type AppLocale } from '@beaconhs/i18n'
+import { DEFAULT_LOCALE, INTL_LOCALE, type AppLocale } from '@beaconhs/i18n'
 
 type ActivityEntry = {
   id: string
@@ -33,6 +33,7 @@ export function ActivityFeed({
   locale?: AppLocale
 }) {
   const copy = COPY[locale]
+  const intlTag = INTL_LOCALE[locale]
   if (entries.length === 0) {
     return (
       <div className="rounded-md border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400">
@@ -68,7 +69,7 @@ export function ActivityFeed({
                     <GeneratedValue value={e.summary ?? humanise(e.action)} />
                   </span>
                   <span className="text-xs text-slate-500 dark:text-slate-400">
-                    <GeneratedValue value={formatRel(e.occurredAt, timeZone, locale)} />
+                    <GeneratedValue value={formatRel(e.occurredAt, timeZone, intlTag)} />
                   </span>
                 </div>
                 <GeneratedValue
@@ -111,7 +112,7 @@ export function ActivityFeed({
                                             alt={copy.signature}
                                           />
                                         ) : (
-                                          displayValue(e.before[key], timeZone, locale)
+                                          displayValue(e.before[key], timeZone, intlTag)
                                         )}
                                       </span>{' '}
                                       →{' '}
@@ -123,7 +124,7 @@ export function ActivityFeed({
                                       alt={copy.signature}
                                     />
                                   ) : (
-                                    displayValue(value, timeZone, locale)
+                                    displayValue(value, timeZone, intlTag)
                                   )}
                                 </dd>
                               </div>
@@ -157,18 +158,18 @@ function humanise(action: string): string {
   return action.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
-function formatRel(d: Date | string, timeZone: string, locale: AppLocale): string {
+function formatRel(d: Date | string, timeZone: string, intlTag: string): string {
   const date = typeof d === 'string' ? new Date(d) : d
   const ms = Date.now() - date.getTime()
   const mins = Math.round(ms / 60_000)
-  const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+  const relative = new Intl.RelativeTimeFormat(intlTag, { numeric: 'auto' })
   if (mins < 1) return relative.format(0, 'minute')
   if (mins < 60) return relative.format(-mins, 'minute')
   const hrs = Math.round(mins / 60)
   if (hrs < 24) return relative.format(-hrs, 'hour')
   const days = Math.round(hrs / 24)
   if (days < 30) return relative.format(-days, 'day')
-  return date.toLocaleDateString(locale, { timeZone })
+  return date.toLocaleDateString(intlTag, { timeZone })
 }
 
 const COPY: Record<
@@ -195,20 +196,20 @@ const COPY: Record<
   },
 }
 
-function displayValue(value: unknown, timeZone: string, locale: string): string {
+function displayValue(value: unknown, timeZone: string, intlTag: string): string {
   if (value === null || value === undefined || value === '') return 'Not set'
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
   if (Array.isArray(value))
-    return value.length ? value.map((v) => displayValue(v, timeZone, locale)).join(', ') : 'None'
+    return value.length ? value.map((v) => displayValue(v, timeZone, intlTag)).join(', ') : 'None'
   if (typeof value === 'object')
     return Object.entries(value)
-      .map(([k, v]) => `${humanise(k)}: ${displayValue(v, timeZone, locale)}`)
+      .map(([k, v]) => `${humanise(k)}: ${displayValue(v, timeZone, intlTag)}`)
       .join(' · ')
   if (
     typeof value === 'string' &&
     /^\d{4}-\d{2}-\d{2}T/.test(value) &&
     !Number.isNaN(Date.parse(value))
   )
-    return new Date(value).toLocaleString(locale, { timeZone })
+    return new Date(value).toLocaleString(intlTag, { timeZone })
   return htmlToText(String(value)).replace(/_/g, ' ')
 }

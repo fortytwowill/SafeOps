@@ -8,6 +8,7 @@ import { activePeopleWhere } from '@beaconhs/db'
 import { CompleteSchedule } from '../_complete-schedule'
 import { ServicePanel } from './_service-panel'
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 
 import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 import type { Route } from 'next'
@@ -557,6 +558,7 @@ export default async function EquipmentDetailPage({
   const fP = subParams(sp, 'f')
 
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   const data = await ctx.db(async (tx) => {
     const [row] = await tx
       .select({
@@ -1676,6 +1678,7 @@ export default async function EquipmentDetailPage({
                               basePath={basePath}
                               sp={sp}
                               prefix="wo"
+                              intlTag={intlTag}
                               total={workOrdersTotal}
                               page={woP.page}
                             />
@@ -1997,6 +2000,7 @@ export default async function EquipmentDetailPage({
                                 basePath={basePath}
                                 sp={sp}
                                 prefix="lh"
+                                intlTag={intlTag}
                                 total={historyTotal}
                                 page={lhP.page}
                               />
@@ -2174,6 +2178,7 @@ export default async function EquipmentDetailPage({
                             basePath={basePath}
                             sp={sp}
                             prefix="f"
+                            intlTag={intlTag}
                             total={certTotal}
                             page={fP.page}
                           />
@@ -2504,6 +2509,7 @@ export default async function EquipmentDetailPage({
                                     basePath={basePath}
                                     sp={sp}
                                     prefix="sch"
+                                    intlTag={intlTag}
                                     total={schedulesTotal}
                                     page={schP.page}
                                   />
@@ -2661,6 +2667,7 @@ export default async function EquipmentDetailPage({
                                     basePath={basePath}
                                     sp={sp}
                                     prefix="rem"
+                                    intlTag={intlTag}
                                     total={remindersTotal}
                                     page={remP.page}
                                   />
@@ -2831,6 +2838,7 @@ export default async function EquipmentDetailPage({
                                     basePath={basePath}
                                     sp={sp}
                                     prefix="ins"
+                                    intlTag={intlTag}
                                     total={inspectionsTotal}
                                     page={insP.page}
                                   />
@@ -3002,6 +3010,7 @@ export default async function EquipmentDetailPage({
                               basePath={basePath}
                               sp={sp}
                               prefix="log"
+                              intlTag={intlTag}
                               total={logTotal}
                               page={logP.page}
                             />
@@ -3520,12 +3529,14 @@ function SubPagination({
   prefix,
   total,
   page,
+  intlTag,
 }: {
   basePath: string
   sp: Record<string, string | string[] | undefined>
   prefix: string
   total: number
   page: number
+  intlTag: string
 }) {
   const pageCount = Math.max(1, Math.ceil(total / SUB_PER_PAGE))
   if (pageCount <= 1) return null
@@ -3544,7 +3555,7 @@ function SubPagination({
         <GeneratedValue value={Math.min(total, page * SUB_PER_PAGE)} />{' '}
         <GeneratedText id="m_00e704d1194796" />
         <GeneratedValue value={' '} />
-        <GeneratedValue value={total.toLocaleString()} />
+        <GeneratedValue value={total.toLocaleString(intlTag)} />
       </span>
       <div className="flex items-center gap-1">
         <GeneratedValue

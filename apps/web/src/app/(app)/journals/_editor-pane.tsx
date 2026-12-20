@@ -23,6 +23,7 @@ import { FileText, Mail, MoreHorizontal, NotebookPen, Sparkles, Trash2 } from 'l
 import { toast } from 'sonner'
 import { cn } from '@beaconhs/ui'
 import type { AppLocale } from '@beaconhs/i18n'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 import { DownloadLink } from '@/components/download-link'
 import { RecordFieldError } from '@/components/record-field-error'
 import { confirmDialog } from '@/lib/confirm'
@@ -104,6 +105,7 @@ function EntryEditor({
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const locale = useLocale() as AppLocale
+  const intlTag = useIntlLocale()
   const timeZone = useTimeZone() ?? 'America/Toronto'
   const runOnline = useOnlineAction()
   const [submitting, startSubmit] = useTransition()
@@ -247,7 +249,7 @@ function EntryEditor({
               <GeneratedValue
                 value={
                   isToday(fields.entryDate.value, timeZone)
-                    ? new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(0, 'day')
+                    ? new Intl.RelativeTimeFormat(intlTag, { numeric: 'auto' }).format(0, 'day')
                     : formatDate(fields.entryDate.value, locale)
                 }
               />

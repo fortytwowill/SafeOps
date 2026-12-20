@@ -1,6 +1,7 @@
 'use client'
 
 import { GeneratedText, useGeneratedTranslations, GeneratedValue } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 // Flat table renderer: click-to-sort headers, number/date formatting, per-column
 // conditional formatting, and PAGINATION (page-size control + prev/next). Used by
@@ -19,12 +20,12 @@ import {
 
 const PAGE_SIZES = [10, 25, 50, 100]
 
-function fmtCell(v: unknown, col: ResultColumn): string {
+function fmtCell(v: unknown, col: ResultColumn, intlTag: string): string {
   if (v === null || typeof v === 'undefined' || v === '') return '—'
   if (col.dataType === 'number' && typeof v === 'number') {
     return Number.isInteger(v)
-      ? v.toLocaleString()
-      : v.toLocaleString(undefined, { maximumFractionDigits: 2 })
+      ? v.toLocaleString(intlTag)
+      : v.toLocaleString(intlTag, { maximumFractionDigits: 2 })
   }
   if (col.dataType === 'timestamp') return String(v).slice(0, 16).replace('T', ' ')
   return String(v)
@@ -38,6 +39,7 @@ export function DataTable({
   settings?: VizSettings
 }) {
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(null)
   const [pagination, setPagination] = useState({ rows: result.rows, page: 0 })
   const [pageSize, setPageSize] = useState(25)
@@ -148,7 +150,7 @@ export function DataTable({
                               : undefined
                           }
                         >
-                          <GeneratedValue value={fmtCell(row[c.key], c)} />
+                          <GeneratedValue value={fmtCell(row[c.key], c, intlTag)} />
                         </td>
                       )
                     })}

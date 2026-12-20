@@ -14,6 +14,7 @@ import {
   users as user,
 } from '@beaconhs/db/schema'
 import { attachmentUrl } from '@/lib/attachment-url'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { requireRequestContext } from '@/lib/auth'
 import { formatDate, formatDateTime } from '@/lib/datetime'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
@@ -47,6 +48,7 @@ export default async function CorrectiveActionPrintPage({
   if (!isUuid(id)) notFound()
 
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
 
   const data = await ctx.db(async (tx) => {
     const assignedByUser = alias(tenantUsers, 'ca_print_assigned_by')
@@ -215,7 +217,7 @@ export default async function CorrectiveActionPrintPage({
           <Field label={tGenerated('m_01381607e25f0d')} value={closed} />
           <Field
             label={tGenerated('m_08d00ceb0352a5')}
-            value={ca.costImpact != null ? formatMoney(Number(ca.costImpact), ctx.locale) : '—'}
+            value={ca.costImpact != null ? formatMoney(Number(ca.costImpact), intlTag) : '—'}
           />
         </section>
 
@@ -400,8 +402,8 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   )
 }
 
-function formatMoney(n: number, locale: string): string {
-  return n.toLocaleString(locale, {
+function formatMoney(n: number, intlTag: string): string {
+  return n.toLocaleString(intlTag, {
     style: 'currency',
     currency: 'USD',
     maximumFractionDigits: 2,

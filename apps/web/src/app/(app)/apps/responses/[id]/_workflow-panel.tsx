@@ -7,6 +7,7 @@ import {
 } from '@/i18n/generated'
 
 import { GeneratedText } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 // Interactive workflow-step panel for /apps/responses/[id].
 //
@@ -69,6 +70,7 @@ export function WorkflowPanel({
   responseStatus: string
   canAct: boolean
 }) {
+  const intlTag = useIntlLocale()
   // Resolve which step is "current" — falls back to first pending if not set.
   const resolvedCurrent = useMemo(() => {
     if (currentStepKey) return currentStepKey
@@ -105,6 +107,7 @@ export function WorkflowPanel({
                 isFuture={isFuture}
                 canAct={canAct && isCurrent && !terminal}
                 totalSteps={steps.length}
+                intlTag={intlTag}
               />
             </li>
           )
@@ -121,6 +124,7 @@ function WorkflowStepCard({
   isFuture,
   canAct,
   totalSteps,
+  intlTag,
 }: {
   step: WorkflowStepProp
   responseId: string
@@ -128,6 +132,7 @@ function WorkflowStepCard({
   isFuture: boolean
   canAct: boolean
   totalSteps: number
+  intlTag: string
 }) {
   const tGenerated = useGeneratedTranslations()
   const stateBadge =
@@ -216,7 +221,7 @@ function WorkflowStepCard({
                     step.signedAt ? (
                       <>
                         {' '}
-                        · <GeneratedValue value={new Date(step.signedAt).toLocaleString()} />
+                        · <GeneratedValue value={new Date(step.signedAt).toLocaleString(intlTag)} />
                       </>
                     ) : null
                   }
@@ -266,7 +271,8 @@ function WorkflowStepCard({
                     step.rejectedAt ? (
                       <>
                         {' '}
-                        · <GeneratedValue value={new Date(step.rejectedAt).toLocaleString()} />
+                        ·{' '}
+                        <GeneratedValue value={new Date(step.rejectedAt).toLocaleString(intlTag)} />
                       </>
                     ) : null
                   }

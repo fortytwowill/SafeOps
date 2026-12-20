@@ -1,7 +1,7 @@
 // Client-safe formatting helpers for the Journals UI.
 
 import type { JournalStatus } from './_types'
-import { DEFAULT_LOCALE, type AppLocale } from '@beaconhs/i18n'
+import { DEFAULT_LOCALE, INTL_LOCALE, type AppLocale } from '@beaconhs/i18n'
 import { dateIsoInTimeZone } from '@/lib/datetime'
 
 function parse(iso: string): Date {
@@ -11,13 +11,15 @@ function parse(iso: string): Date {
 /** "Fri · Jun 5" */
 export function formatDate(iso: string, locale: AppLocale = DEFAULT_LOCALE): string {
   const d = parse(iso)
-  return d.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' })
+  const intlTag = INTL_LOCALE[locale]
+  return d.toLocaleDateString(intlTag, { weekday: 'short', month: 'short', day: 'numeric' })
 }
 
 /** "Friday, June 5, 2026" */
 export function formatLongDate(iso: string, locale: AppLocale = DEFAULT_LOCALE): string {
   const d = parse(iso)
-  return d.toLocaleDateString(locale, {
+  const intlTag = INTL_LOCALE[locale]
+  return d.toLocaleDateString(intlTag, {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
@@ -42,14 +44,15 @@ export function relativeTime(isoTs: string, locale: AppLocale = DEFAULT_LOCALE):
   const then = new Date(isoTs).getTime()
   const diff = Date.now() - then
   const m = Math.floor(diff / 60000)
-  const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+  const intlTag = INTL_LOCALE[locale]
+  const relative = new Intl.RelativeTimeFormat(intlTag, { numeric: 'auto' })
   if (m < 1) return relative.format(0, 'minute')
   if (m < 60) return relative.format(-m, 'minute')
   const h = Math.floor(m / 60)
   if (h < 24) return relative.format(-h, 'hour')
   const d = Math.floor(h / 24)
   if (d < 7) return relative.format(-d, 'day')
-  return new Date(isoTs).toLocaleDateString(locale, { month: 'short', day: 'numeric' })
+  return new Date(isoTs).toLocaleDateString(intlTag, { month: 'short', day: 'numeric' })
 }
 
 /**

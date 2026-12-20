@@ -12,6 +12,7 @@ import {
 // lesson); evaluators check criteria, add notes, sign, and pass/fail.
 
 import { useState, useTransition } from 'react'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 import { useRouter } from 'next/navigation'
 import { Check, Loader2, UserCheck, X } from 'lucide-react'
 import {
@@ -186,6 +187,7 @@ function EvaluateDrawer({
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const router = useRouter()
+  const intlTag = useIntlLocale()
   const [pending, startTransition] = useTransition()
   const [results, setResults] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(
@@ -313,7 +315,7 @@ function EvaluateDrawer({
                     cell.completedAt ? (
                       <GeneratedText
                         id="m_141ebd8dd339f1"
-                        values={{ value0: new Date(cell.completedAt).toLocaleDateString() }}
+                        values={{ value0: new Date(cell.completedAt).toLocaleDateString(intlTag) }}
                       />
                     ) : (
                       ''

@@ -52,7 +52,7 @@ import {
 } from '@beaconhs/db/schema'
 import { assertCan, can } from '@beaconhs/tenant'
 import { evaluateServicePlan, type ServiceState } from '@beaconhs/db/equipment-service'
-import type { AppLocale } from '@beaconhs/i18n'
+import { INTL_LOCALE, type AppLocale } from '@beaconhs/i18n'
 import { requireRequestContext } from '@/lib/auth'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { clamp, isUuid, mergeHref, pickString } from '@/lib/list-params'
@@ -156,6 +156,7 @@ export default async function EquipmentMaintenancePage({
   const tGenerated = await getGeneratedTranslations()
   const sp = await searchParams
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   assertCan(ctx, 'equipment.read.self')
   const manage = can(ctx, 'equipment.manage')
 
@@ -479,7 +480,7 @@ export default async function EquipmentMaintenancePage({
   const leadingBlanks = monthStartDate.getUTCDay()
   const weeks = Math.ceil((leadingBlanks + daysInMonth) / 7)
   const trailingBlanks = weeks * 7 - leadingBlanks - daysInMonth
-  const monthLabel = monthStartDate.toLocaleDateString(undefined, {
+  const monthLabel = monthStartDate.toLocaleDateString(intlTag, {
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',
@@ -813,7 +814,7 @@ export default async function EquipmentMaintenancePage({
         closeHref={closeHref}
         title={tGeneratedValue(
           drawerDay
-            ? new Date(`${drawerDay}T00:00:00Z`).toLocaleDateString(undefined, {
+            ? new Date(`${drawerDay}T00:00:00Z`).toLocaleDateString(intlTag, {
                 weekday: 'long',
                 month: 'long',
                 day: 'numeric',

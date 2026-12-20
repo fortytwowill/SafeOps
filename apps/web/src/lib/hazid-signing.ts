@@ -15,6 +15,7 @@ import {
   type HazidSigningSnapshot,
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { HazidSigningError } from './hazid-signing-result'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
 import { canUpdateRecord } from './own-record-policy'
@@ -193,7 +194,8 @@ export async function freezeHazidSigning(
   const values = await createHazidFlowAdapter(transactionCtx, assessment.id, true).loadValues()
   // Crew slots can change without changing the reviewed job content.
   delete values.signatures
-  values.occurred_at = new Intl.DateTimeFormat(ctx.locale, {
+  const intlTag = INTL_LOCALE[ctx.locale]
+  values.occurred_at = new Intl.DateTimeFormat(intlTag, {
     timeZone: ctx.timezone,
     dateStyle: 'medium',
     timeStyle: 'short',

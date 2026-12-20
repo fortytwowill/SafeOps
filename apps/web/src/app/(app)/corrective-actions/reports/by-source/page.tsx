@@ -7,6 +7,7 @@ import { and, count, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { Badge, EmptyState, PageHeader } from '@beaconhs/ui'
 import { correctiveActions, incidents } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { ListPageLayout } from '@/components/page-layout'
 import { CorrectiveActionsSubNav } from '@/components/corrective-actions-sub-nav'
@@ -58,6 +59,7 @@ export default async function BySourceReport({
     allowedSorts: SORTS,
   })
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
 
   const grouped = await ctx.db(async (tx) => {
     // Per-user record visibility — same predicate as the /corrective-actions
@@ -335,7 +337,7 @@ export default async function BySourceReport({
                         </td>
                         <td className="px-4 py-2 text-right font-mono text-xs text-slate-700 dark:text-slate-300">
                           <GeneratedValue
-                            value={r.costImpact > 0 ? formatMoney(r.costImpact, ctx.locale) : '—'}
+                            value={r.costImpact > 0 ? formatMoney(r.costImpact, intlTag) : '—'}
                           />
                         </td>
                       </tr>
@@ -358,8 +360,8 @@ export default async function BySourceReport({
   )
 }
 
-function formatMoney(n: number, locale: string): string {
-  return n.toLocaleString(locale, {
+function formatMoney(n: number, intlTag: string): string {
+  return n.toLocaleString(intlTag, {
     style: 'currency',
     currency: 'USD',
     maximumFractionDigits: 2,

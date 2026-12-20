@@ -12,6 +12,7 @@ import {
   users as user,
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { formatDateTime } from '@/lib/datetime'
 import { actingUserEmailIdentity } from '@/lib/email-sender'
 import { recordAudit } from '@/lib/audit'
@@ -68,6 +69,7 @@ export async function sendWorkOrderEmail(
   const to = [...primary, ...cc]
   if (to.length === 0) return null
   if (to.length > 100) throw new Error('A work-order email may have at most 100 recipients')
+  const intlTag = INTL_LOCALE[ctx.defaultLocale]
 
   const assigneeName =
     data.assigneeUser?.name ?? data.assigneeMembership?.displayName ?? 'Unassigned'
@@ -93,7 +95,7 @@ export async function sendWorkOrderEmail(
     data.wo.closedAt
       ? `Closed: ${formatDateTime(new Date(data.wo.closedAt), ctx.timezone, ctx.defaultLocale)}`
       : '',
-    data.wo.cost ? `Cost: $${Number(data.wo.cost).toLocaleString()}` : '',
+    data.wo.cost ? `Cost: $${Number(data.wo.cost).toLocaleString(intlTag)}` : '',
     ``,
     options?.messageOverride ? `Note: ${options.messageOverride}\n` : '',
     `Description:`,
@@ -131,7 +133,7 @@ export async function sendWorkOrderEmail(
         ${
           data.wo.cost
             ? `<tr><td style="padding:4px 12px 4px 0;color:#64748b;">Cost</td>
-                 <td style="padding:4px 0;">$${escapeHtml(Number(data.wo.cost).toLocaleString())}</td></tr>`
+                 <td style="padding:4px 0;">$${escapeHtml(Number(data.wo.cost).toLocaleString(intlTag))}</td></tr>`
             : ''
         }
       </table>

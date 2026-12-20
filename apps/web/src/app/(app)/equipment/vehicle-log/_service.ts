@@ -16,6 +16,7 @@ import {
   type VehicleLogEnabledModes,
 } from '@beaconhs/db/schema'
 import { assertCan, can, type RequestContext } from '@beaconhs/tenant'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { recordModuleFlowEvent } from '@beaconhs/events'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import {
@@ -182,8 +183,8 @@ function daysInMonth(year: number, month: number) {
   return new Date(year, month, 0).getDate()
 }
 
-function monthLabel(year: number, month: number) {
-  return new Date(year, month - 1, 1).toLocaleDateString(undefined, {
+function monthLabel(year: number, month: number, intlTag: string) {
+  return new Date(year, month - 1, 1).toLocaleDateString(intlTag, {
     month: 'long',
     year: 'numeric',
   })
@@ -326,6 +327,7 @@ export async function loadVehicleLogWorkspace(
     mode?: string | null
   },
 ): Promise<VehicleLogWorkspace> {
+  const intlTag = INTL_LOCALE[ctx.locale]
   const { year, month } = parseMonth(opts.month)
   const key = monthKey(year, month)
   const next = shiftMonth(year, month, 1)
@@ -420,7 +422,7 @@ export async function loadVehicleLogWorkspace(
       return {
         month: {
           key,
-          label: monthLabel(year, month),
+          label: monthLabel(year, month, intlTag),
           year,
           month,
           previousKey: monthKey(previous.year, previous.month),
@@ -490,7 +492,7 @@ export async function loadVehicleLogWorkspace(
       rows.push({
         date,
         day,
-        weekday: dateObj.toLocaleDateString(undefined, { weekday: 'short' }),
+        weekday: dateObj.toLocaleDateString(intlTag, { weekday: 'short' }),
         isWeekend: dateObj.getDay() === 0 || dateObj.getDay() === 6,
         entry,
       })
@@ -499,7 +501,7 @@ export async function loadVehicleLogWorkspace(
     return {
       month: {
         key,
-        label: monthLabel(year, month),
+        label: monthLabel(year, month, intlTag),
         year,
         month,
         previousKey: monthKey(previous.year, previous.month),

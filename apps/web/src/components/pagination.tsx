@@ -1,4 +1,5 @@
 import { GeneratedText, useGeneratedTranslations, GeneratedValue } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 import Link from 'next/link'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { mergeHref } from '@/lib/list-params'
@@ -20,6 +21,7 @@ export function Pagination({
   pageParamKey?: string
 }) {
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   const pageCount = Math.max(1, Math.ceil(total / perPage))
   const isOutOfRange = total > 0 && page > pageCount
   const from = total === 0 ? 0 : (page - 1) * perPage + 1
@@ -43,7 +45,7 @@ export function Pagination({
             isOutOfRange ? (
               <>
                 <GeneratedText id="m_1f07a454b7b05b" />{' '}
-                <GeneratedValue value={page.toLocaleString()} />{' '}
+                <GeneratedValue value={page.toLocaleString(intlTag)} />{' '}
                 <GeneratedText id="m_02054615ee6bc7" />
               </>
             ) : total === 0 ? (
@@ -55,17 +57,17 @@ export function Pagination({
                 <GeneratedText id="m_01d77276c22eb1" />
                 <GeneratedValue value={' '} />
                 <strong className="font-medium text-slate-900 dark:text-slate-100">
-                  <GeneratedValue value={from.toLocaleString()} />
+                  <GeneratedValue value={from.toLocaleString(intlTag)} />
                 </strong>
                 <GeneratedValue value={'–'} />
                 <strong className="font-medium text-slate-900 dark:text-slate-100">
-                  <GeneratedValue value={to.toLocaleString()} />
+                  <GeneratedValue value={to.toLocaleString(intlTag)} />
                 </strong>
                 <GeneratedValue value={' '} />
                 <GeneratedText id="m_00e704d1194796" />
                 <GeneratedValue value={' '} />
                 <strong className="font-medium text-slate-900 dark:text-slate-100">
-                  <GeneratedValue value={total.toLocaleString()} />
+                  <GeneratedValue value={total.toLocaleString(intlTag)} />
                 </strong>
               </>
             )
@@ -81,7 +83,7 @@ export function Pagination({
             >
               <ChevronLeft size={14} />
               <GeneratedText id="m_110511a95ab416" />{' '}
-              <GeneratedValue value={pageCount.toLocaleString()} />
+              <GeneratedValue value={pageCount.toLocaleString(intlTag)} />
             </PageButton>
           ) : pageCount > 1 ? (
             <div className="flex items-center gap-1">

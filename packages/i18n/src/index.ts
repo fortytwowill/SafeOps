@@ -4,10 +4,20 @@ export type AppLocale = (typeof SUPPORTED_LOCALES)[number]
 
 export const DEFAULT_LOCALE: AppLocale = 'en'
 
+/**
+ * The BCP 47 tag for `Intl` and the page language. Stored codes stay `en`, `fr`, `es`
+ * (no database change); SafeOps formats French as Canadian and Spanish as Latin American.
+ */
+export const INTL_LOCALE = {
+  en: 'en',
+  fr: 'fr-CA',
+  es: 'es-419',
+} as const satisfies Record<AppLocale, string>
+
 export const LOCALE_OPTIONS = [
   { value: 'en', label: 'English', nativeLabel: 'English' },
-  { value: 'fr', label: 'French', nativeLabel: 'Français' },
-  { value: 'es', label: 'Spanish', nativeLabel: 'Español' },
+  { value: 'fr', label: 'French (Canada)', nativeLabel: 'Français (Canada)' },
+  { value: 'es', label: 'Spanish (Latin America)', nativeLabel: 'Español (Latinoamérica)' },
 ] as const satisfies readonly {
   value: AppLocale
   label: string

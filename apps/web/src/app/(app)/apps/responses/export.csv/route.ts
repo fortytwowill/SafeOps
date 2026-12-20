@@ -148,7 +148,7 @@ export async function GET(req: NextRequest) {
     }
   })
 
-  const overflow = csvExportOverflowResponse(rows.rows.length)
+  const overflow = csvExportOverflowResponse(rows.rows.length, ctx.locale)
   if (overflow) return overflow
 
   await recordAudit(ctx, {

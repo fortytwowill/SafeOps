@@ -8,7 +8,7 @@
 // a stored instant with a naked `toLocaleString()` in a server component — that
 // silently uses UTC and shows times hours off for the viewer.
 
-import { DEFAULT_LOCALE, type AppLocale } from '@beaconhs/i18n'
+import { DEFAULT_LOCALE, INTL_LOCALE, type AppLocale } from '@beaconhs/i18n'
 
 /** Offset (ms) of `timeZone` from UTC at the given instant. */
 function tzOffsetMs(timeZone: string, at: Date): number {
@@ -165,7 +165,7 @@ export function formatDateTime(
   timeZone: string,
   locale: AppLocale = DEFAULT_LOCALE,
 ): string {
-  return new Intl.DateTimeFormat(locale, {
+  return new Intl.DateTimeFormat(INTL_LOCALE[locale], {
     timeZone,
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -174,5 +174,5 @@ export function formatDateTime(
 
 /** Human-readable date (e.g. `Jun 11, 2026`) in the given timezone. */
 export function formatDate(d: Date, timeZone: string, locale: AppLocale = DEFAULT_LOCALE): string {
-  return new Intl.DateTimeFormat(locale, { timeZone, dateStyle: 'medium' }).format(d)
+  return new Intl.DateTimeFormat(INTL_LOCALE[locale], { timeZone, dateStyle: 'medium' }).format(d)
 }

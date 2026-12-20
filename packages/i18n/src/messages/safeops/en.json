@@ -1,8 +1,17 @@
 {
   "Generated": {
+    "m_0754a3825b3fce": "Get incidents, overdue actions, and escalations on this device even when BeaconHS isn't open.",
+    "m_07959822d6f476": "Training links cannot point to BeaconHS or its document editor.",
+    "m_0dd4c870f57835": "Required. BeaconHS records returned IDs so a partial retry can remove completed inserts before trying again.",
     "m_0f556162c337a4": "{value0} test email",
     "m_18a043590bb9b6": "This is a test email from {value0}, sent via {value1}. If you received it, your email provider is configured correctly.",
-    "m_1d9cab512b3b18": "{value0} Public API"
+    "m_18ec465ea5c2f3": "Your email was verified, but BeaconHS could not safely activate the membership. Ask your administrator to resend the invitation.",
+    "m_1d9cab512b3b18": "{value0} Public API",
+    "m_1e0c8d65acebfb": "Your membership is active. Continue to BeaconHS."
+  },
+  "Languages": {
+    "fr": "French (Canada)",
+    "es": "Spanish (Latin America)"
   },
   "Shell": {
     "publicPreferences": "Display and language preferences",

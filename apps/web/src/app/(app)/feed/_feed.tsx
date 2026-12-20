@@ -14,7 +14,6 @@ import {
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
-import { useLocale } from 'next-intl'
 import {
   AlertTriangle,
   ArrowRight,
@@ -32,7 +31,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@beaconhs/ui'
-import type { AppLocale } from '@beaconhs/i18n'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 import { RawImage } from '@/components/raw-image'
 import { tagSwatch } from '../journals/_tag-colors'
 import { fetchFeedPage } from './_actions'
@@ -131,7 +130,7 @@ export function FeedTimeline({
   summary: FeedSummary | null
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
-  const locale = useLocale() as AppLocale
+  const intlTag = useIntlLocale()
   const [filter, setFilter] = useState<Filter>('all')
   const [events, setEvents] = useState<FeedEvent[]>(initial.events)
   const [cursor, setCursor] = useState<string | null>(initial.nextCursor)
@@ -222,7 +221,7 @@ export function FeedTimeline({
     let lastBucket = ''
     for (const e of events) {
       if (mounted) {
-        const b = dayBucket(e.at, locale)
+        const b = dayBucket(e.at, intlTag)
         if (b !== lastBucket) {
           out.push(<DaySeparator key={`sep-${b}-${e.id}`} label={tGeneratedValue(b)} />)
           lastBucket = b
@@ -232,13 +231,13 @@ export function FeedTimeline({
         <FeedCard
           key={e.id}
           event={e}
-          locale={locale}
+          intlTag={intlTag}
           onOpenPhotos={(urls, i) => setLightbox({ urls, index: i })}
         />,
       )
     }
     return out
-  }, [events, locale, mounted, tGeneratedValue])
+  }, [events, intlTag, mounted, tGeneratedValue])
 
   return (
     <div className="mx-auto w-full max-w-6xl">
@@ -539,11 +538,11 @@ function LegendCard() {
 
 function FeedCard({
   event,
-  locale,
+  intlTag,
   onOpenPhotos,
 }: {
   event: FeedEvent
-  locale: AppLocale
+  intlTag: string
   onOpenPhotos: (urls: string[], index: number) => void
 }) {
   const k = KIND[event.kind]
@@ -574,7 +573,7 @@ function FeedCard({
                 <k.Icon size={11} /> <GeneratedValue value={k.label} />
               </span>
               <time suppressHydrationWarning dateTime={event.at}>
-                <GeneratedValue value={timeAgo(event.at, locale)} />
+                <GeneratedValue value={timeAgo(event.at, intlTag)} />
               </time>
               <GeneratedValue
                 value={
@@ -983,8 +982,8 @@ function EmptyFeed({ filter, onClear }: { filter: Filter; onClear: () => void })
   )
 }
 
-function timeAgo(iso: string, locale: AppLocale): string {
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+function timeAgo(iso: string, intlTag: string): string {
+  const rtf = new Intl.RelativeTimeFormat(intlTag, { numeric: 'auto' })
   const sec = Math.round((new Date(iso).getTime() - Date.now()) / 1000)
   const abs = Math.abs(sec)
   if (abs < 45) return rtf.format(0, 'second')
@@ -1001,16 +1000,16 @@ function timeAgo(iso: string, locale: AppLocale): string {
   return rtf.format(Math.round(day / 365), 'year')
 }
 
-function dayBucket(iso: string, locale: AppLocale): string {
+function dayBucket(iso: string, intlTag: string): string {
   const d = new Date(iso)
   const now = new Date()
   const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
   const days = Math.round((startOf(now) - startOf(d)) / 86_400_000)
-  const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+  const relative = new Intl.RelativeTimeFormat(intlTag, { numeric: 'auto' })
   if (days <= 0) return relative.format(0, 'day')
   if (days === 1) return relative.format(-1, 'day')
-  if (days < 7) return d.toLocaleDateString(locale, { weekday: 'long' })
+  if (days < 7) return d.toLocaleDateString(intlTag, { weekday: 'long' })
   if (d.getFullYear() === now.getFullYear())
-    return d.toLocaleDateString(locale, { month: 'long', day: 'numeric' })
-  return d.toLocaleDateString(locale, { month: 'long', day: 'numeric', year: 'numeric' })
+    return d.toLocaleDateString(intlTag, { month: 'long', day: 'numeric' })
+  return d.toLocaleDateString(intlTag, { month: 'long', day: 'numeric', year: 'numeric' })
 }

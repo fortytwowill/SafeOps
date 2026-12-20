@@ -1,6 +1,7 @@
 'use client'
 
 import { GeneratedText, GeneratedValue, useGeneratedValueTranslations } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 // Confirm card for a drafted (proposed) write. The draft tool returns a signed
 // proposal in its output; this renders the preview + Apply/Discard. The real
@@ -44,7 +45,11 @@ function humanize(v: unknown): string {
   return typeof v === 'string' ? v.replace(/_/g, ' ') : String(v ?? '—')
 }
 
-function previewRows(kind: string, p: Record<string, unknown>): { label: string; value: string }[] {
+function previewRows(
+  kind: string,
+  p: Record<string, unknown>,
+  intlTag: string,
+): { label: string; value: string }[] {
   if (kind === 'create_corrective_action') {
     return [
       { label: 'Severity', value: humanize(p.severity) },
@@ -58,7 +63,7 @@ function previewRows(kind: string, p: Record<string, unknown>): { label: string;
       { label: 'Severity', value: humanize(p.severity) },
       {
         label: 'Occurred',
-        value: p.occurredAt ? new Date(String(p.occurredAt)).toLocaleString() : '—',
+        value: p.occurredAt ? new Date(String(p.occurredAt)).toLocaleString(intlTag) : '—',
       },
       ...(p.location ? [{ label: 'Location', value: String(p.location) }] : []),
     ]
@@ -68,6 +73,7 @@ function previewRows(kind: string, p: Record<string, unknown>): { label: string;
 
 export function ProposalCard({ proposal }: { proposal: ProposalData }) {
   const tGeneratedValue = useGeneratedValueTranslations()
+  const intlTag = useIntlLocale()
   const [state, setState] = useState<'idle' | 'done' | 'discarded' | 'error'>('idle')
   const [result, setResult] = useState<{ reference: string; href: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -138,7 +144,7 @@ export function ProposalCard({ proposal }: { proposal: ProposalData }) {
         </div>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-3">
           <GeneratedValue
-            value={previewRows(proposal.kind, proposal.preview).map((r) => (
+            value={previewRows(proposal.kind, proposal.preview, intlTag).map((r) => (
               <div key={r.label}>
                 <dt className="text-[11px] tracking-wide text-slate-400 uppercase dark:text-slate-500">
                   <GeneratedValue value={r.label} />

@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
 
   const rows = await listEntries(ctx, filters, { limit: CSV_EXPORT_QUERY_LIMIT })
 
-  const overflow = csvExportOverflowResponse(rows.length)
+  const overflow = csvExportOverflowResponse(rows.length, ctx.locale)
   if (overflow) return overflow
 
   await recordAudit(ctx, {

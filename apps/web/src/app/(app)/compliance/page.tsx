@@ -15,6 +15,7 @@ import {
   TableRow,
 } from '@beaconhs/ui'
 import { can } from '@beaconhs/tenant'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { requireRequestContext } from '@/lib/auth'
 import { parseListParams, pickString } from '@/lib/list-params'
 import { ListPageLayout } from '@/components/page-layout'
@@ -43,6 +44,7 @@ export default async function ComplianceOverviewPage({
   const tGenerated = await getGeneratedTranslations()
   const sp = await searchParams
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   // Everyone reaches /compliance from the sidebar; those without the org-wide
   // read permission see only their own obligations.
   if (!can(ctx, 'compliance.read')) redirect('/compliance/mine')
@@ -90,10 +92,13 @@ export default async function ComplianceOverviewPage({
       <div className="space-y-6">
         <div className="grid gap-3 sm:grid-cols-4">
           <Kpi label={tGenerated('m_1b97e9ccfe9667')} value={overview.summary.obligations} />
-          <Kpi label={tGenerated('m_09db1dfbe5978e')} value={totalSubjects.toLocaleString()} />
+          <Kpi
+            label={tGenerated('m_09db1dfbe5978e')}
+            value={totalSubjects.toLocaleString(intlTag)}
+          />
           <Kpi
             label={tGenerated('m_09ab077b65d449')}
-            value={totalOverdue.toLocaleString()}
+            value={totalOverdue.toLocaleString(intlTag)}
             tone={totalOverdue > 0 ? 'danger' : undefined}
             href="/compliance/expiring"
           />
@@ -189,10 +194,10 @@ export default async function ComplianceOverviewPage({
                             ) : null}
                           </TableCell>
                           <TableCell className="text-slate-700 tabular-nums dark:text-slate-300">
-                            <GeneratedValue value={r.completed.toLocaleString()} />
+                            <GeneratedValue value={r.completed.toLocaleString(intlTag)} />
                           </TableCell>
                           <TableCell className="text-slate-700 tabular-nums dark:text-slate-300">
-                            <GeneratedValue value={r.total.toLocaleString()} />
+                            <GeneratedValue value={r.total.toLocaleString(intlTag)} />
                           </TableCell>
                           <TableCell className="tabular-nums">
                             <GeneratedValue

@@ -5,6 +5,7 @@ import {
   GeneratedValue,
   useGeneratedValueTranslations,
 } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
@@ -27,6 +28,7 @@ export function KioskClient({ tenantId, tenantName }: { tenantId: string; tenant
   const t = useTranslations('Kiosk')
   const common = useTranslations('Common')
   const locale = useLocale() as AppLocale
+  const intlTag = useIntlLocale()
   const [stage, setStage] = useState<Stage>({ kind: 'pin' })
   const [pinInput, setPinInput] = useState('')
   const [siteId, setSiteId] = useState<string>('')
@@ -367,7 +369,7 @@ export function KioskClient({ tenantId, tenantName }: { tenantId: string; tenant
         <p className="mt-1 text-sm text-slate-500">
           <GeneratedValue value={stage.person.name} /> ·<GeneratedValue value={' '} />
           <GeneratedValue
-            value={stage.at.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
+            value={stage.at.toLocaleTimeString(intlTag, { hour: '2-digit', minute: '2-digit' })}
           />
         </p>
         <button

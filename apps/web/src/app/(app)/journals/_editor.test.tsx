@@ -10,6 +10,7 @@ vi.mock('@/i18n/generated', () => ({
   useGeneratedTranslations: () => (value: string) => value,
   useGeneratedValueTranslations: () => (value: string) => value,
 }))
+vi.mock('@/i18n/use-intl-locale', () => ({ useIntlLocale: () => 'en' }))
 vi.mock('./_voice-button', () => ({ VoiceButton: () => null }))
 vi.mock('@/lib/offline-drafts/use-online-action', () => ({
   useOnlineAction: () => async (_purpose: string, run: () => Promise<void>) => {

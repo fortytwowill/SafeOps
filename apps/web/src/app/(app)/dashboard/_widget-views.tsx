@@ -6,6 +6,7 @@ import {
   GeneratedValue,
   useGeneratedValueTranslations,
 } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 // Single client-side renderer that switches on widget id.
 //
@@ -380,6 +381,7 @@ function CountTile({
   caption: string
   tone: Tone
 }) {
+  const intlTag = useIntlLocale()
   const valueClass =
     tone === 'danger'
       ? 'text-rose-700'
@@ -419,7 +421,10 @@ function CountTile({
       </div>
       <div className="mt-1 flex-1">
         <div className={`text-4xl leading-none font-semibold tabular-nums ${valueClass}`}>
-          <AnimatedNumber value={value ?? 0} format={(v) => Math.round(v).toLocaleString()} />
+          <AnimatedNumber
+            value={value ?? 0}
+            format={(v) => Math.round(v).toLocaleString(intlTag)}
+          />
         </div>
       </div>
       <div className="mt-2 flex items-center justify-between gap-2">
@@ -554,7 +559,8 @@ function RateTile({
 }
 
 function DaysSinceCard({ days, lastDate }: { days: number | null; lastDate: Date | null }) {
-  const display = days === null ? '—' : days.toLocaleString()
+  const intlTag = useIntlLocale()
+  const display = days === null ? '—' : days.toLocaleString(intlTag)
   const tone = days === null ? 'muted' : days >= 90 ? 'good' : days >= 30 ? 'ok' : 'attention'
   const bgClass =
     tone === 'good'
@@ -605,7 +611,7 @@ function DaysSinceCard({ days, lastDate }: { days: number | null; lastDate: Date
               lastDate ? (
                 <GeneratedText
                   id="m_14a1b4b1f894d3"
-                  values={{ value0: lastDate.toLocaleDateString() }}
+                  values={{ value0: lastDate.toLocaleDateString(intlTag) }}
                 />
               ) : (
                 <GeneratedText id="m_09bac45ee6c706" />
@@ -917,6 +923,7 @@ function TopSitesChart({ items }: { items: DashboardMetrics['topSitesByIncidents
 
 function RecentIncidentsList({ items }: { items: DashboardMetrics['recentIncidents'] }) {
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   return (
     <CardShell
       title={tGenerated('m_080a08e25fba42')}
@@ -964,7 +971,7 @@ function RecentIncidentsList({ items }: { items: DashboardMetrics['recentInciden
                             </span>
                             <span className="mx-1.5 text-slate-300">·</span>
                             <span>
-                              <GeneratedValue value={relativeTime(i.occurredAt)} />
+                              <GeneratedValue value={relativeTime(i.occurredAt, intlTag)} />
                             </span>
                             <span className="mx-1.5 text-slate-300">·</span>
                             <span className="capitalize">
@@ -1201,6 +1208,7 @@ function ExpiringTrainingList({
 
 function InboxList({ items }: { items: DashboardMetrics['myInbox'] }) {
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   return (
     <CardShell
       title={tGenerated('m_06a1c179ff108f')}
@@ -1236,7 +1244,7 @@ function InboxList({ items }: { items: DashboardMetrics['myInbox'] }) {
                         </div>
                       </div>
                       <span className="shrink-0 text-[11px] text-slate-400 dark:text-slate-500">
-                        <GeneratedValue value={relativeTime(n.occurredAt)} />
+                        <GeneratedValue value={relativeTime(n.occurredAt, intlTag)} />
                       </span>
                     </div>
                   )
@@ -1308,6 +1316,7 @@ const IN_PROGRESS_KIND: Record<InProgressKind, { label: string; icon: LucideIcon
 function InProgressList({ items }: { items: DashboardMetrics['inProgressEntries'] }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   return (
     <CardShell
       title={tGenerated('m_1a03b06872ffd9')}
@@ -1359,7 +1368,7 @@ function InProgressList({ items }: { items: DashboardMetrics['inProgressEntries'
                           </div>
                           <div className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
                             <GeneratedValue value={meta.label} /> ·{' '}
-                            <GeneratedValue value={relativeTime(e.updatedAt)} />
+                            <GeneratedValue value={relativeTime(e.updatedAt, intlTag)} />
                           </div>
                         </div>
                         <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-slate-400 transition-colors group-hover:text-teal-600 dark:text-slate-500 dark:group-hover:text-teal-300">
@@ -2145,7 +2154,7 @@ function fmtInt(v: number) {
   return Math.round(v).toString()
 }
 
-function relativeTime(value: string | Date) {
+function relativeTime(value: string | Date, intlTag: string) {
   const then = typeof value === 'string' ? new Date(value) : value
   const now = Date.now()
   const diff = Math.round((now - then.getTime()) / 1000)
@@ -2153,7 +2162,7 @@ function relativeTime(value: string | Date) {
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`
   if (diff < 86_400) return `${Math.floor(diff / 3600)}h ago`
   if (diff < 7 * 86_400) return `${Math.floor(diff / 86_400)}d ago`
-  return then.toLocaleDateString()
+  return then.toLocaleDateString(intlTag)
 }
 
 function daysBetween(todayIso: string, targetIso: string) {

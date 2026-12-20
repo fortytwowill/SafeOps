@@ -28,6 +28,7 @@ import {
   users as user,
 } from '@beaconhs/db/schema'
 import { assertCan, can } from '@beaconhs/tenant'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { requireRequestContext } from '@/lib/auth'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { isUuid, mergeHref, parseListParams, pickString } from '@/lib/list-params'
@@ -92,6 +93,7 @@ export default async function EquipmentInspectionsPage({
     allowedSorts: SORTS,
   })
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   assertCan(ctx, 'equipment.read.self')
   const canInspect = can(ctx, 'equipment.inspect')
   const includeDeleted = canManageModule(ctx, 'equipment') && pickString(sp.deleted) === '1'
@@ -272,7 +274,7 @@ export default async function EquipmentInspectionsPage({
           <PageHeader
             title={tGenerated('m_189bb91aaf5565')}
             description={tGenerated('m_18faf7c048e1b2', {
-              value0: total.toLocaleString(),
+              value0: total.toLocaleString(intlTag),
               value1: total === 1 ? '' : 's',
             })}
             actions={

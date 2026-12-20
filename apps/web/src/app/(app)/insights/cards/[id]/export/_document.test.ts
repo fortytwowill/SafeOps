@@ -32,7 +32,7 @@ describe('card export documents', () => {
       truncated: false,
     }
 
-    expect(flatCardDocument(result).groups[0]).toMatchObject({
+    expect(flatCardDocument(result, 'en').groups[0]).toMatchObject({
       columns: [
         { key: 'name', label: 'Name' },
         { key: 'active', label: 'Active' },

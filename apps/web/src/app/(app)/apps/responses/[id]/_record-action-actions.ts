@@ -11,6 +11,7 @@ import { activePeopleWhere } from '@beaconhs/db'
 
 import { revalidatePath } from 'next/cache'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { evaluateLogicRule, planAutomation, type AutomationPlan } from '@beaconhs/forms-core'
 import { formAutomations, formResponses, people } from '@beaconhs/db/schema'
 import { can } from '@beaconhs/tenant'
@@ -31,6 +32,7 @@ export async function runRecordAction(input: {
   inputs?: Record<string, unknown>
 }): Promise<{ ok: boolean; ran?: string[]; failed?: string[]; error?: string }> {
   const ctx = await requireRequestContext()
+  const intlTag = INTL_LOCALE[ctx.locale]
   try {
     if (
       !input ||
@@ -158,7 +160,7 @@ export async function runRecordAction(input: {
         if (value.length > maxLength) {
           return {
             ok: false,
-            error: `${spec.label} must be ${maxLength.toLocaleString()} characters or fewer`,
+            error: `${spec.label} must be ${maxLength.toLocaleString(intlTag)} characters or fewer`,
           }
         }
         if (spec.required && !value) return { ok: false, error: `${spec.label} is required` }
