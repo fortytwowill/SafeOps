@@ -106,132 +106,113 @@ const SCHEDULES: Array<{
   name: string
   data: ScheduledTick
   pattern: string
-  jobId: string
-  repeatKey: string
+  schedulerId: string
 }> = [
   {
     name: 'tick:training_class_reminders',
     data: { kind: 'training_class_reminder_scan' },
     pattern: '*/5 * * * *',
-    jobId: 'tick:training_class_reminders',
-    repeatKey: 'tick-training-class-reminders',
+    schedulerId: 'tick-training-class-reminders',
   },
   {
     name: 'tick:form_session',
     data: { kind: 'form_session_overdue_scan' },
     pattern: '* * * * *',
-    jobId: 'tick:form_session_overdue',
-    repeatKey: 'tick-form-session-overdue',
+    schedulerId: 'tick-form-session-overdue',
   },
   {
     name: 'tick:reports',
     data: { kind: 'report_schedule_scan' },
     pattern: '*/5 * * * *',
-    jobId: 'tick:reports',
-    repeatKey: 'tick-reports',
+    schedulerId: 'tick-reports',
   },
   {
     name: 'tick:compliance_scan',
     data: { kind: 'compliance_scan' },
     pattern: '* * * * *',
-    jobId: 'tick:compliance_scan',
-    repeatKey: 'tick-compliance-scan',
+    schedulerId: 'tick-compliance-scan',
   },
   {
     name: 'tick:escalation',
     data: { kind: 'escalation_scan' },
     pattern: '30 6 * * *',
-    jobId: 'tick:escalation',
-    repeatKey: 'tick-escalation',
+    schedulerId: 'tick-escalation',
   },
   {
     name: 'tick:digest',
     data: { kind: 'digest_scan' },
     pattern: '5 * * * *',
-    jobId: 'tick:digest',
-    repeatKey: 'tick-digest',
+    schedulerId: 'tick-digest',
   },
   {
     name: 'tick:scheduled_flow',
     data: { kind: 'scheduled_flow_scan' },
     pattern: '* * * * *',
-    jobId: 'tick:scheduled_flow',
-    repeatKey: 'tick-scheduled-flow',
+    schedulerId: 'tick-scheduled-flow',
   },
   {
     name: 'tick:sync_scan',
     data: { kind: 'sync_scan' },
     pattern: '* * * * *',
-    jobId: 'tick:sync_scan',
-    repeatKey: 'tick-sync-scan',
+    schedulerId: 'tick-sync-scan',
   },
   {
     name: 'tick:db_maintenance',
     data: { kind: 'db_maintenance', trigger: 'scheduled' },
     pattern: '30 3 * * *',
-    jobId: 'tick:db_maintenance',
-    repeatKey: 'tick-db-maintenance',
+    schedulerId: 'tick-db-maintenance',
   },
   {
     name: 'tick:domain_event_outbox',
     data: { kind: 'domain_event_outbox_scan' },
     pattern: '* * * * *',
-    jobId: 'tick:domain_event_outbox',
-    repeatKey: 'tick-domain-event-outbox',
+    schedulerId: 'tick-domain-event-outbox',
   },
   {
     name: 'tick:storage_object_deletion',
     data: { kind: 'storage_object_deletion_scan' },
     pattern: '* * * * *',
-    jobId: 'tick:storage_object_deletion',
-    repeatKey: 'tick-storage-object-deletion',
+    schedulerId: 'tick-storage-object-deletion',
   },
   {
     name: 'tick:office_render_reconcile',
     data: { kind: 'office_render_reconcile' },
     pattern: '*/5 * * * *',
-    jobId: 'tick:office_render_reconcile',
-    repeatKey: 'tick-office-render-reconcile',
+    schedulerId: 'tick-office-render-reconcile',
   },
   {
     name: 'tick:briefs',
     data: { kind: 'brief_schedule_scan' },
     pattern: '* * * * *',
-    jobId: 'tick:briefs',
-    repeatKey: 'tick-briefs',
+    schedulerId: 'tick-briefs',
   },
 ]
 
 async function removeUnconfiguredSchedules() {
   const scheduledQueue = getScheduledQueue()
-  const repeatables = await scheduledQueue.getRepeatableJobs()
-  const unconfigured = repeatables.filter((job) =>
-    SCHEDULES.every(
-      (expected) =>
-        job.key !== expected.repeatKey ||
-        job.name !== expected.name ||
-        job.pattern !== expected.pattern,
-    ),
-  )
+  const schedulers = await scheduledQueue.getJobSchedulers()
+  const configured = new Set(SCHEDULES.map((expected) => expected.schedulerId))
 
-  // Keep Redis pressure bounded even if a previous deployment accidentally
-  // accumulated many stale repeat definitions.
-  for (const job of unconfigured) {
-    await scheduledQueue.removeRepeatableByKey(job.key)
+  // Keep Redis pressure bounded even if a previous deployment accumulated
+  // stale scheduler definitions. Name or pattern changes need no cleanup:
+  // upsertJobScheduler below replaces them in place.
+  for (const scheduler of schedulers) {
+    if (!configured.has(scheduler.key)) await scheduledQueue.removeJobScheduler(scheduler.key)
   }
 }
 
 export async function registerSchedules() {
-  // Reconcile Redis to this exact registry. Pattern/name changes replace their
-  // old repeat key instead of leaving shadow schedules firing indefinitely.
+  // Reconcile Redis to this exact registry. BullMQ 6 removed legacy repeatable
+  // jobs; Job Schedulers are keyed by `schedulerId`, so a renamed or retimed
+  // schedule replaces its old definition instead of leaving a shadow timer.
   await removeUnconfiguredSchedules()
+  const scheduledQueue = getScheduledQueue()
   for (const schedule of SCHEDULES) {
-    await enqueueScheduled(schedule.name, schedule.data, {
-      // BullMQ's generated repeat key hashes the jobId and then omits it from
-      // getRepeatableJobs(). A stable explicit key makes reconciliation exact:
-      // a renamed jobId cannot survive as an indistinguishable shadow timer.
-      repeat: { pattern: schedule.pattern, key: schedule.repeatKey },
-      jobId: schedule.jobId,
-    })
+    assertScheduledTick(schedule.data)
+    await scheduledQueue.upsertJobScheduler(
+      schedule.schedulerId,
+      { pattern: schedule.pattern },
+      { name: schedule.name, data: schedule.data },
+    )
   }
 }

@@ -35,7 +35,7 @@
     "@beaconhs/sync": "workspace:*",
     "@beaconhs/tenant": "workspace:*",
     "@sentry/node": "11.28.0",
-    "bullmq": "^5.80.2",
+    "bullmq": "^6.9.0",
     "cron-parser": "^5.10.7",
     "drizzle-orm": "^0.45.4",
     "qrcode": "^1.5.4"

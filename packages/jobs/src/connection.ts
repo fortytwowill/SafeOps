@@ -9,7 +9,7 @@ import { getRedisUrl } from './config'
 //
 // Both clients remain lazy at the module level. Next's production build walks
 // this graph without runtime services, so importing a queue must not connect.
-// Under TS 6, ioredis 5.11's `Redis` class is no longer nominally assignable to
+// Under TS 6, ioredis's `Redis` class is no longer nominally assignable to
 // BullMQ's `ConnectionOptions` union, so the assertion stays at this boundary.
 let producerConnection: Redis | undefined
 let blockingConnection: Redis | undefined
