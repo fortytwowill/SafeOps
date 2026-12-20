@@ -28,6 +28,7 @@ const nextConfig: NextConfig = {
     '@beaconhs/emails',
     '@beaconhs/integrations',
     '@beaconhs/i18n',
+    '@beaconhs/safeops-brand',
     '@beaconhs/jobs',
     '@beaconhs/storage',
     '@beaconhs/sync',

@@ -21,6 +21,7 @@
     "@ai-sdk/openai-compatible": "^2.0.59",
     "@beaconhs/crypto": "workspace:*",
     "@beaconhs/db": "workspace:*",
+    "@beaconhs/safeops-brand": "workspace:*",
     "@beaconhs/sync": "workspace:*",
     "ai": "^6.0.224",
     "drizzle-orm": "^0.45.2",

@@ -4,6 +4,7 @@
 import type { RequestContext } from '@beaconhs/tenant'
 import { can } from '@beaconhs/tenant'
 import { translateSystemCopy } from '@beaconhs/i18n/messages'
+import { brandCopy } from '@beaconhs/safeops-brand'
 import { GETTING_STARTED_ARTICLES } from './content/getting-started'
 import { FRONTLINE_ARTICLES } from './content/frontline'
 import { KNOWLEDGE_ASSETS_ARTICLES } from './content/knowledge-assets'
@@ -19,8 +20,17 @@ const MANUAL_ARTICLES: ManualArticle[] = [
 
 const BY_SLUG = new Map(MANUAL_ARTICLES.map((a) => [a.slug, a]))
 
+// Every reader of the guide (help pages, search, the AI assistant, the feedback
+// engine) goes through here, so this is the one place the product name is applied.
 function localizeArticle(ctx: RequestContext, article: ManualArticle): ManualArticle {
-  if (ctx.locale === 'en') return article
+  if (ctx.locale === 'en') {
+    return {
+      ...article,
+      title: brandCopy(article.title),
+      summary: brandCopy(article.summary),
+      body: brandCopy(article.body),
+    }
+  }
   return {
     ...article,
     title: translateSystemCopy(ctx.locale, article.title),

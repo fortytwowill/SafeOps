@@ -1,0 +1,20 @@
+{
+  "Generated": {
+    "m_0f556162c337a4": "Correo electrónico de prueba de {value0}",
+    "m_18a043590bb9b6": "Este es un correo electrónico de prueba de {value0}, enviado mediante {value1}. Si lo recibió, su proveedor de correo electrónico está configurado correctamente.",
+    "m_1d9cab512b3b18": "API pública de {value0}"
+  },
+  "Shell": {
+    "sourceAndLicence": "Código fuente y licencia"
+  },
+  "Source": {
+    "title": "Código fuente y licencia",
+    "description": "Dónde obtener el código fuente de esta versión de {product}.",
+    "modified": "{product} es una versión modificada de {upstream}. Se modifica desde el {date}.",
+    "licence": "Se distribuye bajo la licencia {licence}. Si la usa a través de una red, puede obtener el código fuente de esta versión.",
+    "sourceLink": "Código fuente de esta versión",
+    "licenceLink": "Licencia (LICENSE)",
+    "noticeLink": "Aviso (NOTICE)",
+    "upstreamLink": "Proyecto original: {upstream}"
+  }
+}

@@ -16,6 +16,7 @@
   "dependencies": {
     "@beaconhs/crypto": "workspace:*",
     "@beaconhs/email-render": "workspace:*",
+    "@beaconhs/safeops-brand": "workspace:*",
     "@beaconhs/sync": "workspace:*",
     "nodemailer": "^10.0.9"
   },

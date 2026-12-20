@@ -34,6 +34,7 @@
     "@beaconhs/jobs": "workspace:*",
     "@beaconhs/office": "workspace:*",
     "@beaconhs/reports": "workspace:*",
+    "@beaconhs/safeops-brand": "workspace:*",
     "@beaconhs/sms": "workspace:*",
     "@beaconhs/storage": "workspace:*",
     "@beaconhs/sync": "workspace:*",

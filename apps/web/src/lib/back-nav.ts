@@ -7,7 +7,9 @@
 // in priority order — an explicit `?from` param, the in-app history stack, then
 // the fallback.
 
-const SITE_TITLE_SUFFIX = ' · BeaconHS'
+import { PRODUCT_NAME } from './brand'
+
+const SITE_TITLE_SUFFIX = ` · ${PRODUCT_NAME}`
 
 /**
  * Clean a document.title into a short back-link noun. Strips the site suffix

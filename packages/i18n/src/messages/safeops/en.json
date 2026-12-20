@@ -1,0 +1,20 @@
+{
+  "Generated": {
+    "m_0f556162c337a4": "{value0} test email",
+    "m_18a043590bb9b6": "This is a test email from {value0}, sent via {value1}. If you received it, your email provider is configured correctly.",
+    "m_1d9cab512b3b18": "{value0} Public API"
+  },
+  "Shell": {
+    "sourceAndLicence": "Source code and licence"
+  },
+  "Source": {
+    "title": "Source code and licence",
+    "description": "Where to get the source code of this version of {product}.",
+    "modified": "{product} is a modified version of {upstream}. It has been modified since {date}.",
+    "licence": "It is licensed under {licence}. If you use it over a network, you can get the source code of this version.",
+    "sourceLink": "Source code of this version",
+    "licenceLink": "Licence (LICENSE)",
+    "noticeLink": "Notice (NOTICE)",
+    "upstreamLink": "Upstream project: {upstream}"
+  }
+}

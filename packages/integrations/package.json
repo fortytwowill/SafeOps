@@ -17,6 +17,7 @@
     "@beaconhs/db": "workspace:*",
     "@beaconhs/email-render": "workspace:*",
     "@beaconhs/jobs": "workspace:*",
+    "@beaconhs/safeops-brand": "workspace:*",
     "@beaconhs/sync": "workspace:*",
     "@beaconhs/tenant": "workspace:*",
     "drizzle-orm": "^0.45.2"
