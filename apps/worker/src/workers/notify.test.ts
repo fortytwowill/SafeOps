@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Job } from 'bullmq'
 import type { NotifyJobData } from '@beaconhs/jobs'
 import { eq } from 'drizzle-orm'
@@ -71,6 +71,11 @@ beforeEach(() => {
     }),
   })
 })
+
+// The worker imports the message catalogues for per-recipient text; the first import is slow on a loaded runner.
+beforeAll(async () => {
+  await import('./notify')
+}, 60_000)
 
 describe('notification worker tenant category kill switch', () => {
   it('drops a queued automatic notification before creating or delivering any channel', async () => {
