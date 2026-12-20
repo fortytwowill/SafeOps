@@ -52,7 +52,7 @@ export function PhotoUploaderSection({
       ) : null}
       {error ? (
         <div role="alert" className="space-y-2 text-sm text-red-600">
-          <p>{error}</p>
+          <GeneratedValue value={error} />
           <Button type="button" onClick={() => attach(failed)} disabled={pending}>
             <GeneratedValue value={'Retry saving photos'} />
           </Button>

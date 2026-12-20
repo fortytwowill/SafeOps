@@ -1,0 +1,111 @@
+[
+  {
+    "file": "packages/db/src/seed.ts",
+    "reason": "Demo and seed data written to the tenant's own tables, not app copy"
+  },
+  {
+    "file": "apps/web/src/lib/api/write.ts",
+    "text": "Document deletion timestamp was not recorded",
+    "reason": "internal invariant assertion in API write path, not forwarded to client"
+  },
+  {
+    "file": "apps/worker/src/lib/compliance-scanner.ts",
+    "text": "Queued compliance dispatch has no alert payload",
+    "reason": "internal dispatch diagnostic stored in queue table, not shown to users"
+  },
+  {
+    "file": "apps/worker/src/lib/compliance-scanner.ts",
+    "text": "Compliance obligation is no longer active",
+    "reason": "internal dispatch diagnostic stored in queue table, not shown to users"
+  },
+  {
+    "file": "apps/worker/src/lib/equipment-maintenance-scanner.ts",
+    "text": "Equipment maintenance dispatch has no entries",
+    "reason": "internal dispatch diagnostic stored in queue table, not shown to users"
+  },
+  {
+    "file": "apps/worker/src/scripts/check-email-config.ts",
+    "text": "Platform email configuration is missing",
+    "reason": "operator CLI deployment check message printed to console only"
+  },
+  {
+    "file": "apps/worker/src/scripts/check-email-config.ts",
+    "text": "Platform email delivery is disabled",
+    "reason": "operator CLI deployment check message printed to console only"
+  },
+  {
+    "file": "apps/worker/src/scripts/check-email-config.ts",
+    "text": "External SMTP host must be a public DNS name so its TLS identity can be verified",
+    "reason": "operator CLI deployment check message printed to console only"
+  },
+  {
+    "file": "apps/worker/src/workers/email.ts",
+    "text": "Email delivery policy resolution failed",
+    "reason": "Internal worker assertion thrown before the send try block; BullMQ retries and logs it, never stored or shown to a user."
+  },
+  {
+    "file": "apps/worker/src/workers/email.ts",
+    "text": "Email delivery record was not found",
+    "reason": "Internal worker assertion thrown before the send try block; only logged and retried, never stored or shown to a user."
+  },
+  {
+    "file": "apps/worker/src/workers/email.ts",
+    "text": "Email delivery tenant mismatch",
+    "reason": "Internal tenant-integrity assertion in a worker; only logged and retried, never forwarded to a client or stored for display."
+  },
+  {
+    "file": "apps/worker/src/workers/email.ts",
+    "text": "Email recipient does not match its delivery record",
+    "reason": "Internal recipient-integrity assertion in a worker; only logged and retried, never forwarded to a client or stored for display."
+  },
+  {
+    "file": "apps/worker/src/workers/notify.ts",
+    "text": "Notification worker requires a valid durable BullMQ job id",
+    "reason": "Internal worker assertion thrown before the recipient try block; only logged and retried, never stored or shown to a user."
+  },
+  {
+    "file": "apps/worker/src/workers/notify.ts",
+    "text": "Signature notification requires a request identity",
+    "reason": "Internal worker assertion for a malformed job payload; only logged and retried, never forwarded to a client or stored for display."
+  },
+  {
+    "file": "packages/db/src/storage-object-deletion-outbox.ts",
+    "text": "Storage deletion claim time must be a valid date",
+    "reason": "Internal worker input assertion; never shown to users"
+  },
+  {
+    "file": "packages/db/src/storage-object-deletion-outbox.ts",
+    "text": "Storage deletion claim limit must be an integer from 1 to 500",
+    "reason": "Internal worker input assertion; never shown to users"
+  },
+  {
+    "file": "packages/emails/src/transport.ts",
+    "text": "SMTP: username and password must both be provided, or both omitted for an unauthenticated relay",
+    "reason": "Server-side SMTP transport error, never shown to users"
+  },
+  {
+    "file": "packages/emails/src/transport.ts",
+    "text": "SMTP: local-dev transport is forbidden outside development mode",
+    "reason": "Server-side SMTP transport error, never shown to users"
+  },
+  {
+    "file": "packages/emails/src/transport.ts",
+    "text": "SMTP: local-dev transport requires a loopback host",
+    "reason": "Server-side SMTP transport error, never shown to users"
+  },
+  {
+    "file": "packages/emails/src/transport.ts",
+    "text": "SMTP: local-dev transport does not permit authentication",
+    "reason": "Server-side SMTP transport error, never shown to users"
+  },
+  {
+    "file": "packages/emails/src/transport.ts",
+    "text": "External SMTP host must be a DNS name so its TLS identity can be verified.",
+    "reason": "Server-side SMTP send-time configuration error wrapped in providerOperationError, not shown to users"
+  },
+  {
+    "file": "packages/office/src/external-images.ts",
+    "text": "Download returned no bytes",
+    "reason": "Operator CLI log and test-fixture text: only console.error in a migration script, never returned to an app user."
+  }
+]

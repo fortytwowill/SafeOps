@@ -268,8 +268,8 @@ it('renders one notification in each recipient’s language', async () => {
   expect(inserted[0]).toEqual([
     expect.objectContaining({
       userId: 'user-fr',
-      title: 'Incident signalé : INC-1',
-      body: 'Pump leak (gravité : premiers soins seulement)',
+      title: 'Incident signalé : INC-1',
+      body: 'Pump leak (gravité : premiers soins seulement)',
     }),
     expect.objectContaining({
       userId: 'user-es',
@@ -280,7 +280,7 @@ it('renders one notification in each recipient’s language', async () => {
   expect(mocks.enqueueEmail).toHaveBeenCalledTimes(2)
   expect(mocks.enqueueEmail.mock.calls[0]![0]).toMatchObject({
     to: 'fr@example.com',
-    subject: 'Incident signalé : INC-1',
+    subject: 'Incident signalé : INC-1',
     html: expect.stringContaining('Ouvrir dans l’application'),
   })
   expect(mocks.enqueueEmail.mock.calls[1]![0]).toMatchObject({
@@ -291,8 +291,8 @@ it('renders one notification in each recipient’s language', async () => {
   expect(mocks.enqueuePush).toHaveBeenCalledTimes(2)
   expect(mocks.enqueuePush.mock.calls[0]![0]).toMatchObject({
     userId: 'user-fr',
-    title: 'Incident signalé : INC-1',
-    body: 'Pump leak (gravité : premiers soins seulement)',
+    title: 'Incident signalé : INC-1',
+    body: 'Pump leak (gravité : premiers soins seulement)',
   })
   expect(mocks.enqueuePush.mock.calls[1]![0]).toMatchObject({
     userId: 'user-es',

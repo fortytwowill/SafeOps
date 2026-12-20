@@ -32,7 +32,7 @@ describe.each(['en', 'fr', 'es'] as const)('client translation payload: %s', (lo
       expect(clientGenerated).not.toHaveProperty(key)
     }
     expect(JSON.stringify(selected).length).toBeLessThan(JSON.stringify(full).length * 0.45)
-    expect(JSON.stringify(selected).length).toBeLessThan(650_000)
+    expect(JSON.stringify(selected).length).toBeLessThan(700_000)
     expect(getClientMessages(full)).toBe(selected)
   })
 })

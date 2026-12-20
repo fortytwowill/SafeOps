@@ -825,7 +825,7 @@ export function FormRenderer({
             ? tGeneratedValue(synced.error)
             : tGenerated('m_051fb158550e48')
         setServerError(message)
-        toast.error(message)
+        toast.error(tGeneratedValue(message))
         return
       }
       draft.setSubmitting(true)

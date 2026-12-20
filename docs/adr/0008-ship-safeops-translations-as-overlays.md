@@ -18,3 +18,12 @@ SafeOps needs Canadian French and Latin American Spanish. The upstream catalogue
 - English output stays as before except where a call used a fixed regional tag (for example `en-CA`); those sites are listed in the commit.
 - A new `toLocale*` call without `intlTag` fails `safeops-format-guard.test.ts`.
 - Missing keys now crash a page in development and tests. That is intended.
+
+## Client payload limit
+
+The translation payload sent to the browser was limited to 650,000 characters per language. Translating every referenced key (10,508, including 841 first-party sentences found by `safeops-copy-audit.test.ts`) put French at 653,295. The owner agreed to raise the limit to 700,000 (`client-messages.test.ts`). Page weight is the cost: the payload rides in every page. A later change could stop shipping keys that only server code uses.
+
+## Coverage gates
+
+- `safeops-coverage.test.ts`: every worklist key (client manifest, worker keys, guide bodies) exists in both overlays; English-equal values are listed per language in `same-as-english.json`; placeholders match; each value formats through next-intl; no forbidden term (`terminology.json`).
+- `safeops-copy-audit.test.ts`: a sentence-like literal in a copy position needs a catalogue key or a justified `safeops-copy-allowlist.json` entry (text that never reaches a user).

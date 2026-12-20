@@ -2,7 +2,7 @@
 
 import { flushRecordSaves } from '@/lib/pending-record-saves'
 
-import { GeneratedText } from '@/i18n/generated'
+import { GeneratedText, useGeneratedValueTranslations } from '@/i18n/generated'
 
 // Start a named inspection in one tap.
 //
@@ -34,7 +34,7 @@ export function StartInspectionButton({
   className?: string
 }) {
   const [pending, start] = useTransition()
-
+  const tGeneratedValue = useGeneratedValueTranslations()
   function onStart() {
     if (pending) return
     const fd = new FormData()
@@ -46,11 +46,13 @@ export function StartInspectionButton({
       try {
         await flushRecordSaves()
         const result = await startEquipmentInspection(fd)
-        toast.error(result.error)
+        toast.error(tGeneratedValue(result.error))
       } catch (error) {
         unstable_rethrow(error)
         toast.error(
-          error instanceof Error ? error.message : 'Could not start inspection. Try again.',
+          tGeneratedValue(
+            error instanceof Error ? error.message : 'Could not start inspection. Try again.',
+          ),
         )
       }
     })

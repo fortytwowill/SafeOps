@@ -178,7 +178,7 @@ export function SigningRoster({
   function request() {
     run(async () => {
       const result = unwrapSigningResult(await requestCrewSignatures(assessmentId))
-      toast.success(`${result.requested} ${t('signature requests queued.')}`)
+      toast.success(t(`${result.requested} ${t('signature requests queued.')}`))
       if (result.skipped || result.withoutPush)
         toast.info(
           t('People without an account sign here. Phone notifications require permission.'),
