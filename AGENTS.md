@@ -2,11 +2,64 @@
 
 ## Mission
 
-BeaconHS is a live, multi-tenant Health, Safety & Environment platform for
-industrial construction. Protect production availability, tenant data, and
-historical evidence. Agents should leave the app more coherent than they found it.
+SafeOps is a modified AGPL-3.0-or-later fork of BeaconHS, a live multi-tenant Health, Safety & Environment platform for industrial construction. Preserve HSE behaviour, tenant isolation (row-level security), audit trails, data integrity and legal notices. Leave the app more coherent than you found it.
 
-## Non-Negotiable Engineering Rules
+## Read order
+
+1. `GLOSSARY.md` for terms and the French and Spanish terminology table.
+2. `SPEC.md` for what exists, tenancy invariants and runtime topology.
+3. `docs/adr/` for decisions (start with 0001, the fork policy).
+4. `docs/BACKEND.md` or `docs/FRONTEND.md`, whichever matches the change.
+5. `docs/UPSTREAM-SYNC.md` before merging from upstream.
+
+## Fork rules
+
+- Keep the repository name `beaconhs`, the `@beaconhs/*` package scope, database role names, environment variable names and upstream identifiers.
+- Put SafeOps logic in new files or in one choke point many callers already use. Keep edits to upstream files small.
+- Never edit `packages/i18n/src/messages/{en,fr,es}.json`. SafeOps translations are overlays in `packages/i18n/src/messages/safeops/`.
+- Never rename `BeaconHS` inside a catalogued English literal: catalogue keys are hashes of the English text, so the edit breaks the key. The brand seam renders the product name.
+- New SafeOps strings get their key in all three overlays in the same commit.
+- Docs move with the change: update this file, `docs/BACKEND.md` or `docs/FRONTEND.md` when a command, rule or convention changes.
+
+## Commands
+
+- Runtime: Bun 1.5.0 is the package manager and runs the web app and worker. Node 24 LTS (`.nvmrc`) runs vitest and any path listed in `docs/adr/0002-run-on-bun-with-documented-node-only-paths.md`. Docker with Compose v2 runs local services. PostgreSQL is 19.
+- Install: `bun install`. CI and the image use `--frozen-lockfile`.
+- Env: copy `.env.example` to `.env`. Bun does not load `.env` by itself; the root `dev` and `db:*` scripts pass `--env-file`.
+- Local services: `docker compose --profile local-db up -d` (PostgreSQL 5433, Redis 6380, MinIO 9000/9001, Mailpit 1025/8025). Override a busy port with `POSTGRES_HOST_PORT`, `REDIS_HOST_PORT`, `MINIO_HOST_PORT`, `MINIO_CONSOLE_HOST_PORT`, `MAILPIT_SMTP_HOST_PORT`, `MAILPIT_UI_HOST_PORT`.
+- Database: `bun run db:migrate` (run it twice; the second run applies nothing), `bun run db:seed`, `bun run db:generate`, `bun run db:studio`.
+- Dev: `bun run dev` (web on 3000, worker, scheduler registration).
+- Gates: `bun run format:check`, `typecheck`, `lint`, `deadcode:check`, `test`, `build`. Targeted: `bun run --filter @beaconhs/web typecheck`.
+- `bun run build` needs `NODE_ENV` unset or `production`. A leaked `NODE_ENV=development` breaks the Next build.
+- Seeded super-admin: `admin@beaconhs.local`; sign in with a magic link. In development the link arrives in Mailpit (`http://localhost:8025`).
+
+## Done rule
+
+- Before you call a code change done, run the six gates above and the migrations twice, then `remote-gate --base <previous branch tip>` from a clean tree.
+- Report observed results: the `REMOTE_GATE:`, `GATE_VERDICT:` and `LLM_SERVED:` lines verbatim. Exit codes 2 to 5 are not a pass.
+- Never claim a check you did not run. Say what you skipped and why.
+- End with a short checklist: what changed, what you verified, what remains risky, bugs you found and fixed.
+
+## Git
+
+- Work on feature branches and open draft pull requests. Never commit on `main`, never push `main`, never force-push.
+- Every `gh pr` command passes `--repo fortytwowill/beaconhs`; without it `gh` targets the upstream repository.
+- One focused commit per behaviour. Do not revert or reformat files you did not intend to touch; inspect `git status --short` first.
+- Branches are stacked. Fix a lower branch by committing there and merging it forward; no rebase.
+
+## Safety
+
+- No destructive SQL (`DROP`, bare `DELETE`, `TRUNCATE`) without showing the exact statement and getting approval.
+- No production change without written owner approval.
+- No secrets, tokens or `.env` values in code, docs or logs.
+- List new packages and get approval before installing them.
+- Never bypass RLS to make something work; fix the context, schema or policy.
+
+## Upstream engineering rules
+
+These are BeaconHS's own rules, kept as upstream wrote them (commands changed to Bun). Where they conflict with the sections above, the sections above win.
+
+### Non-Negotiable Engineering Rules
 
 1. All code is to be clean cutover -> leave no legacy code. Do not preserve obsolete paths, compatibility shims, deprecated APIs, or duplicate flows unless a safe production migration requires a temporary step. Database migrations must preserve live data and support the rolling deployment.
 2. All features shipped should be complete production-grade code, no stubs, placeholders, mock implementations, TODO-driven behavior, fake data paths, or "wire it later" branches.
@@ -16,40 +69,6 @@ historical evidence. Agents should leave the app more coherent than they found i
 6. No dead code, duplicate implementations, abandoned files, unused exports, stale routes, or shadow systems. Always immediately flag and clean up dead or duplicate code.
 7. Keep the in-app user guide truthful. Whenever you add, change, remove, or rename a user-facing feature, route, button, or flow, update the matching manual article(s) in `apps/web/src/lib/manual/content/*` (and add a new article for a new module) in the same change. If the change moves or renames anything a guided tour points at, update the walkthrough steps in `apps/web/src/lib/walkthroughs/registry.ts` too. See "In-app user guide & walkthroughs" below.
 8. ALWAYS ensure CI is green before you consider work done — never push code that fails a gate. Before committing/pushing, run the full CI gate set locally and make every one pass: `bun run format:check`, `bun run typecheck`, `bun run lint`, `bun run test`, `bun run deadcode:check`, and `bun run build`. Formatting (`prettier`), linting, typecheck, and tests are non-negotiable — a red pipeline blocks the hard cutover. If you push and CI goes red, drop everything and fix it immediately in a follow-up commit. Do not disable, `--no-verify`, skip, or `eslint-disable`/`ts-ignore` your way around a failing gate to make it pass; fix the underlying issue. Capture each gate's own exit code (don't pipe to `tail` and read `$?`).
-
-## Quick Start
-
-- Runtime: Bun 1.5.0 (package manager, web and worker), Node 24 LTS (`.nvmrc`) for Node-only tools, Docker with Compose v2.
-- Install: `bun install`.
-- Env: copy `.env.example` to `.env`.
-- Local infra: `docker compose --profile local-db up -d` starts Postgres on 5433, Redis on 6380, MinIO on 9000/9001, and Mailpit on 8025. Add `--profile collabora` for the in-browser Word/PowerPoint editor on 9980.
-- DB setup: `bun run db:migrate` then `bun run db:seed`.
-- Dev app: `bun run dev` loads the root `.env`, registers scheduled jobs once, then runs the web app and worker through Turbo. `bun run db:migrate` and `bun run db:seed` also load the root `.env`. Shell-exported variables take precedence.
-- App: `http://localhost:3000`.
-- Mailpit: `http://localhost:8025`.
-- Seeded super-admin: `admin@beaconhs.local`; use the Magic link tab and open the link from Mailpit.
-
-## Validation Commands
-
-- Full build: `bun run build`.
-- Full typecheck: `bun run typecheck`.
-- Full lint: `bun run lint`.
-- Full tests: `bun run test`.
-- Format check: `bun run format:check`.
-- Dead code: `bun run deadcode:check` (knip — unused files, exports, and types). Deleting
-  the last consumer of a component fails this gate, so remove the component too.
-- Targeted package checks: `bun run --filter @beaconhs/web typecheck`, `bun run --filter @beaconhs/forms-core test`, etc.
-- Database: `bun run db:generate`, `bun run db:migrate`, `bun run db:seed`, `bun run db:studio`.
-
-Run the narrowest meaningful checks while iterating, then broaden when touching
-shared packages, database schema, auth, tenant scoping, workers, or UI primitives.
-
-CI runs `format:check`, `typecheck`, `lint`, `test`, `deadcode:check`, and `build`
-on every push to `main`. Before you commit and push, run all of them locally and confirm each
-passes — CI must stay green (see Non-Negotiable rule 8). A common miss is
-formatting: always run `bun run format:check` (or `bun --bun prettier --write` on the
-files you touched) before pushing, since editors and codegen frequently leave
-Prettier violations that fail CI.
 
 ## Repo Map
 
@@ -228,25 +247,3 @@ Before implementing a new feature or helper:
 - Check `apps/web/src/lib/nav/registry.ts` before adding navigation.
 - If you find duplication, clean it up as part of the change instead of adding
   another layer.
-
-## Git and Worktree Safety
-
-- The worktree may contain user changes. Do not revert, overwrite, or
-  "clean up" files you did not intentionally edit.
-- Inspect `git status --short` before broad edits.
-- Keep changes scoped. Avoid formatting unrelated files.
-- Commit your changes atomically to local `main` as you work: make a focused,
-  self-contained commit for each logical change instead of batching everything
-  into one commit at the end. Stage only the files you intentionally touched
-  (never sweep in unrelated working-tree changes), and keep each commit small
-  and reviewable.
-
-## Agent Handoff Notes
-
-- When returning completed work, always end with a condensed checklist the user
-  can use to check and test every change you made.
-- State what you changed, what you verified, and what remains risky.
-- Mention any bug you discovered and fixed while working.
-- If a required verification could not run, say why.
-- Keep documentation honest. If code and docs disagree, fix the stale docs or
-  call out the discrepancy.
