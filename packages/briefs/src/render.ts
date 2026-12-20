@@ -149,9 +149,7 @@ function body(input: BriefRenderInput, variant: 'email' | 'pdf'): string {
   const header = `<div style="background:#0f172a;color:#f8fafc;padding:24px 28px;${variant === 'email' ? 'border-radius:16px 16px 0 0;' : ''}">${logo}<div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${color};">${escapeHtml(input.tenantName)} · ${escapeHtml(tr('AI brief'))}</div><div style="font-size:24px;font-weight:700;margin-top:6px;line-height:1.2;">${escapeHtml(input.briefName)}</div><div style="font-size:13px;color:#cbd5e1;margin-top:6px;">${escapeHtml(evidence.window.label)}${scope}</div></div>`
   const headline = `<p style="margin:0 0 14px;font-size:18px;font-weight:700;line-height:1.4;color:#0f172a;">${escapeHtml(result.headline)}</p>`
   const written = tr('Written by AI from {value0} record(s)', { value0: evidence.records.length })
-  const model = input.modelLabel
-    ? ` ${tr('with {value0}', { value0: escapeHtml(input.modelLabel) })}`
-    : ''
+  const model = input.modelLabel ? ` ${tr('with {value0}', { value0: input.modelLabel })}` : ''
   const review = tr('Figures are computed exactly; review the cited records before acting.')
   const footer = `<p style="margin:26px 0 0;font-size:11px;color:#94a3b8;line-height:1.5;">${escapeHtml(written + model)}. ${escapeHtml(review)}${variant === 'email' ? ` <a href="${escapeHtml(`${input.appUrl}${input.runPath}`)}" style="color:${color};">${escapeHtml(tr('Open in {value0}', { value0: PRODUCT_NAME }))}</a>` : ''}</p>`
   return `${header}<div style="padding:22px 28px 28px;background:#ffffff;${variant === 'email' ? 'border-radius:0 0 16px 16px;' : ''}">${notice}${headline}${tiles}${summary}${breakdowns}${sections}${changes}${followUps}${sourceList}${footer}</div>`
