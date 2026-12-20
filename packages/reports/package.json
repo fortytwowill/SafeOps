@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@beaconhs/db": "workspace:*",
-    "@braedonsaunders/appkit-reports": "^2.0.1",
+    "@braedonsaunders/appkit-reports": "^3.0.0",
     "@braedonsaunders/appkit-ui": "^0.4.2",
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.94.0",

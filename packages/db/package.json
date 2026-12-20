@@ -31,7 +31,7 @@
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {
-    "@braedonsaunders/appkit-reports": "^2.0.1",
+    "@braedonsaunders/appkit-reports": "^3.0.0",
     "@beaconhs/forms-core": "workspace:*",
     "@beaconhs/i18n": "workspace:*",
     "drizzle-orm": "^0.45.4",
