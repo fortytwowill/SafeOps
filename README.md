@@ -326,10 +326,9 @@ KaTeX, selector-parser and Vue overrides in the root `package.json` are required
 pinned upstream edges; remove them when those consumers permit patched versions.
 Word XML transformations use bounded SAX parsing while retaining the original XML bytes. AI reply and citation parsing must avoid unbounded backtracking, and rich text uses the shared sanitizer. Run `bun audit --prod` and all six validation gates before release.
 
-`bun audit --prod` reports one moderate `glob` advisory and lists
-`glob@14.0.9` and `glob@7.2.3`. Its paths include Sentry's bundler plugin and
-`exceljs` → `archiver` → `archiver-utils`; the unfixed 7.x path is the one
-[ADR 0009](docs/adr/0009-clear-the-dependency-advisories-inherited-from-upstream.md) records.
+`bun audit --prod` reports one moderate advisory, in `glob@7.2.3`, reached through
+`exceljs` → `archiver` → `archiver-utils`. The 7.x line has no fix;
+[ADR 0009](docs/adr/0009-clear-the-dependency-advisories-inherited-from-upstream.md) records the decision.
 
 ## License
 
