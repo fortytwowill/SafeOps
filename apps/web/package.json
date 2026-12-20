@@ -72,7 +72,7 @@
     "drizzle-orm": "^0.45.4",
     "echarts": "^6.1.0",
     "exceljs": "^4.4.0",
-    "framer-motion": "14.1.0",
+    "framer-motion": "15.0.3",
     "grapesjs": "^0.22.16",
     "juice": "^12.2.9",
     "leaflet": "1.9.4",
