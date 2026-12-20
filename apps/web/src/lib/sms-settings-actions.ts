@@ -16,6 +16,7 @@ import { consumeRateLimit } from '@beaconhs/jobs/rate-limit'
 import { PLATFORM_SETTINGS_ID } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
+import { PRODUCT_NAME } from '@/lib/brand'
 import {
   clearTenantSmsKey,
   getPlatformSmsRaw,
@@ -244,7 +245,7 @@ export async function testSmsConnection(input: {
   try {
     await sendSmsVia(transport, {
       to,
-      body: `BeaconHS test message, sent via ${transport.provider}. Your SMS provider is configured correctly.`,
+      body: `${PRODUCT_NAME} test message, sent via ${transport.provider}. Your SMS provider is configured correctly.`,
     })
     await auditSmsTest(ctx, input.scope, 'succeeded', transport.provider)
     return { ok: true, message: `Test SMS sent to ${to} via ${transport.provider}.` }

@@ -22,6 +22,7 @@ import {
   trainingRecords,
 } from '@beaconhs/db/schema'
 import { can } from '@beaconhs/tenant'
+import { brandCopy } from '@beaconhs/safeops-brand'
 import { manualArticleForUser, searchManualArticles } from '@/lib/manual/registry'
 import { latestTrainingRecordOnly } from '@/lib/training-latest'
 import { moduleScopeWhere, recordVisibilityWhere } from '@beaconhs/tenant/visibility'
@@ -903,8 +904,9 @@ const findComplianceGaps: AssistantToolDef = {
 
 const searchUserGuide: AssistantToolDef = {
   name: 'search_user_guide',
-  description:
+  description: brandCopy(
     'Search the built-in BeaconHS user guide (plain-language how-to articles about USING THE APP: reporting incidents, filling hazard assessments, vehicle logs, training, admin, etc.). Use this whenever the user asks how to do something in the app. Returns matching articles with excerpts. Read-only.',
+  ),
   category: 'read',
   gate: { mode: 'public' },
   inputSchema: z.object({
@@ -935,8 +937,9 @@ const searchUserGuide: AssistantToolDef = {
 
 const readUserGuide: AssistantToolDef = {
   name: 'read_user_guide',
-  description:
+  description: brandCopy(
     'Read one article from the built-in BeaconHS user guide by slug (find slugs with search_user_guide). Returns the full plain-language article as markdown. Read-only.',
+  ),
   category: 'read',
   gate: { mode: 'public' },
   inputSchema: z.object({

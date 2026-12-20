@@ -7,6 +7,7 @@
 // durable artifact of record.
 
 import type { Job } from 'bullmq'
+import { PRODUCT_NAME } from '@beaconhs/safeops-brand'
 import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import {
   db,
@@ -368,7 +369,7 @@ async function renderRecordSummary(
       .from(tenants)
       .where(eq(tenants.id, data.tenantId))
       .limit(1)
-    return t?.name ?? 'BeaconHS'
+    return t?.name ?? `${PRODUCT_NAME}`
   })
   const pdf = await renderRecordSummaryPdf({
     tenantName,

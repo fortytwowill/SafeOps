@@ -9,6 +9,7 @@
 // SMTP transport is actually used).
 
 import { unsealSecret } from '@beaconhs/crypto'
+import { PRODUCT_NAME } from '@beaconhs/safeops-brand'
 import { resolvePublicHost } from '@beaconhs/sync/egress'
 import { isEmailProvider, type EmailProvider } from './providers'
 import {
@@ -496,7 +497,7 @@ export function resolveSendIdentity(
   const replyTo = input.replyTo ?? transport.replyTo
   if (!input.senderName) return { from: transport.from, replyTo }
   const { email } = parseAddress(transport.from)
-  return { from: `${input.senderName} via BeaconHS <${email}>`, replyTo }
+  return { from: `${input.senderName} via ${PRODUCT_NAME} <${email}>`, replyTo }
 }
 
 export async function sendVia(

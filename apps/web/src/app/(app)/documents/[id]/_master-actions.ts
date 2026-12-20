@@ -17,6 +17,7 @@ import { enqueueDocumentVersionRender } from '@beaconhs/jobs'
 import { DOCX_MIME_TYPE, MAX_DOCX_CONVERSION_BYTES } from '@beaconhs/office/limits'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
+import { PRODUCT_NAME } from '@/lib/brand'
 import { buildEditorUrl, getCollaboraEditUrl } from '@/lib/collabora'
 import { mintWopiToken } from '@/lib/wopi'
 import { tenantIsActive } from '@/lib/active-tenant'
@@ -99,7 +100,7 @@ export async function getDocumentWriterSession(
     attachmentId,
     tenantId: ctx.tenantId,
     userId: ctx.userId,
-    userName: ctx.membership?.displayName ?? 'BeaconHS user',
+    userName: ctx.membership?.displayName ?? `${PRODUCT_NAME} user`,
     target: 'document',
     targetId: documentId,
     audience: 'document',

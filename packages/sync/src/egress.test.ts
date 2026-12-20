@@ -152,7 +152,7 @@ test('outbound configuration and redirect policy reject unsafe request metadata'
   )
 
   const defaultHeaders = validateOutboundRequestConfiguration('https://hooks.example.net')
-  assert.equal(defaultHeaders.headers['user-agent'], 'BeaconHS')
+  assert.equal(defaultHeaders.headers['user-agent'], 'SafeOps')
   const customAgent = validateOutboundRequestConfiguration('https://hooks.example.net', {
     'User-Agent': 'appkit-feedback',
   })

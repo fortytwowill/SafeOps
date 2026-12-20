@@ -4,6 +4,7 @@
 // item) to avoid flooding the channel.
 
 import { secureFetch } from '@beaconhs/sync'
+import { PRODUCT_NAME } from '@beaconhs/safeops-brand'
 import { resolveText } from '../resolve'
 import { deliveryRef } from '../idempotency'
 import type {
@@ -41,7 +42,7 @@ async function test(ctx: DestinationTestContext): Promise<IntegrationResult> {
     return { ok: false, error: 'The webhook URL is not valid.' }
   }
   try {
-    const r = await post(url, { text: 'BeaconHS connection test ✅' })
+    const r = await post(url, { text: `${PRODUCT_NAME} connection test ✅` })
     return r.ok
       ? { ok: true, summary: 'Posted a test message to the channel.' }
       : {

@@ -4,6 +4,7 @@
 // derived from PUBLIC_API_ENTITIES.
 
 import type { ReportColumnKind, ReportEntity, ReportEntityColumn } from '@beaconhs/reports'
+import { PRODUCT_NAME } from '@/lib/brand'
 import { DEFAULT_LIMIT, MAX_LIMIT } from './query'
 import { PUBLIC_API_ENTITIES, readPermissionForEntity } from './permissions'
 import { isRecordable } from './records'
@@ -1155,10 +1156,10 @@ export function buildOpenApiDocument(
   return {
     openapi: '3.1.0',
     info: {
-      title: 'BeaconHS Public API',
+      title: `${PRODUCT_NAME} Public API`,
       version: '1.0.0',
       description: [
-        'REST access to your BeaconHS data, scoped to the tenant that owns the API key.',
+        `REST access to your ${PRODUCT_NAME} data, scoped to the tenant that owns the API key.`,
         '',
         '## Authentication',
         'Send your key as a Bearer token:',

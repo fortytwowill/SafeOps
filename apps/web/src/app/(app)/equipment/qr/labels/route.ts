@@ -9,6 +9,7 @@ import { loadEquipmentLabelData } from '@/lib/equipment-label-data'
 import { normalizeEquipmentLabelDesign } from '@/lib/equipment-label-design'
 import { pdfBufferResponse } from '@/lib/pdf-route'
 import { parseBulkQrRequest } from '@/lib/equipment-bulk-qr'
+import { PRODUCT_NAME } from '@/lib/brand'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,7 +40,12 @@ export async function GET(req: Request) {
       .where(eq(tenants.id, ctx.tenantId))
       .limit(1)
     const tokenScope = and(scope, eq(equipmentItems.bulkQrToken, request.token))
-    const labels = await loadEquipmentLabelData(tx, t?.name ?? 'BeaconHS', request.ids, tokenScope)
+    const labels = await loadEquipmentLabelData(
+      tx,
+      t?.name ?? `${PRODUCT_NAME}`,
+      request.ids,
+      tokenScope,
+    )
     return { document: normalizeEquipmentLabelDesign(t?.settings ?? {}), labels }
   })
   if (result.labels.length !== request.ids.length) {
