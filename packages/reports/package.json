@@ -22,15 +22,15 @@
   "dependencies": {
     "@beaconhs/db": "workspace:*",
     "@braedonsaunders/appkit-reports": "^2.0.1",
-    "@braedonsaunders/appkit-ui": "^0.3.0",
-    "drizzle-orm": "^0.45.2",
-    "lucide-react": "^1.24.0",
-    "react": "19.2.7"
+    "@braedonsaunders/appkit-ui": "^0.4.2",
+    "drizzle-orm": "^0.45.4",
+    "lucide-react": "^1.94.0",
+    "react": "19.3.1"
   },
   "devDependencies": {
     "@types/node": "^24.13.2",
     "typescript": "^6.0.3",
-    "vite": "8.1.7",
+    "vite": "8.4.4",
     "vitest": "4.1.12"
   }
 }
