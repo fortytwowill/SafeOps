@@ -6,6 +6,7 @@
 import { revalidatePath } from 'next/cache'
 import { inArray, sql } from 'drizzle-orm'
 import { roles, walkthroughSettings } from '@beaconhs/db/schema'
+import { brandCopy } from '@beaconhs/safeops-brand'
 import { assertCan } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
@@ -49,7 +50,7 @@ export async function saveWalkthroughSetting(formData: FormData): Promise<void> 
     await recordAudit(ctx, {
       entityType: 'walkthrough_setting',
       action: 'update',
-      summary: `Walkthrough "${walkthrough.title}" settings updated`,
+      summary: `Walkthrough "${brandCopy(walkthrough.title)}" settings updated`,
       before: before ? { ...before } : null,
       after: { walkthroughId, enabled, autoStart, roleIds },
       metadata: { walkthroughId },
