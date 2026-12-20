@@ -26,7 +26,7 @@
     "@beaconhs/sync": "workspace:*",
     "ai": "^6.0.224",
     "drizzle-orm": "^0.45.2",
-    "zod": "^4.4.3"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/node": "^24.13.2",

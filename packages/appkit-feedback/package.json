@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "ai": "^6.0.224",
-    "zod": "^4.4.3"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/node": "^24.13.2",
