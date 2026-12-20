@@ -7,7 +7,7 @@
 # default), so several checkouts can coexist; only the published ports collide.
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:19.0-alpine
     profiles:
       - local-db
     environment:
@@ -17,7 +17,8 @@ services:
     ports:
       - '${POSTGRES_HOST_PORT:-5433}:5432'
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      # PostgreSQL 18+ images keep data in a per-version folder under this path.
+      - postgres19-data:/var/lib/postgresql
       - ./scripts/cluster/local-init.sh:/docker-entrypoint-initdb.d/10-beaconhs-roles.sh:ro
       - ./scripts/cluster/provision.sql:/opt/beaconhs/provision.sql:ro
     healthcheck:
@@ -88,6 +89,6 @@ services:
     restart: unless-stopped
 
 volumes:
-  postgres-data:
+  postgres19-data:
   redis-data:
   minio-data:

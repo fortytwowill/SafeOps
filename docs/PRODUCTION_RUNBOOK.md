@@ -194,7 +194,7 @@ host or backup sidecar to provide:
 
 ### Nightly logical backup
 
-Install PostgreSQL 16 client tools and `age`, then set a public `age` recipient:
+Install PostgreSQL 19 client tools and `age`, then set a public `age` recipient:
 
 ```bash
 export PGHOST=db.internal
@@ -226,7 +226,7 @@ deleted when the drill ends.
 
 ### Restore drill
 
-Run on an isolated PostgreSQL 16 cluster where the database roles have already
+Run on an isolated PostgreSQL 19 cluster (moving an existing 16 cluster: [`POSTGRES-UPGRADE.md`](POSTGRES-UPGRADE.md)) where the database roles have already
 been provisioned. Never point this command at a production cluster.
 
 ```bash
