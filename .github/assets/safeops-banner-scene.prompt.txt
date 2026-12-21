@@ -1,0 +1,16 @@
+gpt-image-2 via omp generate_image on openai-codex OAuth, 2026-12-20.
+
+Use case: photorealistic-natural
+Asset type: background scene for a 2:1 website hero banner and GitHub social preview. A logo and headline are added later in code over the left half, so the image itself carries no text.
+Primary request: an editorial photograph of an industrial construction site where a site safety supervisor reviews a checklist on a tablet.
+
+Scene/backdrop: an orderly industrial construction site on a clear morning. A steel-frame structure with complete scaffolding (guardrails and toe boards on every level), one tower crane with its hook raised and empty, and pipe racks and storage tanks small in the far distance.
+Subject: one site safety supervisor standing on level ground, seen from the knees up in three-quarter view, looking down at a rugged tablet held in both hands. White hard hat, clear safety glasses, orange high-visibility vest with reflective stripes over a navy long-sleeve work shirt, work gloves. Calm, focused expression.
+Supporting detail: two small background workers at ground level in the same full PPE, walking inside a marked pedestrian walkway behind a barrier line. A few orange traffic cones.
+Style/medium: photorealistic documentary photograph, 50 mm lens at f/2.8, natural skin texture, real fabric wear and dust. No stock-photo gloss, no illustration.
+Composition/framing: wide landscape, full bleed, no frame, no rounded corners, no vignette. The supervisor stands in the right quarter of the frame, centred about 85% of the way across. The steel structure and crane sit behind and just left of the supervisor. The left half of the frame is soft, pale, out-of-focus sky and haze with no detail. Detail and colour build from left to right. The top eighth and the bottom eighth are spare margin that will be cropped: leave clear sky above the hard hat and keep the tablet and both hands inside the middle of the height.
+Lighting/mood: soft bright overcast morning, cool tones, gentle contrast. Calm and professional.
+Color palette: cool navy and steel blue overall with an off-white sky. Safety orange is the only strong accent: the vest and the cones. No warm or sepia grade.
+Constraints: correct safety practice everywhere. Nobody works at height, nobody stands under the crane, the crane carries no load, every person wears full PPE, and there is no smoke, fire or accident. Hands are anatomically correct with five fingers. The tablet screen shows only abstract checklist rows made of plain lines and tick marks.
+Avoid: any text, letters, numbers, logos, brand marks, signage wording, watermarks, UI panels, borders. No lighthouse, no beacon, no shield symbol.
+Reminder: the supervisor stands in the right quarter of the frame and the left half is empty sky.

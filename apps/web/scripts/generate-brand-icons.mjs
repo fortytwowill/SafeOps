@@ -1,6 +1,6 @@
 // Regenerates the brand artwork from the SafeOps mark: PWA manifest icons, apple-touch icon,
-// PNG favicon fallback, SVG favicon, push badge, README logo (light and dark) and the README
-// banner. Keep the art in sync with components/brand-logo.tsx. Run from anywhere:
+// PNG favicon fallback, SVG favicon, push badge, README logo (light and dark) and the social
+// preview banner. Keep the art in sync with components/brand-logo.tsx. Run from anywhere:
 //
 //   bun apps/web/scripts/generate-brand-icons.mjs
 
@@ -61,28 +61,18 @@ const logo = (
 ) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1580 512" role="img" aria-label="SafeOps">${lockupArt(blue)}
 </svg>`
 
-// 1600 x 800 README banner: lockup and headline on the left, a sample program checklist on the right.
-const checklist = [
-  ['Confined space permit', 'signed'],
-  ['Equipment inspection', 'complete'],
-  ['Crew training cert', 'valid'],
-  ['Incident report', 'tracked'],
-  ['Lift plan template', 'ready'],
-]
-const rows = checklist
-  .map(([label, status], i) => {
-    const y = 340 + i * 66
-    const cy = y - 7
-    return `
-    <circle cx="972" cy="${cy}" r="18" fill="${NAVY}" />
-    <path d="M964 ${cy} L970 ${cy + 6} L980 ${cy - 7}" fill="none" stroke="${ORANGE}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
-    <text x="1010" y="${y}" font-size="24" fill="${NAVY}">${label}</text>
-    <text x="1456" y="${y}" font-size="22" text-anchor="end" fill="#64748B">${status}</text>`
-  })
-  .join('')
-
-const banner = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800" font-family="Outfit, Helvetica, Arial, sans-serif">
-  <rect width="1600" height="800" fill="#F5F7FB" />
+// 1600 x 800 banner, the GitHub social preview: the generated scene shows on the right and a
+// scrim in the page surface colour keeps the left clear for the lockup and headline. The scene
+// is .github/assets/safeops-banner-scene.webp, made with gpt-image-2 from the prompt beside it.
+const SURFACE = '#F5F7FB'
+const bannerOverlay = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800" font-family="Outfit, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="scrim" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1600" y2="0">
+      <stop offset="0.48" stop-color="${SURFACE}" />
+      <stop offset="0.68" stop-color="${SURFACE}" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="800" fill="url(#scrim)" />
   <g transform="translate(110 150) scale(0.4)">${lockupArt(WORD_BLUE)}</g>
   <rect x="110" y="400" width="96" height="6" rx="3" fill="${ORANGE}" />
   <g font-size="56" font-weight="700" fill="${NAVY}">
@@ -94,9 +84,6 @@ const banner = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800" f
     <text x="110" y="690">Incidents, inspections, training, equipment</text>
     <text x="110" y="726">and permits in one multi-tenant platform.</text>
   </g>
-  <rect x="900" y="170" width="600" height="460" rx="28" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2" />
-  <text x="944" y="246" font-size="28" font-weight="700" fill="${NAVY}">Safety program</text>
-  <line x1="944" y1="272" x2="1456" y2="272" stroke="#E2E8F0" stroke-width="2" />${rows}
 </svg>`
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -127,8 +114,10 @@ await Promise.all([
   render(squareSafe, 180, join(webRoot, 'src/app/apple-icon.png')),
   render(rounded, 64, join(webRoot, 'src/app/icon1.png')),
   render(badgeSvg, 72, join(iconsDir, 'badge-72.png')),
-  sharp(Buffer.from(banner), { density: 72 })
-    .png()
+  sharp(join(assetsDir, 'safeops-banner-scene.webp'))
+    .resize(1600, 800, { fit: 'cover' })
+    .composite([{ input: Buffer.from(bannerOverlay) }])
+    .png({ palette: true })
     .toFile(join(assetsDir, 'safeops-banner.png'))
     .then(() => console.log('  ✓', join(assetsDir, 'safeops-banner.png'))),
 ])
