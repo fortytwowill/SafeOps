@@ -18,6 +18,7 @@ import { ServiceWorkerRegistrar } from './service-worker-registrar'
 import { ImpersonationBanner } from './impersonation-banner'
 import { AppScrollReset } from './app-scroll-reset'
 import { DeploymentUpdateBanner } from './deployment-update-banner'
+import { BugReportFooter, BugReportMenuItem } from './bug-report'
 
 type Ctx = {
   isSuperAdmin: boolean
@@ -38,6 +39,7 @@ export function AppShell({
   impersonation = null,
   canUseAssistant = false,
   canUseFeedback = false,
+  canReportBug = false,
   appVersion = 'dev',
   locale = 'en',
   children,
@@ -63,6 +65,8 @@ export function AppShell({
   canUseAssistant?: boolean
   /** Whether to show Report an issue (user holds feedback.use and destination is ready). */
   canUseFeedback?: boolean
+  /** Whether to show Report a bug (feedback.use, BUG_REPORT_EMAIL set, platform email on). */
+  canReportBug?: boolean
   appVersion?: string
   locale?: string
   children: React.ReactNode
@@ -104,7 +108,7 @@ export function AppShell({
           />
 
           <header className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 sm:gap-4 sm:px-6 dark:border-slate-800 dark:bg-slate-900">
-            <MobileNavToggle groups={groups} />
+            <MobileNavToggle groups={groups} footer={canReportBug ? <BugReportMenuItem /> : null} />
             <TenantSwitcher
               current={{ id: ctx.tenantId, name: ctx.tenantName }}
               available={availableTenants}
@@ -142,6 +146,7 @@ export function AppShell({
             <GeneratedValue value={children} />
           </main>
 
+          <GeneratedValue value={canReportBug ? <BugReportFooter /> : null} />
           <MobileTabBar groups={groups} />
         </div>
       </MobileNavProvider>

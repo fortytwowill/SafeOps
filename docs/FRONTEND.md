@@ -153,6 +153,13 @@ article in the same commit. Articles are code under
 `searchManualArticles()` to the assistant's guide search tools, so stale text
 becomes wrong assistant advice.
 
+Report a bug is the footer link (lg and up) and the last row of the Menu drawer
+(below lg). Both mount in `app-shell.tsx`: `BugReportFooter` in the shell body and
+`BugReportMenuItem` through the `footer` slot of `mobile-nav-toggle.tsx`. Clicking
+either dispatches the `safeops:report-bug` window event, which the footer listens
+for; the dialog lives in the footer so it survives the drawer closing. The shell
+receives `canReportBug` from `(app)/layout.tsx`, which resolves `bugReportDestination()`.
+
 Guided tours live in `apps/web/src/lib/walkthroughs/registry.ts`. Steps target
 `data-walkthrough="…"` attributes and stable `a[href="…"]` selectors; keep
 those selectors when refactoring the surrounding components. Per-tenant tour

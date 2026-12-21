@@ -8,7 +8,7 @@ import { useGeneratedTranslations } from '@/i18n/generated'
 // this button opens it as an animated slide-in drawer (portal to body, spring,
 // backdrop fade, Esc + click-out + scroll-lock — matches the @beaconhs/ui Drawer).
 
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Menu, X } from 'lucide-react'
@@ -18,7 +18,13 @@ import { SidebarNav, type SidebarNavGroup } from './sidebar-nav'
 import { useNavGroups } from './use-platform-nav'
 import { useHydrated } from '@/lib/use-hydrated'
 
-export function MobileNavToggle({ groups }: { groups: SidebarNavGroup[] }) {
+export function MobileNavToggle({
+  groups,
+  footer,
+}: {
+  groups: SidebarNavGroup[]
+  footer?: ReactNode
+}) {
   const tGenerated = useGeneratedTranslations()
   const { open, setOpen } = useMobileNav()
   const navGroups = useNavGroups(groups)
@@ -95,6 +101,7 @@ export function MobileNavToggle({ groups }: { groups: SidebarNavGroup[] }) {
                           </button>
                         </div>
                         <SidebarNav groups={navGroups} />
+                        <GeneratedValue value={footer} />
                       </motion.aside>
                     </div>
                   ) : null}

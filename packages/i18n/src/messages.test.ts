@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import en from './messages/en.json'
 import es from './messages/es.json'
 import fr from './messages/fr.json'
+import safeopsEn from './messages/safeops/en.json'
+import safeopsEs from './messages/safeops/es.json'
+import safeopsFr from './messages/safeops/fr.json'
 import {
   createCatalogTranslator,
   createSystemTranslator,
@@ -68,6 +71,15 @@ describe('application message catalogs', () => {
 describe('merged catalogue', () => {
   it('returns the same object for a locale on every call', () => {
     expect(getAppMessages('fr')).toBe(getAppMessages('fr'))
+  })
+
+  it('keeps every SafeOps overlay namespace except Generated structurally complete', () => {
+    const namespaces = Object.keys(safeopsEn).filter((key) => key !== 'Generated')
+    for (const namespace of namespaces) {
+      const english = leafPaths(safeopsEn[namespace as keyof typeof safeopsEn]).sort()
+      expect(leafPaths(safeopsFr[namespace as keyof typeof safeopsFr]).sort()).toEqual(english)
+      expect(leafPaths(safeopsEs[namespace as keyof typeof safeopsEs]).sort()).toEqual(english)
+    }
   })
 
   it('lets the SafeOps overlay win over the upstream catalogue and keeps upstream keys', () => {
