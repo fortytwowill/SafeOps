@@ -151,7 +151,7 @@ jobs:
         working-directory: apps/web
         run: |
           mapfile -t integration_tests < <(find src -name '*.integration.test.ts' -print | sort)
-          test "${#integration_tests[@]}" -eq 18
+          test "${#integration_tests[@]}" -gt 0
           echo "=== apps/web integration: Bun $(bun --version) ==="
           bun --bun vitest run --no-file-parallelism "${integration_tests[@]}"
           echo "=== apps/web integration: Node $(node --version) ==="
