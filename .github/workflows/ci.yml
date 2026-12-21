@@ -65,6 +65,21 @@ jobs:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
+      - name: Install pinned Chrome for PDF tests
+        env:
+          HEADLESS_SHELL_VERSION: 140.0.7339.207
+        run: |
+          node node_modules/@puppeteer/browsers/lib/main-cli.js install chrome-headless-shell@${HEADLESS_SHELL_VERSION} --path "$RUNNER_TEMP/chrome"
+          shell_path="$(find "$RUNNER_TEMP/chrome/chrome-headless-shell" -type f -name chrome-headless-shell -perm -111 -print -quit)"
+          test -n "$shell_path"
+          "$shell_path" --version | grep -F "$HEADLESS_SHELL_VERSION"
+          cat > "$RUNNER_TEMP/chrome-wrapper" <<EOF
+          #!/usr/bin/env bash
+          printf 'used\n' >> "$RUNNER_TEMP/chrome-wrapper.log"
+          exec "$shell_path" "\$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/chrome-wrapper"
+          echo "PUPPETEER_EXECUTABLE_PATH=$RUNNER_TEMP/chrome-wrapper" >> "$GITHUB_ENV"
       - name: Lockfile keeps upstream's removal overrides
         run: |
           ! grep -q '"sass@[0-9]' bun.lock && test "$(grep -o '"@napi-rs/canvas@[0-9][^"]*"' bun.lock | sort -u | wc -l | tr -d ' ')" = 1
@@ -104,6 +119,8 @@ jobs:
         working-directory: packages/db
         run: bun src/migrate.ts
       - run: bun run test
+      - name: Prove pinned Chrome reached test tasks
+        run: test -s "$RUNNER_TEMP/chrome-wrapper.log"
       - run: bun run build
 
   deploy-dev:
