@@ -6,7 +6,9 @@ Phase 0 passed in draft PR #21. The pinned-Chrome run https://github.com/fortytw
 
 Phase 1 passed final-head CI in draft PR #22: https://github.com/fortytwowill/SafeOps/actions/runs/50783917034 at `8b607a9e967108e38cd61325704c9a11e9bb8ce8`. All 18 changed packages matched Node 24.18.0: 84/84 files and 781/781 tests on each runtime.
 
-Phase 2 is in progress. `packages/db` and `apps/worker` now use `bun --bun vitest run`. Full-service database, worker, sync, and web-integration parity is required before this phase lands.
+Phase 2 passed final-head CI in draft PR #23: https://github.com/fortytwowill/SafeOps/actions/runs/50794660430 at `0ead62b349a9314c3f1aa1884812bdd661fb6377`. Database, worker, sync, and all 18 web integration files passed with matching runtime counts and no opt-in skips.
+
+Phase 3 is in progress. `packages/forms-pdf` now uses `bun --bun vitest run --no-file-parallelism`. Full pinned-Chrome output parity is required before this phase lands.
 
 Evidence was collected on 2026-12-20 on macOS arm64 with Bun 1.5.0 and Vitest 5.1.2. The code commit was `66fe88cd1243d1450af267ad08b0691565578f04`, with the pre-existing uncommitted ICU test edit in `apps/web/src/lib/flows/adapters/training-classes.test.ts`.
 
@@ -51,6 +53,19 @@ Local Node 26.13.1 is outside the repository's Node 24 engine range. Its parity 
 | `storage`       |             4/4; 12/12 |                4/4; 12/12 |
 | `ui`            |               2/2; 4/4 |                  2/2; 4/4 |
 | **Total**       |     **84/84; 781/781** |        **84/84; 781/781** |
+
+## Phase 2 parity evidence
+
+- CI: https://github.com/fortytwowill/SafeOps/actions/runs/50794660430 at `0ead62b349a9314c3f1aa1884812bdd661fb6377`; image: https://github.com/fortytwowill/SafeOps/actions/runs/50794660434.
+- Root Vitest: 531/531 files and 3,323/3,323 tests passed, with no failed or skipped summary lines.
+- Both migration runs reported 107 applied, 0 pending, and RLS applied to 199 tables. The pinned-Chrome wrapper log was nonempty.
+- Sync reported 34 passed and 0 failed across 6 files. Both opt-in PostgreSQL tests executed.
+
+| Suite                      | Bun 1.5.0 files; tests | Node 24.18.0 files; tests |
+| -------------------------- | ---------------------: | ------------------------: |
+| `packages/db`              |         55/55; 260/260 |            55/55; 260/260 |
+| `apps/worker`              |         30/30; 119/119 |            30/30; 119/119 |
+| Web PostgreSQL integration |           18/18; 67/67 |              18/18; 67/67 |
 
 ## Destination
 
@@ -188,7 +203,7 @@ If a new Bun failure appears, classify it before changing tests. Fix module or m
 
 - [x] Phase 0 records a complete Node 24.18.0 baseline with services and no unexpected skips.
 - [ ] All 22 Vitest package commands exit 0 on Bun with no exclusions.
-- [ ] Both opt-in PostgreSQL tests execute and pass.
+- [x] Both opt-in PostgreSQL tests execute and pass.
 - [ ] All Chrome-dependent tests execute with pinned Chrome and pass output assertions.
 - [ ] Every phase PR records Bun and Node 24.18.0 counts side by side from same-commit CI steps with identical services after every file collects.
 - [ ] No unexpected skipped tests remain.
