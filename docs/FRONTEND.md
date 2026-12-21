@@ -199,8 +199,10 @@ menu item use the `Source` and `Shell` overlay namespaces.
 `apps/web/src/components/brand-logo.tsx` draws the mark (a shield with a check on a navy tile) and
 the "SafeOps" wordmark (Outfit, blue-to-orange gradient). `animated` and `draw` fade in once and do
 nothing under `prefers-reduced-motion`. Run `bun apps/web/scripts/generate-brand-icons.mjs` to
-regenerate the PNG and SVG icons, the README logo (`.github/assets/safeops-logo*.svg`) and the
-README banner (`.github/assets/safeops-banner.png`) from the same art.
+regenerate the PNG and SVG icons, the outlined README logo (`.github/assets/safeops-logo*.svg`)
+and the social preview banner (`.github/assets/safeops-banner.png`). The banner composites
+`.github/assets/safeops-banner-scene.webp` with code-drawn text. Its exact generation prompt is
+`.github/assets/safeops-banner-scene.prompt.txt`.
 
 ## Palette, fonts and dark mode
 
