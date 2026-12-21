@@ -10,7 +10,7 @@
     "start": "bun scripts/start-standalone.mjs",
     "lint": "bun --bun eslint .",
     "typecheck": "bun --bun tsc --noEmit",
-    "test": "vitest run --no-file-parallelism --passWithNoTests",
+    "test": "bun --bun vitest run --no-file-parallelism --passWithNoTests",
     "clean": "rm -rf .next .turbo",
     "i18n:client-messages": "bun scripts/generate-client-messages.ts"
   },

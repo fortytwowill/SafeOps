@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { dateIsoInTimeZone, datetimeLocalValue, parseDatetimeLocal } from './datetime'
+import {
+  dateIsoInTimeZone,
+  datetimeLocalValue,
+  formatDateTime,
+  parseDatetimeLocal,
+} from './datetime'
 
 describe('timezone-aware datetime helpers', () => {
   it('formats the calendar date in the requested timezone', () => {
@@ -33,4 +38,44 @@ describe('timezone-aware datetime helpers', () => {
     expect(parseDatetimeLocal('2026-13-01T09:00', 'America/Toronto')).toBeNull()
     expect(parseDatetimeLocal('2026-03-08T02:30', 'America/Toronto')).toBeNull()
   })
+
+  it.each([
+    [
+      'en',
+      'America/Toronto',
+      /^Jan 15, 2026(?:, | at )2:30 PM$/,
+      /^Jul 15, 2026(?:, | at )3:30 PM$/,
+    ],
+    [
+      'en',
+      'Pacific/Auckland',
+      /^Jan 16, 2026(?:, | at )8:30 AM$/,
+      /^Jul 16, 2026(?:, | at )7:30 AM$/,
+    ],
+    [
+      'fr',
+      'America/Toronto',
+      /^15 janv\. 2026(?: à |, )14(?::| h )30$/,
+      /^15 juill\. 2026(?: à |, )15(?::| h )30$/,
+    ],
+    [
+      'fr',
+      'Pacific/Auckland',
+      /^16 janv\. 2026(?: à |, )08(?::| h )30$/,
+      /^16 juill\. 2026(?: à |, )07(?::| h )30$/,
+    ],
+    ['es', 'America/Toronto', /^15 ene 2026, 2:30 p\.m\.$/, /^15 jul 2026, 3:30 p\.m\.$/],
+    ['es', 'Pacific/Auckland', /^16 ene 2026, 8:30 a\.m\.$/, /^16 jul 2026, 7:30 a\.m\.$/],
+  ] as const)(
+    'formats %s date/time output in %s across DST seasons',
+    (locale, timeZone, winter, summer) => {
+      for (const [value, expected] of [
+        ['2026-01-15T19:30:00.000Z', winter],
+        ['2026-07-15T19:30:00.000Z', summer],
+      ] as const) {
+        // Anchor semantic output while allowing observed ICU separator differences.
+        expect(formatDateTime(new Date(value), timeZone, locale)).toMatch(expected)
+      }
+    },
+  )
 })

@@ -310,8 +310,9 @@ libraries, pinned Chrome headless shell, built web output and worker tree).
   `db:*`) use plain Bun. `format`, `format:check` and `deadcode:check` do call
   `bun --bun` for Prettier and knip. Do not add `bun --bun` to another root
   script: it replaces `node` for every child process.
-- `apps/web` runs Vitest on Node. Phase 1–3 packages use `bun --bun vitest run`;
-  see [ADR 0002](adr/0002-run-on-bun-with-documented-node-only-paths.md) and
+- All Vitest package scripts use `bun --bun vitest run`. Node 24 remains for
+  temporary CI parity and the paths in
+  [ADR 0002](adr/0002-run-on-bun-with-documented-node-only-paths.md); see also
   [the migration plan](BUN-VITEST-MIGRATION.md).
 - `bunfig.toml` sets `env = false`. Bun does not auto-load `.env`, so scripts
   such as `db:migrate`, `db:seed` and `dev` pass `--env-file`.
