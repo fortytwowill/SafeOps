@@ -13,7 +13,7 @@ Source: <https://github.com/fortytwowill/SafeOps>. Upstream: <https://github.com
 The full change history is the git log from `58750511`. See [`NOTICE`](NOTICE) and [ADR 0001](docs/adr/0001-maintain-safeops-as-a-small-seam-fork-of-beaconhs.md).
 
 <p align="center">
-  <strong>The open-source Health, Safety &amp; Environment platform for industrial construction.</strong><br />
+  <strong>The open-source Health, Safety &amp; Environment platform for industrial sites.</strong><br />
   Incidents, inspections, training, equipment, permits — and a form engine powerful
   enough to model your entire safety program.
 </p>
@@ -43,7 +43,7 @@ The full change history is the git log from `58750511`. See [`NOTICE`](NOTICE) a
 ## What is SafeOps?
 
 SafeOps is a multi-tenant HSE platform built for the realities of industrial
-construction — crews spread across sites, equipment that moves, certifications
+sites — crews spread across sites, equipment that moves, certifications
 that expire, permits that have to be signed before anyone enters a space, and an
 auditor who will eventually ask for the paper trail.
 
