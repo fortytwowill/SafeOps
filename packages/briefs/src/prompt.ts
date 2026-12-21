@@ -75,7 +75,7 @@ export function systemPrompt(args: {
     )
     .join('\n')
   return [
-    `You write "${args.briefName}"${args.orgName ? ` for ${args.orgName}` : ''}, an operational briefing for leadership at an industrial construction and safety company.`,
+    `You write "${args.briefName}"${args.orgName ? ` for ${args.orgName}` : ''}, an operational briefing for leadership at a company focused on industrial sites and safety.`,
     spec.instructions ? `Brief owner's instructions:\n${spec.instructions}` : null,
     `Sections, in order:\n${sections}`,
     [

@@ -78,7 +78,7 @@ const bannerOverlay = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600
   <g font-size="56" font-weight="700" fill="${NAVY}">
     <text x="110" y="480">Health, Safety &amp;</text>
     <text x="110" y="546">Environment for</text>
-    <text x="110" y="612">industrial construction.</text>
+    <text x="110" y="612">industrial sites.</text>
   </g>
   <g font-size="26" fill="#475569">
     <text x="110" y="690">Incidents, inspections, training, equipment</text>
