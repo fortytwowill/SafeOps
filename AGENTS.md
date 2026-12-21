@@ -23,7 +23,7 @@ SafeOps is a modified AGPL-3.0-or-later fork of BeaconHS, a live multi-tenant He
 
 ## Commands
 
-- Runtime: Bun 1.5.0 is the package manager and runs the web app and worker. Node 24 LTS (`.nvmrc`) runs vitest and any path listed in `docs/adr/0002-run-on-bun-with-documented-node-only-paths.md`. Kiri runs local services. PostgreSQL is 19.
+- Runtime: Bun 1.5.0 is the package manager and runs the web app and worker. Node 24 LTS (`.nvmrc`) runs the Vitest suites still listed as Node-only in `docs/adr/0002-run-on-bun-with-documented-node-only-paths.md`, the phase parity step in CI, and any other path listed there. Kiri runs local services. PostgreSQL is 19.
 - Install: `bun install`. CI and the image use `--frozen-lockfile`.
 - Env: copy `.env.example` to `.env`. Bun does not load `.env` by itself; the root `dev` and `db:*` scripts pass `--env-file`.
 - Containers: run on **Kiri** (<https://runkiri.com/>), never Docker Desktop, Colima or OrbStack: `kiri compose …` instead of `docker compose …`, and `kiri run|ps|exec|logs|build|pull|images`. The compose file keeps its standard name, `docker-compose.yml`, which `kiri compose` reads. If `kiri` fails, start its daemon (`kiri daemon`) or app; do not fall back to another engine. CI runs on GitHub runners and keeps `docker compose`.

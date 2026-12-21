@@ -4,7 +4,7 @@
 
 Phase 0 passed in draft PR #21. The pinned-Chrome run https://github.com/fortytwowill/SafeOps/actions/runs/50728029716 repeated the full 531-file, 3,323-test baseline with no skips and proved the browser wrapper ran.
 
-Phase 1 is in progress. Eighteen package test scripts now use `bun --bun vitest run`. A full-service same-commit Node 24.18.0 parity run is required before this phase lands.
+Phase 1 code passed full-service CI in draft PR #22 at `6c15af1e1863f99561ffe97fd383a336e785913e`. All 18 changed packages matched Node 24.18.0: 84/84 files and 781/781 tests on each runtime. Landing requires green CI on the final PR head, including the runtime-guide and evidence documentation.
 
 Evidence was collected on 2026-12-20 on macOS arm64 with Bun 1.5.0 and Vitest 5.1.2. The code commit was `66fe88cd1243d1450af267ad08b0691565578f04`, with the pre-existing uncommitted ICU test edit in `apps/web/src/lib/flows/adapters/training-classes.test.ts`.
 
@@ -20,6 +20,35 @@ Local Node 26.13.1 is outside the repository's Node 24 engine range. Its parity 
 - Native Bun runner packages reported 96 passing tests. The cluster safeguard passed 5 tests and all three shell safeguards passed.
 - Both migration runs reported 107 applied, 0 pending, and RLS applied to 199 tables.
 - The baseline used runner browser discovery. The phase 0 harness installs pinned `chrome-headless-shell` 140.0.7339.207 with the lockfile-pinned `@puppeteer/browsers` 3.3.3 from `node_modules`. It checks the binary version, allowlists `PUPPETEER_EXECUTABLE_PATH` for Turbo test tasks, and uses a logging wrapper to prove tests launch that browser. The pinned run passed with the same 531/531 files and 3,323 tests, no skips, and a nonempty wrapper log.
+
+## Phase 1 parity evidence
+
+- CI: https://github.com/fortytwowill/SafeOps/actions/runs/50779616225 at `6c15af1e1863f99561ffe97fd383a336e785913e`; image: https://github.com/fortytwowill/SafeOps/actions/runs/50779616369.
+- Root Vitest: 531/531 files and 3,323/3,323 tests passed, with no failed or skipped summary lines. Web remained 356/2,129, worker 30/119, db 55/260, and forms-pdf 6/34 on Node.
+- Both migration runs reported 107 applied, 0 pending, and RLS applied to 199 tables. The pinned-Chrome wrapper log was nonempty.
+- Every parity header reported Node `v24.18.0`. Bun and Node counts matched for every changed package.
+
+| Package         | Bun 1.5.0 files; tests | Node 24.18.0 files; tests |
+| --------------- | ---------------------: | ------------------------: |
+| `analytics`     |             4/4; 16/16 |                4/4; 16/16 |
+| `auth`          |             2/2; 21/21 |                2/2; 21/21 |
+| `briefs`        |             1/1; 19/19 |                1/1; 19/19 |
+| `compliance`    |         16/16; 107/107 |            16/16; 107/107 |
+| `crypto`        |               2/2; 6/6 |                  2/2; 6/6 |
+| `design-studio` |               3/3; 7/7 |                  3/3; 7/7 |
+| `email-render`  |             4/4; 80/80 |                4/4; 80/80 |
+| `emails`        |             1/1; 51/51 |                1/1; 51/51 |
+| `events`        |             3/3; 11/11 |                3/3; 11/11 |
+| `forms-core`    |         15/15; 258/258 |            15/15; 258/258 |
+| `i18n`          |             2/2; 20/20 |                2/2; 20/20 |
+| `jobs`          |             5/5; 23/23 |                5/5; 23/23 |
+| `office`        |             7/7; 86/86 |                7/7; 86/86 |
+| `reports`       |           11/11; 37/37 |              11/11; 37/37 |
+| `safeops-brand` |               1/1; 2/2 |                  1/1; 2/2 |
+| `sms`           |             1/1; 21/21 |                1/1; 21/21 |
+| `storage`       |             4/4; 12/12 |                4/4; 12/12 |
+| `ui`            |               2/2; 4/4 |                  2/2; 4/4 |
+| **Total**       |     **84/84; 781/781** |        **84/84; 781/781** |
 
 ## Destination
 
