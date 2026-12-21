@@ -41,11 +41,16 @@ The 18 packages listed in `docs/BUN-VITEST-MIGRATION.md` now run real Vitest wit
 
 ## Phase 4 runtime update
 
-`apps/web` now runs real Vitest with `bun --bun vitest run --no-file-parallelism --passWithNoTests`. All 22 Vitest package scripts use Bun. Phase 4 acceptance requires full web runs on Bun and Node 24.18.0 with pinned Chrome and side-by-side counts. Locale coverage checks semantic date/time fields for `en`, `fr-CA`, and `es-419` across representative timezones and DST seasons while allowing ICU punctuation to differ. Node parity remains temporary through Phase 5.
+`apps/web` now runs real Vitest with `bun --bun vitest run --no-file-parallelism --passWithNoTests`. All 22 Vitest package scripts use Bun. Phase 4 acceptance requires full web runs on Bun and Node 24.18.0 with pinned Chrome and side-by-side counts. Locale coverage checks semantic date/time fields for `en`, `fr-CA`, and `es-419` across representative timezones and DST seasons while allowing ICU punctuation to differ. Phase 5 removes Node parity after that proof.
+
+## Phase 5 runtime update
+
+All 22 Vitest packages passed full-service CI on Bun 1.5.0 with no exclusions. Same-commit Node 24.18.0 parity passed for every package: 531 files and 3,329 tests on each runtime in aggregate. Both opt-in PostgreSQL tests executed, migrations passed twice, and pinned-Chrome assertions passed. Phase 5 removes the temporary duplicate parity steps. Node 24.18.0 remains for the installer, deployment, image, and rollback paths below; removing it is a separate decision.
 
 ## Node-only paths
 
-- **vitest**: all 22 packages run `bun --bun vitest run`; Node 24.18.0 remains required for same-commit parity until Phase 5. Keep this entry until the full-service proof is complete.
+- **Pinned-Chrome installer in CI**: `.github/workflows/ci.yml` invokes `@puppeteer/browsers` with Node 24.18.0.
+- **Deployment scripts**: `.github/workflows/deploy-dev.yml` installs Node 24.18.0 and runs `node scripts/cluster/prepare-tenant-plugins.mjs`.
 - **Node stays installed in the image** (base is the Node bookworm image): the build-time Chrome download uses `npx`, and Node is the fallback runtime.
 - Turborepo 2.10.5 prints a warning that it cannot parse `bun.lock` ("Could not resolve workspace", `@vue/server-renderer@3.5.39` override entry). Turbo still runs every task; only lockfile-based hashing and `turbo prune` are unavailable. The Dockerfile does not use `turbo prune`.
 
@@ -54,7 +59,7 @@ The 18 packages listed in `docs/BUN-VITEST-MIGRATION.md` now run real Vitest wit
 - `bun.lock` replaces `pnpm-lock.yaml`, so the review gate's dependency scan treats all 1,683 packages as new. It reports 54 advisories on versions that upstream already pinned (three critical: `better-auth@1.6.23` GHSA-965c-763c-88jm, fixed in 1.7.7; `cross-spawn`; `vite@8.1.6`, fixed in 8.1.7) and fails `static (deps)`. `bun audit` lists 52 vulnerabilities in total. This change updates no dependency version; the fix is a separate dependency-update branch.
 
 - Local services: Kiri hangs when a container bind-mounts a path under `~/Documents`. On this machine the compose file was run from a copy in `/tmp` for that reason. The repository's `docker-compose.yml` is unchanged except for overridable host ports.
-- French time text differs between ICU versions (`07:00` on Bun 1.5.0, `07 h 00` on Node 26), so tests compute expected strings with `Intl` instead of pinning them. Time zone rules agree (`America/Edmonton` at 2027-01-15T12:00Z is 06:00 on both).
+- French time text differs between ICU versions (`07:00` on Bun 1.5.0, `07 h 00` on Node 26). Tests pin locale, date, time, and timezone semantics with anchored patterns while allowing observed ICU separators to differ. Time zone rules agree (`America/Edmonton` at 2027-01-15T12:00Z is 06:00 on both).
 
 ## Consequences
 

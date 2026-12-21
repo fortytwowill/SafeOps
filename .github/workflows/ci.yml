@@ -55,8 +55,8 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
-      # Node 24 matches the deploy image and package engines. All Vitest packages
-      # use Bun; Node 24 stays for parity checks and deploy tools (docs/adr/0002).
+      # All Vitest packages use Bun. Node 24 runs the pinned-Chrome installer
+      # and remains available for rollback (docs/adr/0002).
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24.18.0
@@ -121,67 +121,6 @@ jobs:
       - run: bun run test
       - name: Prove pinned Chrome reached root test tasks
         run: test -s "$RUNNER_TEMP/chrome-wrapper.log"
-      - name: Record Node 24.18.0 parity for migrated Vitest packages
-        run: |
-          for package in \
-            analytics \
-            auth \
-            briefs \
-            compliance \
-            crypto \
-            db \
-            design-studio \
-            email-render \
-            emails \
-            events \
-            forms-core \
-            i18n \
-            jobs \
-            office \
-            reports \
-            safeops-brand \
-            sms \
-            storage \
-            ui
-          do
-            echo "=== packages/$package: Node $(node --version) ==="
-            (cd "packages/$package" && node ../../node_modules/vitest/vitest.mjs run)
-          done
-          echo "=== apps/worker: Node $(node --version) ==="
-          (cd "apps/worker" && node ../../node_modules/vitest/vitest.mjs run)
-      - name: Record Phase 3 forms-pdf pinned-Chrome parity
-        working-directory: packages/forms-pdf
-        run: |
-          log="$RUNNER_TEMP/chrome-wrapper.log"
-          : > "$log"
-          echo "=== packages/forms-pdf: Bun $(bun --version) ==="
-          bun --bun vitest run --no-file-parallelism
-          test -s "$log"
-          : > "$log"
-          echo "=== packages/forms-pdf: Node $(node --version) ==="
-          node ../../node_modules/vitest/vitest.mjs run --no-file-parallelism
-          test -s "$log"
-      - name: Record Phase 4 web full-suite and pinned-Chrome parity
-        working-directory: apps/web
-        run: |
-          log="$RUNNER_TEMP/chrome-wrapper.log"
-          : > "$log"
-          echo "=== apps/web: Bun $(bun --version) ==="
-          bun --bun vitest run --no-file-parallelism --passWithNoTests
-          test -s "$log"
-          : > "$log"
-          echo "=== apps/web: Node $(node --version) ==="
-          node ../../node_modules/vitest/vitest.mjs run --no-file-parallelism --passWithNoTests
-          test -s "$log"
-      - name: Record Phase 2 web PostgreSQL integration parity
-        working-directory: apps/web
-        run: |
-          mapfile -t integration_tests < <(find src -name '*.integration.test.ts' -print | sort)
-          test "${#integration_tests[@]}" -gt 0
-          echo "=== apps/web integration: Bun $(bun --version) ==="
-          bun --bun vitest run --no-file-parallelism "${integration_tests[@]}"
-          echo "=== apps/web integration: Node $(node --version) ==="
-          node ../../node_modules/vitest/vitest.mjs run --no-file-parallelism "${integration_tests[@]}"
       - run: bun run build
 
   deploy-dev:
