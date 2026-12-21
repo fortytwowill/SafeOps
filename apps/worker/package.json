@@ -8,7 +8,7 @@
     "start": "bun src/index.ts",
     "scheduler:start": "bun src/scheduler.ts",
     "email-config:check": "bun src/scripts/check-email-config.ts",
-    "test": "vitest run",
+    "test": "bun --bun vitest run",
     "typecheck": "bun --bun tsc --noEmit",
     "clean": "rm -rf dist .turbo"
   },

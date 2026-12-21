@@ -4,7 +4,9 @@
 
 Phase 0 passed in draft PR #21. The pinned-Chrome run https://github.com/fortytwowill/SafeOps/actions/runs/50728029716 repeated the full 531-file, 3,323-test baseline with no skips and proved the browser wrapper ran.
 
-Phase 1 code passed full-service CI in draft PR #22 at `6c15af1e1863f99561ffe97fd383a336e785913e`. All 18 changed packages matched Node 24.18.0: 84/84 files and 781/781 tests on each runtime. Landing requires green CI on the final PR head, including the runtime-guide and evidence documentation.
+Phase 1 passed final-head CI in draft PR #22: https://github.com/fortytwowill/SafeOps/actions/runs/50783917034 at `8b607a9e967108e38cd61325704c9a11e9bb8ce8`. All 18 changed packages matched Node 24.18.0: 84/84 files and 781/781 tests on each runtime.
+
+Phase 2 is in progress. `packages/db` and `apps/worker` now use `bun --bun vitest run`. Full-service database, worker, sync, and web-integration parity is required before this phase lands.
 
 Evidence was collected on 2026-12-20 on macOS arm64 with Bun 1.5.0 and Vitest 5.1.2. The code commit was `66fe88cd1243d1450af267ad08b0691565578f04`, with the pre-existing uncommitted ICU test edit in `apps/web/src/lib/flows/adapters/training-classes.test.ts`.
 
