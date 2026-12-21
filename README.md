@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-## SafeOps fork
+## SafeOps
 
 SafeOps is a modified version of BeaconHS, © 2026 the BeaconHS contributors, licensed AGPL-3.0-or-later.
 SafeOps modifications are © 2026 the SafeOps contributors, starting 2026-12-19.
