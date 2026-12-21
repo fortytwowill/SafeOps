@@ -30,7 +30,11 @@ ADR 0010 left 27 packages a major version behind. Each was updated on its own co
 
 ## Phase 2 runtime update
 
-The worker Sentry privacy test now runs on Bun with Node 24.18.0 parity in CI. `@sentry/node` remains a dev dependency because that test imports it. The table above records the original Node-only decision.
+In Phase 2, the worker Sentry privacy test ran on Bun with Node 24.18.0 parity in CI. `@sentry/node` remains a dev dependency because that test imports it. The table above records the original Node-only decision.
+
+## Phase 5 runtime update
+
+The temporary Node parity step was removed after the full-service Bun and Node 24.18.0 proof. The worker Sentry privacy test continues to run on Bun in the root CI suite. Node 24 remains for the documented installer, deployment, image, and rollback paths.
 
 ## Held back
 

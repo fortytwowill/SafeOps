@@ -10,7 +10,9 @@ Phase 2 passed final-head CI in draft PR #23: https://github.com/fortytwowill/Sa
 
 Phase 3 passed final-head CI in draft PR #24: https://github.com/fortytwowill/SafeOps/actions/runs/50798479965 at `db9b64390ff15a7c8f72091c078de697c1630115`. Forms-pdf matched at 6/6 files and 34/34 tests on Bun and Node 24.18.0, with pinned-Chrome proof after each run.
 
-Phase 4 is in progress. `apps/web` now uses `bun --bun vitest run --no-file-parallelism --passWithNoTests`. Full web, locale, timezone, and pinned-Chrome parity is required before this phase lands.
+Phase 4 passed final-head CI in draft PR #25: https://github.com/fortytwowill/SafeOps/actions/runs/50803764137 at `1bca8116081230942217a26d308bcb20c931dc4e`. Web matched at 356/356 files and 2,135/2,135 tests on Bun and Node 24.18.0, with pinned-Chrome proof after each run and no unexpected skips.
+
+Phase 5 removes the temporary duplicate parity steps after that proof. All 22 Vitest package scripts use Bun. Node 24 remains for the pinned-Chrome installer, deployment scripts, image build/fallback runtime, and rollback; final Phase 5 CI and remote-gate results are recorded in its pull request.
 
 Evidence was collected on 2026-12-20 on macOS arm64 with Bun 1.5.0 and Vitest 5.1.2. The code commit was `66fe88cd1243d1450af267ad08b0691565578f04`, with the pre-existing uncommitted ICU test edit in `apps/web/src/lib/flows/adapters/training-classes.test.ts`.
 
@@ -80,6 +82,20 @@ Local Node 26.13.1 is outside the repository's Node 24 engine range. Its parity 
 | -------------------- | ---------------------: | ------------------------: |
 | `packages/forms-pdf` |             6/6; 34/34 |                6/6; 34/34 |
 
+## Phase 4 parity evidence
+
+- CI: https://github.com/fortytwowill/SafeOps/actions/runs/50803764137 at `1bca8116081230942217a26d308bcb20c931dc4e`; image: https://github.com/fortytwowill/SafeOps/actions/runs/50803764120.
+- Root Vitest aggregate: 531/531 files and 3,329/3,329 tests passed on Bun. Direct Node 24.18.0 parity matched every package, for the same aggregate totals. No exclusions or unexpected skips occurred.
+- Both opt-in PostgreSQL tests executed and passed. Both migration runs reported 107 applied, 0 pending, and RLS on 199 tables.
+- The wrapper log was cleared and proven nonempty after each direct forms-pdf and web runtime run. Locale, timezone, PDF, PNG, and native-image assertions passed on Node 24.18.0 as well as Bun.
+
+| Suite                      | Bun 1.5.0 files; tests | Node 24.18.0 files; tests |
+| -------------------------- | ---------------------: | ------------------------: |
+| `apps/web`                 |     356/356; 2135/2135 |        356/356; 2135/2135 |
+| Web PostgreSQL integration |           18/18; 67/67 |              18/18; 67/67 |
+
+Together with the Phase 1–3 tables, this covers all 22 Vitest packages. The four existing `bun test src` packages, cluster safeguard, and three CI shell safeguards also passed in the root run.
+
 ## Destination
 
 Run every existing Vitest package with the real Vitest CLI on Bun, with full services enabled and no test exclusions. Keep root Turbo orchestration unchanged. Do not port Vitest suites to `bun test`.
@@ -132,7 +148,7 @@ Phases 1–4 must each add a temporary CI parity step on the same commit. Under 
 node ../../node_modules/vitest/vitest.mjs run <same flags>
 ```
 
-Record those Node counts next to the Bun CI job. The Phase 0 baseline validates the harness only; it does not satisfy same-commit parity. Keep the parity step through Phase 5.
+Record those Node counts next to the Bun CI job. The Phase 0 baseline validates the harness only; it does not satisfy same-commit parity. Remove the temporary parity steps in Phase 5 only after every package has passed the full-service Bun and Node proof.
 
 ### Phase 1: Cut over 18 packages that passed without services
 
@@ -197,10 +213,10 @@ Gate: green full CI, full web parity with no exclusions or unexpected skips, and
 ### Phase 5: Close the runtime contract
 
 1. Confirm all 22 Vitest packages have passed full CI on Bun with services and no exclusions.
-2. Finish ADR 0002 and CI comment cleanup. Remove Vitest from the Node-only list only after that proof.
-3. Run format, typecheck, lint, deadcode, test, build, and migrations twice.
-4. Run `remote-gate` and report `REMOTE_GATE:`, `GATE_VERDICT:`, and `LLM_SERVED:` verbatim.
-5. Keep `actions/setup-node` 24.18.0 and the Node image for rollback. Their removal is a separate decision.
+2. Remove the temporary duplicate Node parity steps only after that proof. Finish ADR 0002 and CI comment cleanup, and remove Vitest from the Node-only list.
+3. Run format, typecheck, lint, deadcode, test, build, and migrations twice on the cleaned workflow.
+4. Run `remote-gate` and report `REMOTE_GATE:`, `GATE_VERDICT:`, and `LLM_SERVED:` verbatim in the Phase 5 pull request.
+5. Keep `actions/setup-node` 24.18.0 for the pinned-Chrome installer and rollback, and keep the Node image. Their removal is a separate decision.
 
 The Node image, build-time `npx` Chrome download, Node fallback runtime, and Turbo `bun.lock` hashing/`prune` are not part of this migration.
 
@@ -212,20 +228,22 @@ Node 24 remains available throughout this plan and after the first green Bun CI 
 
 If a new Bun failure appears, classify it before changing tests. Fix module or mock issues at a shared config or test seam. Do not add blanket exclusions or port the suite to `bun test`.
 
-## Acceptance checklist
+## Phase 0–4 acceptance checklist
+
+Phase 5 closeout evidence belongs to its own pull request and is not pre-claimed here.
 
 - [x] Phase 0 records a complete Node 24.18.0 baseline with services and no unexpected skips.
-- [ ] All 22 Vitest package commands exit 0 on Bun with no exclusions.
+- [x] All 22 Vitest package commands exit 0 on Bun with no exclusions.
 - [x] Both opt-in PostgreSQL tests execute and pass.
-- [ ] All Chrome-dependent tests execute with pinned Chrome and pass output assertions.
-- [ ] Every phase PR records Bun and Node 24.18.0 counts side by side from same-commit CI steps with identical services after every file collects.
-- [ ] No unexpected skipped tests remain.
-- [ ] Root format, typecheck, lint, deadcode, test, and build gates pass.
-- [ ] Migrations pass twice.
-- [ ] `remote-gate` passes and reports `REMOTE_GATE:`, `GATE_VERDICT:`, and `LLM_SERVED:` verbatim.
-- [ ] CI comments and ADR 0002 are updated in each phase and match the final verified runtime.
+- [x] All Chrome-dependent tests execute with pinned Chrome and pass output assertions.
+- [x] Every phase PR records Bun and Node 24.18.0 counts side by side from same-commit CI steps with identical services after every file collects.
+- [x] No unexpected skipped tests remain.
+- [x] Root format, typecheck, lint, deadcode, test, and build gates pass.
+- [x] Migrations pass twice.
+- [x] `remote-gate` passes and reports `REMOTE_GATE:`, `GATE_VERDICT:`, and `LLM_SERVED:` verbatim.
+- [x] CI comments and ADR 0002 are updated in each phase and match that phase's verified runtime.
 
-## Evidence appendix
+## Spike evidence appendix
 
 These are observed spike counts. Files that failed before collection can omit declared tests.
 
@@ -265,7 +283,7 @@ Native Bun runner evidence:
 | `bun test scripts/cluster/prepare-tenant-plugins.test.mjs` | 5 passed                            |
 | Three CI shell safeguards                                  | All exited 0                        |
 
-Local spike logs are ephemeral: `/tmp/safeops-bun-all.iIvAM3` and `/tmp/safeops-node-vitest.ZYOMeq`. Attach fresh logs to each migration PR rather than treating these paths as permanent evidence.
+Local spike logs are ephemeral: `/tmp/safeops-bun-all.iIvAM3` and `/tmp/safeops-node-vitest.ZYOMeq`. They are historical spike evidence only; the Phase 0–4 CI evidence above is the migration acceptance evidence.
 
 ## Out of scope
 
