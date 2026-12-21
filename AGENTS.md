@@ -2,7 +2,7 @@
 
 ## Mission
 
-SafeOps is a modified AGPL-3.0-or-later fork of BeaconHS, a live multi-tenant Health, Safety & Environment platform for industrial construction. Preserve HSE behaviour, tenant isolation (row-level security), audit trails, data integrity and legal notices. Leave the app more coherent than you found it.
+SafeOps is a modified AGPL-3.0-or-later fork of BeaconHS, a live multi-tenant Health, Safety & Environment platform for industrial sites. Preserve HSE behaviour, tenant isolation (row-level security), audit trails, data integrity and legal notices. Leave the app more coherent than you found it.
 
 ## Read order
 

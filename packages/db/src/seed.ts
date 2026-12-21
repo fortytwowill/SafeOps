@@ -2916,7 +2916,7 @@ export async function seedPeopleGroupsAndTitles(tx: any, tenantId: string): Prom
       responsibilities:
         '• Conduct daily site walks and document findings\n• Investigate incidents and near-misses\n• Maintain training matrix and PPE registers\n• Liaise with regulators and host clients on compliance matters',
       education: 'CRSP / NCSO designation. Standard First Aid + CPR-C current.',
-      experience: 'Minimum 5 years dedicated safety role on industrial construction sites.',
+      experience: 'Minimum 5 years dedicated safety role on industrial sites.',
     },
   ] as const
 

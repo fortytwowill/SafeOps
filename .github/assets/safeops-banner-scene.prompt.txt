@@ -2,9 +2,9 @@ gpt-image-2 via omp generate_image on openai-codex OAuth, 2026-12-20.
 
 Use case: photorealistic-natural
 Asset type: background scene for a 2:1 website hero banner and GitHub social preview. A logo and headline are added later in code over the left half, so the image itself carries no text.
-Primary request: an editorial photograph of an industrial construction site where a site safety supervisor reviews a checklist on a tablet.
+Primary request: an editorial photograph of an industrial site where a site safety supervisor reviews a checklist on a tablet.
 
-Scene/backdrop: an orderly industrial construction site on a clear morning. A steel-frame structure with complete scaffolding (guardrails and toe boards on every level), one tower crane with its hook raised and empty, and pipe racks and storage tanks small in the far distance.
+Scene/backdrop: an orderly industrial site on a clear morning. A steel-frame structure with complete scaffolding (guardrails and toe boards on every level), one tower crane with its hook raised and empty, and pipe racks and storage tanks small in the far distance.
 Subject: one site safety supervisor standing on level ground, seen from the knees up in three-quarter view, looking down at a rugged tablet held in both hands. White hard hat, clear safety glasses, orange high-visibility vest with reflective stripes over a navy long-sleeve work shirt, work gloves. Calm, focused expression.
 Supporting detail: two small background workers at ground level in the same full PPE, walking inside a marked pedestrian walkway behind a barrier line. A few orange traffic cones.
 Style/medium: photorealistic documentary photograph, 50 mm lens at f/2.8, natural skin texture, real fabric wear and dust. No stock-photo gloss, no illustration.
