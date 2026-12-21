@@ -55,8 +55,8 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
-      # Node 24 matches the deploy image and package engines; vitest and a few
-      # tools stay on Node (docs/adr/0002).
+      # Node 24 matches the deploy image and package engines. Phase 1 packages
+      # use Bun; remaining Vitest suites and parity checks stay on Node (docs/adr/0002).
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24.18.0
@@ -119,6 +119,31 @@ jobs:
         working-directory: packages/db
         run: bun src/migrate.ts
       - run: bun run test
+      - name: Record Node 24.18.0 parity for Phase 1 packages
+        run: |
+          for package in \
+            analytics \
+            auth \
+            briefs \
+            compliance \
+            crypto \
+            design-studio \
+            email-render \
+            emails \
+            events \
+            forms-core \
+            i18n \
+            jobs \
+            office \
+            reports \
+            safeops-brand \
+            sms \
+            storage \
+            ui
+          do
+            echo "=== packages/$package: Node $(node --version) ==="
+            (cd "packages/$package" && node ../../node_modules/vitest/vitest.mjs run)
+          done
       - name: Prove pinned Chrome reached test tasks
         run: test -s "$RUNNER_TEMP/chrome-wrapper.log"
       - run: bun run build

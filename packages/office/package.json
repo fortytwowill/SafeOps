@@ -15,7 +15,7 @@
   "scripts": {
     "typecheck": "bun --bun tsc --noEmit",
     "clean": "rm -rf dist .turbo",
-    "test": "vitest run"
+    "test": "bun --bun vitest run"
   },
   "devDependencies": {
     "@types/node": "^24.13.2",
