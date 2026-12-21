@@ -41,11 +41,11 @@ The 18 packages listed in `docs/BUN-VITEST-MIGRATION.md` now run real Vitest wit
 
 ## Phase 4 runtime update
 
-`apps/web` now runs real Vitest with `bun --bun vitest run --no-file-parallelism --passWithNoTests`. All 22 Vitest package scripts use Bun. Phase 4 acceptance requires full web runs on Bun and Node 24.18.0 with pinned Chrome and side-by-side counts. Locale coverage checks semantic date/time fields for `en`, `fr-CA`, and `es-419` across representative timezones and DST seasons while allowing ICU punctuation to differ. Phase 5 removes Node parity after that proof.
+`apps/web` now runs real Vitest with `bun --bun vitest run --no-file-parallelism --passWithNoTests`. All 22 Vitest package scripts use Bun. Phase 4 acceptance requires full web runs on Bun and Node 24.18.0 with pinned Chrome and side-by-side counts. Locale coverage checks semantic date/time fields for `en` and the app locales `fr` and `es`, which map to `fr-CA` and `es-419`, across representative timezones and DST seasons while allowing ICU punctuation to differ. Phase 5 removes Node parity after that proof.
 
 ## Phase 5 runtime update
 
-All 22 Vitest packages passed full-service CI on Bun 1.5.0 with no exclusions. Same-commit Node 24.18.0 parity passed for every package: 531 files and 3,329 tests on each runtime in aggregate. Both opt-in PostgreSQL tests executed, migrations passed twice, and pinned-Chrome assertions passed. Phase 5 removes the temporary duplicate parity steps. Node 24.18.0 remains for the installer, deployment, image, and rollback paths below; removing it is a separate decision.
+All 22 Vitest packages passed full-service CI on Bun 1.5.0 with no exclusions. At Phase 4 head `1bca8116`, same-commit Node 24.18.0 parity passed for every package: 531 files and 3,329 tests on each runtime in aggregate. Both opt-in PostgreSQL tests executed, migrations passed twice, and pinned-Chrome assertions passed. Phase 5 removes the temporary duplicate parity steps. Node 24.18.0 remains for the installer, deployment, image, and rollback paths below; removing it is a separate decision.
 
 ## Node-only paths
 
