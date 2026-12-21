@@ -10,7 +10,7 @@
     "./fabric": "./src/fabric.ts"
   },
   "scripts": {
-    "test": "vitest run",
+    "test": "bun --bun vitest run",
     "typecheck": "bun --bun tsc --noEmit",
     "clean": "rm -rf dist .turbo"
   },

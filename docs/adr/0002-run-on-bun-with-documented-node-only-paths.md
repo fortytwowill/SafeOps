@@ -27,9 +27,13 @@ Bun cannot express pnpm's "remove this dependency" override (`'-'`). The four su
 
 The `ci` job passes every step with Bun: `bun install --frozen-lockfile`, the lockfile override check, `format:check`, `typecheck`, `lint`, `deadcode:check`, the host-safeguard tests, both migrations, `bun run test` and `bun run build`. Totals equal the upstream pnpm baseline run on the same commit: 520 vitest files, 3,274 vitest tests and 99 `node:test`/`bun test` tests.
 
+## Phase 1 runtime update
+
+The 18 packages listed in `docs/BUN-VITEST-MIGRATION.md` now run real Vitest with `bun --bun vitest run`. The G3 table above records the original failed spike, not the current scripts. Full-service same-commit Node 24.18.0 parity is the acceptance gate for this phase.
+
 ## Node-only paths
 
-- **vitest**: all packages run `vitest run` on Node (G3). Reason: zod import and `vi.mock` behaviour differ under Bun's module loader.
+- **vitest**: `apps/web`, `apps/worker`, `packages/db`, and `packages/forms-pdf` still run `vitest run` on Node pending Phases 2–4. The 18 Phase 1 packages run `bun --bun vitest run`; same-commit Node 24.18.0 parity remains in CI. The original zod import and `vi.mock` failures did not reproduce in the 505 files executed during the spike.
 - **Node stays installed in the image** (base is the Node bookworm image): the build-time Chrome download uses `npx`, and Node is the fallback runtime.
 - Turborepo 2.10.5 prints a warning that it cannot parse `bun.lock` ("Could not resolve workspace", `@vue/server-renderer@3.5.39` override entry). Turbo still runs every task; only lockfile-based hashing and `turbo prune` are unavailable. The Dockerfile does not use `turbo prune`.
 
@@ -42,6 +46,6 @@ The `ci` job passes every step with Bun: `bun install --frozen-lockfile`, the lo
 
 ## Consequences
 
-- The orchestrating root scripts (`build`, `lint`, `typecheck`, `test`, `dev`) never use `bun --bun`: that flag replaces `node` for every child process and would break the Node-only paths. Only the standalone tools (`prettier`, `knip`, and each package's `tsc`, `eslint` and `next` command) run with `bun --bun`.
+- The orchestrating root scripts (`build`, `lint`, `typecheck`, `test`, `dev`) never use `bun --bun`: that flag replaces `node` for every child process and would break the Node-only paths. Migrated package test scripts invoke it directly. Standalone tools (`prettier`, `knip`, and each package's `tsc`, `eslint` and `next` command) also run with `bun --bun`.
 - A new tool that fails only on Bun keeps its upstream command and is added to the list above.
 - The worker image runs TypeScript source (`apps/worker/src`) from `/worker`; the esbuild bundle step and its verifier script were removed.

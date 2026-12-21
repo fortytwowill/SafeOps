@@ -2,7 +2,9 @@
 
 ## Status
 
-Phase 0 is in progress. Existing package test scripts remain on Node. The pinned Chrome CI harness is implemented; its full verification run is required before this phase lands.
+Phase 0 passed in draft PR #21. The pinned-Chrome run https://github.com/fortytwowill/SafeOps/actions/runs/50728029716 repeated the full 531-file, 3,323-test baseline with no skips and proved the browser wrapper ran.
+
+Phase 1 is in progress. Eighteen package test scripts now use `bun --bun vitest run`. A full-service same-commit Node 24.18.0 parity run is required before this phase lands.
 
 Evidence was collected on 2026-12-20 on macOS arm64 with Bun 1.5.0 and Vitest 5.1.2. The code commit was `66fe88cd1243d1450af267ad08b0691565578f04`, with the pre-existing uncommitted ICU test edit in `apps/web/src/lib/flows/adapters/training-classes.test.ts`.
 
@@ -17,7 +19,7 @@ Local Node 26.13.1 is outside the repository's Node 24 engine range. Its parity 
 - Both opt-in database tests executed: db reported 260 passed and sync reported 34 passed.
 - Native Bun runner packages reported 96 passing tests. The cluster safeguard passed 5 tests and all three shell safeguards passed.
 - Both migration runs reported 107 applied, 0 pending, and RLS applied to 199 tables.
-- The baseline used runner browser discovery. The phase 0 harness installs pinned `chrome-headless-shell` 140.0.7339.207 with the lockfile-pinned `@puppeteer/browsers` 3.3.3 from `node_modules`. It checks the binary version, allowlists `PUPPETEER_EXECUTABLE_PATH` for Turbo test tasks, and uses a logging wrapper to prove tests launch that browser. A green run with that harness is required before phase 0 lands.
+- The baseline used runner browser discovery. The phase 0 harness installs pinned `chrome-headless-shell` 140.0.7339.207 with the lockfile-pinned `@puppeteer/browsers` 3.3.3 from `node_modules`. It checks the binary version, allowlists `PUPPETEER_EXECUTABLE_PATH` for Turbo test tasks, and uses a logging wrapper to prove tests launch that browser. The pinned run passed with the same 531/531 files and 3,323 tests, no skips, and a nonempty wrapper log.
 
 ## Destination
 
@@ -153,7 +155,7 @@ If a new Bun failure appears, classify it before changing tests. Fix module or m
 
 ## Acceptance checklist
 
-- [ ] Phase 0 records a complete Node 24.18.0 baseline with services and no unexpected skips.
+- [x] Phase 0 records a complete Node 24.18.0 baseline with services and no unexpected skips.
 - [ ] All 22 Vitest package commands exit 0 on Bun with no exclusions.
 - [ ] Both opt-in PostgreSQL tests execute and pass.
 - [ ] All Chrome-dependent tests execute with pinned Chrome and pass output assertions.

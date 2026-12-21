@@ -13,7 +13,7 @@
   },
   "scripts": {
     "typecheck": "bun --bun tsc --noEmit",
-    "test": "vitest run",
+    "test": "bun --bun vitest run",
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {
