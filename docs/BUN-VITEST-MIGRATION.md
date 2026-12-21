@@ -1,0 +1,215 @@
+# Bun Vitest migration plan
+
+## Status
+
+Phase 0 is in progress. Existing package test scripts remain on Node. The pinned Chrome CI harness is implemented; its full verification run is required before this phase lands.
+
+Evidence was collected on 2026-12-20 on macOS arm64 with Bun 1.5.0 and Vitest 5.1.2. The code commit was `66fe88cd1243d1450af267ad08b0691565578f04`, with the pre-existing uncommitted ICU test edit in `apps/web/src/lib/flows/adapters/training-classes.test.ts`.
+
+The Bun command was `bun --bun vitest run <existing flags>` from each package. A temporary worker probe reported `{"node":"v26.12.1","bun":"1.5.0"}`. The explicit Node comparison used `node ../../node_modules/vitest/vitest.mjs run <same flags>` and reported `{"node":"v26.13.1","bun":"none"}`.
+
+Local Node 26.13.1 is outside the repository's Node 24 engine range. Its parity results are informative only. Node 24.18.0 on Linux CI is an acceptance gate.
+
+## Phase 0 baseline evidence
+
+- Existing-workflow run: https://github.com/fortytwowill/SafeOps/actions/runs/50723504422 at `66fe88cd1243d1450af267ad08b0691565578f04`. The Node 24.18.0 `ci` job passed in 23m18s; `deploy-dev` was skipped by its repository guard.
+- Root test: 531/531 files and 3,323 collected tests passed, with 0 failures and 0 skips. This includes web 356/2,129, worker 30/119, db 55/260, and forms-pdf 6/34.
+- Both opt-in database tests executed: db reported 260 passed and sync reported 34 passed.
+- Native Bun runner packages reported 96 passing tests. The cluster safeguard passed 5 tests and all three shell safeguards passed.
+- Both migration runs reported 107 applied, 0 pending, and RLS applied to 199 tables.
+- The baseline used runner browser discovery. The phase 0 harness installs pinned `chrome-headless-shell` 140.0.7339.207 with the lockfile-pinned `@puppeteer/browsers` 3.3.3 from `node_modules`. It checks the binary version, allowlists `PUPPETEER_EXECUTABLE_PATH` for Turbo test tasks, and uses a logging wrapper to prove tests launch that browser. A green run with that harness is required before phase 0 lands.
+
+## Destination
+
+Run every existing Vitest package with the real Vitest CLI on Bun, with full services enabled and no test exclusions. Keep root Turbo orchestration unchanged. Do not port Vitest suites to `bun test`.
+
+## What the spike proved
+
+- All 22 Vitest package commands ran on Bun with their existing flags.
+- 19 commands exited 0 without exclusions. `packages/db` had one opt-in PostgreSQL test skipped.
+- Only `apps/web`, `apps/worker`, and `packages/forms-pdf` failed. Every observed failure was an explicit missing-PostgreSQL or missing-Chrome error.
+- Full Bun totals: 505/531 test files passed; 3,240/3,257 collected tests passed, 16 failed, and 1 skipped.
+- With identical service exclusions, all 22 packages passed on both Bun and Node: 505/505 files and 3,240/3,241 collected tests passed, with 1 skipped on each runtime.
+- The parity runs excluded 26 files: 19 PostgreSQL integration files and 7 Chrome-dependent files.
+- The four existing `bun test` packages passed 95 tests with one opt-in PostgreSQL skip. The cluster safeguard passed 5 tests. All three CI shell safeguards exited 0.
+- ADR 0002's earlier Zod and `vi.mock` failures did not reproduce in the 505 files that executed on Bun 1.5.0 with Vitest 5.1.2.
+
+Files that fail before collection contribute zero tests to Vitest's totals. For example, the worker reports 118/118 tests while one file fails inside `vi.mock` before collection. These are observed counts, not totals of every declared test.
+
+In the Bun spike, behavior after database setup remained unverified for the 19 PostgreSQL integration files. Bun browser rendering, PDF/PNG output, Bun/Node 24.18.0 parity, and coverage also remain unverified. Vitest's V8 coverage provider does not support Bun.
+
+## Service blockers
+
+| Blocker               | Affected tests                                                                                                           | Required unblock                                                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL            | 18 `apps/web` integration files, 1 `apps/worker` integration file, and opt-in tests in `packages/db` and `packages/sync` | Disposable PostgreSQL 19, CI roles, migrations, and localhost `DATABASE_URL`, `MIGRATION_DATABASE_URL`, and `SUPERADMIN_DATABASE_URL` |
+| Opt-in database flags | `packages/db/src/pg-error.test.ts` and `packages/sync/src/equipment-telemetry-db.test.ts`                                | `BEACON_TELEMETRY_DB_TEST=1` and `DATABASE_OWNER_ROLE`                                                                                |
+| Chrome                | 4 `apps/web` PDF files and 3 `packages/forms-pdf` files                                                                  | Pinned Chrome for Testing and `PUPPETEER_EXECUTABLE_PATH`                                                                             |
+| Node version          | All acceptance parity                                                                                                    | Node 24.18.0 on Linux CI                                                                                                              |
+
+The shell had no database URLs. The local `.env` endpoints were unreachable. No Chrome, Chromium, or Edge executable was available.
+
+The worker integration test refuses non-localhost database URLs. Other integration tests write and delete fixture rows. `packages/db/src/pg-error.test.ts` creates tables and rolls back their transaction. Use only a disposable database and review fixture SQL before running it. Never borrow a developer or production connection.
+
+The Dockerfile pins `chrome-headless-shell` 140.0.7339.207. The baseline run used runner browser discovery. The phase 0 harness uses the lockfile-pinned CLI, checks the browser version, and records launches through a wrapper; the baseline is not pinned-browser proof.
+
+## Migration phases
+
+### Phase 0: Provision reproducible CI and record a Node 24 baseline
+
+1. Install pinned `chrome-headless-shell` 140.0.7339.207 with the lockfile-pinned `@puppeteer/browsers` 3.3.3 from `node_modules`. Check the binary version and set `PUPPETEER_EXECUTABLE_PATH` to a logging wrapper.
+2. Keep `actions/setup-node` at 24.18.0. Reproduce the CI PostgreSQL 19 and Redis services, roles, and environment.
+3. Apply migrations twice. Set `BEACON_TELEMETRY_DB_TEST=1` and `DATABASE_OWNER_ROLE`.
+4. Allow `PUPPETEER_EXECUTABLE_PATH` in `tasks.test.env`. Run root `bun run test` with the current Node Vitest scripts and no exclusions.
+5. Record fresh full-suite counts after every file collects. Confirm both opt-in database tests execute and the wrapper log proves tests launched the pinned browser.
+
+Gate: a green Node 24.18.0 CI run with PostgreSQL, Redis, pinned Chrome, a matching browser version, a nonempty wrapper log, no exclusions, and no unexpected skips. Land this harness before changing package scripts.
+
+Phases 1–4 must each add a temporary CI parity step on the same commit. Under `actions/setup-node` 24.18.0 and identical services, run this command from every changed package directory with identical flags:
+
+```sh
+node ../../node_modules/vitest/vitest.mjs run <same flags>
+```
+
+Record those Node counts next to the Bun CI job. The Phase 0 baseline validates the harness only; it does not satisfy same-commit parity. Keep the parity step through Phase 5.
+
+### Phase 1: Cut over 18 packages that passed without services
+
+Change these scripts from `vitest run` to `bun --bun vitest run`:
+
+- `packages/analytics`
+- `packages/auth`
+- `packages/briefs`
+- `packages/compliance`
+- `packages/crypto`
+- `packages/design-studio`
+- `packages/email-render`
+- `packages/emails`
+- `packages/events`
+- `packages/forms-core`
+- `packages/i18n`
+- `packages/jobs`
+- `packages/office`
+- `packages/reports`
+- `packages/safeops-brand`
+- `packages/sms`
+- `packages/storage`
+- `packages/ui`
+
+Run the same-commit CI parity step above for every changed package. Local Node 26 is not a substitute.
+
+Update the CI comment and ADR 0002 Node-only list in the same PR. CI must run the full root suite with all services while changed packages use Bun and remaining packages use Node.
+
+Gate: green full CI and matching Bun/Node 24.18.0 counts for every changed package. A local root run is not a gate while local services are unavailable.
+
+Keep `packages/ai`, `packages/appkit-feedback`, `packages/integrations`, and `packages/sync` on their existing `bun test src` scripts.
+
+### Phase 2: Cut over `db` and `worker` after database proof
+
+1. Run `packages/db` in full on Bun and Node 24.18.0, including the real PostgreSQL error test.
+2. Run `packages/sync` with `bun test src`, including telemetry persistence. Confirm neither opt-in test skips.
+3. Run the full `apps/worker` suite on Bun and Node 24.18.0 without exclusions.
+4. Run the `apps/web` PostgreSQL integration subset on both runtimes. Keep the web script unchanged until Phase 4.
+5. Change `packages/db` and `apps/worker` to `bun --bun vitest run`. Update CI comments and ADR 0002 in the same PR.
+
+Gate: green full CI, no exclusions, no opt-in skips, matching Bun/Node 24.18.0 counts, and two successful migration runs.
+
+### Phase 3: Cut over `forms-pdf` after browser proof
+
+1. Run all `packages/forms-pdf` tests on Bun and Node 24.18.0 without exclusions, using pinned Chrome.
+2. Verify PDF page counts, MediaBox values, PNG dimensions, and native image rendering, not only process exit codes.
+3. Change the script to `bun --bun vitest run --no-file-parallelism`, preserving the existing flag.
+4. Update CI comments and ADR 0002 in the same PR.
+
+Gate: green full CI and equivalent generated-output assertions on both runtimes. Record fresh counts rather than treating the spike's collected totals as a complete baseline.
+
+### Phase 4: Cut over `apps/web` last
+
+1. Keep PostgreSQL and pinned Chrome available.
+2. Run the full web suite on Bun and Node 24.18.0 without exclusions. Record fresh same-commit Node counts in the CI parity step after every file collects.
+3. Preserve `--no-file-parallelism --passWithNoTests` when changing the script to `bun --bun vitest run`.
+4. Check `en`, `fr-CA`, and `es-419` date/time output in representative timezones. Change product formatting only if identical cross-runtime output is required.
+5. Update CI comments and ADR 0002 in the same PR.
+
+Gate: green full CI, full web parity with no exclusions or unexpected skips, and a green root verification run.
+
+### Phase 5: Close the runtime contract
+
+1. Confirm all 22 Vitest packages have passed full CI on Bun with services and no exclusions.
+2. Finish ADR 0002 and CI comment cleanup. Remove Vitest from the Node-only list only after that proof.
+3. Run format, typecheck, lint, deadcode, test, build, and migrations twice.
+4. Run `remote-gate` and report `REMOTE_GATE:`, `GATE_VERDICT:`, and `LLM_SERVED:` verbatim.
+5. Keep `actions/setup-node` 24.18.0 and the Node image for rollback. Their removal is a separate decision.
+
+The Node image, build-time `npx` Chrome download, Node fallback runtime, and Turbo `bun.lock` hashing/`prune` are not part of this migration.
+
+## Rollback
+
+Revert the affected phase PR, including its script, CI comment, and ADR edits. Keep or restore `actions/setup-node` 24.18.0. Root orchestration and the lockfile do not need to change.
+
+Node 24 remains available throughout this plan and after the first green Bun CI run. Removing it requires a separate decision after every package and CI has passed on Bun.
+
+If a new Bun failure appears, classify it before changing tests. Fix module or mock issues at a shared config or test seam. Do not add blanket exclusions or port the suite to `bun test`.
+
+## Acceptance checklist
+
+- [ ] Phase 0 records a complete Node 24.18.0 baseline with services and no unexpected skips.
+- [ ] All 22 Vitest package commands exit 0 on Bun with no exclusions.
+- [ ] Both opt-in PostgreSQL tests execute and pass.
+- [ ] All Chrome-dependent tests execute with pinned Chrome and pass output assertions.
+- [ ] Every phase PR records Bun and Node 24.18.0 counts side by side from same-commit CI steps with identical services after every file collects.
+- [ ] No unexpected skipped tests remain.
+- [ ] Root format, typecheck, lint, deadcode, test, and build gates pass.
+- [ ] Migrations pass twice.
+- [ ] `remote-gate` passes and reports `REMOTE_GATE:`, `GATE_VERDICT:`, and `LLM_SERVED:` verbatim.
+- [ ] CI comments and ADR 0002 are updated in each phase and match the final verified runtime.
+
+## Evidence appendix
+
+These are observed spike counts. Files that failed before collection can omit declared tests.
+
+| Package                  | Full Bun                                   | Bun parity                       | Node parity                      |
+| ------------------------ | ------------------------------------------ | -------------------------------- | -------------------------------- |
+| `apps/web`               | 334/356 files; 2,053/2,064 collected tests | 334/334 files; 2,053/2,053 tests | 334/334 files; 2,053/2,053 tests |
+| `apps/worker`            | 29/30 files; 118/118 collected tests       | 29/29 files; 118/118 tests       | 29/29 files; 118/118 tests       |
+| `packages/analytics`     | 4/4 files; 16/16 tests                     | Same                             | Same                             |
+| `packages/auth`          | 2/2 files; 21/21 tests                     | Same                             | Same                             |
+| `packages/briefs`        | 1/1 files; 19/19 tests                     | Same                             | Same                             |
+| `packages/compliance`    | 16/16 files; 107/107 tests                 | Same                             | Same                             |
+| `packages/crypto`        | 2/2 files; 6/6 tests                       | Same                             | Same                             |
+| `packages/db`            | 55/55 files; 259/260 tests, 1 skipped      | Same                             | Same                             |
+| `packages/design-studio` | 3/3 files; 7/7 tests                       | Same                             | Same                             |
+| `packages/email-render`  | 4/4 files; 80/80 tests                     | Same                             | Same                             |
+| `packages/emails`        | 1/1 files; 51/51 tests                     | Same                             | Same                             |
+| `packages/events`        | 3/3 files; 11/11 tests                     | Same                             | Same                             |
+| `packages/forms-core`    | 15/15 files; 258/258 tests                 | Same                             | Same                             |
+| `packages/forms-pdf`     | 3/6 files; 29/34 collected tests           | 3/3 files; 29/29 tests           | 3/3 files; 29/29 tests           |
+| `packages/i18n`          | 2/2 files; 20/20 tests                     | Same                             | Same                             |
+| `packages/jobs`          | 5/5 files; 23/23 tests                     | Same                             | Same                             |
+| `packages/office`        | 7/7 files; 86/86 tests                     | Same                             | Same                             |
+| `packages/reports`       | 11/11 files; 37/37 tests                   | Same                             | Same                             |
+| `packages/safeops-brand` | 1/1 files; 2/2 tests                       | Same                             | Same                             |
+| `packages/sms`           | 1/1 files; 21/21 tests                     | Same                             | Same                             |
+| `packages/storage`       | 4/4 files; 12/12 tests                     | Same                             | Same                             |
+| `packages/ui`            | 2/2 files; 4/4 tests                       | Same                             | Same                             |
+
+Native Bun runner evidence:
+
+| Command                                                    | Result                              |
+| ---------------------------------------------------------- | ----------------------------------- |
+| `packages/ai`: `bun test src`                              | 10 passed across 4 files            |
+| `packages/appkit-feedback`: `bun test src`                 | 20 passed across 4 files            |
+| `packages/integrations`: `bun test src`                    | 32 passed across 5 files            |
+| `packages/sync`: `bun test src`                            | 33 passed, 1 skipped across 6 files |
+| `bun test scripts/cluster/prepare-tenant-plugins.test.mjs` | 5 passed                            |
+| Three CI shell safeguards                                  | All exited 0                        |
+
+Local spike logs are ephemeral: `/tmp/safeops-bun-all.iIvAM3` and `/tmp/safeops-node-vitest.ZYOMeq`. Attach fresh logs to each migration PR rather than treating these paths as permanent evidence.
+
+## Out of scope
+
+- Porting Vitest suites to `bun test`.
+- Changing user-facing date formats without a separate compatibility decision.
+- Dependency upgrades.
+- Removing Node from CI or the deployment image.
+- Turbo lockfile hashing or `turbo prune` changes.
