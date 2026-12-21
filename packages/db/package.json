@@ -26,7 +26,7 @@
     "push:ci": "bun --bun drizzle-kit push --force",
     "studio": "bun --bun drizzle-kit studio",
     "seed": "bun --env-file=../../.env src/seed.ts",
-    "test": "vitest run",
+    "test": "bun --bun vitest run",
     "typecheck": "bun --bun tsc --noEmit",
     "clean": "rm -rf dist .turbo"
   },
