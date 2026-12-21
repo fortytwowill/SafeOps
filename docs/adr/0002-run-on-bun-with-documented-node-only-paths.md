@@ -39,9 +39,13 @@ The 18 packages listed in `docs/BUN-VITEST-MIGRATION.md` now run real Vitest wit
 
 `packages/forms-pdf` now runs real Vitest with `bun --bun vitest run --no-file-parallelism`. CI runs the complete suite on Bun and Node 24.18.0 with pinned Chrome. The same assertions cover PDF page counts and MediaBox values, PNG dimensions, and native image rendering on both runtimes.
 
+## Phase 4 runtime update
+
+`apps/web` now runs real Vitest with `bun --bun vitest run --no-file-parallelism --passWithNoTests`. All 22 Vitest package scripts use Bun. Phase 4 acceptance requires full web runs on Bun and Node 24.18.0 with pinned Chrome and side-by-side counts. Locale coverage checks semantic date/time fields for `en`, `fr-CA`, and `es-419` across representative timezones and DST seasons while allowing ICU punctuation to differ. Node parity remains temporary through Phase 5.
+
 ## Node-only paths
 
-- **vitest**: `apps/web` still runs `vitest run` on Node pending Phase 4. Phase 1–3 packages run `bun --bun vitest run`; same-commit Node 24.18.0 parity remains in CI. The original zod import and `vi.mock` failures did not reproduce in the 505 files executed during the spike.
+- **vitest**: all 22 packages run `bun --bun vitest run`; Node 24.18.0 remains required for same-commit parity until Phase 5. Keep this entry until the full-service proof is complete.
 - **Node stays installed in the image** (base is the Node bookworm image): the build-time Chrome download uses `npx`, and Node is the fallback runtime.
 - Turborepo 2.10.5 prints a warning that it cannot parse `bun.lock` ("Could not resolve workspace", `@vue/server-renderer@3.5.39` override entry). Turbo still runs every task; only lockfile-based hashing and `turbo prune` are unavailable. The Dockerfile does not use `turbo prune`.
 

@@ -8,7 +8,9 @@ Phase 1 passed final-head CI in draft PR #22: https://github.com/fortytwowill/Sa
 
 Phase 2 passed final-head CI in draft PR #23: https://github.com/fortytwowill/SafeOps/actions/runs/50794660430 at `0ead62b349a9314c3f1aa1884812bdd661fb6377`. Database, worker, sync, and all 18 web integration files passed with matching runtime counts and no opt-in skips.
 
-Phase 3 is in progress. `packages/forms-pdf` now uses `bun --bun vitest run --no-file-parallelism`. Full pinned-Chrome output parity is required before this phase lands.
+Phase 3 passed final-head CI in draft PR #24: https://github.com/fortytwowill/SafeOps/actions/runs/50798479965 at `db9b64390ff15a7c8f72091c078de697c1630115`. Forms-pdf matched at 6/6 files and 34/34 tests on Bun and Node 24.18.0, with pinned-Chrome proof after each run.
+
+Phase 4 is in progress. `apps/web` now uses `bun --bun vitest run --no-file-parallelism --passWithNoTests`. Full web, locale, timezone, and pinned-Chrome parity is required before this phase lands.
 
 Evidence was collected on 2026-12-20 on macOS arm64 with Bun 1.5.0 and Vitest 5.1.2. The code commit was `66fe88cd1243d1450af267ad08b0691565578f04`, with the pre-existing uncommitted ICU test edit in `apps/web/src/lib/flows/adapters/training-classes.test.ts`.
 
@@ -66,6 +68,17 @@ Local Node 26.13.1 is outside the repository's Node 24 engine range. Its parity 
 | `packages/db`              |         55/55; 260/260 |            55/55; 260/260 |
 | `apps/worker`              |         30/30; 119/119 |            30/30; 119/119 |
 | Web PostgreSQL integration |           18/18; 67/67 |              18/18; 67/67 |
+
+## Phase 3 parity evidence
+
+- CI: https://github.com/fortytwowill/SafeOps/actions/runs/50798479965 at `db9b64390ff15a7c8f72091c078de697c1630115`; image: https://github.com/fortytwowill/SafeOps/actions/runs/50798479858.
+- Root Vitest: 531/531 files and 3,323/3,323 tests passed, with no failed or skipped summary lines.
+- The wrapper log was cleared and proven nonempty after each direct forms-pdf runtime run. PDF page-count, MediaBox, PNG-dimension, and native-image assertions passed on both runtimes.
+- Prior package parity and web PostgreSQL integration parity still matched.
+
+| Suite                | Bun 1.5.0 files; tests | Node 24.18.0 files; tests |
+| -------------------- | ---------------------: | ------------------------: |
+| `packages/forms-pdf` |             6/6; 34/34 |                6/6; 34/34 |
 
 ## Destination
 
