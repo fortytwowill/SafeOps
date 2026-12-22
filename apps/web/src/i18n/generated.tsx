@@ -39,7 +39,6 @@ export function GeneratedText({
   return <>{translate(id, values)}</>
 }
 
-/** Translate a registry/config value when it is known system copy. */
 /**
  * Label for a stored enum value ("pending_review"). `StatusLabels` is keyed by the raw value, so a
  * status "open" never borrows the translation of the "Open" button.
@@ -63,6 +62,7 @@ export function EnumLabel({ value }: { value: string }) {
   return <span data-enum-label="">{enumLabel(value)}</span>
 }
 
+/** Translate a registry/config value when it is known system copy. */
 export function GeneratedValue({ value }: { value: ReactNode }) {
   if (typeof value !== 'string') return <>{value}</>
   return <TranslatedGeneratedValue value={value} />
