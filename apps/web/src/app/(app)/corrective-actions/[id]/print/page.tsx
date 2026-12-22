@@ -210,7 +210,7 @@ export default async function CorrectiveActionPrintPage({
         </header>
 
         <section className="pca-row">
-          <Field label={tGenerated('m_168b365cc671bf')} value={ca.severity} />
+          <Field label={tGenerated('m_168b365cc671bf')} value={tEnum(ca.severity)} />
           <Field label={tGenerated('m_0b9da892d6faf0')} value={tEnum(ca.status)} />
           <Field label={tGenerated('m_020146dd3d3d5a')} value={site?.name ?? '—'} />
           <Field label={tGenerated('m_1a298419b85cba')} value={ownerLabel} />
