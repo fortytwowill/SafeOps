@@ -1,6 +1,7 @@
 // Regenerates the brand artwork from the SafeOps mark: PWA manifest icons, apple-touch icon,
 // PNG favicon fallback, SVG favicon, push badge, README logo (light and dark) and the social
-// preview banner. Keep the art in sync with components/brand-logo.tsx. Run from anywhere:
+// preview banner. The mark's paths come from src/components/brand-mark.ts, the ones
+// components/brand-logo.tsx draws. Run from anywhere:
 //
 //   bun apps/web/scripts/generate-brand-icons.mjs
 
@@ -8,6 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
+import { MARK_ORANGE_PATH, MARK_WHITE_PATH } from '../src/components/brand-mark.ts'
 
 const NAVY = '#011034'
 const WHITE = '#FEFDFD'
@@ -18,9 +20,6 @@ const WORD_BLUE = '#168CF3'
 const WORD_BLUE_DARK = '#5AADF6'
 const WORD_ORANGE = '#F6821E'
 
-const SHIELD = 'M256 92 L388 140 V252 C388 330 332 384 256 420 C180 384 124 330 124 252 V140 Z'
-const CHECK = 'M196 262 L244 310 L392 150'
-
 // "SafeOps" in Outfit Bold as outlines on the lockup grid: 300 high, baseline 362, from x 572,
 // squeezed to 1000 wide, the same as the live <text> in brand-logo.tsx. Outlines, because
 // GitHub and librsvg have no Outfit font and would draw live text in a fallback face.
@@ -29,11 +28,11 @@ const WORDMARK = readFileSync(
   'utf8',
 ).trim()
 
-// The shield and check, scaled about the centre of the 512 grid.
-const art = (shield, check, scale = 1) => `
-  <g transform="translate(256 256) scale(${scale}) translate(-256 -256)">
-    <path d="${SHIELD}" fill="none" stroke="${shield}" stroke-width="30" stroke-linejoin="round" />
-    <path d="${CHECK}" fill="none" stroke="${check}" stroke-width="42" stroke-linecap="round" stroke-linejoin="round" />
+// The mark, scaled about the centre of the 512 grid.
+const art = (white, orange, scale = 1) => `
+  <g transform="translate(256 256) scale(${scale}) translate(-256 -256)" fill-rule="evenodd">
+    <path d="${MARK_WHITE_PATH}" fill="${white}" />
+    <path d="${MARK_ORANGE_PATH}" fill="${orange}" />
   </g>`
 
 // Navy tile; rounded for icons that are shown as-is, square when the platform masks it.
