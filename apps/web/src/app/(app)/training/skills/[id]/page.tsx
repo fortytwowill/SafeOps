@@ -49,7 +49,7 @@ import {
   trainingSkillAuthorities,
   trainingSkillTypes,
 } from '@beaconhs/db/schema'
-import { INTL_LOCALE, type AppLocale } from '@beaconhs/i18n'
+import { type AppLocale } from '@beaconhs/i18n'
 import { attachmentUrl } from '@/lib/attachment-url'
 import { requireRequestContext } from '@/lib/auth'
 import { formatDate } from '@/lib/datetime'
@@ -363,7 +363,7 @@ export default async function SkillAssignmentPage({
                       dense
                       value={
                         assignment.status === 'complete'
-                          ? statusMeta.value(daysLeft, tGenerated, INTL_LOCALE[ctx.locale])
+                          ? statusMeta.value(daysLeft, tGenerated)
                           : assignment.status
                       }
                       hint={tGeneratedValue(
@@ -611,7 +611,6 @@ const STATUS_META: Record<
     value: (
       daysLeft: number | null,
       t: Awaited<ReturnType<typeof getGeneratedTranslations>>,
-      intlTag: string,
     ) => string
   }
 > = {
@@ -631,10 +630,8 @@ const STATUS_META: Record<
     tone: 'rose',
     icon: ShieldX,
     badge: 'destructive',
-    value: (d, t, intlTag) =>
-      d != null
-        ? new Intl.RelativeTimeFormat(intlTag, { style: 'short' }).format(-Math.abs(d), 'day')
-        : t('m_13f7150c94b182'),
+    // The header badge already says how long ago; the tile only names the status.
+    value: (_, t) => t('m_13f7150c94b182'),
   },
   no_expiry: {
     tone: 'slate',

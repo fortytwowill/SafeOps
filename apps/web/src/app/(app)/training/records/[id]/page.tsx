@@ -44,7 +44,6 @@ import {
 } from '@beaconhs/db/schema'
 import { attachmentUrl } from '@/lib/attachment-url'
 import { can } from '@beaconhs/tenant'
-import { INTL_LOCALE } from '@beaconhs/i18n'
 import { requireRequestContext } from '@/lib/auth'
 import { formatDate } from '@/lib/datetime'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
@@ -261,14 +260,14 @@ export default async function TrainingRecordPage({
                   value={
                     status === 'expired' ? (
                       <Badge variant="destructive">
-                        <GeneratedText id="m_13f7150c94b182" />{' '}
-                        <GeneratedValue value={Math.abs(daysLeft!)} />
-                        <GeneratedText id="m_0ced4968a01894" />
+                        <GeneratedText
+                          id="m_1b2d538989a8a4"
+                          values={{ value0: Math.abs(daysLeft!) }}
+                        />
                       </Badge>
                     ) : status === 'expiring' ? (
                       <Badge variant="warning">
-                        <GeneratedValue value={daysLeft} />
-                        <GeneratedText id="m_0a3d63460246cf" />
+                        <GeneratedText id="m_13911b0824c79a" values={{ value0: daysLeft }} />
                       </Badge>
                     ) : status === 'ok' ? (
                       <Badge variant="success">
@@ -360,11 +359,7 @@ export default async function TrainingRecordPage({
                       tone={STATUS_META[status].tone}
                       label={tGenerated('m_0b9da892d6faf0')}
                       dense
-                      value={STATUS_META[status].value(
-                        daysLeft,
-                        tGenerated,
-                        INTL_LOCALE[ctx.locale],
-                      )}
+                      value={STATUS_META[status].value(daysLeft, tGenerated)}
                       hint={tGeneratedValue(
                         record.expiresOn
                           ? tGenerated('m_045cc1172f9f83', { value0: record.expiresOn })
@@ -626,7 +621,6 @@ const STATUS_META: Record<
     value: (
       daysLeft: number | null,
       t: Awaited<ReturnType<typeof getGeneratedTranslations>>,
-      intlTag: string,
     ) => string
   }
 > = {
@@ -646,10 +640,8 @@ const STATUS_META: Record<
     tone: 'rose',
     icon: ShieldX,
     badge: 'destructive',
-    value: (d, t, intlTag) =>
-      d != null
-        ? new Intl.RelativeTimeFormat(intlTag, { style: 'short' }).format(-Math.abs(d), 'day')
-        : t('m_13f7150c94b182'),
+    // The header badge already says how long ago; the tile only names the status.
+    value: (_, t) => t('m_13f7150c94b182'),
   },
   no_expiry: {
     tone: 'slate',

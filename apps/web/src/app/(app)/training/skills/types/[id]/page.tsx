@@ -452,14 +452,17 @@ export default async function SkillTypeDetailPage({
                                           </Badge>
                                         ) : h.status === 'expired' ? (
                                           <Badge variant="destructive">
-                                            <GeneratedText id="m_13f7150c94b182" />{' '}
-                                            {Math.abs(h.daysLeft!)}
-                                            <GeneratedText id="m_0ced4968a01894" />
+                                            <GeneratedText
+                                              id="m_1b2d538989a8a4"
+                                              values={{ value0: Math.abs(h.daysLeft!) }}
+                                            />
                                           </Badge>
                                         ) : h.status === 'expiring' ? (
                                           <Badge variant="warning">
-                                            {h.daysLeft}
-                                            <GeneratedText id="m_0a3d63460246cf" />
+                                            <GeneratedText
+                                              id="m_13911b0824c79a"
+                                              values={{ value0: h.daysLeft }}
+                                            />
                                           </Badge>
                                         ) : h.status === 'valid' ? (
                                           <Badge variant="success">

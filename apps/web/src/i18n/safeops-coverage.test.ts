@@ -18,7 +18,9 @@ const overlay = (locale: 'fr' | 'es') =>
     string,
     string
   >
-const placeholders = (value: string) => [...new Set(value.match(/\{value\d+\}/g) ?? [])].sort()
+// Matches `{value0}` and the ICU form `{value0, plural, …}` a translation may use.
+const placeholders = (value: string) =>
+  [...new Set(value.match(/\{value\d+(?=[},])/g) ?? [])].sort()
 // A `{valueN}` right after a letter is a plural suffix; its translation rephrases and may drop it.
 const hasPluralSuffix = (value: string) => /[A-Za-z]\{value\d+\}/.test(value)
 

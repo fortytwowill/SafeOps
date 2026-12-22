@@ -519,8 +519,10 @@ export default async function SkillsPage({
                                     </Badge>
                                   ) : days <= 90 ? (
                                     <Badge variant="warning">
-                                      <GeneratedValue value={days} />
-                                      <GeneratedText id="m_0a3d63460246cf" />
+                                      <GeneratedText
+                                        id="m_13911b0824c79a"
+                                        values={{ value0: days }}
+                                      />
                                     </Badge>
                                   ) : (
                                     <Badge variant="success">
