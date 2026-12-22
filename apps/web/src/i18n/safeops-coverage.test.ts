@@ -98,6 +98,15 @@ describe('SafeOps translation coverage', () => {
     expect(failures.slice(0, 20)).toEqual([])
   })
 
+  it('spells the English text the Canadian way', () => {
+    const hits = keys.filter(
+      (key) =>
+        !/\bflex\b.*\bitems-/.test(english[key]!) &&
+        terminology.en.some((term) => new RegExp(term).test(english[key]!)),
+    )
+    expect(hits).toEqual([])
+  })
+
   it('uses none of the forbidden terms', () => {
     const hits: string[] = []
     for (const [locale, table] of [

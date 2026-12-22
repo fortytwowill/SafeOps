@@ -134,7 +134,7 @@ round-trip `<input type="datetime-local">` values; `datetimeLocalValue()` and
 `parseDatetimeLocal()` are the helpers for that job.
 
 SafeOps formats with a BCP 47 tag, not the stored code. `INTL_LOCALE` in `@beaconhs/i18n` maps
-`en` → `en`, `fr` → `fr-CA`, `es` → `es-419`; stored codes and the database do not change. Every
+`en` → `en-CA`, `fr` → `fr-CA`, `es` → `es-419`; stored codes and the database do not change. Every
 user-visible `toLocaleString`, `toLocaleDateString`, `toLocaleTimeString` and `new Intl.*` takes a
 variable named `intlTag` as its first argument: `useIntlLocale()` (`apps/web/src/i18n/use-intl-locale.ts`)
 in client code, `INTL_LOCALE[ctx.locale]` on the server, `INTL_LOCALE[ctx.defaultLocale]` for one

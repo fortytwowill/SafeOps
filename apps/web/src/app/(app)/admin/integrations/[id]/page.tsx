@@ -589,13 +589,13 @@ export default async function ConnectionPage({
                       <GeneratedText id="m_146102309d92b9" />
                     </Label>
                     <Select id="schedule" name="schedule" defaultValue={conn.schedule ?? 'manual'}>
-                      <option value="manual">{'Manual only'}</option>
-                      <option value="15min">{'Every 15 minutes'}</option>
-                      <option value="5min">{'Every 5 minutes'}</option>
-                      <option value="hourly">{'Hourly'}</option>
-                      <option value="6h">{'Every 6 hours'}</option>
-                      <option value="daily">{'Daily'}</option>
-                      <option value="weekly">{'Weekly'}</option>
+                      <option value="manual">{tGeneratedValue('Manual only')}</option>
+                      <option value="15min">{tGeneratedValue('Every 15 minutes')}</option>
+                      <option value="5min">{tGeneratedValue('Every 5 minutes')}</option>
+                      <option value="hourly">{tGeneratedValue('Hourly')}</option>
+                      <option value="6h">{tGeneratedValue('Every 6 hours')}</option>
+                      <option value="daily">{tGeneratedValue('Daily')}</option>
+                      <option value="weekly">{tGeneratedValue('Weekly')}</option>
                     </Select>
                   </div>
                   <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">

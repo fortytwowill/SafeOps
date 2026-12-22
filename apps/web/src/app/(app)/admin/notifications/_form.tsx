@@ -639,7 +639,7 @@ export function NotificationSettingsForm({
               >
                 {SCHEDULE_PRESETS.map((p) => (
                   <option key={p.value} value={p.value}>
-                    {p.label}
+                    {tGeneratedValue(p.label)}
                   </option>
                 ))}
               </Select>

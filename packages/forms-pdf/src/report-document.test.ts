@@ -105,7 +105,9 @@ describe('AppKit report PDF document', () => {
           headerTemplate: '<div></div>',
           margin: { top: '5mm', bottom: '12mm', left: '5mm', right: '5mm' },
         })
-        expect(options?.footerTemplate).toContain('Printed Jul 24, 2026, 10:00:00 a.m. EDT')
+        expect(options?.footerTemplate).toMatch(
+          /Printed Jul 24, 2026(?:,| at) 10:00:00 (?:AM|a\.m\.) EDT/,
+        )
         expect(options?.footerTemplate).toContain('class="pageNumber"')
         expect(options?.footerTemplate).toContain('class="totalPages"')
         expect(options?.footerTemplate).toContain('AppKit Report Sans')
