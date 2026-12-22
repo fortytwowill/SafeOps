@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/i18n/generated', async () => {
   const { default: messages } = await import('../../../../packages/i18n/src/messages/en.json')
   return {
+    EnumLabel: ({ value }: { value: string }) => value,
+    useEnumLabel: () => (value: string) => value,
     GeneratedValue: ({ value }: { value: ReactNode }) => value,
     GeneratedText: ({ id }: { id: keyof typeof messages.Generated }) => messages.Generated[id],
     useGeneratedTranslations: () => (id: keyof typeof messages.Generated) => messages.Generated[id],

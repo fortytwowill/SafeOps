@@ -1,6 +1,6 @@
 import { getGeneratedValueTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import { getGeneratedTranslations } from '@/i18n/generated.server'
 // Shared email-log detail — rendered at /admin/email-log/[id] (scope 'tenant')
 // and /platform/email-log/[id] (scope 'platform'). Bodies render in a sandboxed
@@ -89,7 +89,7 @@ export async function EmailLogDetailView({
           badge={
             <div className="flex items-center gap-2">
               <Badge variant={statusVariant(log.status)}>
-                <GeneratedValue value={log.status} />
+                <EnumLabel value={log.status} />
               </Badge>
               <GeneratedValue
                 value={

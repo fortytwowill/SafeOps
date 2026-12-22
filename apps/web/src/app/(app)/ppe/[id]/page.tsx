@@ -1,8 +1,12 @@
 import { RecordActionMenu } from '@/components/record-action-menu'
 import { RecordFlag } from '@/components/record-flag'
-import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
+import {
+  getGeneratedValueTranslations,
+  getGeneratedTranslations,
+  getEnumLabels,
+} from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 // /ppe/[id] — per-item detail with sub-tabs.
 //
 // Tabs:
@@ -452,6 +456,7 @@ export default async function PpeDetailPage({
   params: Promise<{ id: string }>
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+  const tEnum = await getEnumLabels()
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const { id } = await params
@@ -857,7 +862,7 @@ export default async function PpeDetailPage({
                         : 'warning'
                   }
                 >
-                  <GeneratedValue value={item.status.replace('_', ' ')} />
+                  <EnumLabel value={item.status} />
                 </Badge>
                 {countData.openIssueCount > 0 ? (
                   <RecordFlag tone="danger" label={tGeneratedValue('Open issues')}>
@@ -1125,7 +1130,7 @@ export default async function PpeDetailPage({
                                     : 'warning'
                               }
                             >
-                              <GeneratedValue value={item.status.replace('_', ' ')} />
+                              <EnumLabel value={item.status} />
                             </Badge>
                           ),
                         },
@@ -1373,7 +1378,7 @@ export default async function PpeDetailPage({
                                           <GeneratedValue value={row.insp.inspectedOn ?? '—'} />
                                         </TableCell>
                                         <TableCell>
-                                          <GeneratedValue value={row.insp.kind.replace('_', ' ')} />
+                                          <EnumLabel value={row.insp.kind} />
                                         </TableCell>
                                         <TableCell>
                                           <Badge
@@ -1389,8 +1394,10 @@ export default async function PpeDetailPage({
                                               value={
                                                 row.insp.status === 'in_progress' ? (
                                                   <GeneratedText id="m_0860b601eae8f5" />
+                                                ) : row.insp.result ? (
+                                                  tEnum(row.insp.result)
                                                 ) : (
-                                                  (row.insp.result?.replace('_', ' ') ?? '—')
+                                                  '—'
                                                 )
                                               }
                                             />
@@ -1582,7 +1589,7 @@ export default async function PpeDetailPage({
                                             : 'warning'
                                       }
                                     >
-                                      <GeneratedValue value={rec.result} />
+                                      <EnumLabel value={rec.result} />
                                     </Badge>
                                   </TableCell>
                                   <TableCell className="text-slate-600">
@@ -1740,7 +1747,7 @@ export default async function PpeDetailPage({
                                     <Badge
                                       variant={r.status === 'open' ? 'destructive' : 'success'}
                                     >
-                                      <GeneratedValue value={r.status} />
+                                      <EnumLabel value={r.status} />
                                     </Badge>
                                   </TableCell>
                                   <TableCell className="text-slate-600">

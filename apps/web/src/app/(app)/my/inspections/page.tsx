@@ -1,6 +1,6 @@
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 // "My inspections" — inspection_records performed by the current user (as the
 // inspector). Mirrors the columns from /inspections/records but pinned to
 // inspectorTenantUserId = ctx.membership.id.
@@ -278,7 +278,7 @@ export default async function MyInspectionsPage({
                                     : 'secondary'
                             }
                           >
-                            <GeneratedValue value={rec.status.replace('_', ' ')} />
+                            <EnumLabel value={rec.status} />
                           </Badge>
                         </TableCell>
                         <TableCell>

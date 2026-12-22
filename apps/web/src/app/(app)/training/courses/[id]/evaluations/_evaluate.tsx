@@ -6,6 +6,7 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  EnumLabel,
 } from '@/i18n/generated'
 
 // Evaluations grid + sign-off drawer. Each cell is (enrollment × practical
@@ -291,8 +292,7 @@ function EvaluateDrawer({
           value={
             readOnly ? (
               <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-200">
-                <GeneratedText id="m_1c29ca36726ef5" />{' '}
-                <GeneratedValue value={row.enrollmentStatus.replace('_', ' ')} />
+                <GeneratedText id="m_1c29ca36726ef5" /> <EnumLabel value={row.enrollmentStatus} />
                 <GeneratedText id="m_02f8d5db3df13e" />
               </p>
             ) : cell.status === 'completed' ? (

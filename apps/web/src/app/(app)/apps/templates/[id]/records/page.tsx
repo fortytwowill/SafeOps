@@ -1,6 +1,6 @@
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 // Per-app records list — the "home" of a Builder app when pinned to the
 // sidebar. Behaves like a native module: a list of entries (form responses)
 // for THIS template, each row opening the entry's record page
@@ -521,7 +521,7 @@ export default async function AppRecordsPage({
                                           : 'warning'
                                     }
                                   >
-                                    <GeneratedValue value={response.status.replace('_', ' ')} />
+                                    <EnumLabel value={response.status} />
                                   </Badge>
                                 )
                               case 'created_at':

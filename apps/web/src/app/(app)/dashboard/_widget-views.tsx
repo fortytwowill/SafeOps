@@ -5,6 +5,7 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  EnumLabel,
 } from '@/i18n/generated'
 import { useIntlLocale } from '@/i18n/use-intl-locale'
 
@@ -975,12 +976,12 @@ function RecentIncidentsList({ items }: { items: DashboardMetrics['recentInciden
                             </span>
                             <span className="mx-1.5 text-slate-300">·</span>
                             <span className="capitalize">
-                              <GeneratedValue value={i.type.replace(/_/g, ' ')} />
+                              <EnumLabel value={i.type} />
                             </span>
                           </div>
                         </div>
                         <Badge variant={variant} className="shrink-0 capitalize">
-                          <GeneratedValue value={i.severity.replace(/_/g, ' ')} />
+                          <EnumLabel value={i.severity} />
                         </Badge>
                       </Link>
                     </motion.li>
@@ -1043,8 +1044,7 @@ function DueCAsList({ items, todayIso }: { items: DashboardMetrics['dueCAs']; to
                           <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                             <GeneratedText id="m_0c2eb92551e08b" />{' '}
                             <GeneratedValue value={c.dueOn ?? '—'} />{' '}
-                            <GeneratedText id="m_1f66e3aa0a8bab" />{' '}
-                            <GeneratedValue value={c.severity} />
+                            <GeneratedText id="m_1f66e3aa0a8bab" /> <EnumLabel value={c.severity} />
                           </div>
                         </div>
                         <Badge variant={aging.badgeVariant} className="shrink-0">
@@ -1833,7 +1833,7 @@ function MyCorrectiveActionsBlock({
                       }
                       className="shrink-0"
                     >
-                      <GeneratedValue value={item.severity} />
+                      <EnumLabel value={item.severity} />
                     </Badge>
                   </Link>
                 </li>

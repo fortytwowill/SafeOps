@@ -9,6 +9,7 @@ import {
   GeneratedValue,
   useGeneratedTranslations,
   useGeneratedValueTranslations,
+  useEnumLabel,
 } from '@/i18n/generated'
 import { toast } from '@/lib/toast'
 import {
@@ -103,6 +104,7 @@ export function TrainingAssessmentTypeBuilder({
   questions: Question[]
   activitySlot: React.ReactNode
 }) {
+  const tEnum = useEnumLabel()
   const tGenerated = useGeneratedTranslations()
   const tGeneratedValue = useGeneratedValueTranslations()
   const router = useRouter()
@@ -169,7 +171,7 @@ export function TrainingAssessmentTypeBuilder({
                         {Object.entries(KIND_LABELS).map(([kind, label]) => (
                           <div key={kind} className="flex items-center justify-between gap-2">
                             <span>{label}</span>
-                            <Badge variant="outline">{kind.replace('_', ' ')}</Badge>
+                            <Badge variant="outline">{tEnum(kind)}</Badge>
                           </div>
                         ))}
                       </div>

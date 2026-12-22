@@ -1,4 +1,8 @@
-import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
+import {
+  getGeneratedValueTranslations,
+  getGeneratedTranslations,
+  getEnumLabels,
+} from '@/i18n/generated.server'
 
 import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 import Link from 'next/link'
@@ -86,6 +90,7 @@ export default async function InspectionBanksPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+  const tEnum = await getEnumLabels()
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const sp = await searchParams
@@ -249,9 +254,7 @@ export default async function InspectionBanksPage({
                           />
                         </TableCell>
                         <TableCell className="text-slate-600 dark:text-slate-400">
-                          <GeneratedValue
-                            value={bank.category ? bank.category.replace(/_/g, ' ') : '—'}
-                          />
+                          <GeneratedValue value={bank.category ? tEnum(bank.category) : '—'} />
                         </TableCell>
                         <TableCell className="text-slate-600 tabular-nums dark:text-slate-400">
                           <GeneratedValue value={criteriaCount} />

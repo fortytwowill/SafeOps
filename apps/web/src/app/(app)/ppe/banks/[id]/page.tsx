@@ -1,4 +1,8 @@
-import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
+import {
+  getGeneratedValueTranslations,
+  getGeneratedTranslations,
+  getEnumLabels,
+} from '@/i18n/generated.server'
 
 import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 import { notFound } from 'next/navigation'
@@ -21,6 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function PpeBankDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const tEnum = await getEnumLabels()
   const tGeneratedValue = await getGeneratedValueTranslations()
   const { id } = await params
   if (!isUuid(id)) notFound()
@@ -59,7 +64,7 @@ export default async function PpeBankDetailPage({ params }: { params: Promise<{ 
         <DetailHeader
           back={{ href: '/ppe/banks', label: 'Back to criteria banks' }}
           title={tGeneratedValue(bank.name)}
-          subtitle={tGeneratedValue(bank.category ? bank.category.replace(/_/g, ' ') : undefined)}
+          subtitle={tGeneratedValue(bank.category ? tEnum(bank.category) : undefined)}
           badge={
             <Badge variant={bank.isPublished ? 'success' : 'secondary'}>
               <GeneratedValue

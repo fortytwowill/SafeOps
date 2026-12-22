@@ -54,6 +54,12 @@ export function getAppMessages(locale: AppLocale): AppMessages {
   return messages
 }
 
+/** Label for a stored enum value, for text built outside next-intl (emails). */
+export function systemEnumLabel(locale: AppLocale, value: string): string {
+  const labels: Record<string, string> = getAppMessages(locale).StatusLabels
+  return Object.hasOwn(labels, value) ? labels[value]! : value.replace(/_/g, ' ')
+}
+
 /** Translate known first-party copy; tenant/user-authored values pass through. */
 export function translateSystemCopy(
   locale: AppLocale,

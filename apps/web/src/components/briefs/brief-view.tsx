@@ -7,7 +7,7 @@ import Link from 'next/link'
 import { AlertTriangle } from 'lucide-react'
 import { Badge, cn } from '@beaconhs/ui'
 import type { BriefEvidence, BriefResult } from '@beaconhs/db/schema'
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 
 function Citations({ refs, evidence }: { refs: string[]; evidence: BriefEvidence }) {
   if (refs.length === 0) return null
@@ -169,7 +169,7 @@ export function BriefView({
                   variant={PRIORITY_VARIANT[followUp.priority]}
                   className="shrink-0 capitalize"
                 >
-                  <GeneratedValue value={followUp.priority} />
+                  <EnumLabel value={followUp.priority} />
                 </Badge>
                 <span>
                   <GeneratedValue value={followUp.action} />

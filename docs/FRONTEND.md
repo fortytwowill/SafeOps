@@ -99,6 +99,12 @@ Ways to render a string:
   and `getGeneratedRawValueTranslations()` live in
   `apps/web/src/i18n/generated.server.ts`. The last one avoids ICU parsing for
   Markdown.
+- Stored enum values (`pending_review`, `no_injury`) go through `EnumLabel` or
+  `useEnumLabel()` from `generated.tsx`, `getEnumLabels()` on the server, and
+  `systemEnumLabel(locale, value)` for emails. Labels live in the `StatusLabels`
+  namespace of the three `safeops` overlays, keyed by the raw value, so a status
+  `open` never gets the translation of the "Open" button. Add new enum values
+  there. Do not render `value.replace(/_/g, ' ')`.
 
 Only keys listed in `apps/web/src/i18n/client-message-keys.ts` are serialized
 to the browser; `getClientMessages()` in `apps/web/src/i18n/client-messages.ts`

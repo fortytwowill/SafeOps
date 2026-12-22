@@ -5,6 +5,7 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  useEnumLabel,
 } from '@/i18n/generated'
 
 // Flows canvas — the n8n-style visual automation builder for an App.
@@ -1496,6 +1497,7 @@ function NodeInspector({
   readOnly: boolean
   onChange: (d: NData) => void
 }) {
+  const tEnum = useEnumLabel()
   const tGenerated = useGeneratedTranslations()
   if (data.kind === 'trigger') {
     const t = data.trigger
@@ -1562,7 +1564,7 @@ function NodeInspector({
                 >
                   {(profile.statusValues ?? ['submitted']).map((s) => (
                     <option key={s} value={s}>
-                      {s.replace(/_/g, ' ')}
+                      {tEnum(s)}
                     </option>
                   ))}
                 </Select>
@@ -1833,6 +1835,7 @@ function ActionInspector({
   readOnly: boolean
   onChange: (d: NData) => void
 }) {
+  const tEnum = useEnumLabel()
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const a = data.action
@@ -2296,7 +2299,7 @@ function ActionInspector({
                 >
                   {['low', 'medium', 'high', 'critical'].map((s) => (
                     <option key={s} value={s}>
-                      {s}
+                      {tEnum(s)}
                     </option>
                   ))}
                 </Select>

@@ -12,7 +12,7 @@ import {
   type PivotResult,
   type VizSettings,
 } from '@beaconhs/analytics'
-import { GeneratedValue, useGeneratedValueTranslations } from '@/i18n/generated'
+import { GeneratedValue, useGeneratedValueTranslations, useEnumLabel } from '@/i18n/generated'
 import { SearchInput } from '@/components/search-input'
 import { Pagination } from '@/components/pagination'
 
@@ -30,6 +30,7 @@ export function PivotTable({
   settings?: VizSettings
   tableKey?: string
 }) {
+  const tEnum = useEnumLabel()
   const translate = useGeneratedValueTranslations()
   const search = useSearchParams()
   const pathname = usePathname()
@@ -161,7 +162,7 @@ export function PivotTable({
                   const cell = result.cells[row.index]?.[index] ?? null
                   const raw = cell?.[value.key] ?? null
                   const display = fmt(pivotDisplayValue(cell, value.key, settings))
-                  const status = translate(raw === null ? '' : String(raw).replaceAll('_', ' '))
+                  const status = translate(raw === null ? '' : tEnum(String(raw)))
                   const style = resolveCellStyle(raw, value.key, rules)
                   return (
                     <td

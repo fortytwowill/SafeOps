@@ -8,6 +8,7 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  EnumLabel,
 } from '@/i18n/generated'
 // Skill-assignment detail — one page per per-person skill / certification
 // (training_skill_assignments). Display + edit are unified: managers edit the
@@ -265,7 +266,7 @@ export default async function SkillAssignmentPage({
                   <GeneratedValue
                     value={
                       assignment.status !== 'complete' ? (
-                        <GeneratedValue value={assignment.status} />
+                        <EnumLabel value={assignment.status} />
                       ) : status === 'expired' ? (
                         <GeneratedText
                           id="m_1b2d538989a8a4"
@@ -682,7 +683,7 @@ function FileCard({
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               <Badge variant="secondary" className="font-normal capitalize">
-                <GeneratedValue value={file.kind.replace('_', ' ')} />
+                <EnumLabel value={file.kind} />
               </Badge>
               <GeneratedValue
                 value={

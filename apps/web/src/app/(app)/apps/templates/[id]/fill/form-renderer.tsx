@@ -9,6 +9,8 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  EnumLabel,
+  useEnumLabel,
 } from '@/i18n/generated'
 
 // Form filler runtime.
@@ -289,6 +291,7 @@ export function FormRenderer({
   // drafting. Threaded through SketchAiDraftContext to sketch fields.
   aiDraftEnabled?: boolean
 }) {
+  const tEnum = useEnumLabel()
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const locale = useLocale()
@@ -1084,7 +1087,7 @@ export function FormRenderer({
                     readOnly ? (
                       responseStatus ? (
                         <Badge variant="secondary">
-                          <GeneratedValue value={responseStatus.replace(/_/g, ' ')} />
+                          <EnumLabel value={responseStatus} />
                         </Badge>
                       ) : null
                     ) : (
@@ -1298,7 +1301,7 @@ export function FormRenderer({
                           responseStatus ? (
                             <GeneratedText
                               id="m_05829ac350a185"
-                              values={{ value0: responseStatus.replace(/_/g, ' ') }}
+                              values={{ value0: tEnum(responseStatus) }}
                             />
                           ) : (
                             <GeneratedText id="m_171450f953a653" />
@@ -3977,8 +3980,7 @@ function PhotoInput({
                                   <GeneratedValue value={p.item} />
                                 </strong>
                                 <span className="text-slate-500">
-                                  <GeneratedValue value={' '} />—{' '}
-                                  <GeneratedValue value={p.status} />
+                                  <GeneratedValue value={' '} />— <EnumLabel value={p.status} />
                                   <GeneratedValue value={p.detail ? `: ${p.detail}` : ''} />
                                 </span>
                               </span>
@@ -4011,7 +4013,7 @@ function PhotoInput({
                                 </strong>
                                 <GeneratedValue value={' '} />
                                 <span className={`text-xs uppercase ${sevTone(h.severity)}`}>
-                                  (<GeneratedValue value={h.severity} />)
+                                  (<EnumLabel value={h.severity} />)
                                 </span>
                                 <span className="text-slate-500">
                                   {' '}

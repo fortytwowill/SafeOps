@@ -1,6 +1,6 @@
 'use client'
 
-import { GeneratedText, useGeneratedTranslations } from '@/i18n/generated'
+import { GeneratedText, useGeneratedTranslations, useEnumLabel } from '@/i18n/generated'
 
 // Record actions for an incident. The status workflow lives HERE in the header
 // (not a stray card at the bottom of the page): a select that auto-saves on
@@ -43,6 +43,7 @@ export function IncidentHeaderActions({
   /** Set while the caller can submit this draft; submitting runs the submit Flows. */
   submitAction: ((formData: FormData) => Promise<void>) | null
 }) {
+  const tEnum = useEnumLabel()
   const tGenerated = useGeneratedTranslations()
   const [pending, start] = useTransition()
   const runOnline = useOnlineAction()
@@ -85,7 +86,7 @@ export function IncidentHeaderActions({
       >
         {statusOptions.map((s) => (
           <option key={s} value={s} className="capitalize">
-            {s.replace(/_/g, ' ')}
+            {tEnum(s)}
           </option>
         ))}
       </Select>

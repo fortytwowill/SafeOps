@@ -1,6 +1,6 @@
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 // "My tasks" — open corrective actions assigned to the current user.
 //
 // Default scope is "anything that's still on my plate" (open / in_progress /
@@ -398,7 +398,7 @@ export default async function MyTasksPage({
                                     : 'secondary'
                               }
                             >
-                              <GeneratedValue value={ca.severity} />
+                              <EnumLabel value={ca.severity} />
                             </Badge>
                           </TableCell>
                           <TableCell>
@@ -411,7 +411,7 @@ export default async function MyTasksPage({
                                     : 'warning'
                               }
                             >
-                              <GeneratedValue value={ca.status.replace('_', ' ')} />
+                              <EnumLabel value={ca.status} />
                             </Badge>
                           </TableCell>
                           <TableCell>

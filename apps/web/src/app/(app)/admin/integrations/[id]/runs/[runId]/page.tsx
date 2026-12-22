@@ -1,6 +1,6 @@
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import { SmartBackLink } from '@/components/smart-back-link'
 import { notFound, redirect } from 'next/navigation'
 import { and, asc, count, desc, eq, ilike, isNull, or, sql, type SQL } from 'drizzle-orm'
@@ -207,7 +207,7 @@ export default async function SyncRunPage({
               <GeneratedText id="m_1507a2d0e071aa" />
             </h1>
             <Badge variant={data.run.status === 'success' ? 'secondary' : 'destructive'}>
-              <GeneratedValue value={data.run.status} />
+              <EnumLabel value={data.run.status} />
             </Badge>
             <GeneratedValue
               value={

@@ -7,6 +7,7 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  EnumLabel,
 } from '@/i18n/generated'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -2079,11 +2080,11 @@ function IncidentsTab({
               </TableCell>
               <TableCell>
                 <Badge variant={severityVariant(i.severity)}>
-                  <GeneratedValue value={i.severity} />
+                  <EnumLabel value={i.severity} />
                 </Badge>
               </TableCell>
               <TableCell className="text-slate-600">
-                <GeneratedValue value={i.status.replace(/_/g, ' ')} />
+                <EnumLabel value={i.status} />
               </TableCell>
             </TableRow>
           ))}
@@ -2259,7 +2260,7 @@ function EquipmentTab({
               </TableCell>
               <TableCell>
                 <Badge variant={row.item.status === 'in_service' ? 'success' : 'warning'}>
-                  <GeneratedValue value={row.item.status.replace('_', ' ')} />
+                  <EnumLabel value={row.item.status} />
                 </Badge>
               </TableCell>
               <TableCell>

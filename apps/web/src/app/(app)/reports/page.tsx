@@ -19,7 +19,7 @@ import { Pagination } from '@/components/pagination'
 import { SearchInput } from '@/components/search-input'
 import { TableToolbar } from '@/components/table-toolbar'
 import { GeneratedText } from '@/i18n/generated'
-import { getGeneratedTranslations } from '@/i18n/generated.server'
+import { getGeneratedTranslations, getEnumLabels } from '@/i18n/generated.server'
 import { requireRequestContext } from '@/lib/auth'
 import { DeleteReportButton } from './_delete-report-button.client'
 import { loadVisibleDefinitions } from './_definitions'
@@ -33,6 +33,7 @@ export default async function ReportsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+  const tEnum = await getEnumLabels()
   const tGenerated = await getGeneratedTranslations()
   const ctx = await requireRequestContext()
   const intlTag = INTL_LOCALE[ctx.locale]
@@ -81,7 +82,7 @@ export default async function ReportsPage({
               label={tGenerated('m_108b41637f364f')}
               options={categories.map((value) => ({
                 value,
-                label: value.replaceAll('_', ' '),
+                label: tEnum(value),
               }))}
             />
           </TableToolbar>
@@ -124,9 +125,9 @@ export default async function ReportsPage({
                       </p>
                     ) : null}
                   </TableCell>
-                  <TableCell>{definition.query.entity.replaceAll('_', ' ')}</TableCell>
+                  <TableCell>{tEnum(definition.query.entity)}</TableCell>
                   <TableCell>
-                    <Badge variant="outline">{definition.category.replaceAll('_', ' ')}</Badge>
+                    <Badge variant="outline">{tEnum(definition.category)}</Badge>
                   </TableCell>
                   <TableCell>{definition.updatedAt.toLocaleDateString(intlTag)}</TableCell>
                   <TableCell>

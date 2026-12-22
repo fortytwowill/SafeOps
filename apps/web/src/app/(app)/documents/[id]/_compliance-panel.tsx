@@ -1,4 +1,4 @@
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import { useGeneratedTranslations } from '@/i18n/generated'
 // The Compliance tab body: which compliance obligations this document is part
 // of. Mirrors the hub's rollup query (_compliance/_hub.ts obligationRollup) but
@@ -198,7 +198,7 @@ export function DocumentCompliancePanel({
                       : 'secondary'
                 }
               >
-                <GeneratedValue value={o.status} />
+                <EnumLabel value={o.status} />
               </Badge>
               <Badge variant="outline">
                 <GeneratedValue value={describeRecurrence(o.recurrence)} />

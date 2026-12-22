@@ -1,6 +1,6 @@
 'use client'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 
 // PPE criteria BANK builder — same 1/3-2/3 shell + drag list as the type
 // builder, but flat (a bank is just a reusable, severity-aware pool of criteria
@@ -88,7 +88,7 @@ export function PpeBankBuilder({
             <GeneratedValue value={criterion.question} />
           </span>
           <Badge variant={severityVariant(criterion.severity)} className="text-[10px]">
-            <GeneratedValue value={criterion.severity} />
+            <EnumLabel value={criterion.severity} />
           </Badge>
           <GeneratedValue
             value={

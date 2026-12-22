@@ -5,6 +5,7 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  EnumLabel,
 } from '@/i18n/generated'
 
 // Dual-list member picker. Left column = candidate people, right column =
@@ -293,7 +294,7 @@ function ListColumn({
                           value={
                             c.status && c.status !== 'active' ? (
                               <span className="ml-1 text-amber-600 dark:text-amber-400">
-                                (<GeneratedValue value={c.status} />)
+                                (<EnumLabel value={c.status} />)
                               </span>
                             ) : null
                           }

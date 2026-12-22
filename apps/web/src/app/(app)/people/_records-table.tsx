@@ -1,6 +1,11 @@
 'use client'
 
-import { GeneratedText, GeneratedValue, useGeneratedValueTranslations } from '@/i18n/generated'
+import {
+  GeneratedText,
+  GeneratedValue,
+  useGeneratedValueTranslations,
+  EnumLabel,
+} from '@/i18n/generated'
 
 import Link from 'next/link'
 import { Badge } from '@beaconhs/ui'
@@ -84,7 +89,7 @@ export function PeopleRecordsTable({
                         : 'destructive'
                   }
                 >
-                  <GeneratedValue value={r.status} /> · {r.personType}
+                  <EnumLabel value={r.status} /> · {r.personType}
                 </Badge>
               }
               title={tGeneratedValue(`${r.lastName}, ${r.firstName}`)}
@@ -207,7 +212,7 @@ export function PeopleRecordsTable({
                               : 'destructive'
                         }
                       >
-                        <GeneratedValue value={r.status} /> · {r.personType}
+                        <EnumLabel value={r.status} /> · {r.personType}
                       </Badge>
                     </td>
                   </tr>

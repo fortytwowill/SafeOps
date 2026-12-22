@@ -1,6 +1,11 @@
 'use client'
 
-import { GeneratedText, GeneratedValue, useGeneratedValueTranslations } from '@/i18n/generated'
+import {
+  GeneratedText,
+  GeneratedValue,
+  useGeneratedValueTranslations,
+  EnumLabel,
+} from '@/i18n/generated'
 
 import Link from 'next/link'
 import { FileText } from 'lucide-react'
@@ -249,7 +254,7 @@ export function TrainingRecordsTable({
                       />
                     </td>
                     <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-400">
-                      <GeneratedValue value={r.source.replace('_', ' ')} />
+                      <EnumLabel value={r.source} />
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex justify-end">

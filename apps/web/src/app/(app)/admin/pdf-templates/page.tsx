@@ -1,5 +1,5 @@
 import { getGeneratedTranslations } from '@/i18n/generated.server'
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 // /admin/pdf-templates — tenant admins author paper-size PDF DOCUMENTS in a
 // drag-and-drop builder with a Paged.js page preview. Flows ATTACH these from
 // the send_email action (separate from the email body). Gated admin.settings.manage.
@@ -154,8 +154,10 @@ export default async function PdfTemplatesPage({
                               <GeneratedValue value={t.name} />
                             </span>
                             <Badge variant="outline">
-                              <GeneratedValue value={t.paperSize.toUpperCase()} /> ·{' '}
-                              <GeneratedValue value={t.orientation} />
+                              <span className="uppercase">
+                                <EnumLabel value={t.paperSize} />
+                              </span>{' '}
+                              · <GeneratedValue value={t.orientation} />
                             </Badge>
                             <GeneratedValue
                               value={

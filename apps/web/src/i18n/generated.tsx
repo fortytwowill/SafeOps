@@ -40,6 +40,29 @@ export function GeneratedText({
 }
 
 /** Translate a registry/config value when it is known system copy. */
+/**
+ * Label for a stored enum value ("pending_review"). `StatusLabels` is keyed by the raw value, so a
+ * status "open" never borrows the translation of the "Open" button.
+ */
+export function useEnumLabel() {
+  const messages = useMessages() as { StatusLabels?: Record<string, string> }
+  const labels = messages.StatusLabels
+  const translateValue = useGeneratedValueTranslations()
+  return useCallback(
+    (value: string): string =>
+      labels && Object.hasOwn(labels, value)
+        ? labels[value]!
+        : translateValue(value.replace(/_/g, ' ')),
+    [labels, translateValue],
+  )
+}
+
+export function EnumLabel({ value }: { value: string }) {
+  const enumLabel = useEnumLabel()
+  // The hook lets globals.css undo a parent's `capitalize` outside English.
+  return <span data-enum-label="">{enumLabel(value)}</span>
+}
+
 export function GeneratedValue({ value }: { value: ReactNode }) {
   if (typeof value !== 'string') return <>{value}</>
   return <TranslatedGeneratedValue value={value} />

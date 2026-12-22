@@ -1,5 +1,5 @@
 import { GeneratedText, GeneratedValue } from '@/i18n/generated'
-import { getGeneratedTranslations } from '@/i18n/generated.server'
+import { getGeneratedTranslations, getEnumLabels } from '@/i18n/generated.server'
 import { eq } from 'drizzle-orm'
 import {
   Alert,
@@ -29,6 +29,7 @@ export async function NewCorrectiveActionDrawer({
   presetSourceType?: string | null
   presetSourceId?: string | null
 }) {
+  const tEnum = await getEnumLabels()
   const tGenerated = await getGeneratedTranslations()
   const ctx = await requireRequestContext()
   const membershipId =
@@ -91,7 +92,7 @@ export async function NewCorrectiveActionDrawer({
             <Select name="severity" defaultValue="medium">
               {correctiveActionSeverity.enumValues.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {tEnum(s)}
                 </option>
               ))}
             </Select>
@@ -100,7 +101,7 @@ export async function NewCorrectiveActionDrawer({
             <Select name="source" defaultValue={presetSourceType ?? 'observation'}>
               {correctiveActionSource.enumValues.map((s) => (
                 <option key={s} value={s}>
-                  {s.replace('_', ' ')}
+                  {tEnum(s)}
                 </option>
               ))}
             </Select>

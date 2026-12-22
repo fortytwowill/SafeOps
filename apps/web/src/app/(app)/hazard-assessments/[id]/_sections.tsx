@@ -29,6 +29,8 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  EnumLabel,
+  useEnumLabel,
 } from '@/i18n/generated'
 
 import Link from 'next/link'
@@ -1407,7 +1409,9 @@ export function PPERow({
               }}
               className={`min-h-10 flex-1 rounded-full border px-4 font-medium sm:min-h-0 sm:flex-none sm:px-2.5 sm:py-0.5 sm:font-normal ${answer.value === v ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-500 dark:bg-teal-950/50 dark:text-teal-200' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400'}`}
             >
-              <GeneratedValue value={v.toUpperCase()} />
+              <span className="uppercase">
+                <EnumLabel value={v} />
+              </span>
             </button>
           ))}
         />
@@ -1595,7 +1599,7 @@ export function EditQuestionDrawerBody({
             <GeneratedText id="m_10fb4d4125aba0" />
           </div>
           <div className="text-slate-900 dark:text-slate-100">
-            <GeneratedValue value={row.questionType.replace('_', ' ')} />
+            <EnumLabel value={row.questionType} />
           </div>
           <p className="mt-1 text-xs text-slate-500">
             <GeneratedText id="m_1292ce6c839323" />
@@ -1672,6 +1676,7 @@ export function QuestionRow({
   moveAction: (formData: FormData) => Promise<void>
   deleteAction: (formData: FormData) => Promise<void>
 }) {
+  const tEnum = useEnumLabel()
   // Local-first answer: taps and picks save at once, typed answers after a
   // short pause and on blur — on the device first, then synced.
   const answer = useRecordField(
@@ -1696,7 +1701,7 @@ export function QuestionRow({
             />
           </div>
           <div className="flex items-center gap-2 text-xs text-slate-500">
-            <GeneratedValue value={row.questionType.replace('_', ' ')} />
+            <EnumLabel value={row.questionType} />
             <SaveDot state={answer.saveState} error={answer.error} onRetry={answer.retry} />
           </div>
         </div>
@@ -1755,7 +1760,7 @@ export function QuestionRow({
               <option value="">—</option>
               {row.answers.map((a) => (
                 <option key={a} value={a}>
-                  {a}
+                  {tEnum(a)}
                 </option>
               ))}
             </Select>

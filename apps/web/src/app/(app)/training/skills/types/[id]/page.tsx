@@ -1,7 +1,7 @@
 import { skillStanding } from '@beaconhs/compliance'
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import {
@@ -447,7 +447,9 @@ export default async function SkillTypeDetailPage({
                                     <GeneratedValue
                                       value={
                                         h.status === 'missing' ? (
-                                          <Badge variant="secondary">{h.assignment.status}</Badge>
+                                          <Badge variant="secondary">
+                                            <EnumLabel value={h.assignment.status} />
+                                          </Badge>
                                         ) : h.status === 'expired' ? (
                                           <Badge variant="destructive">
                                             <GeneratedText id="m_13f7150c94b182" />{' '}

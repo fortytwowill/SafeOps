@@ -5,6 +5,7 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  EnumLabel,
 } from '@/i18n/generated'
 
 // PPE TYPE builder — 1/3 settings rail + 2/3 build surface, mirroring the
@@ -319,7 +320,7 @@ function CriterionContent({ c }: { c: BuilderCriterion }) {
         <GeneratedValue value={c.question} />
       </span>
       <Badge variant={severityVariant(c.severity)} className="text-[10px]">
-        <GeneratedValue value={c.severity} />
+        <EnumLabel value={c.severity} />
       </Badge>
       <GeneratedValue
         value={

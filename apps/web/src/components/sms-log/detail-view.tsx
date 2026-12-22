@@ -1,6 +1,6 @@
 import { getGeneratedValueTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import { getGeneratedTranslations } from '@/i18n/generated.server'
 // Shared SMS-log detail — rendered at /admin/sms-log/[id] (scope 'tenant') and
 // /platform/sms-log/[id] (scope 'platform'). Mirrors the email-log detail.
@@ -81,7 +81,7 @@ export async function SmsLogDetailView({
           badge={
             <div className="flex items-center gap-2">
               <Badge variant={statusVariant(log.status)}>
-                <GeneratedValue value={log.status} />
+                <EnumLabel value={log.status} />
               </Badge>
               <GeneratedValue
                 value={
@@ -119,7 +119,7 @@ export async function SmsLogDetailView({
                 label: 'Status',
                 value: (
                   <Badge variant={statusVariant(log.status)}>
-                    <GeneratedValue value={log.status} />
+                    <EnumLabel value={log.status} />
                   </Badge>
                 ),
               },

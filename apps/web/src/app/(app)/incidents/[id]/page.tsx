@@ -2,9 +2,13 @@ import { canEditIncidentReporting, canUpdateIncident } from '../_reporting-acces
 import { INCIDENT_METRICS } from '@beaconhs/db/incident-metrics'
 import { activePeopleWhere } from '@beaconhs/db'
 import { assertCanUpdateSomeRecords, canDeleteOwnRecord } from '@/lib/own-record-policy'
-import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
+import {
+  getGeneratedValueTranslations,
+  getGeneratedTranslations,
+  getEnumLabels,
+} from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { randomUUID } from 'node:crypto'
 import { getTranslations } from 'next-intl/server'
@@ -1388,6 +1392,7 @@ export default async function IncidentDetailPage({
   params: Promise<{ id: string }>
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+  const tEnum = await getEnumLabels()
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const regulatoryT = await getTranslations('Regulatory')
@@ -1757,7 +1762,7 @@ export default async function IncidentDetailPage({
                     <GeneratedText id="m_0562433d6260c9" />
                   </div>
                   <div className="mt-0.5 truncate text-sm text-slate-500 dark:text-slate-400">
-                    <GeneratedValue value={incident.type.replace(/_/g, ' ')} />
+                    <EnumLabel value={incident.type} />
                     <GeneratedValue value={site ? ` · ${site.name}` : ''} />
                   </div>
                 </div>
@@ -1802,7 +1807,7 @@ export default async function IncidentDetailPage({
                   label={tGenerated('m_074ba2f160c506')}
                   initialValue={incident.type}
                   allowEmpty={false}
-                  options={TYPES.map((t) => ({ value: t, label: t.replace(/_/g, ' ') }))}
+                  options={TYPES.map((t) => ({ value: t, label: tEnum(t) }))}
                   disabled={reportingReadOnly}
                 />
                 <LiveSelect
@@ -1810,7 +1815,7 @@ export default async function IncidentDetailPage({
                   label={tGenerated('m_168b365cc671bf')}
                   initialValue={incident.severity}
                   allowEmpty={false}
-                  options={SEVERITIES.map((s) => ({ value: s, label: s.replace(/_/g, ' ') }))}
+                  options={SEVERITIES.map((s) => ({ value: s, label: tEnum(s) }))}
                   disabled={reportingReadOnly}
                 />
                 <div className="sm:col-span-2">
@@ -2735,7 +2740,7 @@ export default async function IncidentDetailPage({
                           >
                             <div className="min-w-0 flex-1">
                               <Badge variant="outline" className="mb-1 tracking-wide uppercase">
-                                <GeneratedValue value={f.category} />
+                                <EnumLabel value={f.category} />
                               </Badge>
                               <div className="whitespace-pre-wrap text-slate-900 dark:text-slate-100">
                                 <GeneratedValue value={f.description} />
@@ -2996,7 +3001,7 @@ export default async function IncidentDetailPage({
                               <GeneratedValue value={ca.title} />
                             </Link>
                             <Badge variant={ca.status === 'closed' ? 'success' : 'warning'}>
-                              <GeneratedValue value={ca.status} />
+                              <EnumLabel value={ca.status} />
                             </Badge>
                           </li>
                         ))}

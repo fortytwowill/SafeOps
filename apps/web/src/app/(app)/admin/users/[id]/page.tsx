@@ -1,6 +1,6 @@
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import { notFound, redirect } from 'next/navigation'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import {
@@ -148,7 +148,7 @@ export default async function AdminUserDetailPage({
                       : 'destructive'
                 }
               >
-                <GeneratedValue value={member.membership.status} />
+                <EnumLabel value={member.membership.status} />
               </Badge>
               <GeneratedValue
                 value={

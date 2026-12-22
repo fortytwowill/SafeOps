@@ -267,7 +267,10 @@ export default async function MyLandingPage() {
       icon: PencilLine,
       tone: 'amber',
       count: inProgressCount,
-      hint: inProgressCount > 0 ? `${inProgressCount} to resume` : 'all caught up',
+      hint:
+        inProgressCount > 0
+          ? tGenerated('m_1f0e2fb2124e19', { value0: inProgressCount })
+          : 'all caught up',
       hintVariant: inProgressCount > 0 ? 'warning' : 'success',
     },
     {
@@ -287,7 +290,7 @@ export default async function MyLandingPage() {
       count: complianceOutstanding,
       hint:
         complianceUrgent > 0
-          ? `${complianceUrgent} overdue`
+          ? tGenerated('m_179671b490c15a', { value0: complianceUrgent })
           : complianceOutstanding > 0
             ? 'outstanding'
             : 'all clear',
@@ -301,7 +304,10 @@ export default async function MyLandingPage() {
       icon: ListChecks,
       tone: 'teal',
       count: counts.openTasks,
-      hint: counts.overdueTasks > 0 ? `${counts.overdueTasks} overdue` : undefined,
+      hint:
+        counts.overdueTasks > 0
+          ? tGenerated('m_179671b490c15a', { value0: counts.overdueTasks })
+          : undefined,
       hintVariant: counts.overdueTasks > 0 ? 'destructive' : undefined,
     },
     {
@@ -313,9 +319,9 @@ export default async function MyLandingPage() {
       count: counts.trainingRecords,
       hint:
         counts.trainingExpiring > 0
-          ? `${counts.trainingExpiring} expiring in 90d`
+          ? tGenerated('m_0153473951e8b0', { value0: counts.trainingExpiring })
           : trainingAssigned > 0
-            ? `${trainingAssigned} assigned`
+            ? tGenerated('m_012d79750f9cfb', { value0: trainingAssigned })
             : undefined,
       hintVariant: counts.trainingExpiring > 0 ? 'warning' : 'secondary',
     },

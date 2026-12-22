@@ -20,6 +20,18 @@ export async function getGeneratedValueTranslations() {
   }
 }
 
+export async function getEnumLabels() {
+  const [messages, translateValue] = await Promise.all([
+    getMessages() as Promise<{ StatusLabels?: Record<string, string> }>,
+    getGeneratedValueTranslations(),
+  ])
+  const labels = messages.StatusLabels
+  return (value: string): string =>
+    labels && Object.hasOwn(labels, value)
+      ? labels[value]!
+      : translateValue(value.replace(/_/g, ' '))
+}
+
 /** Resolve translated Markdown without ICU interpretation or a browser catalogue. */
 export async function getGeneratedRawValueTranslations() {
   const messages = (await getMessages()) as { Generated?: Record<string, unknown> }

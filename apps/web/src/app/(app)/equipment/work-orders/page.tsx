@@ -2,11 +2,15 @@ import { RecordTableRow } from '@/components/record-table-row'
 import { WorkOrderDrawer } from './[id]/_panel'
 import { canManageModule } from '@/lib/module-admin/guard'
 import { recordSearchWhere, recordSearchTerm } from '@/lib/record-search'
-import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
+import {
+  getGeneratedValueTranslations,
+  getGeneratedTranslations,
+  getEnumLabels,
+} from '@/i18n/generated.server'
 
 import { PeopleStatusFilter } from '@/components/people-status-filter'
 import { includeInactivePeople } from '@/lib/people-filter'
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { Wrench } from 'lucide-react'
 import { and, asc, count, desc, eq, gte, ilike, isNull, lt, or, sql, type SQL } from 'drizzle-orm'
@@ -95,6 +99,7 @@ export default async function WorkOrdersPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+  const tEnum = await getEnumLabels()
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const renderedAtMs = new Date().getTime()
@@ -554,7 +559,7 @@ export default async function WorkOrdersPage({
                           </TableCell>
                           <TableCell>
                             <Badge variant={priorityBadgeVariant(wo.priority)}>
-                              <GeneratedValue value={wo.priority} />
+                              <EnumLabel value={wo.priority} />
                             </Badge>
                           </TableCell>
                           <TableCell>
@@ -564,7 +569,7 @@ export default async function WorkOrdersPage({
                                   wo.status === 'closed' ? (
                                     <GeneratedText id="m_18366de1d27889" />
                                   ) : (
-                                    wo.status.replace('_', ' ')
+                                    tEnum(wo.status)
                                   )
                                 }
                               />

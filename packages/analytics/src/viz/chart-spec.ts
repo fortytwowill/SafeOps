@@ -45,7 +45,7 @@ function labelOf(v: unknown): string {
 // Display labels for category axes prettify enum-style codes (all-lowercase,
 // underscore-separated) — "first_aid_only" -> "First aid only" — while leaving
 // free-text / already-spaced / mixed-case values untouched.
-function displayLabel(v: unknown): string {
+export function displayLabel(v: unknown): string {
   const s = labelOf(v)
   if (/^[a-z0-9]+(_[a-z0-9]+)+$/.test(s)) {
     const spaced = s.replace(/_/g, ' ')
@@ -66,6 +66,7 @@ export function buildChartSpec(
   result: FlatResult,
   vizKey: string,
   settings: VizSettings = {},
+  formatLabel: (value: unknown) => string = displayLabel,
 ): VizChartSpec | null {
   const dims = result.columns.filter((c) => c.role === 'dimension')
   const measures = result.columns.filter((c) => c.role === 'measure')
@@ -73,7 +74,7 @@ export function buildChartSpec(
 
   const dim = dims[0]
   const rawLabels = dim ? result.rows.map((r) => r[dim.key]) : []
-  const xLabels = dim ? rawLabels.map(displayLabel) : measures.map((m) => m.label)
+  const xLabels = dim ? rawLabels.map(formatLabel) : measures.map((m) => m.label)
   const showValues = settings.showValues === true
   const colorByCategory = settings.colorByCategory === true
   const colorMap =

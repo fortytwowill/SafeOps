@@ -1,6 +1,6 @@
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import { notFound, redirect } from 'next/navigation'
 import {
   and,
@@ -487,7 +487,7 @@ export default async function PlatformUserDetailPage({
                                 </td>
                                 <td className="px-3 py-2">
                                   <Badge variant={statusVariant(membership.status)}>
-                                    <GeneratedValue value={membership.status} />
+                                    <EnumLabel value={membership.status} />
                                   </Badge>
                                 </td>
                                 <td className="px-3 py-2">

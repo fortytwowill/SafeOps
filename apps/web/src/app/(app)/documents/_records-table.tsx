@@ -1,6 +1,11 @@
 'use client'
 
-import { GeneratedText, GeneratedValue, useGeneratedValueTranslations } from '@/i18n/generated'
+import {
+  GeneratedText,
+  GeneratedValue,
+  useGeneratedValueTranslations,
+  EnumLabel,
+} from '@/i18n/generated'
 
 import Link from 'next/link'
 import { Badge } from '@beaconhs/ui'
@@ -53,7 +58,7 @@ export function DocumentsRecordsTable({
               }
               status={
                 <Badge variant={r.status === 'published' ? 'success' : 'secondary'}>
-                  <GeneratedValue value={r.status} />
+                  <EnumLabel value={r.status} />
                 </Badge>
               }
               title={tGeneratedValue(r.title)}
@@ -175,7 +180,7 @@ export function DocumentsRecordsTable({
                     </td>
                     <td className="px-3 py-2">
                       <Badge variant={r.status === 'published' ? 'success' : 'secondary'}>
-                        <GeneratedValue value={r.status} />
+                        <EnumLabel value={r.status} />
                       </Badge>
                     </td>
                     <td className="px-3 py-2 text-slate-600 dark:text-slate-400">

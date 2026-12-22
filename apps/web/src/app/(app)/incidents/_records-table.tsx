@@ -1,6 +1,12 @@
 'use client'
 
-import { GeneratedText, GeneratedValue, useGeneratedValueTranslations } from '@/i18n/generated'
+import {
+  GeneratedText,
+  GeneratedValue,
+  useGeneratedValueTranslations,
+  EnumLabel,
+  useEnumLabel,
+} from '@/i18n/generated'
 
 import Link from 'next/link'
 import { RowSelectionButton, SelectVisibleRowsButton } from '@/components/row-selection-buttons'
@@ -46,6 +52,7 @@ export function IncidentsRecordsTable({
   sort: string
   dir: 'asc' | 'desc'
 }) {
+  const tEnum = useEnumLabel()
   const tGeneratedValue = useGeneratedValueTranslations()
   // No permitted bulk action → no selection UI at all.
   const selectable = canUpdate || canExport
@@ -80,9 +87,7 @@ export function IncidentsRecordsTable({
               reference={r.reference}
               status={<StatusBadge status={r.status} isDraft={r.isDraft} />}
               title={tGeneratedValue(r.title)}
-              meta={`${r.occurredOn} · ${r.type.replace(/_/g, ' ')}${
-                r.siteName ? ` · ${r.siteName}` : ''
-              }`}
+              meta={`${r.occurredOn} · ${tEnum(r.type)}${r.siteName ? ` · ${r.siteName}` : ''}`}
               footer={<SeverityBadge severity={r.severity} />}
             />
           ))}
@@ -161,7 +166,7 @@ export function IncidentsRecordsTable({
                       <GeneratedValue value={r.occurredOn} />
                     </td>
                     <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
-                      <GeneratedValue value={r.type.replace(/_/g, ' ')} />
+                      <EnumLabel value={r.type} />
                     </td>
                     <td className="px-3 py-2">
                       <SeverityBadge severity={r.severity} />

@@ -3,7 +3,7 @@ import { RecordFlag } from '@/components/record-flag'
 import { FilePreview } from '@/components/file-preview'
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { and, count, desc, eq, ilike, isNull, or } from 'drizzle-orm'
@@ -513,7 +513,7 @@ export default async function TrainingRecordPage({
                                         </div>
                                       </TableCell>
                                       <TableCell className="text-slate-600 dark:text-slate-400">
-                                        <GeneratedValue value={file.kind.replace('_', ' ')} />
+                                        <EnumLabel value={file.kind} />
                                       </TableCell>
                                       <TableCell className="text-slate-600 dark:text-slate-400">
                                         <GeneratedValue value={humanSize(a.sizeBytes)} />

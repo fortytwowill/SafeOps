@@ -1,4 +1,8 @@
-import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
+import {
+  getGeneratedValueTranslations,
+  getGeneratedTranslations,
+  getEnumLabels,
+} from '@/i18n/generated.server'
 
 import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 // /ppe/types/[id] — PPE type detail, hosting the 1/3-2/3 builder.
@@ -36,6 +40,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function PpeTypeDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const tEnum = await getEnumLabels()
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const { id } = await params
@@ -109,7 +114,7 @@ export default async function PpeTypeDetailPage({ params }: { params: Promise<{ 
           title={tGeneratedValue(type.name)}
           subtitle={tGeneratedValue(
             type.category
-              ? tGenerated('m_069c3b200e2976', { value0: type.category.replace(/_/g, ' ') })
+              ? tGenerated('m_069c3b200e2976', { value0: tEnum(type.category) })
               : tGenerated('m_05116005c3a097'),
           )}
           badge={

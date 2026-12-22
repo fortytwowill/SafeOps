@@ -2,7 +2,7 @@ import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/
 
 import { PeopleStatusFilter } from '@/components/people-status-filter'
 import { includeInactivePeople, personFilterWhere } from '@/lib/people-filter'
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 // Skills — the operational list of externally-issued skills & certifications
 // held by people (training_skill_assignments × skill type × authority).
 // Course-completion certificates live under /training/records ("Certificates");
@@ -507,7 +507,7 @@ export default async function SkillsPage({
                                           : 'secondary'
                                       }
                                     >
-                                      {assignment.status}
+                                      <EnumLabel value={assignment.status} />
                                     </Badge>
                                   ) : days === null ? (
                                     <Badge variant="secondary">

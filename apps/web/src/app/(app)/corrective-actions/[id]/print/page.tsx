@@ -1,6 +1,10 @@
-import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
+import {
+  getGeneratedValueTranslations,
+  getGeneratedTranslations,
+  getEnumLabels,
+} from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import { notFound } from 'next/navigation'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
@@ -42,6 +46,7 @@ export default async function CorrectiveActionPrintPage({
 }: {
   params: Promise<{ id: string }>
 }) {
+  const tEnum = await getEnumLabels()
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const { id } = await params
@@ -196,17 +201,17 @@ export default async function CorrectiveActionPrintPage({
           </div>
           <div className="pca-badges">
             <span className={`pca-sev-${ca.severity}`}>
-              <GeneratedValue value={ca.severity} />
+              <EnumLabel value={ca.severity} />
             </span>
             <span className={`pca-status-${ca.status}`}>
-              <GeneratedValue value={ca.status.replace('_', ' ')} />
+              <EnumLabel value={ca.status} />
             </span>
           </div>
         </header>
 
         <section className="pca-row">
           <Field label={tGenerated('m_168b365cc671bf')} value={ca.severity} />
-          <Field label={tGenerated('m_0b9da892d6faf0')} value={ca.status.replace('_', ' ')} />
+          <Field label={tGenerated('m_0b9da892d6faf0')} value={tEnum(ca.status)} />
           <Field label={tGenerated('m_020146dd3d3d5a')} value={site?.name ?? '—'} />
           <Field label={tGenerated('m_1a298419b85cba')} value={ownerLabel} />
           <Field label={tGenerated('m_1a1bb1fe70c59a')} value={assignedByLabel} />
@@ -341,7 +346,7 @@ export default async function CorrectiveActionPrintPage({
                       <div key={s.step.id} className="pca-step">
                         <div className="head">
                           <strong>
-                            <GeneratedValue value={s.step.kind.replace('_', ' ')} />
+                            <EnumLabel value={s.step.kind} />
                           </strong>
                           <span>
                             <GeneratedValue

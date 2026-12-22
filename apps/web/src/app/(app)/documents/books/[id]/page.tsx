@@ -1,6 +1,6 @@
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { and, asc, eq, isNull } from 'drizzle-orm'
@@ -144,7 +144,7 @@ export default async function DocumentBookPage({ params }: { params: Promise<{ i
           )}
           badge={
             <Badge variant={locked ? 'success' : 'secondary'}>
-              <GeneratedValue value={book.status} />
+              <EnumLabel value={book.status} />
             </Badge>
           }
         />

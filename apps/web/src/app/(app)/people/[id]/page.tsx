@@ -7,7 +7,12 @@ import { currentSkillTickets, skillStanding } from '@beaconhs/compliance'
 import { activePeopleWhere } from '@beaconhs/db'
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, useGeneratedTranslations, GeneratedValue } from '@/i18n/generated'
+import {
+  GeneratedText,
+  useGeneratedTranslations,
+  GeneratedValue,
+  EnumLabel,
+} from '@/i18n/generated'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { DownloadLink } from '@/components/download-link'
@@ -613,7 +618,7 @@ export default async function PersonDetailPage({
               <div className="flex flex-wrap items-center gap-2">
                 {canReadPrivate ? (
                   <Badge variant={person.status === 'active' ? 'success' : 'secondary'}>
-                    <GeneratedValue value={person.status} />
+                    <EnumLabel value={person.status} />
                   </Badge>
                 ) : null}
                 {!canEdit ? (
@@ -1468,7 +1473,7 @@ export default async function PersonDetailPage({
                                                 </Badge>
                                               ) : (
                                                 <Badge variant="secondary">
-                                                  <GeneratedValue value={row.assignment.status} />
+                                                  <EnumLabel value={row.assignment.status} />
                                                 </Badge>
                                               )
                                             }
@@ -1548,9 +1553,7 @@ export default async function PersonDetailPage({
                                           </TableCell>
                                           <TableCell>
                                             <Badge variant="secondary">
-                                              <GeneratedValue
-                                                value={row.item.status.replace('_', ' ')}
-                                              />
+                                              <EnumLabel value={row.item.status} />
                                             </Badge>
                                           </TableCell>
                                           <TableCell>
@@ -1621,9 +1624,7 @@ export default async function PersonDetailPage({
                                           </TableCell>
                                           <TableCell>
                                             <Badge variant="secondary">
-                                              <GeneratedValue
-                                                value={row.issue.action.replace('_', ' ')}
-                                              />
+                                              <EnumLabel value={row.issue.action} />
                                             </Badge>
                                           </TableCell>
                                           <TableCell>
@@ -1714,7 +1715,7 @@ export default async function PersonDetailPage({
                                           </TableCell>
                                           <TableCell>
                                             <Badge variant="secondary">
-                                              <GeneratedValue value={file.kind.replace('_', ' ')} />
+                                              <EnumLabel value={file.kind} />
                                             </Badge>
                                           </TableCell>
                                           <TableCell className="text-xs text-slate-600">
@@ -1869,9 +1870,7 @@ export default async function PersonDetailPage({
                                           </Badge>
                                         </TableCell>
                                         <TableCell className="text-slate-600">
-                                          <GeneratedValue
-                                            value={incident.status.replace(/_/g, ' ')}
-                                          />
+                                          <EnumLabel value={incident.status} />
                                         </TableCell>
                                       </TableRow>
                                     ))}

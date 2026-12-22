@@ -4,7 +4,7 @@ import { setEquipmentInspectionDeleted } from '../_lifecycle-actions'
 import { ConfirmButton } from '@/components/confirm-button'
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import { Alert, AlertDescription, AlertTitle, Badge, Button, UrlDrawer } from '@beaconhs/ui'
@@ -393,13 +393,13 @@ export async function EquipmentInspectionDrawer({
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
               <RecordSyncStatus />
               <Badge variant={STATUS_VARIANT[record.status] ?? 'secondary'}>
-                <GeneratedValue value={record.status.replace('_', ' ')} />
+                <EnumLabel value={record.status} />
               </Badge>
               <GeneratedValue
                 value={
                   record.result ? (
                     <Badge variant={RESULT_VARIANT[record.result] ?? 'secondary'}>
-                      <GeneratedValue value={record.result} />
+                      <EnumLabel value={record.result} />
                     </Badge>
                   ) : null
                 }

@@ -1,7 +1,7 @@
 import { canDeleteOwnRecord } from '@/lib/own-record-policy'
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
@@ -1180,7 +1180,7 @@ export default async function InspectionRecordDetailPage({
                         : 'secondary'
                   }
                 >
-                  <GeneratedValue value={record.status.replace(/_/g, ' ')} />
+                  <EnumLabel value={record.status} />
                 </Badge>
                 <RecordSyncStatus />
                 {recordImmutable ? (

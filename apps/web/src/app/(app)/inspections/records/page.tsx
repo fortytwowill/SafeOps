@@ -8,7 +8,7 @@ import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/
 
 import { PeopleStatusFilter } from '@/components/people-status-filter'
 import { includeInactivePeople } from '@/lib/people-filter'
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { ClipboardList } from 'lucide-react'
 import {
@@ -484,7 +484,7 @@ export default async function InspectionRecordsPage({
                                     : 'secondary'
                               }
                             >
-                              <GeneratedValue value={r.record.status.replace(/_/g, ' ')} />
+                              <EnumLabel value={r.record.status} />
                             </Badge>
                           }
                           person={r.inspectorName}
@@ -676,7 +676,7 @@ export default async function InspectionRecordsPage({
                                         : 'secondary'
                                   }
                                 >
-                                  <GeneratedValue value={r.record.status.replace(/_/g, ' ')} />
+                                  <EnumLabel value={r.record.status} />
                                 </Badge>
                               </TableCell>
                             </TableRow>

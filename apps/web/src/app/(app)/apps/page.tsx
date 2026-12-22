@@ -1,6 +1,6 @@
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ClipboardCheck, PencilRuler, Plus } from 'lucide-react'
@@ -292,7 +292,7 @@ export default async function FormsPage({
                             </Link>
                             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                               <Badge variant={t.status === 'published' ? 'success' : 'secondary'}>
-                                <GeneratedValue value={t.status} />
+                                <EnumLabel value={t.status} />
                               </Badge>
                               <GeneratedValue
                                 value={

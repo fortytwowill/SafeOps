@@ -2,7 +2,7 @@ import { RecordActionMenu } from '@/components/record-action-menu'
 import { validChoiceOptions, formatAssessmentAnswer } from '../../_lib/assessment-display'
 import { getGeneratedValueTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import { getGeneratedTranslations } from '@/i18n/generated.server'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -380,7 +380,7 @@ export default async function AssessmentAttemptDetailPage({
                                     <div className="text-xs tracking-wide text-slate-500 uppercase dark:text-slate-400">
                                       <GeneratedText id="m_1543089e390910" />
                                       <GeneratedValue value={i + 1} /> ·{' '}
-                                      <GeneratedValue value={r.kindSnapshot.replace('_', ' ')} /> ·{' '}
+                                      <EnumLabel value={r.kindSnapshot} /> ·{' '}
                                       <GeneratedValue value={r.pointsPossible} />
                                       <GeneratedText id="m_07fd31c97533c2" />
                                     </div>

@@ -17,6 +17,8 @@ vi.mock('@/app/(app)/apps/_lib/data-sources', () => ({
   queryDataSource: vi.fn(),
 }))
 vi.mock('@/i18n/generated', () => ({
+  EnumLabel: ({ value }: { value: string }) => value,
+  useEnumLabel: () => (value: string) => value,
   GeneratedValue: ({ value }: { value: ReactNode }) => value,
   GeneratedText: () => null,
   useGeneratedTranslations: () => (key: string) => key,

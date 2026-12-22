@@ -222,3 +222,13 @@ html[data-beacon-splash='skip'] [data-boot-splash] {
   background-color: var(--color-slate-800);
   color: var(--color-slate-100);
 }
+
+/* `capitalize` title-cases every word, which is wrong in French and Spanish. */
+html:not([lang^='en']) .capitalize [data-enum-label] {
+  display: inline-block;
+  text-transform: none;
+}
+
+html:not([lang^='en']) .capitalize [data-enum-label]::first-letter {
+  text-transform: uppercase;
+}
