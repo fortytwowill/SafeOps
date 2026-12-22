@@ -5,6 +5,7 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  useEnumLabel,
 } from '@/i18n/generated'
 
 // People-involved + injury drawers for the incident detail page. Same contract
@@ -71,6 +72,7 @@ export function PersonDrawer({
   action: PersonAction
   mode: 'create' | 'edit'
 }) {
+  const enumLabel = useEnumLabel()
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const router = useRouter()
@@ -188,8 +190,8 @@ export function PersonDrawer({
           </Label>
           <Select id="ip-role" value={role} onChange={(e) => setRole(e.currentTarget.value)}>
             {INCIDENT_PERSON_ROLES.map((r) => (
-              <option key={r} value={r} className="capitalize">
-                {r}
+              <option key={r} value={r}>
+                {enumLabel(r)}
               </option>
             ))}
           </Select>

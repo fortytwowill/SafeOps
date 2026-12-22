@@ -10723,7 +10723,33 @@
     "m_0ffd30f00fec38": "pendientes",
     "m_1f0e2fb2124e19": "{value0} por reanudar",
     "m_0153473951e8b0": "{value0} vencen en 90 días",
-    "m_012d79750f9cfb": "{value0} por completar"
+    "m_012d79750f9cfb": "{value0} por completar",
+    "m_1dfeb731b93894": "Elegir organismo",
+    "m_1512ae3760231e": "Modelo rápido (Admin → IA)",
+    "m_0e744bf587101b": "Enviar un aviso breve",
+    "m_18ced3a4d2d318": "No enviar nada",
+    "m_01a324c9d4429d": "Modelo avanzado (Admin → IA)",
+    "m_059ceac53f0578": "Los últimos días (cantidad a elegir)",
+    "m_1c101a1b9884e6": "El día hábil anterior",
+    "m_113ad7f04c1926": "Analizar fotos (IA)",
+    "m_11907a65af75de": "Centímetro (cm)",
+    "m_085db423121e56": "Duplicar registro",
+    "m_089e1f8195054e": "Pies",
+    "m_0c1fecf7caae76": "Marcar como no conforme",
+    "m_19dfe300921ca3": "Pulgada",
+    "m_15e39bad2a449c": "Metro (m)",
+    "m_0b22f19472179b": "Milímetro (mm)",
+    "m_1c9c14b27e4e21": "Opción múltiple",
+    "m_05434120ed66bf": "Notificar a un rol",
+    "m_1e6acb3473dfe6": "Numérico",
+    "m_0ae19f64afd1ae": "Aprobado / reprobado",
+    "m_0cdc7073faa7f9": "Definir un campo",
+    "m_1eb662672a8d9d": "Iniciar otro formulario",
+    "m_0b8a6cf374d0f3": "Iniciar una sesión monitoreada",
+    "m_08d54c09abc9e0": "Verdadero / falso",
+    "m_0455befbdbd676": "contiene",
+    "m_06785443ccb587": "es igual a",
+    "m_1b55bf09b26bea": "A pedido"
   },
   "Languages": {
     "fr": "Francés (Canadá)",
@@ -11061,6 +11087,9 @@
     "worker": "trabajador",
     "year": "año",
     "yes": "sí",
-    "yes_no": "sí o no"
+    "yes_no": "sí o no",
+    "involved": "involucrado",
+    "witness": "testigo",
+    "foreman": "capataz"
   }
 }

@@ -1623,7 +1623,33 @@
     "m_0ffd30f00fec38": "outstanding",
     "m_1f0e2fb2124e19": "{value0} to resume",
     "m_0153473951e8b0": "{value0} expiring in 90d",
-    "m_012d79750f9cfb": "{value0} assigned"
+    "m_012d79750f9cfb": "{value0} assigned",
+    "m_1dfeb731b93894": "Choose authority",
+    "m_1512ae3760231e": "Fast model (Admin → AI)",
+    "m_0e744bf587101b": "Send a short notice",
+    "m_18ced3a4d2d318": "Send nothing",
+    "m_01a324c9d4429d": "Smart model (Admin → AI)",
+    "m_059ceac53f0578": "The last number of days",
+    "m_1c101a1b9884e6": "The previous business day",
+    "m_113ad7f04c1926": "Analyze photos (AI)",
+    "m_11907a65af75de": "Centimetre (cm)",
+    "m_085db423121e56": "Duplicate record",
+    "m_089e1f8195054e": "Feet",
+    "m_0c1fecf7caae76": "Flag non-compliant",
+    "m_19dfe300921ca3": "Inch",
+    "m_15e39bad2a449c": "Metre (m)",
+    "m_0b22f19472179b": "Millimetre (mm)",
+    "m_1c9c14b27e4e21": "Multi choice",
+    "m_05434120ed66bf": "Notify role",
+    "m_1e6acb3473dfe6": "Numeric",
+    "m_0ae19f64afd1ae": "Pass / Fail",
+    "m_0cdc7073faa7f9": "Set field",
+    "m_1eb662672a8d9d": "Start another form",
+    "m_0b8a6cf374d0f3": "Start monitored session",
+    "m_08d54c09abc9e0": "True / false",
+    "m_0455befbdbd676": "contains",
+    "m_06785443ccb587": "equals",
+    "m_1b55bf09b26bea": "On demand"
   },
   "Languages": {
     "fr": "French (Canada)",
@@ -1961,6 +1987,9 @@
     "worker": "worker",
     "year": "year",
     "yes": "yes",
-    "yes_no": "yes no"
+    "yes_no": "yes no",
+    "involved": "involved",
+    "witness": "witness",
+    "foreman": "foreman"
   }
 }

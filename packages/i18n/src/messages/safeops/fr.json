@@ -10723,7 +10723,33 @@
     "m_0ffd30f00fec38": "à faire",
     "m_1f0e2fb2124e19": "{value0} à reprendre",
     "m_0153473951e8b0": "{value0} à échéance d’ici 90 j",
-    "m_012d79750f9cfb": "{value0} à faire"
+    "m_012d79750f9cfb": "{value0} à faire",
+    "m_1dfeb731b93894": "Choisir un organisme",
+    "m_1512ae3760231e": "Modèle rapide (Admin → IA)",
+    "m_0e744bf587101b": "Envoyer un court avis",
+    "m_18ced3a4d2d318": "Ne rien envoyer",
+    "m_01a324c9d4429d": "Modèle avancé (Admin → IA)",
+    "m_059ceac53f0578": "Les derniers jours (nombre au choix)",
+    "m_1c101a1b9884e6": "Le jour ouvrable précédent",
+    "m_113ad7f04c1926": "Analyser les photos (IA)",
+    "m_11907a65af75de": "Centimètre (cm)",
+    "m_085db423121e56": "Dupliquer le dossier",
+    "m_089e1f8195054e": "Pieds",
+    "m_0c1fecf7caae76": "Signaler comme non conforme",
+    "m_19dfe300921ca3": "Pouce",
+    "m_15e39bad2a449c": "Mètre (m)",
+    "m_0b22f19472179b": "Millimètre (mm)",
+    "m_1c9c14b27e4e21": "Choix multiples",
+    "m_05434120ed66bf": "Aviser un rôle",
+    "m_1e6acb3473dfe6": "Numérique",
+    "m_0ae19f64afd1ae": "Réussite / échec",
+    "m_0cdc7073faa7f9": "Définir un champ",
+    "m_1eb662672a8d9d": "Démarrer un autre formulaire",
+    "m_0b8a6cf374d0f3": "Démarrer une séance surveillée",
+    "m_08d54c09abc9e0": "Vrai / faux",
+    "m_0455befbdbd676": "contient",
+    "m_06785443ccb587": "est égal à",
+    "m_1b55bf09b26bea": "Sur demande"
   },
   "Languages": {
     "fr": "Français (Canada)",
@@ -11061,6 +11087,9 @@
     "worker": "travailleur",
     "year": "année",
     "yes": "oui",
-    "yes_no": "oui ou non"
+    "yes_no": "oui ou non",
+    "involved": "impliqué",
+    "witness": "témoin",
+    "foreman": "contremaître"
   }
 }

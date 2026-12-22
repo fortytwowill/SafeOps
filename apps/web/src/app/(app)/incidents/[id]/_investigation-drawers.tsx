@@ -440,7 +440,7 @@ export function WhyDrawer({
           >
             {[1, 2, 3, 4, 5].map((n) => (
               <option key={n} value={n}>
-                {'Why #'}
+                {tGeneratedValue('Why #')}
                 {n}
               </option>
             ))}
