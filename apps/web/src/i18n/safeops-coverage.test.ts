@@ -101,7 +101,7 @@ describe('SafeOps translation coverage', () => {
   it('spells the English text the Canadian way', () => {
     const hits = keys.filter(
       (key) =>
-        !/\bflex\b.*\bitems-/.test(english[key]!) &&
+        !english[key]!.startsWith('flex ') &&
         terminology.en.some((term) => new RegExp(term).test(english[key]!)),
     )
     expect(hits).toEqual([])
