@@ -18,9 +18,9 @@ const overlay = (locale: 'fr' | 'es') =>
     string,
     string
   >
-// Matches `{value0}` and the ICU form `{value0, plural, …}` a translation may use.
+// Argument names from `{value0}` and from the ICU form `{value0, plural, …}` a translation may use.
 const placeholders = (value: string) =>
-  [...new Set(value.match(/\{value\d+(?=[},])/g) ?? [])].sort()
+  [...new Set(Array.from(value.matchAll(/\{(value\d+)(?=[},])/g), (match) => match[1]!))].sort()
 // A `{valueN}` right after a letter is a plural suffix; its translation rephrases and may drop it.
 const hasPluralSuffix = (value: string) => /[A-Za-z]\{value\d+\}/.test(value)
 
@@ -91,7 +91,7 @@ describe('SafeOps translation coverage', () => {
       ['es', 'es-419', es],
     ] as const) {
       for (const key of keys) {
-        const names = placeholders(english[key]!).map((name) => name.slice(1, -1))
+        const names = placeholders(english[key]!)
         if (formats('en', english[key]!, names) !== null) continue // ICU-hostile in English too
         const error = formats(tag, table[key]!, names)
         if (error !== null) failures.push(`${locale} ${key}: ${error.slice(0, 100)}`)
