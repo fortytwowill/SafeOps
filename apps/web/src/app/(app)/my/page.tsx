@@ -334,9 +334,10 @@ export default async function MyLandingPage() {
       count: counts.trainingRecords + counts.skills,
       hint:
         counts.trainingRecords + counts.skills > 0
-          ? `${counts.trainingRecords + counts.skills} card${
-              counts.trainingRecords + counts.skills === 1 ? '' : 's'
-            }`
+          ? tGenerated('m_1d5d88115ed8bc', {
+              value0: counts.trainingRecords + counts.skills,
+              value1: counts.trainingRecords + counts.skills === 1 ? '' : 's',
+            })
           : undefined,
       hintVariant: 'secondary',
     },

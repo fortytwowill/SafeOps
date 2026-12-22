@@ -44,6 +44,7 @@ import {
 } from '@beaconhs/db/schema'
 import { attachmentUrl } from '@/lib/attachment-url'
 import { can } from '@beaconhs/tenant'
+import { INTL_LOCALE } from '@beaconhs/i18n'
 import { requireRequestContext } from '@/lib/auth'
 import { formatDate } from '@/lib/datetime'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
@@ -359,7 +360,11 @@ export default async function TrainingRecordPage({
                       tone={STATUS_META[status].tone}
                       label={tGenerated('m_0b9da892d6faf0')}
                       dense
-                      value={STATUS_META[status].value(daysLeft)}
+                      value={STATUS_META[status].value(
+                        daysLeft,
+                        tGenerated,
+                        INTL_LOCALE[ctx.locale],
+                      )}
                       hint={tGeneratedValue(
                         record.expiresOn
                           ? tGenerated('m_045cc1172f9f83', { value0: record.expiresOn })
@@ -618,32 +623,39 @@ const STATUS_META: Record<
     tone: StatTone
     icon: typeof ShieldCheck
     badge: 'success' | 'warning' | 'destructive' | 'secondary'
-    value: (daysLeft: number | null) => string
+    value: (
+      daysLeft: number | null,
+      t: Awaited<ReturnType<typeof getGeneratedTranslations>>,
+      intlTag: string,
+    ) => string
   }
 > = {
   ok: {
     tone: 'emerald',
     icon: ShieldCheck,
     badge: 'success',
-    value: (d) => (d != null ? `${d}d left` : 'Valid'),
+    value: (d, t) => (d != null ? t('m_13911b0824c79a', { value0: d }) : t('m_1e418d0475450c')),
   },
   expiring: {
     tone: 'amber',
     icon: ShieldAlert,
     badge: 'warning',
-    value: (d) => `${d}d left`,
+    value: (d, t) => t('m_13911b0824c79a', { value0: d ?? 0 }),
   },
   expired: {
     tone: 'rose',
     icon: ShieldX,
     badge: 'destructive',
-    value: (d) => (d != null ? `${Math.abs(d)}d ago` : 'Expired'),
+    value: (d, t, intlTag) =>
+      d != null
+        ? new Intl.RelativeTimeFormat(intlTag, { style: 'short' }).format(-Math.abs(d), 'day')
+        : t('m_13f7150c94b182'),
   },
   no_expiry: {
     tone: 'slate',
     icon: ShieldCheck,
     badge: 'secondary',
-    value: () => 'No expiry',
+    value: (_, t) => t('m_1bbc44c1ce26a7'),
   },
 }
 

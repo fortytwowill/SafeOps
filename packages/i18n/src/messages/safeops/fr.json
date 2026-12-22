@@ -187,7 +187,7 @@
     "m_007b604913e493": "Enregistrer votre",
     "m_007d1b02862805": "Facultatif lorsqu’une personne est sélectionnée. Laissez vide pour l’équipement qui reste avec elle.",
     "m_007d422ef3c04c": "Nom de la section",
-    "m_007de27d66ad10": "Norme",
+    "m_007de27d66ad10": "Standard",
     "m_007ffb92e2f4dc": "Octobre",
     "m_00807148d696f5": "Se connecter directement à cardPresso Web Print Server.",
     "m_008265dcb6ec43": "Le dossier d’inspection a été modifié avant que son verrou puisse être mis à jour",
@@ -3022,7 +3022,7 @@
     "m_092d7f98f38064": "Inspecteur et superviseur (identifiants de personnes)",
     "m_092ecd0383dd51": "Liste du personnel",
     "m_092f302e877a3a": "Aucun modèle créé pour ce module pour l’instant — créez-en un ci-dessus avec ce module comme type de dossier.",
-    "m_092f81e2ac87c2": "Retraité",
+    "m_092f81e2ac87c2": "Retiré",
     "m_09300a2c3f6c49": ". Assistez à la classe programmée, puis marquez-la comme terminée.",
     "m_093050a92d0364": "Bons de travail",
     "m_0931013d754352": "Ces personnes doivent conserver un titre valide en tout temps pour ce type de compétence.",
@@ -10749,7 +10749,8 @@
     "m_08d54c09abc9e0": "Vrai / faux",
     "m_0455befbdbd676": "contient",
     "m_06785443ccb587": "est égal à",
-    "m_1b55bf09b26bea": "Sur demande"
+    "m_1b55bf09b26bea": "Sur demande",
+    "m_1d5d88115ed8bc": "{value0} carte{value1}"
   },
   "Languages": {
     "fr": "Français (Canada)",

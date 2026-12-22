@@ -2158,10 +2158,11 @@ function relativeTime(value: string | Date, intlTag: string) {
   const then = typeof value === 'string' ? new Date(value) : value
   const now = Date.now()
   const diff = Math.round((now - then.getTime()) / 1000)
-  if (diff < 60) return 'now'
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`
-  if (diff < 86_400) return `${Math.floor(diff / 3600)}h ago`
-  if (diff < 7 * 86_400) return `${Math.floor(diff / 86_400)}d ago`
+  const relative = new Intl.RelativeTimeFormat(intlTag, { numeric: 'auto', style: 'short' })
+  if (diff < 60) return relative.format(0, 'second')
+  if (diff < 3600) return relative.format(-Math.floor(diff / 60), 'minute')
+  if (diff < 86_400) return relative.format(-Math.floor(diff / 3600), 'hour')
+  if (diff < 7 * 86_400) return relative.format(-Math.floor(diff / 86_400), 'day')
   return then.toLocaleDateString(intlTag)
 }
 

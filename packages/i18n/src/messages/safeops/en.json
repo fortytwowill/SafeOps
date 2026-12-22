@@ -1649,7 +1649,8 @@
     "m_08d54c09abc9e0": "True / false",
     "m_0455befbdbd676": "contains",
     "m_06785443ccb587": "equals",
-    "m_1b55bf09b26bea": "On demand"
+    "m_1b55bf09b26bea": "On demand",
+    "m_1d5d88115ed8bc": "{value0} card{value1}"
   },
   "Languages": {
     "fr": "French (Canada)",

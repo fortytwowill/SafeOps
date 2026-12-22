@@ -10749,7 +10749,8 @@
     "m_08d54c09abc9e0": "Verdadero / falso",
     "m_0455befbdbd676": "contiene",
     "m_06785443ccb587": "es igual a",
-    "m_1b55bf09b26bea": "A pedido"
+    "m_1b55bf09b26bea": "A pedido",
+    "m_1d5d88115ed8bc": "{value0} tarjeta{value1}"
   },
   "Languages": {
     "fr": "Francés (Canadá)",

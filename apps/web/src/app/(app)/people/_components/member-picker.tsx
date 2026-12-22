@@ -7,6 +7,7 @@ import {
   useGeneratedValueTranslations,
   EnumLabel,
 } from '@/i18n/generated'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 // Dual-list member picker. Left column = candidate people, right column =
 // currently-selected members. Search filters both lists, arrow buttons move
@@ -52,6 +53,7 @@ export function MemberPicker({
   )
   const [leftHighlights, setLeftHighlights] = useState<Set<string>>(new Set())
   const [rightHighlights, setRightHighlights] = useState<Set<string>>(new Set())
+  const intlTag = useIntlLocale()
   const [leftQuery, setLeftQuery] = useState('')
   const [rightQuery, setRightQuery] = useState('')
   const [pending, startTransition] = useTransition()
@@ -197,7 +199,7 @@ export function MemberPicker({
             savedAt ? (
               <span className="text-xs text-emerald-700 dark:text-emerald-400">
                 <GeneratedText id="m_0a0569b726b225" />{' '}
-                <GeneratedValue value={formatRelative(savedAt)} />
+                <GeneratedValue value={formatRelative(savedAt, intlTag)} />
               </span>
             ) : null
           }
@@ -359,9 +361,10 @@ function toggleHighlight(
   setHigh(() => new Set([id]))
 }
 
-function formatRelative(ts: number): string {
+function formatRelative(ts: number, intlTag: string): string {
   const diff = Date.now() - ts
-  if (diff < 5000) return 'now'
-  if (diff < 60_000) return `${Math.floor(diff / 1000)}s ago`
-  return `${Math.floor(diff / 60_000)}m ago`
+  const relative = new Intl.RelativeTimeFormat(intlTag, { numeric: 'auto', style: 'short' })
+  if (diff < 5000) return relative.format(0, 'second')
+  if (diff < 60_000) return relative.format(-Math.floor(diff / 1000), 'second')
+  return relative.format(-Math.floor(diff / 60_000), 'minute')
 }
