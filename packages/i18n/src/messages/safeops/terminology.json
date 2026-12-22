@@ -10,6 +10,7 @@
   "es": [
     "ordenador",
     "[Cc]aduc",
+    "(?:\\bexpir(?:a|an|ado|ada|ados|adas|ar|en)\\b|expiración|expiró)",
     "móvil",
     "vosotros",
     "\\b(?:[Tt]us?|[Tt]ienes|[Pp]uedes|[Hh]az clic|contigo)\\b"
