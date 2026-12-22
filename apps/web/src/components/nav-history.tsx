@@ -15,7 +15,7 @@
 
 import { useEffect, useSyncExternalStore } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { backLabel, cleanTitle } from '@/lib/back-nav'
+import { backNoun, cleanTitle } from '@/lib/back-nav'
 
 type Entry = { url: string; pathname: string; title: string | null }
 
@@ -85,7 +85,7 @@ export function NavHistoryTracker() {
  * switches within a record don't become the back target; you return to the page
  * that led you here.
  */
-export function useNavBack(currentPathname: string): { href: string; label: string } | null {
+export function useNavBack(currentPathname: string): { href: string; noun: string | null } | null {
   const snapshot = useSyncExternalStore(
     subscribe,
     () => stack,
@@ -94,7 +94,7 @@ export function useNavBack(currentPathname: string): { href: string; label: stri
   for (let i = snapshot.length - 1; i >= 0; i--) {
     const e = snapshot[i]!
     if (e.pathname !== currentPathname) {
-      return { href: e.url, label: backLabel(e.url, e.title) }
+      return { href: e.url, noun: backNoun(e.url, e.title) }
     }
   }
   return null

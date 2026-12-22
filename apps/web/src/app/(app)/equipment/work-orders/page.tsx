@@ -598,8 +598,7 @@ export default async function WorkOrdersPage({
                           </TableCell>
                           <TableCell className="tabular-nums">
                             <Badge variant={ageVariant}>
-                              <GeneratedValue value={ageDays} />
-                              <GeneratedText id="m_113dda91012a7a" />
+                              <GeneratedText id="m_144bd4e23f1233" values={{ value0: ageDays }} />
                             </Badge>
                           </TableCell>
                           <TableCell className="text-xs text-slate-600 tabular-nums dark:text-slate-300">

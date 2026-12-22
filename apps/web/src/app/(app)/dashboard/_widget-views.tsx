@@ -1112,8 +1112,7 @@ function OverdueCAsList({ items }: { items: DashboardMetrics['topOverdueCAs'] })
                         </div>
                       </div>
                       <Badge variant="destructive" className="shrink-0 tabular-nums">
-                        <GeneratedValue value={c.daysOverdue} />
-                        <GeneratedText id="m_113dda91012a7a" />
+                        <GeneratedText id="m_144bd4e23f1233" values={{ value0: c.daysOverdue }} />
                       </Badge>
                     </Link>
                   </motion.li>
@@ -1437,8 +1436,7 @@ function inspectDueBadge(dueIso: string | null, todayIso: string) {
   if (days < 0)
     return (
       <Badge variant="destructive" className="shrink-0 tabular-nums">
-        <GeneratedValue value={Math.abs(days)} />
-        <GeneratedText id="m_007315fa300327" />
+        <GeneratedText id="m_14b3f9cb583928" values={{ value0: Math.abs(days) }} />
       </Badge>
     )
   if (days <= 7)
@@ -2177,7 +2175,7 @@ function caAging(
   todayIso: string,
 ): {
   badgeVariant: 'destructive' | 'warning' | 'success' | 'secondary'
-  label: string
+  label: React.ReactNode
   dotColor: string
 } {
   if (!dueOn) {
@@ -2187,15 +2185,16 @@ function caAging(
   if (days < 0) {
     return {
       badgeVariant: 'destructive',
-      label: `${Math.abs(days)}d overdue`,
+      label: <GeneratedText id="m_14b3f9cb583928" values={{ value0: Math.abs(days) }} />,
       dotColor: 'bg-rose-500',
     }
   }
+  const daysLeft = <GeneratedText id="m_13911b0824c79a" values={{ value0: days }} />
   if (days <= 7) {
-    return { badgeVariant: 'success', label: `${days}d left`, dotColor: 'bg-emerald-500' }
+    return { badgeVariant: 'success', label: daysLeft, dotColor: 'bg-emerald-500' }
   }
   if (days <= 30) {
-    return { badgeVariant: 'warning', label: `${days}d left`, dotColor: 'bg-amber-500' }
+    return { badgeVariant: 'warning', label: daysLeft, dotColor: 'bg-amber-500' }
   }
-  return { badgeVariant: 'secondary', label: `${days}d left`, dotColor: 'bg-slate-400' }
+  return { badgeVariant: 'secondary', label: daysLeft, dotColor: 'bg-slate-400' }
 }

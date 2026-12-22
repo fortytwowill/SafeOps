@@ -1176,9 +1176,20 @@ export default async function PpeDetailPage({
                               <GeneratedValue value={item.expiresOn} />
                               <GeneratedValue
                                 value={
-                                  expiringIn !== null
-                                    ? ` (${expiringIn < 0 ? `${-expiringIn}d overdue` : `${expiringIn}d`})`
-                                    : ''
+                                  expiringIn !== null ? (
+                                    <>
+                                      {' ('}
+                                      <GeneratedText
+                                        id={
+                                          expiringIn < 0 ? 'm_14b3f9cb583928' : 'm_144bd4e23f1233'
+                                        }
+                                        values={{ value0: Math.abs(expiringIn) }}
+                                      />
+                                      {')'}
+                                    </>
+                                  ) : (
+                                    ''
+                                  )
                                 }
                               />
                             </span>

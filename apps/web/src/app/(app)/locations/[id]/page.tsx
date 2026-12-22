@@ -1009,7 +1009,9 @@ async function renderProject({
     active === 'activity' ? await recentActivityForEntity(ctx, 'org_unit', id, 25) : []
 
   const backHref = parent ? `/locations/${parent.id}?tab=projects` : '/locations'
-  const backLabel = parent ? `Back to ${parent.name}` : 'Back to locations'
+  const backLabel = parent
+    ? tGenerated('m_14a927d012d814', { value0: parent.name })
+    : 'Back to locations'
 
   return (
     <OfflineRecordProvider
@@ -1258,7 +1260,9 @@ async function renderSite({
     active === 'activity' ? await recentActivityForEntity(ctx, 'org_unit', id, 25) : []
 
   const backHref = parent ? `/locations/${parent.id}?tab=sites` : '/locations'
-  const backLabel = parent ? `Back to ${parent.name}` : 'Back to locations'
+  const backLabel = parent
+    ? tGenerated('m_14a927d012d814', { value0: parent.name })
+    : 'Back to locations'
 
   return (
     <OfflineRecordProvider

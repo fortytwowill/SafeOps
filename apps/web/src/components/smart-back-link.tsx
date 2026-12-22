@@ -1,5 +1,9 @@
 'use client'
-import { GeneratedValue } from '@/i18n/generated'
+import {
+  GeneratedValue,
+  useGeneratedTranslations,
+  useGeneratedValueTranslations,
+} from '@/i18n/generated'
 
 // The injected back-link implementation. Resolves a record page's back target,
 // in priority order:
@@ -13,22 +17,27 @@ import { GeneratedValue } from '@/i18n/generated'
 
 import { usePathname, useSearchParams } from 'next/navigation'
 import { UiBackLinkProvider, UiLink, type BackLinkProps } from '@beaconhs/ui'
-import { backLabel, sanitizeFrom } from '@/lib/back-nav'
+import { backNoun, sanitizeFrom } from '@/lib/back-nav'
 import { NavHistoryTracker, useNavBack } from './nav-history'
 
 export function SmartBackLink({ href, label, className, iconOnly = false }: BackLinkProps) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const navBack = useNavBack(pathname)
+  const tGenerated = useGeneratedTranslations()
+  const tGeneratedValue = useGeneratedValueTranslations()
+  // The noun is translated on its own: a composed sentence has no catalogue key.
+  const backTo = (noun: string | null) =>
+    noun ? tGenerated('m_14a927d012d814', { value0: tGeneratedValue(noun) }) : 'Back'
 
   let target = { href, label }
 
   const from = sanitizeFrom(searchParams.get('from'))
   if (from) {
     const fromLabel = searchParams.get('fromLabel')
-    target = { href: from, label: fromLabel?.trim() ? fromLabel : backLabel(from) }
+    target = { href: from, label: fromLabel?.trim() ? fromLabel : backTo(backNoun(from)) }
   } else if (navBack) {
-    target = navBack
+    target = { href: navBack.href, label: backTo(navBack.noun) }
   }
 
   return (

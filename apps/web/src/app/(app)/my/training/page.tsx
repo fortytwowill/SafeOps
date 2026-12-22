@@ -929,8 +929,18 @@ export default async function MyTrainingPage({
                                       : 'secondary'
                                 }
                               >
-                                <GeneratedValue value={daysLeft ?? '—'} />
-                                <GeneratedText id="m_113dda91012a7a" />
+                                <GeneratedValue
+                                  value={
+                                    daysLeft == null ? (
+                                      '—'
+                                    ) : (
+                                      <GeneratedText
+                                        id="m_144bd4e23f1233"
+                                        values={{ value0: daysLeft }}
+                                      />
+                                    )
+                                  }
+                                />
                               </Badge>
                             </TableCell>
                             <TableCell className="text-slate-600 dark:text-slate-400">
