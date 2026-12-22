@@ -9,6 +9,7 @@
   "fr": ["e-mail", "email", "\\bEPI\\b", "week-end", "Salope"],
   "es": [
     "ordenador",
+    "[Cc]aduc",
     "móvil",
     "vosotros",
     "\\b(?:[Tt]us?|[Tt]ienes|[Pp]uedes|[Hh]az clic|contigo)\\b"
