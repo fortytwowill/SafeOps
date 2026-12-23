@@ -7,14 +7,15 @@
 const OFFLINE_CACHE = 'safeops-offline-v1'
 const OFFLINE_URL = '/offline.html'
 
+// A failed download must not block installation: push does not depend on this page.
+const storeOfflinePage = () =>
+  caches
+    .open(OFFLINE_CACHE)
+    .then((cache) => cache.add(new Request(OFFLINE_URL, { cache: 'reload' })))
+    .catch(() => {})
+
 self.addEventListener('install', (event) => {
-  // A failed download must not block installation: push does not depend on this page.
-  event.waitUntil(
-    caches
-      .open(OFFLINE_CACHE)
-      .then((cache) => cache.add(new Request(OFFLINE_URL, { cache: 'reload' })))
-      .catch(() => {}),
-  )
+  event.waitUntil(storeOfflinePage())
   self.skipWaiting()
 })
 
@@ -39,6 +40,8 @@ self.addEventListener('fetch', (event) => {
       caches.match(OFFLINE_URL).then((page) => page ?? Response.error()),
     ),
   )
+  // A download that failed at install is tried again on a later page load.
+  event.waitUntil(caches.match(OFFLINE_URL).then((page) => page ?? storeOfflinePage()))
 })
 
 self.addEventListener('push', (event) => {
