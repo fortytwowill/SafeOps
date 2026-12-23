@@ -12,22 +12,18 @@ export function isStaleChunkError(error: unknown): boolean {
 
 export async function reloadForStaleChunk(
   error: unknown,
-  deps?: {
+  deps: Partial<{
     storage: Pick<Storage, 'getItem' | 'setItem'>
     now: () => number
     flush: () => Promise<void>
     reload: () => void
-  },
+  }> = {},
 ): Promise<boolean> {
   if (!isStaleChunkError(error)) return false
-  const {
-    now = Date.now,
-    flush = flushRecordSaves,
-    reload = () => window.location.reload(),
-  } = deps ?? {}
+  const { now = Date.now, flush = flushRecordSaves, reload = () => window.location.reload() } = deps
   try {
     // Reading `sessionStorage` itself can throw. Without the guard, never reload.
-    const storage = deps?.storage ?? sessionStorage
+    const storage = deps.storage ?? sessionStorage
     const last = storage.getItem(RELOADED_AT)
     if (last !== null && now() - Number(last) < LOOP_GUARD_MS) return false
     storage.setItem(RELOADED_AT, String(now()))
