@@ -53,3 +53,20 @@
     animation: brand-in 0.2s ease-out 0.3s backwards;
   }
 }
+
+/* Startup overlay (components/brand-splash.tsx): scripts remove it at about 2.4 s. When scripts
+   never run, it still leaves after 4 s. */
+@keyframes boot-splash-leave {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+[data-boot-splash] {
+  animation: boot-splash-leave 0.4s ease-out 4s forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-boot-splash] {
+    animation-duration: 0.01s;
+  }
+}
