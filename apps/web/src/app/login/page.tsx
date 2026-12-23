@@ -1,7 +1,9 @@
 import { getGeneratedTranslations } from '@/i18n/generated.server'
 
 import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { getSessionCookie } from 'better-auth/cookies'
 import { Alert, AlertDescription } from '@beaconhs/ui'
 import { Logo } from '@/components/brand-logo'
 import { getCurrentUserId } from '@/lib/auth'
@@ -24,6 +26,9 @@ export default async function LoginPage({
   const userId = await getCurrentUserId()
   if (userId) redirect(continueHref as any)
   const justReset = sp.reset === '1'
+  // A session cookie that no longer signs the visitor in: the server ended the session.
+  // shortcut: a failed session lookup also reads as expired, split getCurrentUserId's error case if outages make this notice wrong.
+  const sessionExpired = !justReset && getSessionCookie(await headers()) !== null
   return (
     <main className="grid min-h-screen place-items-center px-4">
       <div className="w-full max-w-sm space-y-6">
@@ -42,6 +47,17 @@ export default async function LoginPage({
               <Alert variant="success">
                 <AlertDescription>
                   <GeneratedText id="m_014a407c031b05" />
+                </AlertDescription>
+              </Alert>
+            ) : null
+          }
+        />
+        <GeneratedValue
+          value={
+            sessionExpired ? (
+              <Alert variant="info">
+                <AlertDescription>
+                  <GeneratedText id="m_01ab85be37f09e" />
                 </AlertDescription>
               </Alert>
             ) : null

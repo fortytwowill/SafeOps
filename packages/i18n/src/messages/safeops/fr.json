@@ -10777,7 +10777,8 @@
     "m_1b55bf09b26bea": "Sur demande",
     "m_1d5d88115ed8bc": "{value0} carte{value1}",
     "m_1154dd22bbecbf": "Vous n’avez pas accès",
-    "m_03dcd1ab7fc590": "Votre rôle actuel ne permet pas cette page ni cette action. Demandez l’accès à votre administrateur au besoin."
+    "m_03dcd1ab7fc590": "Votre rôle actuel ne permet pas cette page ni cette action. Demandez l’accès à votre administrateur au besoin.",
+    "m_01ab85be37f09e": "Votre session a expiré. Ouvrez une session de nouveau pour continuer."
   },
   "Languages": {
     "fr": "Français (Canada)",
