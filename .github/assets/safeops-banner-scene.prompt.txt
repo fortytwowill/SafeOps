@@ -1,4 +1,4 @@
-gpt-image-2 via omp generate_image on openai-codex OAuth, 2026-12-23. Used as generated.
+gpt-image-2 via omp generate_image on openai-codex OAuth, 2026-12-23. Then edited once with the same model (see the last paragraph).
 
 Use case: photorealistic-natural
 Asset type: background scene for a 2:1 website hero banner and GitHub social preview. A logo and headline are added later in code over the left half, so the image itself carries no text.
@@ -14,3 +14,5 @@ Color palette: cool navy and steel blue overall with an off-white sky. Safety or
 Constraints: correct safety practice everywhere. The plant is calm: no steam, smoke, flare, fire, leak or spill. Nobody works at height, the supervisor wears full PPE, and the ground is clean and dry. Hands are anatomically correct with five fingers. The tablet screen shows only abstract checklist rows made of plain lines and tick marks.
 Avoid: any text, letters, numbers, logos, brand marks, signage wording, watermarks, UI panels, borders. No lighthouse, no beacon, no shield symbol.
 Reminder: the supervisor is close to the camera, seen from the hips up, in the right third of the frame, and the left half is empty sky.
+
+Edit pass: change only the tablet. Show its back: a matte dark charcoal rugged case with corner bumpers, a rear camera lens with flash, a few screws and a moulded grip panel, light scuffs. No screen, checklist, tick marks, lines, text or logo. Keep its position, size and tilt, the hands, the person, the background, the lighting and the framing unchanged.
