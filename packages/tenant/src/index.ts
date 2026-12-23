@@ -8,6 +8,7 @@ import {
   userPermissionOverrides,
   type RoleScope,
 } from '@beaconhs/db/schema'
+import { FORBIDDEN_DIGEST } from './forbidden'
 import { DEFAULT_REGULATORY_TERMINOLOGY, type RegulatoryTerminology } from './regulatory'
 
 export * from './regulatory'
@@ -260,6 +261,7 @@ export function assertCan(ctx: RequestContext, perm: string): void {
 
 export class ForbiddenError extends Error {
   override readonly name = 'ForbiddenError'
+  readonly digest = FORBIDDEN_DIGEST
   constructor(public readonly permission: string) {
     super(`Missing permission: ${permission}`)
   }
