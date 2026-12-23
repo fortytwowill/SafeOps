@@ -1,0 +1,16 @@
+gpt-image-2 via omp generate_image on openai-codex OAuth, 2026-12-22.
+Traced to apps/web/src/components/brand-mark.ts with potrace 2.1.8 (2048 px masks, longest side 358 of 512 units).
+
+Use case: logo-brand
+Asset type: app icon artwork for SafeOps, a workplace health and safety web app. The image is traced to vector shapes afterwards, so it must be perfectly flat.
+Primary request: one bold pictogram on a navy square: a white shield outline wearing an orange safety hard hat.
+
+The shield: an outline only, drawn with one thick white line of even width (about 6% of the canvas width) with rounded corners. Straight sides and a pointed bottom, the classic heater-shield shape. Navy shows through inside the outline; the shield is not filled.
+The hard hat: a construction safety helmet seen straight from the front, solid safety orange, perfectly symmetrical. A rounded dome with one raised ridge running over the top centre, and a flat brim. The hat sits on top of the shield like a helmet on a head: the dome takes the place of the shield's top edge, and the brim is a wide flat bar, clearly wider than the shield, about one third of the way down the mark.
+A thin even navy gap separates the orange hat from the white shield line everywhere. Orange and white never touch.
+
+Style: flat vector pictogram, geometric, bold, rounded corners and rounded line ends, no perspective. Simple enough to read at 16 pixels.
+Color palette: background navy #011034, shield white #FEFDFD, hard hat orange #FE9703. Exactly these three flat colours and nothing else.
+Composition/framing: square 1:1. The navy fills the whole canvas edge to edge. The mark is centred and takes about 65% of the canvas height, with empty navy margin on all four sides.
+Constraints: every shape is one flat colour with crisp edges. The left and right halves mirror each other.
+Avoid: check mark, tick, text, letters, numbers, face, eyes, person, gradients, shadows, highlights, glow, bevel, 3D, texture, outlines in any other colour, a rounded tile or app-icon shape, a frame or border, a watermark.
