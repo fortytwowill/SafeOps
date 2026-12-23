@@ -203,8 +203,12 @@ paths live in `apps/web/src/components/brand-mark.ts`, traced from
 `.github/assets/safeops-mark-source.prompt.txt`). `animated` and `draw` fade in once and do
 nothing under `prefers-reduced-motion`. Run `bun apps/web/scripts/generate-brand-icons.mjs` to
 regenerate the PNG and SVG icons, the outlined README logo (`.github/assets/safeops-logo*.svg`)
-and the social preview banner (`.github/assets/safeops-banner.png`). The banner composites
-`.github/assets/safeops-banner-scene.webp` with code-drawn text. Its exact generation prompt is
+and the banner (`.github/assets/safeops-banner.png`). The README shows the banner under the logo,
+and the same file is the GitHub social preview: after it changes, upload it by hand in the
+repository settings under Social preview. A headless browser (`Bun.WebView`) draws the banner:
+the photo `.github/assets/safeops-banner-scene.webp` under code-drawn text set in Outfit from
+Google Fonts. The script therefore needs network access and, when not on macOS, an installed
+Chrome; it stops with an error when Outfit does not load. The photo's exact generation prompt is
 `.github/assets/safeops-banner-scene.prompt.txt`.
 
 ## Palette, fonts and dark mode
