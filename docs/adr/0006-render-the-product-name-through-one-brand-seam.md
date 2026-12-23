@@ -14,7 +14,7 @@ SafeOps shows the name "SafeOps", but upstream copy says "BeaconHS" in 1,084 pla
 - Kept as upstream wrote them: `BeaconHS_Relayout` (stored identifier), `X-BeaconHS-Export-Row-Limit` (header contract), option value `beaconhs`, comments, `packages/db/src/migrate.ts`, `migration-state.ts`, `packages/storage/src/index.ts`, `deploy/`, `scripts/`.
 - `apps/web/src/lib/brand-guard.test.ts` parses every non-test source file and fails on a string that names the upstream product and is neither catalogued nor allowlisted. It also asserts that no merged catalogue string contains the upstream name.
 - A public page `/source` and an account-menu item satisfy AGPL-3.0 section 13: it names the modified version, shows the licence, and links to the source at the running commit, `LICENSE`, `NOTICE` and the upstream project.
-- The mark is a shield with an orange check on a navy tile (chosen by the owner from three concepts). The old lighthouse artwork, keyframes and icon generator are replaced.
+- The mark is a white shield outline wearing an orange hard hat on a navy tile (chosen by the owner). It replaced the shield-and-check mark. Its paths live in `apps/web/src/components/brand-mark.ts`, traced from `.github/assets/safeops-mark-source.webp` (generation prompt: `.github/assets/safeops-mark-source.prompt.txt`). The old lighthouse artwork, keyframes and icon generator are replaced.
 
 ## Consequences
 
