@@ -1,6 +1,6 @@
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { Library } from 'lucide-react'
 import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm'
@@ -254,7 +254,7 @@ export default async function DocumentBooksPage({
                           </TableCell>
                           <TableCell>
                             <Badge variant={b.status === 'published' ? 'success' : 'secondary'}>
-                              <GeneratedValue value={b.status} />
+                              <EnumLabel value={b.status} />
                             </Badge>
                           </TableCell>
                           <TableCell>

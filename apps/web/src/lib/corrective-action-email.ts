@@ -1,6 +1,6 @@
 import { htmlToText, sanitizeDocumentHtml } from '@beaconhs/forms-core'
 import type { AppLocale } from '@beaconhs/i18n'
-import { createSystemTranslator } from '@beaconhs/i18n/messages'
+import { createSystemTranslator, systemEnumLabel } from '@beaconhs/i18n/messages'
 
 type CorrectiveActionSummaryEmailInput = {
   reference: string
@@ -35,8 +35,8 @@ export function renderCorrectiveActionSummaryEmail(
     t('CORRECTIVE ACTION'),
     `${input.reference} · ${input.title}`,
     '',
-    t('Severity: {value0}', { value0: input.severity }),
-    t('Status: {value0}', { value0: input.status.replace(/_/g, ' ') }),
+    t('Severity: {value0}', { value0: systemEnumLabel(locale, input.severity) }),
+    t('Status: {value0}', { value0: systemEnumLabel(locale, input.status) }),
     t('Assigned to: {value0}', { value0: input.assignedTo ?? '—' }),
     t('Assigned by: {value0}', { value0: input.assignedBy ?? '—' }),
     t('Location: {value0}', { value0: input.location ?? '—' }),
@@ -59,8 +59,8 @@ export function renderCorrectiveActionSummaryEmail(
       <h2 style="margin:0 0 4px;font-size:18px;">${escapeHtml(input.title)}</h2>
       <div style="color:#64748b;font-size:13px;margin-bottom:12px;">
         ${escapeHtml(input.reference)} ·
-        ${t('severity {value0}', { value0: escapeHtml(input.severity) })} ·
-        ${t('status {value0}', { value0: escapeHtml(input.status.replace(/_/g, ' ')) })}
+        ${t('severity {value0}', { value0: escapeHtml(systemEnumLabel(locale, input.severity)) })} ·
+        ${t('status {value0}', { value0: escapeHtml(systemEnumLabel(locale, input.status)) })}
       </div>
       ${
         input.message

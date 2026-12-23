@@ -1,7 +1,7 @@
 import { canManageModule } from '@/lib/module-admin/guard'
 import { FilterChips } from '@/components/filter-bar'
 import { recordSearchWhere, recordSearchTerm } from '@/lib/record-search'
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import { getGeneratedTranslations } from '@/i18n/generated.server'
 import Link from 'next/link'
 import { and, asc, count, desc, eq, ilike, isNull, or, type AnyColumn, type SQL } from 'drizzle-orm'
@@ -426,7 +426,7 @@ export default async function EquipmentInspectionsPage({
                             value={
                               r.result ? (
                                 <Badge variant={RESULT_VARIANT[r.result] ?? 'secondary'}>
-                                  <GeneratedValue value={r.result} />
+                                  <EnumLabel value={r.result} />
                                 </Badge>
                               ) : (
                                 <span className="text-slate-400">—</span>
@@ -436,7 +436,7 @@ export default async function EquipmentInspectionsPage({
                         </TableCell>
                         <TableCell>
                           <Badge variant={STATUS_VARIANT[r.status] ?? 'secondary'}>
-                            <GeneratedValue value={r.status.replace('_', ' ')} />
+                            <EnumLabel value={r.status} />
                           </Badge>
                         </TableCell>
                       </TableRow>

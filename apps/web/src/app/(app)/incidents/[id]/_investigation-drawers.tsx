@@ -5,6 +5,7 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  useEnumLabel,
 } from '@/i18n/generated'
 
 // Investigation sub-entity drawers for the incident detail page. All four
@@ -203,6 +204,7 @@ export function FactorDrawer({
   action: FactorAction
   mode: 'create' | 'edit'
 }) {
+  const tEnum = useEnumLabel()
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const router = useRouter()
@@ -289,7 +291,7 @@ export function FactorDrawer({
           >
             {INCIDENT_FACTOR_CATEGORIES.map((c) => (
               <option key={c} value={c}>
-                {c.charAt(0).toUpperCase() + c.slice(1)}
+                {tEnum(c)}
               </option>
             ))}
           </Select>
@@ -438,7 +440,7 @@ export function WhyDrawer({
           >
             {[1, 2, 3, 4, 5].map((n) => (
               <option key={n} value={n}>
-                {'Why #'}
+                {tGeneratedValue('Why #')}
                 {n}
               </option>
             ))}
@@ -506,6 +508,7 @@ export function PrevStepDrawer({
   action: PrevStepAction
   mode: 'create' | 'edit'
 }) {
+  const tEnum = useEnumLabel()
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const router = useRouter()
@@ -638,7 +641,7 @@ export function PrevStepDrawer({
             >
               {INCIDENT_PREVENTATIVE_STEP_STATUSES.map((s) => (
                 <option key={s} value={s}>
-                  {s.replace(/_/g, ' ')}
+                  {tEnum(s)}
                 </option>
               ))}
             </Select>

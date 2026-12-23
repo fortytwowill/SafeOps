@@ -1,6 +1,6 @@
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ClipboardCheck } from 'lucide-react'
@@ -385,7 +385,7 @@ export default async function FormResponsesPage({
                                       : 'warning'
                                 }
                               >
-                                <GeneratedValue value={response.status.replace('_', ' ')} />
+                                <EnumLabel value={response.status} />
                               </Badge>
                             </TableCell>
                             <TableCell className="text-xs text-slate-600 tabular-nums">

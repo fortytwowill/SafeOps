@@ -65,7 +65,7 @@ export function EquipmentReminderForm({
         >
           {SCHEDULE_PRESETS.map((preset) => (
             <option key={preset.value} value={preset.value}>
-              {preset.label}
+              {t(preset.label)}
             </option>
           ))}
         </Select>
@@ -99,7 +99,7 @@ export function EquipmentReminderForm({
             >
               {WEEKDAYS.map((day) => (
                 <option key={day.value} value={day.value}>
-                  {day.label}
+                  {t(day.label)}
                 </option>
               ))}
             </Select>

@@ -7,6 +7,7 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  EnumLabel,
 } from '@/i18n/generated'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -1008,7 +1009,9 @@ async function renderProject({
     active === 'activity' ? await recentActivityForEntity(ctx, 'org_unit', id, 25) : []
 
   const backHref = parent ? `/locations/${parent.id}?tab=projects` : '/locations'
-  const backLabel = parent ? `Back to ${parent.name}` : 'Back to locations'
+  const backLabel = parent
+    ? tGenerated('m_14a927d012d814', { value0: parent.name })
+    : 'Back to locations'
 
   return (
     <OfflineRecordProvider
@@ -1257,7 +1260,9 @@ async function renderSite({
     active === 'activity' ? await recentActivityForEntity(ctx, 'org_unit', id, 25) : []
 
   const backHref = parent ? `/locations/${parent.id}?tab=sites` : '/locations'
-  const backLabel = parent ? `Back to ${parent.name}` : 'Back to locations'
+  const backLabel = parent
+    ? tGenerated('m_14a927d012d814', { value0: parent.name })
+    : 'Back to locations'
 
   return (
     <OfflineRecordProvider
@@ -2079,11 +2084,11 @@ function IncidentsTab({
               </TableCell>
               <TableCell>
                 <Badge variant={severityVariant(i.severity)}>
-                  <GeneratedValue value={i.severity} />
+                  <EnumLabel value={i.severity} />
                 </Badge>
               </TableCell>
               <TableCell className="text-slate-600">
-                <GeneratedValue value={i.status.replace(/_/g, ' ')} />
+                <EnumLabel value={i.status} />
               </TableCell>
             </TableRow>
           ))}
@@ -2259,7 +2264,7 @@ function EquipmentTab({
               </TableCell>
               <TableCell>
                 <Badge variant={row.item.status === 'in_service' ? 'success' : 'warning'}>
-                  <GeneratedValue value={row.item.status.replace('_', ' ')} />
+                  <EnumLabel value={row.item.status} />
                 </Badge>
               </TableCell>
               <TableCell>

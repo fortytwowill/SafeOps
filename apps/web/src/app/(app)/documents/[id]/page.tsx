@@ -1,9 +1,13 @@
 import { loadDocumentControlHeaders } from '@beaconhs/db'
 import { RecordFlag } from '@/components/record-flag'
 import { currentDocumentAcknowledgment } from '@beaconhs/compliance'
-import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
+import {
+  getGeneratedValueTranslations,
+  getGeneratedTranslations,
+  getEnumLabels,
+} from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { DownloadLink } from '@/components/download-link'
 import { SmartBackLink } from '@/components/smart-back-link'
@@ -358,6 +362,7 @@ export default async function DocumentDetailPage({
   params: Promise<{ id: string }>
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+  const tEnum = await getEnumLabels()
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const { id } = await params
@@ -783,7 +788,7 @@ export default async function DocumentDetailPage({
               <GeneratedValue value={doc.title} />
             </span>
             <Badge variant={doc.status === 'published' ? 'success' : 'secondary'}>
-              <GeneratedValue value={doc.status} />
+              <EnumLabel value={doc.status} />
             </Badge>
             <GeneratedValue
               value={
@@ -1308,7 +1313,7 @@ export default async function DocumentDetailPage({
                                           <GeneratedValue
                                             value={
                                               row.review.outcome ? (
-                                                row.review.outcome.replace(/_/g, ' ')
+                                                tEnum(row.review.outcome)
                                               ) : (
                                                 <GeneratedText id="m_065f07a677dff5" />
                                               )
@@ -1328,9 +1333,7 @@ export default async function DocumentDetailPage({
                                           )}
                                         />
                                         <GeneratedValue value={' '} />·{' '}
-                                        <GeneratedValue
-                                          value={row.review.status.replace(/_/g, ' ')}
-                                        />
+                                        <EnumLabel value={row.review.status} />
                                         <GeneratedValue
                                           value={
                                             row.review.nextReviewOn ? (

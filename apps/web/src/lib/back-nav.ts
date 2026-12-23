@@ -89,8 +89,10 @@ function labelForPath(path: string): string | null {
   return null
 }
 
-/** Full back-link label ("Back to people"), given an optional captured title. */
-export function backLabel(path: string, title?: string | null): string {
-  const noun = cleanTitle(title) ?? labelForPath(path)
-  return noun ? `Back to ${noun}` : 'Back'
+/**
+ * What a back link points at ("people"), preferring a captured page title. The
+ * caller builds "Back to …" around it, so that the sentence can be translated.
+ */
+export function backNoun(path: string, title?: string | null): string | null {
+  return cleanTitle(title) ?? labelForPath(path)
 }

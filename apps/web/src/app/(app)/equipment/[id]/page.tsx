@@ -7,10 +7,14 @@ import { EquipmentTelemetryPanel } from '@/components/equipment-telemetry-panel'
 import { activePeopleWhere } from '@beaconhs/db'
 import { CompleteSchedule } from '../_complete-schedule'
 import { ServicePanel } from './_service-panel'
-import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
+import {
+  getGeneratedValueTranslations,
+  getGeneratedTranslations,
+  getEnumLabels,
+} from '@/i18n/generated.server'
 import { INTL_LOCALE } from '@beaconhs/i18n'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import type { Route } from 'next'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
@@ -539,6 +543,7 @@ export default async function EquipmentDetailPage({
   params: Promise<{ id: string }>
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+  const tEnum = await getEnumLabels()
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const { id } = await params
@@ -1122,7 +1127,7 @@ export default async function EquipmentDetailPage({
             badge={
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={item.status === 'in_service' ? 'success' : 'warning'}>
-                  <GeneratedValue value={item.status.replace('_', ' ')} />
+                  <EnumLabel value={item.status} />
                 </Badge>
                 <GeneratedValue
                   value={
@@ -1427,7 +1432,7 @@ export default async function EquipmentDetailPage({
                               allowEmpty={false}
                               options={EQUIPMENT_STATUSES.map((s) => ({
                                 value: s,
-                                label: s.replace('_', ' '),
+                                label: tEnum(s),
                               }))}
                               disabled={locked}
                             />
@@ -1639,9 +1644,7 @@ export default async function EquipmentDetailPage({
                                                       : 'warning'
                                                 }
                                               >
-                                                <GeneratedValue
-                                                  value={w.status.replace('_', ' ')}
-                                                />
+                                                <EnumLabel value={w.status} />
                                               </Badge>
                                             </TableCell>
                                             <TableCell>
@@ -2108,9 +2111,7 @@ export default async function EquipmentDetailPage({
                                             </TableCell>
                                             <TableCell>
                                               <Badge variant="secondary">
-                                                <GeneratedValue
-                                                  value={(fileKind ?? 'document').replace('_', ' ')}
-                                                />
+                                                <EnumLabel value={fileKind ?? 'document'} />
                                               </Badge>
                                             </TableCell>
                                             <TableCell className="text-slate-600 dark:text-slate-300">
@@ -2813,9 +2814,7 @@ export default async function EquipmentDetailPage({
                                                           : 'warning'
                                                       }
                                                     >
-                                                      <GeneratedValue
-                                                        value={record.status.replace('_', ' ')}
-                                                      />
+                                                      <EnumLabel value={record.status} />
                                                     </Badge>
                                                   </TableCell>
                                                   <TableCell>

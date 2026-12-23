@@ -5,6 +5,7 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  EnumLabel,
 } from '@/i18n/generated'
 
 import * as React from 'react'
@@ -922,7 +923,7 @@ function DocumentRow({
         value={
           entry.status && entry.status !== 'published' ? (
             <Badge variant="warning">
-              <GeneratedValue value={entry.status} />
+              <EnumLabel value={entry.status} />
             </Badge>
           ) : null
         }

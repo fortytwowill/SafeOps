@@ -2,9 +2,13 @@ import { RecordActionMenu } from '@/components/record-action-menu'
 import { canManageModule } from '@/lib/module-admin/guard'
 import { setEquipmentWorkOrderDeleted } from '../../_lifecycle-actions'
 import { ConfirmButton } from '@/components/confirm-button'
-import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
+import {
+  getGeneratedValueTranslations,
+  getGeneratedTranslations,
+  getEnumLabels,
+} from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { DownloadLink } from '@/components/download-link'
 import { notFound, redirect } from 'next/navigation'
@@ -69,9 +73,9 @@ const STATUSES = [
 ] as const
 const PRIORITIES = ['low', 'med', 'high'] as const
 
-function statusLabel(s: string) {
-  if (s === 'closed') return 'completed'
-  return s.replace('_', ' ')
+/** A closed work order reads as completed. */
+function statusKey(s: string) {
+  return s === 'closed' ? 'completed' : s
 }
 
 function statusBadgeVariant(s: string): 'success' | 'warning' | 'secondary' | 'destructive' {
@@ -240,7 +244,7 @@ async function updateStatus(formData: FormData) {
     entityType: 'equipment_work_order',
     entityId: id,
     action: 'update',
-    summary: `Status moved to "${statusLabel(status)}"`,
+    summary: `Status moved to "${statusKey(status).replace('_', ' ')}"`,
     after: { status },
   })
   if (result.itemId) revalidatePath(`/equipment/${result.itemId}`)
@@ -297,6 +301,7 @@ export async function WorkOrderDrawer({
   params: Promise<{ id: string }>
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+  const tEnum = await getEnumLabels()
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const { id } = await params
@@ -373,10 +378,10 @@ export async function WorkOrderDrawer({
             badge={
               <div className="flex items-center gap-2">
                 <Badge variant={priorityBadgeVariant(wo.priority)}>
-                  <GeneratedValue value={wo.priority} />
+                  <EnumLabel value={wo.priority} />
                 </Badge>
                 <Badge variant={statusBadgeVariant(wo.status)}>
-                  <GeneratedValue value={statusLabel(wo.status)} />
+                  <EnumLabel value={statusKey(wo.status)} />
                 </Badge>
               </div>
             }
@@ -491,8 +496,8 @@ export async function WorkOrderDrawer({
                             '—'
                           ),
                         },
-                        { label: 'Priority', value: wo.priority },
-                        { label: 'Status', value: statusLabel(wo.status) },
+                        { label: 'Priority', value: tEnum(wo.priority) },
+                        { label: 'Status', value: tEnum(statusKey(wo.status)) },
                         {
                           label: 'Assignee',
                           value: assigneeUser?.name ?? assignee?.displayName ?? '—',
@@ -680,7 +685,7 @@ export async function WorkOrderDrawer({
                       <Select name="status" defaultValue={wo.status}>
                         {STATUSES.map((s) => (
                           <option key={s} value={s}>
-                            {statusLabel(s)}
+                            {tEnum(statusKey(s))}
                           </option>
                         ))}
                       </Select>

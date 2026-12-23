@@ -1,5 +1,6 @@
 'use server'
 
+import { getEnumLabels } from '@/i18n/generated.server'
 import { revalidatePath } from 'next/cache'
 import {
   and,
@@ -269,6 +270,7 @@ async function resolveTodoIdentity(
  * rather than inside them.
  */
 async function collectTodos(ctx: Ctx): Promise<TodoItem[]> {
+  const tEnum = await getEnumLabels()
   return ctx.db(async (tx) => {
     const todos: TodoItem[] = []
     const { personId, membershipId } = await resolveTodoIdentity(tx, ctx)
@@ -332,7 +334,7 @@ async function collectTodos(ctx: Ctx): Promise<TodoItem[]> {
           id: `capa:${r.id}`,
           kind: 'capa',
           title: `${r.reference} · ${r.title}`,
-          subtitle: r.status.replace(/_/g, ' '),
+          subtitle: tEnum(r.status),
           status: r.status,
           dueOn: r.dueOn,
           linkPath: `/corrective-actions/${r.id}`,

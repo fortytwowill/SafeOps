@@ -5,6 +5,7 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  useEnumLabel,
 } from '@/i18n/generated'
 
 // Spawn-CAPA / spawn-incident drawers for the response detail page.
@@ -127,6 +128,7 @@ function SpawnCAPADrawer({
   prefill: SpawnPrefill
   action: SpawnCAAction
 }) {
+  const tEnum = useEnumLabel()
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const router = useRouter()
@@ -227,7 +229,7 @@ function SpawnCAPADrawer({
             >
               {SEVERITIES.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {tEnum(s)}
                 </option>
               ))}
             </Select>
@@ -272,6 +274,7 @@ function SpawnIncidentDrawer({
   prefill: SpawnPrefill
   action: SpawnIncidentAction
 }) {
+  const tEnum = useEnumLabel()
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const router = useRouter()
@@ -381,7 +384,7 @@ function SpawnIncidentDrawer({
             >
               {INCIDENT_TYPES.map((t) => (
                 <option key={t} value={t}>
-                  {t.replace(/_/g, ' ')}
+                  {tEnum(t)}
                 </option>
               ))}
             </Select>
@@ -399,7 +402,7 @@ function SpawnIncidentDrawer({
             >
               {INCIDENT_SEVERITIES.map((s) => (
                 <option key={s} value={s}>
-                  {s.replace(/_/g, ' ')}
+                  {tEnum(s)}
                 </option>
               ))}
             </Select>

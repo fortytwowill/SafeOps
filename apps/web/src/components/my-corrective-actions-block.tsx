@@ -1,4 +1,4 @@
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { Badge } from '@beaconhs/ui'
@@ -84,7 +84,7 @@ export function MyCorrectiveActionsBlock({
                           </Badge>
                         ) : (
                           <Badge variant="secondary" className="shrink-0">
-                            <GeneratedValue value={item.status.replace('_', ' ')} />
+                            <EnumLabel value={item.status} />
                           </Badge>
                         )
                       }

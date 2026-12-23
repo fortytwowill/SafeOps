@@ -1,6 +1,6 @@
 import { getGeneratedValueTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import { getGeneratedTranslations } from '@/i18n/generated.server'
 // Shared SMS-log list — rendered at two routes:
 //   • /admin/sms-log    (scope: 'tenant')   — only the active tenant's texts.
@@ -310,7 +310,7 @@ export async function SmsLogListView({
                         <TableCell>
                           <div className="flex flex-wrap items-center gap-1">
                             <Badge variant={statusVariant(log.status)}>
-                              <GeneratedValue value={log.status} />
+                              <EnumLabel value={log.status} />
                             </Badge>
                             <GeneratedValue
                               value={

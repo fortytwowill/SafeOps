@@ -1,7 +1,7 @@
 import { StartIncidentForm } from '@/app/(app)/incidents/_start-button'
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 // "My incidents" — incidents reported by the current user.
 //
 // Filter is hard-pinned to reportedByTenantUserId = ctx.membership.id. All
@@ -301,7 +301,7 @@ export default async function MyIncidentsPage({
                           />
                         </TableCell>
                         <TableCell className="text-slate-600 dark:text-slate-400">
-                          <GeneratedValue value={incident.type.replace('_', ' ')} />
+                          <EnumLabel value={incident.type} />
                         </TableCell>
                         <TableCell>
                           <SeverityBadge severity={incident.severity} />

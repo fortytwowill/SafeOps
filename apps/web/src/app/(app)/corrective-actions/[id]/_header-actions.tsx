@@ -1,6 +1,6 @@
 'use client'
 
-import { GeneratedText, useGeneratedTranslations } from '@/i18n/generated'
+import { GeneratedText, useGeneratedTranslations, useEnumLabel } from '@/i18n/generated'
 
 // Detail-header actions for a corrective action, responsive. The status
 // workflow lives HERE in the header (not a stray "Status" tab): a select that
@@ -39,6 +39,7 @@ export function CaHeaderActions({
   updateStatusAction: (formData: FormData) => Promise<void>
   reopenAction: (formData: FormData) => Promise<void>
 }) {
+  const tEnum = useEnumLabel()
   const tGenerated = useGeneratedTranslations()
   const [pending, start] = useTransition()
   const runOnline = useOnlineAction()
@@ -64,7 +65,7 @@ export function CaHeaderActions({
     >
       {statuses.map((s) => (
         <option key={s} value={s} className="capitalize">
-          {s.replace(/_/g, ' ')}
+          {tEnum(s)}
         </option>
       ))}
     </Select>

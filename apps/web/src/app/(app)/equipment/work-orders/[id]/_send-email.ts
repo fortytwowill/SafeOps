@@ -13,7 +13,7 @@ import {
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
 import { INTL_LOCALE } from '@beaconhs/i18n'
-import { createSystemTranslator } from '@beaconhs/i18n/messages'
+import { createSystemTranslator, systemEnumLabel } from '@beaconhs/i18n/messages'
 import { formatDateTime } from '@/lib/datetime'
 import { actingUserEmailIdentity } from '@/lib/email-sender'
 import { recordAudit } from '@/lib/audit'
@@ -91,8 +91,8 @@ export async function sendWorkOrderEmail(
     t('WORK ORDER'),
     `${data.wo.reference} · ${data.wo.summary}`,
     ``,
-    t('Status: {value0}', { value0: data.wo.status }),
-    t('Priority: {value0}', { value0: data.wo.priority }),
+    t('Status: {value0}', { value0: systemEnumLabel(ctx.defaultLocale, data.wo.status) }),
+    t('Priority: {value0}', { value0: systemEnumLabel(ctx.defaultLocale, data.wo.priority) }),
     t('Equipment: {value0}', { value0: equipmentLine }),
     t('Assignee: {value0}', { value0: assigneeName }),
     t('Reported by: {value0}', { value0: reporterName }),
@@ -123,8 +123,8 @@ export async function sendWorkOrderEmail(
       <h2 style="margin:0 0 4px;font-size:18px;">${escapeHtml(data.wo.summary)}</h2>
       <div style="color:#64748b;font-size:13px;margin-bottom:12px;">
         <span style="font-family:monospace">${escapeHtml(data.wo.reference)}</span> ·
-        ${t('priority {value0}', { value0: escapeHtml(data.wo.priority) })} ·
-        ${t('status {value0}', { value0: escapeHtml(data.wo.status) })}
+        ${t('priority {value0}', { value0: escapeHtml(systemEnumLabel(ctx.defaultLocale, data.wo.priority)) })} ·
+        ${t('status {value0}', { value0: escapeHtml(systemEnumLabel(ctx.defaultLocale, data.wo.status)) })}
         ${data.wo.closedAt ? ` · ${t('closed {value0}', { value0: escapeHtml(formatDateTime(new Date(data.wo.closedAt), ctx.timezone, ctx.defaultLocale)) })}` : ''}
       </div>
       ${

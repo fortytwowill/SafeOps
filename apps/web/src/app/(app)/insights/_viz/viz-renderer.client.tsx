@@ -1,6 +1,11 @@
 'use client'
 
-import { GeneratedText, GeneratedValue, useGeneratedValueTranslations } from '@/i18n/generated'
+import {
+  GeneratedText,
+  GeneratedValue,
+  useGeneratedValueTranslations,
+  useEnumLabel,
+} from '@/i18n/generated'
 
 // The dispatcher: given a viz type + a query result + settings, validate and
 // render the right component. Chart types go through buildChartSpec → VizChart;
@@ -10,6 +15,7 @@ import { GeneratedText, GeneratedValue, useGeneratedValueTranslations } from '@/
 import dynamic from 'next/dynamic'
 import {
   buildChartSpec,
+  displayLabel,
   heatmapPivotSettings,
   validateRenderable,
   type BhqlResult,
@@ -57,6 +63,15 @@ export function VizRenderer({
   tableKey?: string
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
+  const enumLabel = useEnumLabel()
+  // Axes show stored codes: use the status label when the reader's language has its own.
+  const axisLabel = (value: unknown) => {
+    if (typeof value === 'string') {
+      const label = enumLabel(value)
+      if (label !== value.replace(/_/g, ' ')) return label.charAt(0).toUpperCase() + label.slice(1)
+    }
+    return displayLabel(value)
+  }
   const check = validateRenderable(vizType, result, settings)
   if (!check.ok) {
     return (
@@ -101,7 +116,7 @@ export function VizRenderer({
     )
   }
   if (CHART_KEYS.has(vizType) && result.shape === 'flat') {
-    const spec = buildChartSpec(result, vizType, settings)
+    const spec = buildChartSpec(result, vizType, settings, axisLabel)
     if (!spec) {
       return (
         <div className="grid h-full place-items-center text-xs text-slate-400 dark:text-slate-500">

@@ -1,7 +1,7 @@
 import { RecordActionMenu } from '@/components/record-action-menu'
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
@@ -305,7 +305,7 @@ export default async function ManagementReviewDetailPage({
                                     <GeneratedValue value={d.version} />
                                   </Link>
                                   <Badge variant="outline">
-                                    <GeneratedValue value={d.status} />
+                                    <EnumLabel value={d.status} />
                                   </Badge>
                                 </li>
                               ))}
@@ -381,7 +381,7 @@ export default async function ManagementReviewDetailPage({
                                     <GeneratedValue value={ca.title} />
                                   </Link>
                                   <Badge variant="outline">
-                                    <GeneratedValue value={ca.status} />
+                                    <EnumLabel value={ca.status} />
                                   </Badge>
                                 </li>
                               ))}

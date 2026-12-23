@@ -18,7 +18,9 @@ const overlay = (locale: 'fr' | 'es') =>
     string,
     string
   >
-const placeholders = (value: string) => [...new Set(value.match(/\{value\d+\}/g) ?? [])].sort()
+// Argument names from `{value0}` and from the ICU form `{value0, plural, …}` a translation may use.
+const placeholders = (value: string) =>
+  [...new Set(Array.from(value.matchAll(/\{(value\d+)(?=[},])/g), (match) => match[1]!))].sort()
 // A `{valueN}` right after a letter is a plural suffix; its translation rephrases and may drop it.
 const hasPluralSuffix = (value: string) => /[A-Za-z]\{value\d+\}/.test(value)
 
@@ -89,13 +91,22 @@ describe('SafeOps translation coverage', () => {
       ['es', 'es-419', es],
     ] as const) {
       for (const key of keys) {
-        const names = placeholders(english[key]!).map((name) => name.slice(1, -1))
+        const names = placeholders(english[key]!)
         if (formats('en', english[key]!, names) !== null) continue // ICU-hostile in English too
         const error = formats(tag, table[key]!, names)
         if (error !== null) failures.push(`${locale} ${key}: ${error.slice(0, 100)}`)
       }
     }
     expect(failures.slice(0, 20)).toEqual([])
+  })
+
+  it('spells the English text the Canadian way', () => {
+    const hits = keys.filter(
+      (key) =>
+        !english[key]!.startsWith('flex ') &&
+        terminology.en.some((term) => new RegExp(term).test(english[key]!)),
+    )
+    expect(hits).toEqual([])
   })
 
   it('uses none of the forbidden terms', () => {

@@ -366,7 +366,7 @@ function DesignerForm({
                 onChange={(e) => setSubtypeId(e.currentTarget.value)}
               >
                 <option value="">
-                  {'All'} {subtypeLabel?.toLowerCase() ?? 'types'}
+                  {tGeneratedValue('All')} {subtypeLabel?.toLowerCase() ?? tGeneratedValue('types')}
                 </option>
                 {subtypeOptions.map((o) => (
                   <option key={o.id} value={o.id}>

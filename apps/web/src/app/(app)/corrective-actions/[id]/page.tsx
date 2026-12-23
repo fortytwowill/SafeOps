@@ -1,6 +1,10 @@
-import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
+import {
+  getGeneratedValueTranslations,
+  getGeneratedTranslations,
+  getEnumLabels,
+} from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { randomUUID } from 'node:crypto'
 import { notFound } from 'next/navigation'
@@ -153,6 +157,7 @@ export default async function CorrectiveActionPage({
   params: Promise<{ id: string }>
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+  const tEnum = await getEnumLabels()
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const { id } = await params
@@ -324,13 +329,13 @@ export default async function CorrectiveActionPage({
                   }
                   className="capitalize"
                 >
-                  <GeneratedValue value={ca.severity} />
+                  <EnumLabel value={ca.severity} />
                 </Badge>
                 <Badge
                   variant={ca.status === 'closed' ? 'success' : 'warning'}
                   className="capitalize"
                 >
-                  <GeneratedValue value={ca.status.replace(/_/g, ' ')} />
+                  <EnumLabel value={ca.status} />
                 </Badge>
                 <RecordSyncStatus />
                 {locked ? (
@@ -424,7 +429,7 @@ export default async function CorrectiveActionPage({
                     <GeneratedText id="m_0562433d6260c9" />
                   </div>
                   <div className="mt-0.5 truncate text-sm text-slate-500 dark:text-slate-400">
-                    <GeneratedValue value={ca.source ? `${ca.source.replace(/_/g, ' ')} · ` : ''} />
+                    <GeneratedValue value={ca.source ? `${tEnum(ca.source)} · ` : ''} />
                     <GeneratedValue value={ca.reference} />
                   </div>
                 </div>
@@ -486,7 +491,7 @@ export default async function CorrectiveActionPage({
                   initialValue={ca.source}
                   options={correctiveActionSource.enumValues.map((s) => ({
                     value: s,
-                    label: s.replace(/_/g, ' '),
+                    label: tEnum(s),
                   }))}
                   disabled={locked}
                 />

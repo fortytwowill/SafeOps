@@ -1,6 +1,6 @@
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import {
@@ -240,7 +240,7 @@ export default async function AdminUsersPage({
                         )}
                         status={
                           <Badge variant={statusVariant(r.status)}>
-                            <GeneratedValue value={r.status} />
+                            <EnumLabel value={r.status} />
                           </Badge>
                         }
                         meta={r.email}
@@ -313,7 +313,7 @@ export default async function AdminUsersPage({
                             </td>
                             <td className="px-3 py-2">
                               <Badge variant={statusVariant(r.status)}>
-                                <GeneratedValue value={r.status} />
+                                <EnumLabel value={r.status} />
                               </Badge>
                             </td>
                             <td className="px-3 py-2">

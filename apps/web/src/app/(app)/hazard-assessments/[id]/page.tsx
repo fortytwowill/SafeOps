@@ -4,7 +4,7 @@ import { activePeopleWhere } from '@beaconhs/db'
 import { canDeleteOwnRecord, canUpdateRecord } from '@/lib/own-record-policy'
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm'
@@ -1479,7 +1479,7 @@ export default async function HazidAssessmentDetailPage({
                                   </p>
                                   <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                                     <Badge variant={statusVariant}>
-                                      <GeneratedValue value={status.replace('_', ' ')} />
+                                      <EnumLabel value={status} />
                                     </Badge>
                                     <span>
                                       <GeneratedValue value={item.template.name} />

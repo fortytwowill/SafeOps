@@ -1,1 +1,19 @@
-{ "fr": ["e-mail", "email", "\\bEPI\\b", "Salope"], "es": ["ordenador", "móvil", "vosotros"] }
+{
+  "en": [
+    "\\b[Cc]olors?\\b(?![:(=-])",
+    "\\b[Cc]atalogs?\\b",
+    "\\b[Oo]rganisation",
+    "\\b[Bb]ehavior",
+    "\\b(?:[Cc]ustom|[Aa]uthor|[Oo]rgan)is(?:e[ds]?\\b|ing\\b|ation)"
+  ],
+  "fr": ["e-mail", "email", "\\bEPI\\b", "week-end", "Salope"],
+  "es": [
+    "ordenador",
+    "[Cc]aduc",
+    "(?:\\bexpir(?:a(?!tion)|o|ó))",
+    "(?:\\bexpiren?\\b|\\bexpiré)",
+    "móvil",
+    "vosotros",
+    "\\b(?:[Tt]us?|[Tt]ienes|[Pp]uedes|[Hh]az clic|contigo)\\b"
+  ]
+}

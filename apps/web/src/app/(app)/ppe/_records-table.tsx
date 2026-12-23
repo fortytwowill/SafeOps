@@ -1,6 +1,12 @@
 'use client'
 
-import { GeneratedText, GeneratedValue, useGeneratedValueTranslations } from '@/i18n/generated'
+import {
+  GeneratedText,
+  GeneratedValue,
+  useGeneratedValueTranslations,
+  EnumLabel,
+  useEnumLabel,
+} from '@/i18n/generated'
 
 import Link from 'next/link'
 import { Badge } from '@beaconhs/ui'
@@ -76,6 +82,7 @@ export function PpeRecordsTable({
   sort: string
   dir: 'asc' | 'desc'
 }) {
+  const tEnum = useEnumLabel()
   const tGeneratedValue = useGeneratedValueTranslations()
   const { selected, selectedIds, allSelected, toggleOne, toggleAll, clear } = useRowSelection(rows)
 
@@ -102,7 +109,7 @@ export function PpeRecordsTable({
                   r.size,
                   r.assignedOn ? `Assigned ${r.assignedOn}` : null,
                   r.inspectionDueOn ? `Due ${r.inspectionDueOn}` : null,
-                  r.status !== 'issued' ? r.status.replace('_', ' ') : null,
+                  r.status !== 'issued' ? tEnum(r.status) : null,
                 ]
                   .filter(Boolean)
                   .join(' · ') || undefined
@@ -216,7 +223,7 @@ export function PpeRecordsTable({
                               : 'warning'
                         }
                       >
-                        <GeneratedValue value={r.status.replace('_', ' ')} />
+                        <EnumLabel value={r.status} />
                       </Badge>
                     </td>
                     <td className="px-3 py-2 text-xs text-slate-500 dark:text-slate-400">

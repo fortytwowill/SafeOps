@@ -8,6 +8,7 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  EnumLabel,
 } from '@/i18n/generated'
 // Skill-assignment detail — one page per per-person skill / certification
 // (training_skill_assignments). Display + edit are unified: managers edit the
@@ -48,7 +49,7 @@ import {
   trainingSkillAuthorities,
   trainingSkillTypes,
 } from '@beaconhs/db/schema'
-import type { AppLocale } from '@beaconhs/i18n'
+import { type AppLocale } from '@beaconhs/i18n'
 import { attachmentUrl } from '@/lib/attachment-url'
 import { requireRequestContext } from '@/lib/auth'
 import { formatDate } from '@/lib/datetime'
@@ -265,7 +266,7 @@ export default async function SkillAssignmentPage({
                   <GeneratedValue
                     value={
                       assignment.status !== 'complete' ? (
-                        <GeneratedValue value={assignment.status} />
+                        <EnumLabel value={assignment.status} />
                       ) : status === 'expired' ? (
                         <GeneratedText
                           id="m_1b2d538989a8a4"
@@ -362,7 +363,7 @@ export default async function SkillAssignmentPage({
                       dense
                       value={
                         assignment.status === 'complete'
-                          ? statusMeta.value(daysLeft)
+                          ? statusMeta.value(daysLeft, tGenerated)
                           : assignment.status
                       }
                       hint={tGeneratedValue(
@@ -607,32 +608,36 @@ const STATUS_META: Record<
     tone: StatTone
     icon: typeof ShieldCheck
     badge: 'success' | 'warning' | 'destructive' | 'secondary'
-    value: (daysLeft: number | null) => string
+    value: (
+      daysLeft: number | null,
+      t: Awaited<ReturnType<typeof getGeneratedTranslations>>,
+    ) => string
   }
 > = {
   ok: {
     tone: 'emerald',
     icon: ShieldCheck,
     badge: 'success',
-    value: (d) => (d != null ? `${d}d left` : 'Valid'),
+    value: (d, t) => (d != null ? t('m_13911b0824c79a', { value0: d }) : t('m_1e418d0475450c')),
   },
   expiring: {
     tone: 'amber',
     icon: ShieldAlert,
     badge: 'warning',
-    value: (d) => `${d}d left`,
+    value: (d, t) => t('m_13911b0824c79a', { value0: d ?? 0 }),
   },
   expired: {
     tone: 'rose',
     icon: ShieldX,
     badge: 'destructive',
-    value: (d) => (d != null ? `${Math.abs(d)}d ago` : 'Expired'),
+    // The header badge already says how long ago; the tile only names the status.
+    value: (_, t) => t('m_13f7150c94b182'),
   },
   no_expiry: {
     tone: 'slate',
     icon: ShieldCheck,
     badge: 'secondary',
-    value: () => 'No expiry',
+    value: (_, t) => t('m_1bbc44c1ce26a7'),
   },
 }
 
@@ -682,7 +687,7 @@ function FileCard({
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               <Badge variant="secondary" className="font-normal capitalize">
-                <GeneratedValue value={file.kind.replace('_', ' ')} />
+                <EnumLabel value={file.kind} />
               </Badge>
               <GeneratedValue
                 value={

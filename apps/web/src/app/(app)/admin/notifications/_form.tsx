@@ -181,7 +181,7 @@ function ChannelChips({
                   c.locked ? (
                     <GeneratedText id="m_032924a417d4d9" />
                   ) : unavailable ? (
-                    ` · ${statusCopy}`
+                    ` · ${tGeneratedValue(statusCopy)}`
                   ) : (
                     ''
                   )
@@ -204,6 +204,7 @@ function ChannelStatus({
   status: ChannelAvailability
   href?: string
 }) {
+  const tGeneratedValue = useGeneratedValueTranslations()
   const ready = status === 'ready'
   const statusCopy = status === 'disabled' ? 'disabled by platform' : 'not set up'
   const content = (
@@ -215,7 +216,7 @@ function ChannelStatus({
         }
       >
         <GeneratedValue value={label} />
-        <GeneratedValue value={ready ? '' : ` — ${statusCopy}`} />
+        <GeneratedValue value={ready ? '' : ` — ${tGeneratedValue(statusCopy)}`} />
       </span>
     </span>
   )
@@ -639,7 +640,7 @@ export function NotificationSettingsForm({
               >
                 {SCHEDULE_PRESETS.map((p) => (
                   <option key={p.value} value={p.value}>
-                    {p.label}
+                    {tGeneratedValue(p.label)}
                   </option>
                 ))}
               </Select>

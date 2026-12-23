@@ -1,6 +1,6 @@
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { and, asc, count, desc, eq, isNull, ilike, or, sql, type SQL } from 'drizzle-orm'
@@ -233,7 +233,7 @@ export default async function AdminTenantsPage({
                         </TableCell>
                         <TableCell>
                           <Badge variant={tenant.status === 'active' ? 'success' : 'secondary'}>
-                            <GeneratedValue value={tenant.status} />
+                            <EnumLabel value={tenant.status} />
                           </Badge>
                         </TableCell>
                         <TableCell>

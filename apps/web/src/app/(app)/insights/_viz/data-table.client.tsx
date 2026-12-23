@@ -1,6 +1,11 @@
 'use client'
 
-import { GeneratedText, useGeneratedTranslations, GeneratedValue } from '@/i18n/generated'
+import {
+  GeneratedText,
+  useGeneratedTranslations,
+  GeneratedValue,
+  useGeneratedValueTranslations,
+} from '@/i18n/generated'
 import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 // Flat table renderer: click-to-sort headers, number/date formatting, per-column
@@ -38,6 +43,7 @@ export function DataTable({
   result: FlatResult
   settings?: VizSettings
 }) {
+  const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const intlTag = useIntlLocale()
   const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(null)
@@ -208,7 +214,7 @@ export function DataTable({
           >
             {PAGE_SIZES.map((s) => (
               <option key={s} value={s}>
-                {s} {'/ page'}
+                {s} {tGeneratedValue('/ page')}
               </option>
             ))}
           </Select>

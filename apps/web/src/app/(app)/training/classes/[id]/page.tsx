@@ -4,7 +4,7 @@ import { RecordActivity } from '@/components/record-activity'
 import { RecordEmails } from '@/components/record-emails'
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { and, asc, count, eq, ilike, inArray, isNotNull, isNull, or } from 'drizzle-orm'
@@ -660,7 +660,7 @@ export default async function TrainingClassPage({
                                   </div>
                                   <div className="flex items-center gap-2">
                                     <Badge variant="secondary">
-                                      <GeneratedValue value={row.att.status} />
+                                      <EnumLabel value={row.att.status} />
                                     </Badge>
                                     <GeneratedValue
                                       value={

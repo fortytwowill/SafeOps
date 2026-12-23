@@ -6,7 +6,7 @@ import {
   orgUnits,
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
-import { createSystemTranslator } from '@beaconhs/i18n/messages'
+import { createSystemTranslator, systemEnumLabel } from '@beaconhs/i18n/messages'
 import { recordAudit } from '@/lib/audit'
 import { actingUserEmailIdentity } from '@/lib/email-sender'
 import { formatDateTime } from '@/lib/datetime'
@@ -69,7 +69,7 @@ export async function sendInspectionEmail(
   const text = [
     message || null,
     `${data.type.name} (${data.record.reference})`,
-    t('Status: {value0}', { value0: data.record.status.replace(/_/g, ' ') }),
+    t('Status: {value0}', { value0: systemEnumLabel(ctx.defaultLocale, data.record.status) }),
     t('Date: {value0}', {
       value0: formatDateTime(data.record.occurredAt, ctx.timezone, ctx.defaultLocale),
     }),
@@ -88,7 +88,7 @@ export async function sendInspectionEmail(
     <div style="font-family:system-ui,sans-serif;max-width:720px;margin:auto;color:#0f172a">
       ${message ? `<p>${escapeHtml(message)}</p>` : ''}
       <h2>${escapeHtml(data.type.name)} <span style="color:#64748b">${escapeHtml(data.record.reference)}</span></h2>
-      <p><strong>${t('Status:')}</strong> ${escapeHtml(data.record.status.replace(/_/g, ' '))}<br>
+      <p><strong>${t('Status:')}</strong> ${escapeHtml(systemEnumLabel(ctx.defaultLocale, data.record.status))}<br>
       <strong>${t('Date:')}</strong> ${escapeHtml(formatDateTime(data.record.occurredAt, ctx.timezone, ctx.defaultLocale))}<br>
       <strong>${t('Location:')}</strong> ${escapeHtml(data.site?.name ?? data.record.locationOnSite ?? '—')}</p>
       <h3>${t('Checklist')}</h3>

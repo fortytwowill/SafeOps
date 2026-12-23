@@ -6,7 +6,7 @@ import { canDeleteOwnRecord } from '@/lib/own-record-policy'
 import { activePeopleWhere } from '@beaconhs/db'
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { DownloadLink } from '@/components/download-link'
 import { notFound } from 'next/navigation'
@@ -782,7 +782,7 @@ export default async function FormResponsePage({
                         : 'warning'
                 }
               >
-                <GeneratedValue value={response.status.replace('_', ' ')} />
+                <EnumLabel value={response.status} />
               </Badge>
               <GeneratedValue
                 value={

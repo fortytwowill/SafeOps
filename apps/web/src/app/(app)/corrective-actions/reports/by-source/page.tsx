@@ -1,6 +1,10 @@
-import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
+import {
+  getGeneratedValueTranslations,
+  getGeneratedTranslations,
+  getEnumLabels,
+} from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { LinkIcon, ListChecks } from 'lucide-react'
 import { and, count, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
@@ -49,6 +53,7 @@ export default async function BySourceReport({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+  const tEnum = await getEnumLabels()
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const sp = await searchParams
@@ -119,7 +124,7 @@ export default async function BySourceReport({
   const rows: SourceRow[] = grouped.map((g) => {
     let sourceLabel = 'Unlinked'
     let sourceHref: string | null = null
-    const type = (g.sourceEntityType ?? '').replace(/_/g, ' ')
+    const type = tEnum(g.sourceEntityType ?? '')
     if (g.sourceEntityType === 'incident' && g.sourceEntityId) {
       const inc = incidentLookup.get(g.sourceEntityId)
       sourceLabel = inc
@@ -192,7 +197,7 @@ export default async function BySourceReport({
                 .sort((a, b) => b[1] - a[1])
                 .map(([t, n]) => (
                   <Badge key={t} variant="secondary">
-                    <GeneratedValue value={t.replace(/_/g, ' ')} />: <GeneratedValue value={n} />
+                    <EnumLabel value={t} />: <GeneratedValue value={n} />
                   </Badge>
                 ))}
             />
@@ -206,7 +211,7 @@ export default async function BySourceReport({
               label={tGenerated('m_17b9aa451a75d1')}
               options={Array.from(typeTotals.entries()).map(([type, total]) => ({
                 value: type,
-                label: type.replace(/_/g, ' '),
+                label: tEnum(type),
                 count: total,
               }))}
             />
@@ -304,7 +309,7 @@ export default async function BySourceReport({
                       >
                         <td className="px-4 py-2">
                           <Badge variant="outline">
-                            <GeneratedValue value={r.sourceEntityType.replace(/_/g, ' ')} />
+                            <EnumLabel value={r.sourceEntityType} />
                           </Badge>
                         </td>
                         <td className="px-4 py-2">

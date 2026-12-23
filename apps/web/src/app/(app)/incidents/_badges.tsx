@@ -1,4 +1,4 @@
-import { GeneratedValue } from '@/i18n/generated'
+import { GeneratedValue, EnumLabel } from '@/i18n/generated'
 import { Badge } from '@beaconhs/ui'
 
 export function SeverityBadge({ severity }: { severity: string }) {
@@ -12,7 +12,7 @@ export function SeverityBadge({ severity }: { severity: string }) {
           : 'outline'
   return (
     <Badge variant={v as any}>
-      <GeneratedValue value={severity.replace(/_/g, ' ')} />
+      <EnumLabel value={severity} />
     </Badge>
   )
 }
@@ -36,7 +36,7 @@ export function StatusBadge({ status, isDraft = false }: { status: string; isDra
           : 'secondary'
   return (
     <Badge variant={v as any}>
-      <GeneratedValue value={status.replace(/_/g, ' ')} />
+      <EnumLabel value={status} />
     </Badge>
   )
 }

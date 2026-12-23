@@ -3,7 +3,7 @@ import { RecordFlag } from '@/components/record-flag'
 import { FilePreview } from '@/components/file-preview'
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { and, count, desc, eq, ilike, isNull, or } from 'drizzle-orm'
@@ -260,14 +260,14 @@ export default async function TrainingRecordPage({
                   value={
                     status === 'expired' ? (
                       <Badge variant="destructive">
-                        <GeneratedText id="m_13f7150c94b182" />{' '}
-                        <GeneratedValue value={Math.abs(daysLeft!)} />
-                        <GeneratedText id="m_0ced4968a01894" />
+                        <GeneratedText
+                          id="m_1b2d538989a8a4"
+                          values={{ value0: Math.abs(daysLeft!) }}
+                        />
                       </Badge>
                     ) : status === 'expiring' ? (
                       <Badge variant="warning">
-                        <GeneratedValue value={daysLeft} />
-                        <GeneratedText id="m_0a3d63460246cf" />
+                        <GeneratedText id="m_13911b0824c79a" values={{ value0: daysLeft }} />
                       </Badge>
                     ) : status === 'ok' ? (
                       <Badge variant="success">
@@ -359,7 +359,7 @@ export default async function TrainingRecordPage({
                       tone={STATUS_META[status].tone}
                       label={tGenerated('m_0b9da892d6faf0')}
                       dense
-                      value={STATUS_META[status].value(daysLeft)}
+                      value={STATUS_META[status].value(daysLeft, tGenerated)}
                       hint={tGeneratedValue(
                         record.expiresOn
                           ? tGenerated('m_045cc1172f9f83', { value0: record.expiresOn })
@@ -513,7 +513,7 @@ export default async function TrainingRecordPage({
                                         </div>
                                       </TableCell>
                                       <TableCell className="text-slate-600 dark:text-slate-400">
-                                        <GeneratedValue value={file.kind.replace('_', ' ')} />
+                                        <EnumLabel value={file.kind} />
                                       </TableCell>
                                       <TableCell className="text-slate-600 dark:text-slate-400">
                                         <GeneratedValue value={humanSize(a.sizeBytes)} />
@@ -618,32 +618,36 @@ const STATUS_META: Record<
     tone: StatTone
     icon: typeof ShieldCheck
     badge: 'success' | 'warning' | 'destructive' | 'secondary'
-    value: (daysLeft: number | null) => string
+    value: (
+      daysLeft: number | null,
+      t: Awaited<ReturnType<typeof getGeneratedTranslations>>,
+    ) => string
   }
 > = {
   ok: {
     tone: 'emerald',
     icon: ShieldCheck,
     badge: 'success',
-    value: (d) => (d != null ? `${d}d left` : 'Valid'),
+    value: (d, t) => (d != null ? t('m_13911b0824c79a', { value0: d }) : t('m_1e418d0475450c')),
   },
   expiring: {
     tone: 'amber',
     icon: ShieldAlert,
     badge: 'warning',
-    value: (d) => `${d}d left`,
+    value: (d, t) => t('m_13911b0824c79a', { value0: d ?? 0 }),
   },
   expired: {
     tone: 'rose',
     icon: ShieldX,
     badge: 'destructive',
-    value: (d) => (d != null ? `${Math.abs(d)}d ago` : 'Expired'),
+    // The header badge already says how long ago; the tile only names the status.
+    value: (_, t) => t('m_13f7150c94b182'),
   },
   no_expiry: {
     tone: 'slate',
     icon: ShieldCheck,
     badge: 'secondary',
-    value: () => 'No expiry',
+    value: (_, t) => t('m_1bbc44c1ce26a7'),
   },
 }
 

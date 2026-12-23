@@ -5,6 +5,7 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  EnumLabel,
 } from '@/i18n/generated'
 import { useIntlLocale } from '@/i18n/use-intl-locale'
 
@@ -975,12 +976,12 @@ function RecentIncidentsList({ items }: { items: DashboardMetrics['recentInciden
                             </span>
                             <span className="mx-1.5 text-slate-300">·</span>
                             <span className="capitalize">
-                              <GeneratedValue value={i.type.replace(/_/g, ' ')} />
+                              <EnumLabel value={i.type} />
                             </span>
                           </div>
                         </div>
                         <Badge variant={variant} className="shrink-0 capitalize">
-                          <GeneratedValue value={i.severity.replace(/_/g, ' ')} />
+                          <EnumLabel value={i.severity} />
                         </Badge>
                       </Link>
                     </motion.li>
@@ -1043,8 +1044,7 @@ function DueCAsList({ items, todayIso }: { items: DashboardMetrics['dueCAs']; to
                           <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                             <GeneratedText id="m_0c2eb92551e08b" />{' '}
                             <GeneratedValue value={c.dueOn ?? '—'} />{' '}
-                            <GeneratedText id="m_1f66e3aa0a8bab" />{' '}
-                            <GeneratedValue value={c.severity} />
+                            <GeneratedText id="m_1f66e3aa0a8bab" /> <EnumLabel value={c.severity} />
                           </div>
                         </div>
                         <Badge variant={aging.badgeVariant} className="shrink-0">
@@ -1112,8 +1112,7 @@ function OverdueCAsList({ items }: { items: DashboardMetrics['topOverdueCAs'] })
                         </div>
                       </div>
                       <Badge variant="destructive" className="shrink-0 tabular-nums">
-                        <GeneratedValue value={c.daysOverdue} />
-                        <GeneratedText id="m_113dda91012a7a" />
+                        <GeneratedText id="m_144bd4e23f1233" values={{ value0: c.daysOverdue }} />
                       </Badge>
                     </Link>
                   </motion.li>
@@ -1437,8 +1436,7 @@ function inspectDueBadge(dueIso: string | null, todayIso: string) {
   if (days < 0)
     return (
       <Badge variant="destructive" className="shrink-0 tabular-nums">
-        <GeneratedValue value={Math.abs(days)} />
-        <GeneratedText id="m_007315fa300327" />
+        <GeneratedText id="m_14b3f9cb583928" values={{ value0: Math.abs(days) }} />
       </Badge>
     )
   if (days <= 7)
@@ -1833,7 +1831,7 @@ function MyCorrectiveActionsBlock({
                       }
                       className="shrink-0"
                     >
-                      <GeneratedValue value={item.severity} />
+                      <EnumLabel value={item.severity} />
                     </Badge>
                   </Link>
                 </li>
@@ -2158,10 +2156,11 @@ function relativeTime(value: string | Date, intlTag: string) {
   const then = typeof value === 'string' ? new Date(value) : value
   const now = Date.now()
   const diff = Math.round((now - then.getTime()) / 1000)
-  if (diff < 60) return 'now'
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`
-  if (diff < 86_400) return `${Math.floor(diff / 3600)}h ago`
-  if (diff < 7 * 86_400) return `${Math.floor(diff / 86_400)}d ago`
+  const relative = new Intl.RelativeTimeFormat(intlTag, { numeric: 'auto', style: 'short' })
+  if (diff < 60) return relative.format(0, 'second')
+  if (diff < 3600) return relative.format(-Math.floor(diff / 60), 'minute')
+  if (diff < 86_400) return relative.format(-Math.floor(diff / 3600), 'hour')
+  if (diff < 7 * 86_400) return relative.format(-Math.floor(diff / 86_400), 'day')
   return then.toLocaleDateString(intlTag)
 }
 
@@ -2176,7 +2175,7 @@ function caAging(
   todayIso: string,
 ): {
   badgeVariant: 'destructive' | 'warning' | 'success' | 'secondary'
-  label: string
+  label: React.ReactNode
   dotColor: string
 } {
   if (!dueOn) {
@@ -2186,15 +2185,16 @@ function caAging(
   if (days < 0) {
     return {
       badgeVariant: 'destructive',
-      label: `${Math.abs(days)}d overdue`,
+      label: <GeneratedText id="m_14b3f9cb583928" values={{ value0: Math.abs(days) }} />,
       dotColor: 'bg-rose-500',
     }
   }
+  const daysLeft = <GeneratedText id="m_13911b0824c79a" values={{ value0: days }} />
   if (days <= 7) {
-    return { badgeVariant: 'success', label: `${days}d left`, dotColor: 'bg-emerald-500' }
+    return { badgeVariant: 'success', label: daysLeft, dotColor: 'bg-emerald-500' }
   }
   if (days <= 30) {
-    return { badgeVariant: 'warning', label: `${days}d left`, dotColor: 'bg-amber-500' }
+    return { badgeVariant: 'warning', label: daysLeft, dotColor: 'bg-amber-500' }
   }
-  return { badgeVariant: 'secondary', label: `${days}d left`, dotColor: 'bg-slate-400' }
+  return { badgeVariant: 'secondary', label: daysLeft, dotColor: 'bg-slate-400' }
 }

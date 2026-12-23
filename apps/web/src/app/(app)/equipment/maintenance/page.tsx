@@ -1,11 +1,16 @@
 import { complianceDate, resolveComplianceClock } from '@beaconhs/compliance'
-import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
+import {
+  getGeneratedValueTranslations,
+  getGeneratedTranslations,
+  getEnumLabels,
+} from '@/i18n/generated.server'
 
 import {
   GeneratedText,
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  EnumLabel,
 } from '@/i18n/generated'
 // Equipment maintenance cockpit — the fleet-wide "what should a technician be
 // doing, to which unit, when" view. One merged agenda from three sources:
@@ -1074,7 +1079,7 @@ function UnitMaintenanceDrawer({
             <div className="space-y-5 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={unit.item.status === 'in_service' ? 'success' : 'warning'}>
-                  <GeneratedValue value={String(unit.item.status).replace(/_/g, ' ')} />
+                  <EnumLabel value={String(unit.item.status)} />
                 </Badge>
                 <GeneratedValue
                   value={
@@ -1325,7 +1330,7 @@ function UnitMaintenanceDrawer({
                                     </Badge>
                                   ) : (
                                     <Badge variant="warning">
-                                      {String(r.status).replace(/_/g, ' ')}
+                                      <EnumLabel value={String(r.status)} />
                                     </Badge>
                                   )
                                 }

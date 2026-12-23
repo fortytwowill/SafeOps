@@ -5,6 +5,7 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  useEnumLabel,
 } from '@/i18n/generated'
 
 import * as React from 'react'
@@ -857,6 +858,7 @@ export function ImportCriteriaBankDrawer({
   onClose: () => void
   onImport: (bankId: string) => void
 }) {
+  const tEnum = useEnumLabel()
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   return (
@@ -886,9 +888,7 @@ export function ImportCriteriaBankDrawer({
                         <GeneratedValue value={bank.name} />
                       </div>
                       <div className="text-xs text-slate-500 dark:text-slate-400">
-                        <GeneratedValue
-                          value={bank.category ? `${bank.category.replace(/_/g, ' ')} · ` : ''}
-                        />
+                        <GeneratedValue value={bank.category ? `${tEnum(bank.category)} · ` : ''} />
                         <GeneratedValue value={bank.criteriaCount} />{' '}
                         <GeneratedText id="m_0267cb8c0ed520" />
                         <GeneratedValue

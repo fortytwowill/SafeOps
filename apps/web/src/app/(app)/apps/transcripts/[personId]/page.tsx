@@ -1,6 +1,6 @@
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { FileText } from 'lucide-react'
@@ -226,7 +226,7 @@ export default async function FormTranscriptPage({
                               />
                             </TableCell>
                             <TableCell className="text-slate-600 dark:text-slate-400">
-                              <GeneratedValue value={r.status.replace('_', ' ')} />
+                              <EnumLabel value={r.status} />
                             </TableCell>
                             <TableCell>
                               <GeneratedValue

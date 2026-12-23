@@ -5,6 +5,7 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  useEnumLabel,
 } from '@/i18n/generated'
 
 // Hazard-assessment TYPE builder — 1/3 settings rail + 2/3 build surface with
@@ -617,6 +618,7 @@ function EditorDrawer({
   onClose: () => void
   onSave: (data: Record<string, unknown>) => void
 }) {
+  const tEnum = useEnumLabel()
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   // PPE
@@ -953,7 +955,7 @@ function EditorDrawer({
                             : conditionQuestion.answers
                           ).map((answer) => (
                             <option key={answer} value={answer}>
-                              {answer}
+                              {tEnum(answer)}
                             </option>
                           ))}
                         </Select>

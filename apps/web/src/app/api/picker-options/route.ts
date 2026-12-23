@@ -1,3 +1,4 @@
+import { getEnumLabels } from '@/i18n/generated.server'
 import { canFacilitateDocumentSignoff } from '@/lib/document-signoff-permission'
 import { canUpdateSomeRecords } from '@/lib/own-record-policy'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
@@ -896,9 +897,8 @@ async function loadOptions(
           asc(complianceObligations.id),
         )
         .limit(PICKER_RESULT_LIMIT + 1)
-      return boundPickerOptions(
-        rows.map((row) => option(row.id, row.title, row.module.replaceAll('_', ' '))),
-      )
+      const tEnum = await getEnumLabels()
+      return boundPickerOptions(rows.map((row) => option(row.id, row.title, tEnum(row.module))))
     }
 
     if (lookup === 'compliance-obligation-assessment-types') {
@@ -1180,9 +1180,8 @@ async function loadOptions(
           asc(trainingContentItems.id),
         )
         .limit(PICKER_RESULT_LIMIT + 1)
-      return boundPickerOptions(
-        rows.map((row) => option(row.id, row.title, row.kind.replace(/_/g, ' '))),
-      )
+      const tEnum = await getEnumLabels()
+      return boundPickerOptions(rows.map((row) => option(row.id, row.title, tEnum(row.kind))))
     }
 
     if (lookup === 'training-evaluation-people') {

@@ -15,7 +15,7 @@ import {
   ppeTypes,
 } from '@beaconhs/db/schema'
 import { can, type RequestContext } from '@beaconhs/tenant'
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import { getGeneratedTranslations, getGeneratedValueTranslations } from '@/i18n/generated.server'
 import { attachmentUrl } from '@/lib/attachment-url'
 import { formatDate } from '@/lib/datetime'
@@ -206,7 +206,7 @@ export async function PpeInspectionDetailDrawer({
                       </div>
                       <div className="flex items-center gap-1.5">
                         <Badge variant="secondary">
-                          <GeneratedValue value={criterion.severity} />
+                          <EnumLabel value={criterion.severity} />
                         </Badge>
                         <Badge
                           variant={

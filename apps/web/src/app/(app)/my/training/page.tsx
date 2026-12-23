@@ -1,6 +1,6 @@
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 // "My training" — the personal training hub:
 //   1. Courses   — available courses + your progress (the learner catalog,
 //                  formerly the standalone "My Learning")
@@ -837,7 +837,7 @@ export default async function MyTrainingPage({
                               />
                             </TableCell>
                             <TableCell className="text-slate-600 dark:text-slate-400">
-                              <GeneratedValue value={rec.source.replace('_', ' ')} />
+                              <EnumLabel value={rec.source} />
                             </TableCell>
                             <TableCell>
                               <GeneratedValue
@@ -929,8 +929,18 @@ export default async function MyTrainingPage({
                                       : 'secondary'
                                 }
                               >
-                                <GeneratedValue value={daysLeft ?? '—'} />
-                                <GeneratedText id="m_113dda91012a7a" />
+                                <GeneratedValue
+                                  value={
+                                    daysLeft == null ? (
+                                      '—'
+                                    ) : (
+                                      <GeneratedText
+                                        id="m_144bd4e23f1233"
+                                        values={{ value0: daysLeft }}
+                                      />
+                                    )
+                                  }
+                                />
                               </Badge>
                             </TableCell>
                             <TableCell className="text-slate-600 dark:text-slate-400">
@@ -1040,9 +1050,7 @@ export default async function MyTrainingPage({
                                     enrollment ? (
                                       <div className="text-xs text-slate-500">
                                         <GeneratedText id="m_14fc1e0739b60e" />{' '}
-                                        <GeneratedValue
-                                          value={enrollment.status.replace('_', ' ')}
-                                        />
+                                        <EnumLabel value={enrollment.status} />
                                         <GeneratedValue
                                           value={
                                             enrollment.status === 'in_progress'
@@ -1077,7 +1085,7 @@ export default async function MyTrainingPage({
                                         : 'warning'
                                   }
                                 >
-                                  <GeneratedValue value={status.status.replace('_', ' ')} />
+                                  <EnumLabel value={status.status} />
                                 </Badge>
                               </TableCell>
                               <TableCell className="text-right">

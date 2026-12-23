@@ -1,7 +1,7 @@
 import { activePeopleWhere } from '@beaconhs/db'
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { Trash2, Users } from 'lucide-react'
@@ -239,7 +239,7 @@ export default async function GroupDetailPage({
                                   value={
                                     c.status !== 'active' ? (
                                       <Badge variant="warning">
-                                        <GeneratedValue value={c.status} />
+                                        <EnumLabel value={c.status} />
                                       </Badge>
                                     ) : null
                                   }

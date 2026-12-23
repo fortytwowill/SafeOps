@@ -43,14 +43,14 @@ describe('timezone-aware datetime helpers', () => {
     [
       'en',
       'America/Toronto',
-      /^Jan 15, 2026(?:, | at )2:30 PM$/,
-      /^Jul 15, 2026(?:, | at )3:30 PM$/,
+      /^Jan 15, 2026(?:, | at )2:30 (?:PM|p\.m\.)$/,
+      /^Jul 15, 2026(?:, | at )3:30 (?:PM|p\.m\.)$/,
     ],
     [
       'en',
       'Pacific/Auckland',
-      /^Jan 16, 2026(?:, | at )8:30 AM$/,
-      /^Jul 16, 2026(?:, | at )7:30 AM$/,
+      /^Jan 16, 2026(?:, | at )8:30 (?:AM|a\.m\.)$/,
+      /^Jul 16, 2026(?:, | at )7:30 (?:AM|a\.m\.)$/,
     ],
     [
       'fr',

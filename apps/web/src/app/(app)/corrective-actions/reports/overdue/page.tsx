@@ -1,6 +1,10 @@
-import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
+import {
+  getGeneratedValueTranslations,
+  getGeneratedTranslations,
+  getEnumLabels,
+} from '@/i18n/generated.server'
 
-import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { AlertTriangle, Clock } from 'lucide-react'
 import { and, asc, eq, inArray, isNull, lt } from 'drizzle-orm'
@@ -51,6 +55,7 @@ export default async function OverdueReport({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+  const tEnum = await getEnumLabels()
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const sp = await searchParams
@@ -226,7 +231,7 @@ export default async function OverdueReport({
               label={tGenerated('m_0b9da892d6faf0')}
               options={['open', 'in_progress', 'pending_verification'].map((status) => ({
                 value: status,
-                label: status.replace('_', ' '),
+                label: tEnum(status),
                 count: flatRows.filter((row) => row.status === status).length,
               }))}
             />
@@ -373,12 +378,12 @@ export default async function OverdueReport({
                                   : 'secondary'
                             }
                           >
-                            <GeneratedValue value={r.severity} />
+                            <EnumLabel value={r.severity} />
                           </Badge>
                         </td>
                         <td className="px-4 py-2">
                           <Badge variant="warning">
-                            <GeneratedValue value={r.status.replace('_', ' ')} />
+                            <EnumLabel value={r.status} />
                           </Badge>
                         </td>
                         <td className="px-4 py-2 text-slate-600 dark:text-slate-400">

@@ -73,12 +73,13 @@ function useIsDesktop() {
 function relativeTime(iso: string, intlTag: string): string {
   const ms = Date.now() - new Date(iso).getTime()
   const m = Math.floor(ms / 60_000)
-  if (m < 1) return 'now'
-  if (m < 60) return `${m}m`
+  const relative = new Intl.RelativeTimeFormat(intlTag, { numeric: 'auto', style: 'short' })
+  if (m < 1) return relative.format(0, 'second')
+  if (m < 60) return relative.format(-m, 'minute')
   const h = Math.floor(m / 60)
-  if (h < 24) return `${h}h`
+  if (h < 24) return relative.format(-h, 'hour')
   const d = Math.floor(h / 24)
-  if (d < 7) return `${d}d`
+  if (d < 7) return relative.format(-d, 'day')
   return new Date(iso).toLocaleDateString(intlTag, { month: 'short', day: 'numeric' })
 }
 
@@ -1012,7 +1013,7 @@ export function OutlookInbox({
                       <GeneratedText id="m_1b8b2c7ab2238f" />
                     )
                   }
-                />
+                />{' '}
                 <GeneratedValue
                   value={
                     active.unread > 0 ? (

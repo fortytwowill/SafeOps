@@ -5,6 +5,7 @@ import {
   useGeneratedTranslations,
   GeneratedValue,
   useGeneratedValueTranslations,
+  useEnumLabel,
 } from '@/i18n/generated'
 
 // Sub-entity drawer for the PPE register:
@@ -80,6 +81,7 @@ function IssueDrawer({
   types: PpeDrawerType[]
   action: IssueAction
 }) {
+  const tEnum = useEnumLabel()
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const router = useRouter()
@@ -127,7 +129,7 @@ function IssueDrawer({
   const typeOptions: SelectOption[] = types.map((t) => ({
     value: t.id,
     label: t.name,
-    hint: t.category ? t.category.replace(/_/g, ' ') : undefined,
+    hint: t.category ? tEnum(t.category) : undefined,
   }))
 
   // Types with a configured sizing scheme get a dropdown of their valid sizes;

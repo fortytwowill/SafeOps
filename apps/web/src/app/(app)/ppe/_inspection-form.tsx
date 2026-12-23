@@ -1,6 +1,11 @@
 'use client'
 
-import { GeneratedText, useGeneratedTranslations, GeneratedValue } from '@/i18n/generated'
+import {
+  GeneratedText,
+  useGeneratedTranslations,
+  GeneratedValue,
+  EnumLabel,
+} from '@/i18n/generated'
 
 // Criteria-driven PPE inspection form, for a registered item (its record page)
 // or for other PPE that is not in the register (the register and inspections
@@ -363,7 +368,7 @@ export function PpeInspectionForm({
                                 : 'secondary'
                           }
                         >
-                          <GeneratedValue value={c.severity} />
+                          <EnumLabel value={c.severity} />
                         </Badge>
                       </div>
                       <GeneratedValue

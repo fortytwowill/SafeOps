@@ -1,6 +1,11 @@
 'use client'
 
-import { GeneratedText, GeneratedValue, useGeneratedValueTranslations } from '@/i18n/generated'
+import {
+  GeneratedText,
+  GeneratedValue,
+  useGeneratedValueTranslations,
+  EnumLabel,
+} from '@/i18n/generated'
 
 import Link from 'next/link'
 import { Badge } from '@beaconhs/ui'
@@ -85,7 +90,7 @@ export function RecordsTable({
                           : 'warning'
                     }
                   >
-                    <GeneratedValue value={r.status.replace('_', ' ')} />
+                    <EnumLabel value={r.status} />
                   </Badge>
                 }
                 avatarName={r.ownerName}
@@ -139,7 +144,7 @@ export function RecordsTable({
                             : 'secondary'
                       }
                     >
-                      <GeneratedValue value={r.severity} />
+                      <EnumLabel value={r.severity} />
                     </Badge>
                     <GeneratedValue
                       value={
@@ -261,7 +266,7 @@ export function RecordsTable({
                               : 'secondary'
                         }
                       >
-                        <GeneratedValue value={r.severity} />
+                        <EnumLabel value={r.severity} />
                       </Badge>
                     </td>
                     <td className="px-3 py-2">
@@ -274,7 +279,7 @@ export function RecordsTable({
                               : 'warning'
                         }
                       >
-                        <GeneratedValue value={r.status.replace('_', ' ')} />
+                        <EnumLabel value={r.status} />
                       </Badge>
                     </td>
                     <td className="px-3 py-2">

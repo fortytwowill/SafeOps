@@ -1381,6 +1381,7 @@ function BreakoutEditor({
   row: BreakoutRow
   onChange: (next: BreakoutRow) => void
 }) {
+  const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const labelForField = (key: string) => {
     const f = fields.find((x) => x.value === key)
@@ -1464,7 +1465,7 @@ function BreakoutEditor({
               <option value="">{'No bucket'}</option>
               {['day', 'week', 'month', 'quarter', 'year'].map((u) => (
                 <option key={u} value={u}>
-                  {'by'} {u}
+                  {tGeneratedValue('by')} {tGeneratedValue(u)}
                 </option>
               ))}
             </Select>
@@ -1489,7 +1490,7 @@ function BreakoutEditor({
               <option value="">{'No buckets'}</option>
               {[5, 10, 20, 50].map((n) => (
                 <option key={n} value={n}>
-                  {n} {'buckets'}
+                  {n} {tGeneratedValue('buckets')}
                 </option>
               ))}
             </Select>
@@ -2050,7 +2051,7 @@ function CrossMetricEditor({
               <option value="__inline">{'Build inline (another table)…'}</option>
               {metrics.map((m) => (
                 <option key={m.id} value={m.id}>
-                  ƒ {m.name} {'(saved metric)'}
+                  ƒ {m.name} {tGeneratedValue('(saved metric)')}
                 </option>
               ))}
             </Select>
