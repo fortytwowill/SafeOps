@@ -18,10 +18,12 @@ import dynamic from 'next/dynamic'
 import { motion } from 'framer-motion'
 import { Plus, X } from 'lucide-react'
 import type { Layout } from 'react-grid-layout'
+import { Skeleton } from '@beaconhs/ui'
 import type { InsightDashboardLayout } from '@beaconhs/db/schema'
 
 const Responsive = dynamic(() => import('react-grid-layout').then((m) => m.Responsive), {
   ssr: false,
+  loading: () => <Skeleton className="h-64 w-full" />,
 }) as unknown as React.ComponentType<any>
 
 type DashboardWidget = InsightDashboardLayout['widgets'][number]

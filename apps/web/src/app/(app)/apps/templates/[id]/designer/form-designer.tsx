@@ -97,6 +97,7 @@ import {
   Input,
   Label,
   Select,
+  Skeleton,
   Textarea,
 } from '@beaconhs/ui'
 import {
@@ -2280,7 +2281,7 @@ function PhotoConfigEditor({
 // one-tap inserts.
 const SketchCapturePad = dynamic(
   () => import('@/components/sketch-pad').then((mod) => ({ default: mod.SketchPad })),
-  { ssr: false },
+  { ssr: false, loading: () => <Skeleton className="h-[420px] w-full" /> },
 )
 
 function SketchConfigEditor({

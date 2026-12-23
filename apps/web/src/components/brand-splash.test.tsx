@@ -6,7 +6,10 @@ import { BOOT_SPLASH_INIT } from '@/lib/boot-splash'
 import Loading from '@/app/loading'
 import { SplashScreen } from './brand-splash'
 
-vi.mock('./brand-logo', () => ({ BrandSplash: () => <div data-startup-logo /> }))
+vi.mock('./brand-logo', () => ({
+  BrandSplash: () => <div data-startup-logo />,
+  LogoMark: () => <div data-brand-mark />,
+}))
 vi.mock('@beaconhs/ui', () => ({
   cn: (...values: string[]) => values.join(' '),
   Skeleton: () => <div data-skeleton />,

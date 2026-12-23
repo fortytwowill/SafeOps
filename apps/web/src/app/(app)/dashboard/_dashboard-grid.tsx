@@ -35,7 +35,7 @@ import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Loader2, Plus, RotateCcw, Save, Settings, X } from 'lucide-react'
-import { Button } from '@beaconhs/ui'
+import { Button, Skeleton } from '@beaconhs/ui'
 import type { Layout, LayoutItem } from 'react-grid-layout'
 import type { DashboardLayoutData } from '@beaconhs/db/schema'
 import {
@@ -56,6 +56,7 @@ import { isUuid } from '@/lib/list-params'
 // react-grid-layout's ResponsiveGridLayout is purely client (DOM-measured).
 const Responsive = dynamic(() => import('react-grid-layout').then((m) => m.Responsive), {
   ssr: false,
+  loading: () => <Skeleton className="h-64 w-full" />,
 }) as unknown as React.ComponentType<any>
 
 const COLS = { lg: 12, md: 12, sm: 6, xs: 4, xxs: 2 }
