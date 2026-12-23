@@ -234,7 +234,7 @@ from the worker to prove the path works.
 
 ## Environment variables
 
-Copy `.env.example` to `.env`. These are all 31 variables in that file. The
+Copy `.env.example` to `.env`. These are all 32 variables in that file. The
 worker and database scripts load it with `--env-file`; shell exports win.
 
 | Variable                       | Meaning                                                                                                                       |
@@ -263,6 +263,7 @@ worker and database scripts load it with `--env-file`; shell exports win.
 | `SMTP_HOST`                    | Local SMTP host used by development auth mail (Mailpit).                                                                      |
 | `SMTP_PORT`                    | Local SMTP port, default local value 1025.                                                                                    |
 | `SMTP_FROM`                    | From header for development auth mail.                                                                                        |
+| `BUG_REPORT_EMAIL`             | Operator address for in-app bug reports, sent through the Platform email provider. Empty hides the Report a bug link.         |
 | `VAPID_PUBLIC_KEY`             | Web Push VAPID public key.                                                                                                    |
 | `VAPID_PRIVATE_KEY`            | Web Push VAPID private key.                                                                                                   |
 | `VAPID_SUBJECT`                | Web Push VAPID subject: the operator's own `mailto:` or `https:` contact. Required with both keys; push stays off without it. |

@@ -566,6 +566,51 @@ You do not need to confirm again after it is recognized as a defect.
 - Do not paste emails, phone numbers, or record ids. They are stripped before filing.`,
   },
   {
+    slug: 'report-bug',
+    title: 'Report a bug',
+    group: 'Getting started',
+    iconKey: 'message',
+    requiredPermission: 'feedback.use',
+    summary:
+      'Send the support team a description and a screenshot when something in the app is broken.',
+    keywords: [
+      'bug',
+      'report',
+      'report a bug',
+      'screenshot',
+      'picture',
+      'broken',
+      'error',
+      'problem',
+      'support',
+    ],
+    body: `The **Report a bug** link is at the bottom of every page. On a phone or small tablet, open the **Menu**. The link is at the bottom of the menu.
+
+Use it when a page is wrong, a button does nothing, or something you saved is missing. It is for problems with the app itself. For a workplace incident or a hazard on site, use those pages instead.
+
+## How to send a report
+
+1. Tap **Report a bug**.
+2. Under **What happened?**, type what you did, what you expected, and what you saw.
+3. To add a picture, tap **Screenshot (optional)** and choose a PNG, JPEG or WebP image. The limit is 5 MB.
+4. Tap **Send report**.
+
+## What is sent
+
+- Your name, your email address and the name of your workspace.
+- The page you were on and details about your browser.
+- Your description, and the screenshot if you added one.
+
+The report goes by email to the team that runs the app. They can reply to your email address.
+
+## Tips
+
+- Look at the screenshot before you send it. Do not include private information that is not needed.
+- You can send 5 reports every 10 minutes.
+- If you do not see the link, bug reporting is turned off. Ask your administrator.
+`,
+  },
+  {
     slug: 'app-updates',
     title: 'Refreshing after an app update',
     group: 'Getting started',
