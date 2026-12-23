@@ -2,10 +2,12 @@ import { GeneratedText } from '@/i18n/generated'
 import Link from 'next/link'
 import { SearchX } from 'lucide-react'
 import { Button } from '@beaconhs/ui'
+import { LogoMark } from '@/components/brand-logo'
 
 export default function NotFound() {
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-50 px-4 py-12 dark:bg-slate-950">
+    <main className="grid h-full min-h-0 flex-1 place-items-center content-center gap-5 bg-slate-50 px-4 py-12 dark:bg-slate-950">
+      <LogoMark className="h-10 w-10" />
       <section className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
           <SearchX aria-hidden="true" size={24} />
