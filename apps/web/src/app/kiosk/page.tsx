@@ -10,6 +10,7 @@ import { db, type Database } from '@beaconhs/db'
 import { NextIntlClientProvider } from 'next-intl'
 import { resolveLocalePreferences } from '@beaconhs/i18n'
 import { KioskClient } from './kiosk-client'
+import { LogoMark } from '@/components/brand-logo'
 import { resolveActiveTenant } from '@/lib/active-tenant'
 import { getMessagesForLocale } from '@/i18n/messages'
 import { getClientMessages } from '@/i18n/client-messages'
@@ -30,7 +31,8 @@ export default async function KioskPage({
 
   if (!slug) {
     return (
-      <div className="grid min-h-screen place-items-center bg-slate-900 p-6 text-white">
+      <div className="grid min-h-screen place-items-center content-center gap-5 bg-slate-900 p-6 text-white">
+        <LogoMark className="h-10 w-10" />
         <div className="max-w-md rounded-2xl bg-slate-800 p-8 text-center">
           <h1 className="text-xl font-semibold">
             <GeneratedText id="m_0d76a697d15a10" />
@@ -60,7 +62,8 @@ export default async function KioskPage({
 
   if (!tenant) {
     return (
-      <div className="grid min-h-screen place-items-center bg-slate-900 p-6 text-white">
+      <div className="grid min-h-screen place-items-center content-center gap-5 bg-slate-900 p-6 text-white">
+        <LogoMark className="h-10 w-10" />
         <div className="max-w-md rounded-2xl bg-slate-800 p-8 text-center">
           <h1 className="text-xl font-semibold">
             <GeneratedText id="m_153d9d4a9a380d" />
@@ -74,7 +77,8 @@ export default async function KioskPage({
   }
   if (!tenant.kioskPin) {
     return (
-      <div className="grid min-h-screen place-items-center bg-slate-900 p-6 text-white">
+      <div className="grid min-h-screen place-items-center content-center gap-5 bg-slate-900 p-6 text-white">
+        <LogoMark className="h-10 w-10" />
         <div className="max-w-md rounded-2xl bg-slate-800 p-8 text-center">
           <h1 className="text-xl font-semibold">
             <GeneratedText id="m_1f8f74f76eb6b5" />

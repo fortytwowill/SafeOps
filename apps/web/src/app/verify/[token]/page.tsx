@@ -1,4 +1,5 @@
 import { GeneratedText, GeneratedValue } from '@/i18n/generated'
+import { LogoMark } from '@/components/brand-logo'
 // Public credential-verification page. Resolved purely from a token; no auth.
 // A token belongs to either a course certificate (training_certificates) or
 // a skill certificate (training_skill_certificates) — try both.
@@ -122,7 +123,8 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
 
   if (!result) {
     return (
-      <main className="grid min-h-screen place-items-center bg-slate-50 p-6 dark:bg-slate-950">
+      <main className="grid min-h-screen place-items-center content-center gap-5 bg-slate-50 p-6 dark:bg-slate-950">
+        <LogoMark className="h-10 w-10" />
         <Card className="max-w-md">
           <CardContent className="space-y-2 pt-6 text-center">
             <h1 className="text-xl font-semibold text-red-700 dark:text-red-300">
