@@ -46,3 +46,10 @@
     color: CanvasText;
   }
 }
+
+/* Page-change loader (components/brand-loader.tsx): the mark appears only when loading lasts over 0.3 s. */
+@media (prefers-reduced-motion: no-preference) {
+  .brand-loader-mark {
+    animation: brand-in 0.2s ease-out 0.3s backwards;
+  }
+}
