@@ -8,6 +8,7 @@ import Link from 'next/link'
 import * as Sentry from '@sentry/nextjs'
 import { AlertTriangle, RotateCcw } from 'lucide-react'
 import { Button } from '@beaconhs/ui'
+import { LogoMark } from '@/components/brand-logo'
 
 export default function AppError({
   error,
@@ -26,7 +27,8 @@ export default function AppError({
   }, [error])
 
   return (
-    <main className="grid min-h-[60vh] place-items-center px-4 py-12">
+    <main className="grid min-h-[60vh] place-items-center content-center gap-5 px-4 py-12">
+      <LogoMark className="h-10 w-10" />
       <section
         className="w-full max-w-lg rounded-xl border border-red-200 bg-white p-6 text-center shadow-sm dark:border-red-900/70 dark:bg-slate-900"
         role="alert"
