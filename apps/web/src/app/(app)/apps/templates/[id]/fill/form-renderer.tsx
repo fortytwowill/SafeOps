@@ -77,6 +77,7 @@ import {
   Label,
   SearchSelect,
   Select,
+  Skeleton,
   Textarea,
   uploadReservedFile,
 } from '@beaconhs/ui'
@@ -127,6 +128,7 @@ import type { SketchScene } from '@/components/sketch-pad'
 
 const SketchPad = dynamic(() => import('@/components/sketch-pad').then((mod) => mod.SketchPad), {
   ssr: false,
+  loading: () => <Skeleton className="h-[520px] w-full" />,
 })
 import { RiskMatrixField } from '@/components/risk-matrix'
 import { FileUpload, dataUrlToFile, type AttachedFile } from '@/components/file-upload'
