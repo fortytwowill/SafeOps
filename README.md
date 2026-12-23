@@ -5,6 +5,10 @@
   </picture>
 </p>
 
+<p align="center">
+  <img src=".github/assets/safeops-banner.png" alt="SafeOps: Health, Safety &amp; Environment for industrial sites. A site safety supervisor reviews a checklist on a tablet." />
+</p>
+
 ## SafeOps
 
 SafeOps is a modified version of BeaconHS, © 2026 the BeaconHS contributors, licensed AGPL-3.0-or-later.
