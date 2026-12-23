@@ -1,4 +1,4 @@
-// SafeOps brand logo — a shield outline with an orange check on a navy tile, and the
+// SafeOps brand logo — a white shield outline wearing an orange hard hat on a navy tile, and the
 // "SafeOps" wordmark in the Outfit font filled with the blue-to-orange brand gradient.
 //
 //   <Logo />        mark + wordmark lockup
@@ -6,16 +6,17 @@
 //   <BrandSplash /> full-screen splash for route loading
 //
 // Pass `animated` (or `draw`) for a single fade-in; it is skipped under
-// prefers-reduced-motion. The artwork is also rendered to PNG/SVG icons by
-// scripts/generate-brand-icons.mjs, so keep MARK_SVG in step with it.
+// prefers-reduced-motion. The mark's paths live in brand-mark.ts;
+// scripts/generate-brand-icons.mjs renders the same paths to the PNG/SVG icons.
 import { useId } from 'react'
 import type { SVGProps } from 'react'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { cn } from '@beaconhs/ui'
+import { MARK_ORANGE_PATH, MARK_WHITE_PATH } from './brand-mark'
 
 const TILE_NAVY = '#011034'
-const SHIELD_WHITE = '#FEFDFD'
-const CHECK_ORANGE = '#FE9703'
+const MARK_WHITE = '#FEFDFD'
+const MARK_ORANGE = '#FE9703'
 const GRADIENT_BLUE = 'hsl(208 90% 52%)'
 const GRADIENT_ORANGE = 'hsl(28 92% 54%)'
 
@@ -37,21 +38,8 @@ function MarkArt() {
   return (
     <>
       <rect width="512" height="512" rx="115.5" fill={TILE_NAVY} />
-      <path
-        d="M256 92 L388 140 V252 C388 330 332 384 256 420 C180 384 124 330 124 252 V140 Z"
-        fill="none"
-        stroke={SHIELD_WHITE}
-        strokeWidth="30"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M196 262 L244 310 L392 150"
-        fill="none"
-        stroke={CHECK_ORANGE}
-        strokeWidth="42"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <path d={MARK_WHITE_PATH} fill={MARK_WHITE} fillRule="evenodd" />
+      <path d={MARK_ORANGE_PATH} fill={MARK_ORANGE} fillRule="evenodd" />
     </>
   )
 }
