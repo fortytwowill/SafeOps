@@ -38,8 +38,9 @@ describe('training class print and flow values', () => {
     )
     const adapter = createTrainingClassFlowAdapter(ctx, 'class')
     const values = await adapter.loadValues()
-    expect(values.starts_at).toMatch(/^Oct 30, 2026(?:, | at )7:30 AM$/)
-    expect(values.ends_at).toMatch(/^Oct 30, 2026(?:, | at )12:00 PM$/)
+    // en-CA writes "AM" or "a.m." depending on the platform's ICU data.
+    expect(values.starts_at).toMatch(/^Oct 30, 2026(?:, | at )7:30 (?:AM|a\.m\.)$/)
+    expect(values.ends_at).toMatch(/^Oct 30, 2026(?:, | at )12:00 (?:PM|p\.m\.)$/)
     expect(values.location).toBe('North Conference Room')
     expect(values.customer_name).toBe('Acme Construction')
     expect(values).not.toHaveProperty('site_name')
@@ -103,8 +104,8 @@ describe('training class print and flow values', () => {
       'class',
     )
     const values = await adapter.loadValues()
-    expect(values.starts_at).toMatch(/^Dec 1, 2026(?:, | at )8:30 AM$/)
-    expect(values.ends_at).toMatch(/^Dec 1, 2026(?:, | at )2:00 PM$/)
+    expect(values.starts_at).toMatch(/^Dec 1, 2026(?:, | at )8:30 (?:AM|a\.m\.)$/)
+    expect(values.ends_at).toMatch(/^Dec 1, 2026(?:, | at )2:00 (?:PM|p\.m\.)$/)
     expect(values.location).toBe('')
     expect(values.customer_name).toBe('Acme Construction')
     expect(values.notes).toBe('Bring PPE')
