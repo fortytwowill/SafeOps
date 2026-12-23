@@ -10775,7 +10775,9 @@
     "m_0455befbdbd676": "contiene",
     "m_06785443ccb587": "es igual a",
     "m_1b55bf09b26bea": "A pedido",
-    "m_1d5d88115ed8bc": "{value0} tarjeta{value1}"
+    "m_1d5d88115ed8bc": "{value0} tarjeta{value1}",
+    "m_1154dd22bbecbf": "No tiene acceso",
+    "m_03dcd1ab7fc590": "Su rol actual no permite esta página ni esta acción. Pida acceso a su administrador si lo necesita."
   },
   "Languages": {
     "fr": "Francés (Canadá)",

@@ -8,7 +8,9 @@ import Link from 'next/link'
 import * as Sentry from '@sentry/nextjs'
 import { AlertTriangle, RotateCcw } from 'lucide-react'
 import { Button } from '@beaconhs/ui'
+import { FORBIDDEN_DIGEST } from '@beaconhs/tenant/forbidden'
 import { LogoMark } from '@/components/brand-logo'
+import { NoAccess } from '@/components/no-access'
 
 export default function AppError({
   error,
@@ -17,14 +19,19 @@ export default function AppError({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  const forbidden = error.digest === FORBIDDEN_DIGEST
+
   useEffect(() => {
+    if (forbidden) return
     captureBrowserDiagnostic('react_boundary', error)
     try {
       Sentry.captureException(error)
     } catch {
       // Error reporting must not prevent recovery.
     }
-  }, [error])
+  }, [error, forbidden])
+
+  if (forbidden) return <NoAccess />
 
   return (
     <main className="grid min-h-[60vh] place-items-center content-center gap-5 px-4 py-12">

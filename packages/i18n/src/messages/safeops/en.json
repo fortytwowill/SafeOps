@@ -1680,7 +1680,9 @@
     "m_06785443ccb587": "equals",
     "m_1b55bf09b26bea": "On demand",
     "m_1d5d88115ed8bc": "{value0} card{value1}",
-    "m_045cc1172f9f83": "Expiry: {value0}"
+    "m_045cc1172f9f83": "Expiry: {value0}",
+    "m_1154dd22bbecbf": "You do not have access",
+    "m_03dcd1ab7fc590": "Your current role does not allow this page or action. Ask your administrator if you need access."
   },
   "Languages": {
     "fr": "French (Canada)",
