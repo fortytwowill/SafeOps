@@ -3,6 +3,7 @@
 import { INTL_LOCALE, localeFromAcceptLanguage, type AppLocale } from '@beaconhs/i18n'
 import { captureBrowserDiagnostic } from '@/lib/browser-diagnostics'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { LogoMark } from '@/components/brand-logo'
 import { useEffect, useState } from 'react'
 import * as Sentry from '@sentry/nextjs'
 
@@ -36,6 +37,7 @@ const STYLES = `
 .ge-body{margin:0;background:#f8fafc;color:#0f172a;font-family:sans-serif}
 .ge-main{min-height:100vh;display:grid;place-items:center;padding:1rem}
 .ge-card{width:100%;max-width:30rem;box-sizing:border-box;border:1px solid #fecaca;border-radius:.75rem;background:#fff;padding:1.5rem;text-align:center}
+.ge-mark{display:block;margin:0 auto 1rem}
 .ge-title{margin:0;font-size:1.25rem}
 .ge-text{margin:.75rem 0 0;color:#475569;line-height:1.5}
 .ge-ref{color:#64748b;font-family:monospace;font-size:.75rem}
@@ -78,6 +80,7 @@ export default function GlobalError({
         <style>{STYLES}</style>
         <main className="ge-main">
           <section role="alert" aria-labelledby="global-error-title" className="ge-card">
+            <LogoMark width={48} height={48} className="ge-mark" />
             <h1 id="global-error-title" className="ge-title">
               {heading}
             </h1>

@@ -8,6 +8,7 @@ import Link from 'next/link'
 import { ChevronLeft, ShieldCheck } from 'lucide-react'
 import QRCode from 'qrcode'
 import { CredentialFlipCard } from '@/components/credential-flip-card'
+import { LogoMark } from '@/components/brand-logo'
 import { formatDay, type Standing } from './_format'
 import { StandingChip } from './_transcript-list'
 
@@ -22,7 +23,8 @@ export async function verifyQrDataUrl(url: string): Promise<string> {
 
 export function PublicCardNotFound({ backHref }: { backHref: string }) {
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-100 p-6 dark:bg-slate-950">
+    <main className="grid min-h-screen place-items-center content-center gap-5 bg-slate-100 p-6 dark:bg-slate-950">
+      <LogoMark className="h-10 w-10" />
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <h1 className="text-lg font-semibold text-red-700 dark:text-red-300">
           <GeneratedText id="m_125b6e7b223e5b" />

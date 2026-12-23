@@ -18,6 +18,7 @@ import {
 } from '@beaconhs/db/schema'
 import { presignGet, resolveTenantLogoUrl } from '@beaconhs/storage'
 import { RawImage } from '@/components/raw-image'
+import { LogoMark } from '@/components/brand-logo'
 import { latestTrainingRecordOnly } from '@/lib/training-latest'
 import { activeTenantPredicate } from '@/lib/active-tenant'
 import { EXPIRING_DAYS, formatDay, isoDaysFromNow, standingFor, todayIsoDate } from './_format'
@@ -136,7 +137,8 @@ export default async function VerifyPersonPage({ params }: { params: Promise<{ t
 
   if (!result) {
     return (
-      <main className="grid min-h-screen place-items-center bg-slate-100 p-6 dark:bg-slate-950">
+      <main className="grid min-h-screen place-items-center content-center gap-5 bg-slate-100 p-6 dark:bg-slate-950">
+        <LogoMark className="h-10 w-10" />
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <h1 className="text-lg font-semibold text-red-700 dark:text-red-300">
             <GeneratedText id="m_063993120a3d54" />

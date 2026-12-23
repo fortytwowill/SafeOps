@@ -14,4 +14,5 @@ it('renders without any provider, with the product name, the reference and a dar
   expect(html).not.toContain('BeaconHS')
   expect(html).toContain('abc123')
   expect(html).toContain('prefers-color-scheme:dark')
+  expect(html).toMatch(/<svg[^>]*width="48"[^>]*height="48"/)
 })
