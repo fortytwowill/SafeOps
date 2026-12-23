@@ -283,8 +283,6 @@ Native Bun runner evidence:
 | `bun test scripts/cluster/prepare-tenant-plugins.test.mjs` | 5 passed                            |
 | Three CI shell safeguards                                  | All exited 0                        |
 
-Local spike logs are ephemeral: `/tmp/safeops-bun-all.iIvAM3` and `/tmp/safeops-node-vitest.ZYOMeq`. They are historical spike evidence only; the Phase 0–4 CI evidence above is the migration acceptance evidence.
-
 ## Out of scope
 
 - Porting Vitest suites to `bun test`.

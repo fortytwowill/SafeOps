@@ -1,6 +1,8 @@
 // Regenerates the brand artwork from the SafeOps mark: PWA manifest icons, apple-touch icon,
-// PNG favicon fallback, SVG favicon, push badge, README logo (light and dark) and the social
-// preview banner. Keep the art in sync with components/brand-logo.tsx. Run from anywhere:
+// PNG favicon fallback, SVG favicon, push badge, README logo (light and dark) and the banner.
+// The mark's paths come from src/components/brand-mark.ts, the ones components/brand-logo.tsx
+// draws. The banner step needs network access (Google Fonts) and, when not on macOS, an
+// installed Chrome. Run from anywhere:
 //
 //   bun apps/web/scripts/generate-brand-icons.mjs
 
@@ -8,6 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
+import { MARK_ORANGE_PATH, MARK_WHITE_PATH } from '../src/components/brand-mark.ts'
 
 const NAVY = '#011034'
 const WHITE = '#FEFDFD'
@@ -18,9 +21,6 @@ const WORD_BLUE = '#168CF3'
 const WORD_BLUE_DARK = '#5AADF6'
 const WORD_ORANGE = '#F6821E'
 
-const SHIELD = 'M256 92 L388 140 V252 C388 330 332 384 256 420 C180 384 124 330 124 252 V140 Z'
-const CHECK = 'M196 262 L244 310 L392 150'
-
 // "SafeOps" in Outfit Bold as outlines on the lockup grid: 300 high, baseline 362, from x 572,
 // squeezed to 1000 wide, the same as the live <text> in brand-logo.tsx. Outlines, because
 // GitHub and librsvg have no Outfit font and would draw live text in a fallback face.
@@ -29,11 +29,11 @@ const WORDMARK = readFileSync(
   'utf8',
 ).trim()
 
-// The shield and check, scaled about the centre of the 512 grid.
-const art = (shield, check, scale = 1) => `
-  <g transform="translate(256 256) scale(${scale}) translate(-256 -256)">
-    <path d="${SHIELD}" fill="none" stroke="${shield}" stroke-width="30" stroke-linejoin="round" />
-    <path d="${CHECK}" fill="none" stroke="${check}" stroke-width="42" stroke-linecap="round" stroke-linejoin="round" />
+// The mark, scaled about the centre of the 512 grid.
+const art = (white, orange, scale = 1) => `
+  <g transform="translate(256 256) scale(${scale}) translate(-256 -256)" fill-rule="evenodd">
+    <path d="${MARK_WHITE_PATH}" fill="${white}" />
+    <path d="${MARK_ORANGE_PATH}" fill="${orange}" />
   </g>`
 
 // Navy tile; rounded for icons that are shown as-is, square when the platform masks it.
@@ -61,15 +61,29 @@ const logo = (
 ) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1580 512" role="img" aria-label="SafeOps">${lockupArt(blue)}
 </svg>`
 
-// 1600 x 800 banner, the GitHub social preview: the generated scene shows on the right and a
-// scrim in the page surface colour keeps the left clear for the lockup and headline. The scene
-// is .github/assets/safeops-banner-scene.webp, made with gpt-image-2 from the prompt beside it.
+// 1600 x 800 banner, shown in the README and uploaded as the GitHub social preview. The scene
+// (.github/assets/safeops-banner-scene.webp, made with gpt-image-2 from the prompt beside it)
+// shows on the right, and a scrim in the page surface colour keeps the left clear for the lockup
+// and headline. The scene box is 1440 wide and anchored right: at that size the 3:2 scene keeps
+// the hard hat, the tablet and both hands in frame, and its left edge hides under the scrim.
+// A browser draws the banner, because the text is set in Outfit, the app's typeface, which sharp
+// does not have. Outfit comes from Google Fonts, as it does for the app (next/font).
 const SURFACE = '#F5F7FB'
-const bannerOverlay = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800" font-family="Outfit, Helvetica, Arial, sans-serif">
+const bannerPage = (scene) => `<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700&display=block">
+<style>
+  html, body { margin: 0; }
+  body { width: 1600px; height: 800px; position: relative; overflow: hidden; }
+  img, svg { position: absolute; top: 0; height: 800px; }
+  img { right: 0; width: 1440px; object-fit: cover; object-position: 50% 4%; }
+  svg { left: 0; width: 1600px; }
+</style></head><body>
+<img src="data:image/webp;base64,${scene}" alt="">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800" font-family="Outfit, sans-serif">
   <defs>
     <linearGradient id="scrim" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1600" y2="0">
-      <stop offset="0.48" stop-color="${SURFACE}" />
-      <stop offset="0.68" stop-color="${SURFACE}" stop-opacity="0" />
+      <stop offset="0.47" stop-color="${SURFACE}" />
+      <stop offset="0.6" stop-color="${SURFACE}" stop-opacity="0" />
     </linearGradient>
   </defs>
   <rect width="1600" height="800" fill="url(#scrim)" />
@@ -84,7 +98,7 @@ const bannerOverlay = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600
     <text x="110" y="690">Incidents, inspections, training, equipment</text>
     <text x="110" y="726">and permits in one multi-tenant platform.</text>
   </g>
-</svg>`
+</svg></body></html>`
 
 const here = dirname(fileURLToPath(import.meta.url))
 const webRoot = join(here, '..')
@@ -101,6 +115,35 @@ const render = (svg, size, file) =>
     .toFile(file)
     .then(() => console.log('  ✓', file))
 
+// Bun.WebView is headless WebKit on macOS and Chrome elsewhere. document.fonts.check() answers
+// true when a font never loaded, so the guard counts the faces that load() returns.
+const renderBanner = async (file) => {
+  const scene = readFileSync(join(assetsDir, 'safeops-banner-scene.webp')).toString('base64')
+  const view = new Bun.WebView({ width: 1600, height: 800 })
+  try {
+    await view.navigate(
+      `data:text/html;base64,${Buffer.from(bannerPage(scene)).toString('base64')}`,
+    )
+    const outfit = await view.evaluate(`(async () => {
+      await document.images[0].decode()
+      const faces = await Promise.all([
+        document.fonts.load('700 56px Outfit'),
+        document.fonts.load('400 26px Outfit'),
+      ])
+      return faces.every((loaded) => loaded.length > 0)
+    })()`)
+    if (!outfit) {
+      throw new Error('Outfit did not load; the banner text would use a fallback face.')
+    }
+    // The screenshot is 3200 x 1600 on a 2x display.
+    const shot = Buffer.from(await (await view.screenshot()).arrayBuffer())
+    await sharp(shot).resize(1600, 800).png({ palette: true }).toFile(file)
+    console.log('  ✓', file)
+  } finally {
+    view.close()
+  }
+}
+
 const rounded = tile({ rounded: true, scale: 1 })
 const squareSafe = tile({ rounded: false, scale: 0.8 })
 
@@ -114,11 +157,6 @@ await Promise.all([
   render(squareSafe, 180, join(webRoot, 'src/app/apple-icon.png')),
   render(rounded, 64, join(webRoot, 'src/app/icon1.png')),
   render(badgeSvg, 72, join(iconsDir, 'badge-72.png')),
-  sharp(join(assetsDir, 'safeops-banner-scene.webp'))
-    .resize(1600, 800, { fit: 'cover' })
-    .composite([{ input: Buffer.from(bannerOverlay) }])
-    .png({ palette: true })
-    .toFile(join(assetsDir, 'safeops-banner.png'))
-    .then(() => console.log('  ✓', join(assetsDir, 'safeops-banner.png'))),
+  renderBanner(join(assetsDir, 'safeops-banner.png')),
 ])
 console.log('Brand icons regenerated.')
