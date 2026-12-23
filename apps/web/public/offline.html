@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#011034" />
+    <title>SafeOps</title>
+    <style>
+      body{margin:0;background:#f8fafc;color:#0f172a;font-family:system-ui,sans-serif}
+      main{min-height:100vh;min-height:100dvh;box-sizing:border-box;display:grid;place-items:center;align-content:center;gap:1.25rem;padding:1.5rem 1rem}
+      .mark svg{display:block;width:3.5rem;height:3.5rem}
+      .card{width:100%;max-width:30rem;box-sizing:border-box;border:1px solid #e2e8f0;border-radius:.75rem;background:#fff;padding:1.5rem;text-align:center}
+      h1{margin:0;font-size:1.125rem}
+      p{margin:.5rem 0 0;color:#475569;font-size:.875rem;line-height:1.5}
+      section+section{margin-top:1.25rem;padding-top:1.25rem;border-top:1px solid #e2e8f0}
+      a{display:inline-block;margin-top:.875rem;border-radius:.5rem;background:#1971c2;color:#fff;font-size:.875rem;font-weight:600;padding:.6rem 1rem;text-decoration:none}
+      @media (prefers-color-scheme:dark){
+        body{background:#020617;color:#f1f5f9}
+        .card{background:#0f172a;border-color:#1e293b}
+        p{color:#cbd5e1}
+        section+section{border-color:#1e293b}
+        a{background:#4dabf7;color:#00294f}
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="mark" role="img" aria-label="SafeOps">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="115.5" fill="#011034" />
+  <g transform="translate(256 256) scale(1) translate(-256 -256)">
+    <path d="M256 92 L388 140 V252 C388 330 332 384 256 420 C180 384 124 330 124 252 V140 Z" fill="none" stroke="#FEFDFD" stroke-width="30" stroke-linejoin="round" />
+    <path d="M196 262 L244 310 L392 150" fill="none" stroke="#FE9703" stroke-width="42" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>
+      </div>
+      <div class="card">
+        <section lang="en">
+          <h1>You are offline</h1>
+          <p>SafeOps cannot reach the server. Check your connection, then try again. Work already saved on this device is kept.</p>
+          <a href="">Try again</a>
+        </section>
+        <section lang="fr">
+          <h1>Vous êtes hors ligne</h1>
+          <p>SafeOps ne peut pas joindre le serveur. Vérifiez votre connexion, puis réessayez. Le travail déjà enregistré sur cet appareil est conservé.</p>
+          <a href="">Réessayer</a>
+        </section>
+        <section lang="es">
+          <h1>No tiene conexión</h1>
+          <p>SafeOps no puede conectarse con el servidor. Revise su conexión y vuelva a intentarlo. El trabajo ya guardado en este dispositivo se conserva.</p>
+          <a href="">Intentar de nuevo</a>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>
