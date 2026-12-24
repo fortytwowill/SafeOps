@@ -4,9 +4,9 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { and, asc, desc, eq, isNotNull, isNull } from 'drizzle-orm'
 import { z } from 'zod'
-import { formTemplateVersions, formTemplates, orgUnits } from '@beaconhs/db/schema'
+import { attachments, formTemplateVersions, formTemplates, orgUnits } from '@beaconhs/db/schema'
 import { can } from '@beaconhs/tenant'
-import type { SafetyVisionAnalysis } from '@beaconhs/ai'
+import { AI_VISION_LIMITS, type SafetyVisionAnalysis } from '@beaconhs/ai'
 import {
   entityAttrPickerTypeForField,
   formSchemaV1,
@@ -14,6 +14,7 @@ import {
 } from '@beaconhs/forms-core'
 import { requireRequestContext } from '@/lib/auth'
 import { getTenantAiConfig } from '@/lib/ai-config'
+import { canOpenAttachment } from '@/lib/attachment-access'
 import { analyzePhotoAttachments } from '@/app/(app)/apps/_lib/analyze-photos'
 import { generateSketchDraft } from '@/app/(app)/apps/_lib/sketch-draft'
 import { fetchSingleEntityAttrs } from '@/app/(app)/apps/_lib/entity-loader'
@@ -232,7 +233,28 @@ export async function analyzePhotos(args: {
     return { ok: false, error: 'Add a photo first, then run the analysis.' }
   }
   try {
-    const analysis = await analyzePhotoAttachments(ctx, args.attachmentIds)
+    const requested = [
+      ...new Set(
+        args.attachmentIds
+          .filter((id) => uuidSchema.safeParse(id).success)
+          .map((id) => id.toLowerCase()),
+      ),
+    ].slice(0, AI_VISION_LIMITS.images)
+    // Only photos the caller can open, or uploaded: whoever fills in a form may
+    // not be allowed to browse its saved answers. The rest count as unreadable.
+    const readable = await ctx.db(async (tx) => {
+      const ids: string[] = []
+      for (const id of requested) {
+        const [own] = await tx
+          .select({ id: attachments.id })
+          .from(attachments)
+          .where(and(eq(attachments.id, id), eq(attachments.uploadedBy, ctx.userId)))
+          .limit(1)
+        if (own || (await canOpenAttachment(ctx, tx, id))) ids.push(id)
+      }
+      return ids
+    })
+    const analysis = await analyzePhotoAttachments(ctx, readable)
     if (!analysis) return { ok: false, error: 'No readable photo to analyse.' }
     return { ok: true, analysis }
   } catch (err) {

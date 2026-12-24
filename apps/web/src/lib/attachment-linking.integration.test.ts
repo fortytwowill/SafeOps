@@ -4,6 +4,9 @@ import type { RequestContext } from '@beaconhs/tenant'
 vi.mock('server-only', () => ({}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/auth', () => ({ requireRequestContext: async () => current }))
+const analyzed = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/ai-config', () => ({ getTenantAiConfig: async () => ({}) }))
+vi.mock('@/app/(app)/apps/_lib/analyze-photos', () => ({ analyzePhotoAttachments: analyzed }))
 vi.mock('@/i18n/generated.server', () => ({
   getGeneratedValueTranslations: async () => (value: string) => value,
 }))
@@ -42,6 +45,7 @@ import {
 } from '@beaconhs/db/schema'
 import { saveDraftRequest } from '@/app/(app)/apps/_lib/draft-persistence'
 import { saveAppRecordEdits } from '@/app/(app)/apps/_lib/record-edits'
+import { analyzePhotos } from '@/app/(app)/apps/templates/[id]/fill/actions'
 import { attachCaPhotos } from '@/app/(app)/corrective-actions/_actions'
 import { setEquipmentPhoto } from '@/app/(app)/equipment/_actions'
 import { attachPhotos, captureExternalAssessmentApp } from '@/app/(app)/hazard-assessments/_actions'
@@ -635,5 +639,28 @@ describe('files that may be linked', () => {
       error: NOT_FOUND,
       reason: 'invalid',
     })
+  })
+})
+
+describe('photo analysis', () => {
+  const analyst = () => as(mine, 'forms.response.create', 'forms.ai.generate')
+
+  it('leaves out photos the caller cannot open', async () => {
+    const hidden = await restrictedPhoto()
+    await db.update(attachments).set({ uploadedBy: theirs.user }).where(eq(attachments.id, hidden))
+    const own = await upload()
+    analyst()
+    analyzed.mockReset().mockResolvedValue({})
+    await analyzePhotos({ attachmentIds: [hidden.toUpperCase(), own, 'not-an-id'] })
+    expect(analyzed.mock.calls.map((call) => call[1])).toEqual([[own]])
+  })
+
+  it('accepts the caller’s own upload once it is saved in a draft', async () => {
+    const own = await upload()
+    const ctx = analyst()
+    expect(await draft(ctx).save({ site_photos: photos(own) })).toMatchObject({ ok: true })
+    analyzed.mockReset().mockResolvedValue({})
+    expect(await analyzePhotos({ attachmentIds: [own] })).toMatchObject({ ok: true })
+    expect(analyzed.mock.calls.map((call) => call[1])).toEqual([[own]])
   })
 })
