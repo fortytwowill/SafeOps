@@ -6,10 +6,21 @@
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto'
 import type { RequestContext } from '@beaconhs/tenant'
 
-const SOURCE = process.env.BETTER_AUTH_SECRET || 'beaconhs-dev-insecure-secret'
-const KEY = Buffer.from(
-  hkdfSync('sha256', Buffer.from(SOURCE), Buffer.alloc(0), Buffer.from('beaconhs.proposal.v1'), 32),
-)
+function key(): Buffer {
+  const secret = process.env.BETTER_AUTH_SECRET
+  if (!secret && process.env.NODE_ENV !== 'test') {
+    throw new Error('BETTER_AUTH_SECRET is required to sign assistant proposals')
+  }
+  return Buffer.from(
+    hkdfSync(
+      'sha256',
+      Buffer.from(secret || 'beaconhs-dev-insecure-secret'),
+      Buffer.alloc(0),
+      Buffer.from('beaconhs.proposal.v1'),
+      32,
+    ),
+  )
+}
 const TTL_MS = 15 * 60 * 1000 // a draft is good for 15 minutes
 
 type ProposalKind = 'create_corrective_action' | 'create_incident'
@@ -53,7 +64,7 @@ function canonical(value: unknown): string {
 }
 
 function hmacHex(body: string): string {
-  return createHmac('sha256', KEY).update(body).digest('hex')
+  return createHmac('sha256', key()).update(body).digest('hex')
 }
 
 export function signProposal(kind: ProposalKind, preview: unknown, ctx: RequestContext): string {

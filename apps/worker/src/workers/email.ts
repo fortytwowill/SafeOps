@@ -12,6 +12,7 @@ import {
 } from '@beaconhs/db/schema'
 import { isNotificationCategoryEnabled } from '@beaconhs/events'
 import type { EmailJobData } from '@beaconhs/jobs'
+import { holdsSignInLink } from '@beaconhs/jobs/email'
 import { requireEmailTransport, resolveEmailDelivery } from '../lib/resolve-email-transport'
 
 // Email worker.
@@ -132,6 +133,12 @@ export async function processEmail(job: Job<EmailJobData>): Promise<void> {
     : null
   const from = identity?.from ?? 'unconfigured'
 
+  const withheld = holdsSignInLink({
+    category: categoryKey,
+    html: job.data.html,
+    text: job.data.text,
+  })
+
   // 1. Insert the log row. For a suppressed send it is terminal (failed +
   // suppressed flag); otherwise it starts 'queued' so the viewer shows it in
   // flight.
@@ -150,8 +157,8 @@ export async function processEmail(job: Job<EmailJobData>): Promise<void> {
         subject: job.data.subject,
         htmlSize: byteLen(job.data.html),
         textSize: byteLen(job.data.text),
-        htmlBody: job.data.html,
-        textBody: job.data.text,
+        htmlBody: withheld ? null : job.data.html,
+        textBody: withheld ? null : job.data.text,
         status: suppressed ? 'failed' : 'queued',
         categoryKey,
         subjectType: job.data.meta?.subjectType ?? null,

@@ -17,11 +17,7 @@ import {
   type StationScanResult,
   type StationSearchResults,
 } from '@/lib/equipment-station'
-import {
-  guardPublicPinRateLimit,
-  recordPublicPinFailure,
-  resetPublicPinRateLimit,
-} from '@/lib/public-pin-rate-limit'
+import { acceptPublicPin, guardPublicPinRateLimit } from '@/lib/public-pin-rate-limit'
 import { resolveActiveTenant } from '@/lib/active-tenant'
 import { isUuid } from '@/lib/list-params'
 import {
@@ -93,11 +89,9 @@ export async function searchKioskScan(input: {
     const settings = loaded.settings
     if (!settings?.pin) return { ok: false, error: 'Kiosk is not enabled for this tenant' }
     if (!(await verifyKioskPin(settings.pin, pin))) {
-      const recorded = await recordPublicPinFailure(pinLimit.handle)
-      if (!recorded.ok) return { ok: false, error: recorded.error }
       return { ok: false, error: 'Invalid PIN' }
     }
-    await resetPublicPinRateLimit(pinLimit.handle)
+    await acceptPublicPin(pinLimit.handle)
     const results = await searchStationCore(tx, input.query, 24, input.match)
     return { ok: true, results }
   })
@@ -142,11 +136,9 @@ export async function searchEquipmentKioskPicker(
         return { ok: false as const, error: 'Kiosk is not enabled for this tenant' }
       }
       if (!(await verifyKioskPin(loaded.settings.pin, pin))) {
-        const recorded = await recordPublicPinFailure(pinLimit.handle)
-        if (!recorded.ok) return { ok: false as const, error: recorded.error }
         return { ok: false as const, error: 'Invalid PIN' }
       }
-      await resetPublicPinRateLimit(pinLimit.handle)
+      await acceptPublicPin(pinLimit.handle)
       const response = await loadEquipmentStationPickerOptions(
         tx,
         tenantId,
@@ -184,11 +176,9 @@ export async function unlockEquipmentKiosk(input: {
     const settings = loaded.settings
     if (!settings?.pin) return { ok: false, error: 'Kiosk is not enabled for this tenant' }
     if (!(await verifyKioskPin(settings.pin, pin))) {
-      const recorded = await recordPublicPinFailure(pinLimit.handle)
-      if (!recorded.ok) return { ok: false, error: recorded.error }
       return { ok: false, error: 'Invalid PIN' }
     }
-    await resetPublicPinRateLimit(pinLimit.handle)
+    await acceptPublicPin(pinLimit.handle)
 
     const fullSettings = await tx
       .select({
@@ -267,11 +257,9 @@ export async function performKioskScan(
     const settings = loaded.settings
     if (!settings?.pin) return { ok: false, error: 'Kiosk is not enabled for this tenant' }
     if (!(await verifyKioskPin(settings.pin, pin))) {
-      const recorded = await recordPublicPinFailure(pinLimit.handle)
-      if (!recorded.ok) return { ok: false, error: recorded.error }
       return { ok: false, error: 'Invalid PIN' }
     }
-    await resetPublicPinRateLimit(pinLimit.handle)
+    await acceptPublicPin(pinLimit.handle)
 
     const result = await stationScanCore(tx, {
       ...parsed,

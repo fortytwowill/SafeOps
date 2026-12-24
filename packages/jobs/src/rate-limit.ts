@@ -106,37 +106,81 @@ export async function consumeRateLimit(input: RateLimitInput): Promise<RateLimit
   }
 }
 
-export async function getRateLimitStatus(input: RateLimitInput): Promise<RateLimitStatus> {
-  assertRateLimitInput(input)
-  const nowMs = Date.now()
-  const raw = await (await rateLimitClient()).get(redisKey(input.key, input.windowSeconds, nowMs))
-  const count = raw ? Number(raw) : 0
-  const currentBucket = windowBucket(input.windowSeconds, nowMs)
-  return {
-    allowed: count < input.limit,
-    count,
-    remaining: Math.max(0, input.limit - count),
-    resetAt: new Date((currentBucket + 1) * input.windowSeconds * 1_000),
-  }
-}
-
-export async function recordRateLimitFailure(input: RateLimitInput): Promise<RateLimitStatus> {
-  assertRateLimitInput(input)
-  const nowMs = Date.now()
-  const count = await incrementCounter(
-    redisKey(input.key, input.windowSeconds, nowMs),
-    input.windowSeconds,
-  )
-  const currentBucket = windowBucket(input.windowSeconds, nowMs)
-  return {
-    allowed: count < input.limit,
-    count,
-    remaining: Math.max(0, input.limit - count),
-    resetAt: new Date((currentBucket + 1) * input.windowSeconds * 1_000),
-  }
-}
-
 export async function resetRateLimit(input: Pick<RateLimitInput, 'key' | 'windowSeconds'>) {
   assertRateLimitWindow(input)
   await (await rateLimitClient()).del(redisKey(input.key, input.windowSeconds))
+}
+
+type BackoffPolicy = {
+  /** Attempts allowed before the first wait. */
+  freeAttempts: number
+  /** The first wait; every further attempt doubles it. */
+  baseSeconds: number
+  maxSeconds: number
+  /** Attempts are forgotten this long after the last one. */
+  memorySeconds: number
+}
+
+const BEGIN_ATTEMPT = `
+local wait = redis.call('PTTL', KEYS[2])
+if wait > 0 then return wait end
+local count = redis.call('INCR', KEYS[1])
+redis.call('EXPIRE', KEYS[1], ARGV[4])
+local over = count - tonumber(ARGV[1])
+if over >= 0 then
+  local seconds = math.min(tonumber(ARGV[3]), tonumber(ARGV[2]) * 2 ^ math.min(over, 30))
+  redis.call('SET', KEYS[2], '1', 'EX', math.floor(seconds))
+end
+return 0
+`
+
+const WITHDRAW_ATTEMPT = `
+if tonumber(redis.call('GET', KEYS[1]) or '0') > 0 then redis.call('DECR', KEYS[1]) end
+redis.call('DEL', KEYS[2])
+return 0
+`
+
+function attemptKeys(key: string): [count: string, wait: string] {
+  const encoded = Buffer.from(key).toString('base64url')
+  return [`attempts:${encoded}:count`, `attempts:${encoded}:wait`]
+}
+
+/**
+ * Count an attempt before its outcome is known, so simultaneous guesses cannot
+ * share one allowance. Call `withdrawAttempt` or `clearAttempts` on success.
+ */
+export async function beginAttempt(
+  key: string,
+  policy: BackoffPolicy,
+): Promise<{ allowed: boolean; retryAfterMs: number }> {
+  const redis = await rateLimitClient()
+  const wait = Number(
+    await redis.eval(
+      BEGIN_ATTEMPT,
+      2,
+      ...attemptKeys(key),
+      policy.freeAttempts,
+      policy.baseSeconds,
+      policy.maxSeconds,
+      policy.memorySeconds,
+    ),
+  )
+  return { allowed: wait === 0, retryAfterMs: wait }
+}
+
+/** Take back the latest attempt and the wait it may have started. */
+export async function withdrawAttempt(key: string): Promise<void> {
+  await (await rateLimitClient()).eval(WITHDRAW_ATTEMPT, 2, ...attemptKeys(key))
+}
+
+export async function clearAttempts(key: string): Promise<void> {
+  await (await rateLimitClient()).del(...attemptKeys(key))
+}
+
+export async function rememberKey(key: string, seconds: number): Promise<void> {
+  await (await rateLimitClient()).set(`remembered:${key}`, '1', 'EX', seconds)
+}
+
+export async function isKeyRemembered(key: string): Promise<boolean> {
+  return (await (await rateLimitClient()).exists(`remembered:${key}`)) === 1
 }

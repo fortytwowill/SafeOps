@@ -6,7 +6,7 @@ async function main() {
   const redisUrl = process.env.REDIS_URL
   if (!databaseUrl || !redisUrl) throw new Error('Required dependency URL is not configured')
   const authSecret = process.env.BETTER_AUTH_SECRET
-  if (process.env.NODE_ENV === 'production' && (!authSecret || authSecret.length < 32)) {
+  if (!authSecret || (process.env.NODE_ENV === 'production' && authSecret.length < 32)) {
     throw new Error('BETTER_AUTH_SECRET is not configured securely')
   }
 

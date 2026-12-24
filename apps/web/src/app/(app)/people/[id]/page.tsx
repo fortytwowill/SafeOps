@@ -117,6 +117,7 @@ import {
 import { orderIdsByName } from '../_lib/assignment-order'
 import { deletePersonFile } from '../_actions/files'
 import { PersonFilesDrawers } from './_files-drawers'
+import { canSeePersonPpe } from '@/lib/ppe-visibility'
 import { canAccessPersonPrivateDetails } from '../_lib/person-access'
 import { DeletePersonButton } from './_delete-person-button'
 
@@ -178,9 +179,12 @@ export default async function PersonDetailPage({
   const ctx = await requireRequestContext()
   const canEdit = canManageModule(ctx, 'people')
   const canReadPrivate = canAccessPersonPrivateDetails(ctx, id)
-  const visibleTabs = canReadPrivate
-    ? TABS
-    : TABS.filter((tab) => !['documents', 'incidents', 'activity'].includes(tab))
+  const canReadPpe = canSeePersonPpe(ctx, id)
+  const visibleTabs = TABS.filter(
+    (tab) =>
+      (canReadPrivate || !['documents', 'incidents', 'activity'].includes(tab)) &&
+      (canReadPpe || tab !== 'ppe'),
+  )
   const active: Tab = pickActiveTab(sp, visibleTabs, 'overview')
   const data = await ctx.db(async (tx) => {
     const [row] = await tx
@@ -317,19 +321,23 @@ export default async function PersonDetailPage({
             )
             .orderBy(desc(incidents.occurredAt))
         : Promise.resolve([]),
-      tx
-        .select({ item: ppeItems, type: ppeTypes })
-        .from(ppeItems)
-        .innerJoin(ppeTypes, eq(ppeTypes.id, ppeItems.typeId))
-        // Currently-issued PPE only — items the person returned (or had before leaving) are not "current".
-        .where(and(eq(ppeItems.currentHolderPersonId, id), eq(ppeItems.status, 'issued'))),
-      tx
-        .select({ issue: ppeIssues, item: ppeItems, type: ppeTypes })
-        .from(ppeIssues)
-        .innerJoin(ppeItems, eq(ppeItems.id, ppeIssues.itemId))
-        .innerJoin(ppeTypes, eq(ppeTypes.id, ppeItems.typeId))
-        .where(eq(ppeIssues.personId, id))
-        .orderBy(desc(ppeIssues.occurredAt)),
+      canReadPpe
+        ? tx
+            .select({ item: ppeItems, type: ppeTypes })
+            .from(ppeItems)
+            .innerJoin(ppeTypes, eq(ppeTypes.id, ppeItems.typeId))
+            // Currently-issued PPE only — items the person returned (or had before leaving) are not "current".
+            .where(and(eq(ppeItems.currentHolderPersonId, id), eq(ppeItems.status, 'issued')))
+        : Promise.resolve([]),
+      canReadPpe
+        ? tx
+            .select({ issue: ppeIssues, item: ppeItems, type: ppeTypes })
+            .from(ppeIssues)
+            .innerJoin(ppeItems, eq(ppeItems.id, ppeIssues.itemId))
+            .innerJoin(ppeTypes, eq(ppeTypes.id, ppeItems.typeId))
+            .where(eq(ppeIssues.personId, id))
+            .orderBy(desc(ppeIssues.occurredAt))
+        : Promise.resolve([]),
       canReadPrivate
         ? tx
             .select({ ack: documentAcknowledgments, doc: documents })
@@ -1157,7 +1165,7 @@ export default async function PersonDetailPage({
                       trainingExpiring={expiringCount}
                       trainingExpired={expiredCount}
                       documentsAcked={canReadPrivate ? ackedDocs.length : undefined}
-                      ppeCount={ppeAssigned.length}
+                      ppeCount={canReadPpe ? ppeAssigned.length : undefined}
                       incidentsCount={canReadPrivate ? allIncidents.length : undefined}
                     />
                   ) : null
@@ -1989,7 +1997,7 @@ function ComplianceTab({
   trainingExpiring: number
   trainingExpired: number
   documentsAcked?: number
-  ppeCount: number
+  ppeCount?: number
   incidentsCount?: number
 }) {
   const tGenerated = useGeneratedTranslations()
@@ -2029,17 +2037,19 @@ function ComplianceTab({
           ]}
         />
       ) : null}
-      <BigStatCard
-        icon={<HardHat size={20} />}
-        title={tGenerated('m_0c7fac0190c234')}
-        primary={`${ppeCount}`}
-        accent="neutral"
-        detail={[
-          ppeCount === 0
-            ? 'No PPE currently issued'
-            : `${ppeCount} piece${ppeCount === 1 ? '' : 's'} of PPE assigned`,
-        ]}
-      />
+      {ppeCount !== undefined ? (
+        <BigStatCard
+          icon={<HardHat size={20} />}
+          title={tGenerated('m_0c7fac0190c234')}
+          primary={`${ppeCount}`}
+          accent="neutral"
+          detail={[
+            ppeCount === 0
+              ? 'No PPE currently issued'
+              : `${ppeCount} piece${ppeCount === 1 ? '' : 's'} of PPE assigned`,
+          ]}
+        />
+      ) : null}
       <BigStatCard
         icon={<HardHat size={20} />}
         title={tGenerated('m_13c83c2c950fa2')}

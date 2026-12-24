@@ -8,7 +8,7 @@ describe('equipment station settings policy', () => {
     expect(
       parseStationSettingsInput({
         defaultCheckInOrgUnitId: ID.toUpperCase(),
-        stationPin: ' 4821 ',
+        stationPin: ' 482173 ',
         clearStationPin: false,
         scanMode: 'explicit',
         requireHolderOnCheckout: true,
@@ -17,7 +17,7 @@ describe('equipment station settings policy', () => {
       }),
     ).toEqual({
       defaultCheckInOrgUnitId: ID,
-      stationPin: '4821',
+      stationPin: '482173',
       clearStationPin: false,
       scanMode: 'explicit',
       requireHolderOnCheckout: true,
@@ -46,8 +46,24 @@ describe('equipment station settings policy', () => {
       /Station settings is invalid/,
     )
     expect(() =>
-      parseStationSettingsInput({ ...valid, stationPin: '4821', clearStationPin: true }),
+      parseStationSettingsInput({ ...valid, stationPin: '482173', clearStationPin: true }),
     ).toThrow(/either a new kiosk PIN or disable/)
+  })
+
+  it('requires at least six digits for a new kiosk PIN', () => {
+    const settings = {
+      defaultCheckInOrgUnitId: null,
+      clearStationPin: false,
+      scanMode: 'toggle',
+      requireHolderOnCheckout: false,
+      requireConditionOnCheckin: false,
+      soundEnabled: true,
+    }
+    for (const stationPin of ['4821', '48217', '1234567890123'])
+      expect(() => parseStationSettingsInput({ ...settings, stationPin })).toThrow(/6–12 digits/)
+    expect(parseStationSettingsInput({ ...settings, stationPin: '482173' }).stationPin).toBe(
+      '482173',
+    )
   })
 
   it('validates home and base location UUIDs and exact booleans', () => {

@@ -1,15 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
-import { attachments } from '@beaconhs/db/schema'
 import { attachmentUrl } from '../../../../lib/attachment-url'
 
 const state = vi.hoisted(() => ({
   row: null as { r2Key: string } | null,
   authCalls: 0,
   authenticated: true,
-  owners: [] as { personId: string }[],
-  personId: null as string | null,
-  permissions: new Set<string>(),
+  visible: true,
   presign: vi.fn(async () => 'https://storage.example/signed'),
 }))
 
@@ -18,23 +15,19 @@ vi.mock('../../../../lib/auth', () => ({
     state.authCalls++
     if (!state.authenticated) return null
     return {
-      personId: state.personId,
-      permissions: state.permissions,
-      isSuperAdmin: false,
       db: async (run: (tx: unknown) => Promise<unknown>) =>
         run({
           select: () => ({
-            from: (table: unknown) => ({
-              where: () =>
-                table === attachments
-                  ? { limit: async () => (state.row ? [state.row] : []) }
-                  : Promise.resolve(state.owners),
+            from: () => ({
+              where: () => ({ limit: async () => (state.row ? [state.row] : []) }),
             }),
           }),
         }),
     }
   },
 }))
+// Record visibility has its own tests against the database (route.integration.test.ts).
+vi.mock('@/lib/attachment-access', () => ({ canOpenAttachment: async () => state.visible }))
 vi.mock('@beaconhs/storage', () => ({
   presignGet: state.presign,
 }))
@@ -52,9 +45,7 @@ describe('attachment capability route', () => {
     state.row = null
     state.authCalls = 0
     state.authenticated = true
-    state.owners = []
-    state.personId = null
-    state.permissions = new Set()
+    state.visible = true
     state.presign.mockClear()
   })
 
@@ -75,27 +66,14 @@ describe('attachment capability route', () => {
     expect(state.authCalls).toBe(1)
   })
 
-  it('rejects another person’s private file even with a previously shared capability', async () => {
+  it('answers not found when the caller may not see the record that owns the file', async () => {
     state.row = { r2Key: 't/tenant/private.pdf' }
-    state.owners = [{ personId: 'other-person' }]
-    state.personId = 'self-person'
+    state.visible = false
     expect((await request(attachmentUrl(ID))).status).toBe(404)
     expect(state.presign).not.toHaveBeenCalled()
   })
 
-  it.each(['self', 'manager'])(
-    'allows the %s to download a private person file',
-    async (audience) => {
-      state.row = { r2Key: 't/tenant/private.pdf' }
-      state.owners = [{ personId: 'self-person' }]
-      if (audience === 'self') state.personId = 'self-person'
-      else state.permissions.add('admin.org.manage')
-      expect((await request(attachmentUrl(ID))).status).toBe(307)
-      expect(state.presign).toHaveBeenCalledOnce()
-    },
-  )
-
-  it('redirects only after both capability and tenant lookup succeed', async () => {
+  it('redirects only after the capability, tenant lookup and visibility check succeed', async () => {
     state.row = { r2Key: 't/tenant/private.pdf' }
     const response = await request(attachmentUrl(ID))
     expect(response.status).toBe(307)

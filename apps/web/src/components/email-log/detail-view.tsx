@@ -12,6 +12,7 @@ import { Badge, Card, CardContent, CardHeader, CardTitle, DetailHeader } from '@
 import { db, withSuperAdmin, type Database } from '@beaconhs/db'
 import { emailLog, tenants } from '@beaconhs/db/schema'
 import { INTL_LOCALE } from '@beaconhs/i18n'
+import { holdsSignInLink } from '@beaconhs/jobs/email'
 import { requireRequestContext } from '@/lib/auth'
 import { formatDateTime } from '@/lib/datetime'
 import { DetailGrid } from '@/components/detail-grid'
@@ -73,6 +74,11 @@ export async function EmailLogDetailView({
   const cc = Array.isArray(log.cc) ? (log.cc as string[]) : []
   const bcc = Array.isArray(log.bcc) ? (log.bcc as string[]) : []
   const meta = (log.meta ?? {}) as Record<string, unknown>
+  const withheld = holdsSignInLink({
+    category: log.categoryKey,
+    html: log.htmlBody,
+    text: log.textBody,
+  })
 
   return (
     <DetailPageLayout
@@ -287,7 +293,7 @@ export async function EmailLogDetailView({
           <CardContent>
             <GeneratedValue
               value={
-                log.htmlBody ? (
+                log.htmlBody && !withheld ? (
                   <iframe
                     title={tGenerated('m_03ea41a36057c1')}
                     sandbox=""
@@ -296,7 +302,11 @@ export async function EmailLogDetailView({
                   />
                 ) : (
                   <p className="text-sm text-slate-500">
-                    <GeneratedText id="m_0ff4b3247765b0" />
+                    {withheld ? (
+                      <GeneratedText id="m_19227e96408383" />
+                    ) : (
+                      <GeneratedText id="m_0ff4b3247765b0" />
+                    )}
                   </p>
                 )
               }
@@ -313,13 +323,17 @@ export async function EmailLogDetailView({
           <CardContent>
             <GeneratedValue
               value={
-                log.textBody ? (
+                log.textBody && !withheld ? (
                   <pre className="max-h-[640px] overflow-auto rounded-md border border-slate-200 bg-slate-50 p-3 font-mono text-[12px] whitespace-pre-wrap text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
                     {log.textBody}
                   </pre>
                 ) : (
                   <p className="text-sm text-slate-500">
-                    <GeneratedText id="m_185b18160a6017" />
+                    {withheld ? (
+                      <GeneratedText id="m_19227e96408383" />
+                    ) : (
+                      <GeneratedText id="m_185b18160a6017" />
+                    )}
                   </p>
                 )
               }

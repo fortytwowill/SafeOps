@@ -1,4 +1,5 @@
 import { PPE_ACTIVE_STATUSES, ppeRegisterQuery } from '@/lib/ppe-register-query'
+import { canSeeAllPpe, ppeItemScopeWhere } from '@/lib/ppe-visibility'
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
 import { PeopleStatusFilter } from '@/components/people-status-filter'
@@ -65,6 +66,7 @@ export default async function PpePage({
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const sp = await searchParams
+  const ctx = await requireRequestContext()
   const {
     params,
     statusFilter,
@@ -73,8 +75,8 @@ export default async function PpePage({
     where: whereClause,
     assignedAtSql,
     orderBy,
-  } = ppeRegisterQuery(sp)
-  const ctx = await requireRequestContext()
+  } = ppeRegisterQuery(ctx, sp)
+  const seesAllPpe = canSeeAllPpe(ctx)
   const canExport = can(ctx, 'admin.data.export') && can(ctx, 'ppe.read.all')
   const canIssue = can(ctx, 'ppe.issue') || can(ctx, 'ppe.manage')
   const canInspect = can(ctx, 'ppe.inspect')
@@ -111,7 +113,7 @@ export default async function PpePage({
     const ss = await tx
       .select({ s: ppeItems.status, c: count() })
       .from(ppeItems)
-      .where(isNull(ppeItems.deletedAt))
+      .where(and(isNull(ppeItems.deletedAt), ppeItemScopeWhere(ctx)))
       .groupBy(ppeItems.status)
     const typeRows = await tx
       .select({
@@ -124,13 +126,14 @@ export default async function PpePage({
       .orderBy(asc(ppeTypes.name))
     // Only the selected holder needs resolving — the picker searches remotely,
     // so the page no longer materializes every holder just to build a dropdown.
-    const [selected] = holderFilter
-      ? await tx
-          .select({ id: people.id, firstName: people.firstName, lastName: people.lastName })
-          .from(people)
-          .where(eq(people.id, holderFilter))
-          .limit(1)
-      : []
+    const [selected] =
+      holderFilter && seesAllPpe
+        ? await tx
+            .select({ id: people.id, firstName: people.firstName, lastName: people.lastName })
+            .from(people)
+            .where(eq(people.id, holderFilter))
+            .limit(1)
+        : []
     return {
       rows: data,
       total: Number(tot?.c ?? 0),
@@ -213,11 +216,13 @@ export default async function PpePage({
                     ) : null
                   }
                 />
-                <Link href="/ppe?drawer=issue" scroll={false}>
-                  <Button>
-                    <GeneratedText id="m_14d0f6a29a2597" />
-                  </Button>
-                </Link>
+                {canIssue ? (
+                  <Link href="/ppe?drawer=issue" scroll={false}>
+                    <Button>
+                      <GeneratedText id="m_14d0f6a29a2597" />
+                    </Button>
+                  </Link>
+                ) : null}
               </div>
             }
           />
@@ -255,18 +260,22 @@ export default async function PpePage({
               allLabel="All PPE types"
               options={types.map((type) => ({ value: type.id, label: type.name }))}
             />
-            <PeopleStatusFilter basePath="/ppe" currentParams={sp} personParamKey="holder" />
-            <RemoteSearchFilter
-              lookup="ppe-register-filter-holders"
-              includeInactive={includeInactivePeople(sp)}
-              basePath="/ppe"
-              currentParams={sp}
-              paramKey="holder"
-              placeholder={tGenerated('m_1dd437d2b4ab7f')}
-              allLabel="All holders"
-              searchPlaceholder={tGenerated('m_0ba815306341be')}
-              initialOption={selectedHolder}
-            />
+            {seesAllPpe ? (
+              <>
+                <PeopleStatusFilter basePath="/ppe" currentParams={sp} personParamKey="holder" />
+                <RemoteSearchFilter
+                  lookup="ppe-register-filter-holders"
+                  includeInactive={includeInactivePeople(sp)}
+                  basePath="/ppe"
+                  currentParams={sp}
+                  paramKey="holder"
+                  placeholder={tGenerated('m_1dd437d2b4ab7f')}
+                  allLabel="All holders"
+                  searchPlaceholder={tGenerated('m_0ba815306341be')}
+                  initialOption={selectedHolder}
+                />
+              </>
+            ) : null}
           </TableToolbar>
         </>
       }
@@ -283,11 +292,13 @@ export default async function PpePage({
               )}
               description={tGenerated('m_14072059043556')}
               action={
-                <Link href="/ppe?drawer=issue" scroll={false}>
-                  <Button>
-                    <GeneratedText id="m_14d0f6a29a2597" />
-                  </Button>
-                </Link>
+                canIssue ? (
+                  <Link href="/ppe?drawer=issue" scroll={false}>
+                    <Button>
+                      <GeneratedText id="m_14d0f6a29a2597" />
+                    </Button>
+                  </Link>
+                ) : undefined
               }
             />
           ) : (

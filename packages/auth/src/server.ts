@@ -145,18 +145,16 @@ function createAuth() {
   const baseURL = process.env.BETTER_AUTH_URL ?? 'http://localhost:3000'
 
   // BETTER_AUTH_SECRET signs sessions AND seals stored provider API keys.
-  // Runtime initialization fails closed in production; a Next build merely
+  // Runtime initialization fails closed without it; a Next build merely
   // imports this module and therefore never needs access to runtime secrets.
   const envSecret = process.env.BETTER_AUTH_SECRET
-  if (!envSecret && process.env.NODE_ENV === 'production') {
-    throw new Error(
-      '[auth] BETTER_AUTH_SECRET must be set in production — refusing to start with the dev fallback secret',
-    )
+  if (!envSecret && process.env.NODE_ENV !== 'test') {
+    throw new Error('[auth] BETTER_AUTH_SECRET must be set.')
   }
   if (envSecret && process.env.NODE_ENV === 'production' && envSecret.length < 32) {
     throw new Error('[auth] BETTER_AUTH_SECRET must contain at least 32 characters in production.')
   }
-  const secret = envSecret ?? 'dev-only-secret-rotate-me'
+  const secret = envSecret || 'test-only-secret'
 
   authPool = new Pool({ connectionString: databaseUrl })
   return betterAuth({
@@ -169,6 +167,9 @@ function createAuth() {
       // password sign-in and self-service resets remain available afterward.
       disableSignUp: true,
       requireEmailVerification: false,
+      // A reset is how someone takes their account back, so it signs out every
+      // device. A browser may keep a cached session until `cookieCache` expires.
+      revokeSessionsOnPasswordReset: true,
       minPasswordLength: 8,
       autoSignIn: true,
       password: {

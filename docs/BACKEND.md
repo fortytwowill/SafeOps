@@ -111,6 +111,16 @@ covers (`read.all` covers `read.site` and `read.self`) and wildcard grants such
 as `incidents.*`. Call `assertCan` in each mutation before writing; see
 `apps/web/src/app/(app)/incidents/_start.ts`.
 
+A module's `permission` in `apps/web/src/lib/module-admin/registry.ts` is never a
+read permission. When a built-in role gains a permission, `convergeRolePermissions`
+(`packages/db/src/role-permissions.ts`) adds it to that role in every tenant on the
+next migration. Custom roles are left alone; list the ones a tenant may want to
+review with this read-only script, run from `packages/db`:
+
+```bash
+bun --env-file=../../.env src/scripts/list-custom-roles.ts incidents.read.all incidents.manage
+```
+
 ## Audit
 
 `recordAudit(ctx, evt)` and `recordAuditInTransaction(tx, ctx, evt)` live in
@@ -121,7 +131,8 @@ carries `entityType`, `entityId`, `action`, `summary`, `before`, `after`,
 impersonated sessions; the real admin is stamped into metadata during
 impersonation. `AuditAction` is defined in `packages/audit/src/index.ts`, where
 `audit(db, evt)` writes to the `auditLog` table. `diff()` in that package builds
-`before`/`after` changes. Exports are audited too; CSV/PDF routes should call
+`before`/`after` changes. The runtime database role can only add and read audit
+rows; retention removes old ones as the maintenance role. Exports are audited too; CSV/PDF routes should call
 `requireExportContext()`.
 
 ## Migrations
@@ -250,9 +261,10 @@ worker and database scripts load it with `--env-file`; shell exports win.
 | `DATABASE_OWNER_ROLE`          | NOLOGIN owner of schema objects, default `beaconhs_owner`.                                                                    |
 | `DATABASE_BACKUP_ROLE`         | Read-only backup role, default `beaconhs_backup`.                                                                             |
 | `REDIS_URL`                    | Redis endpoint for BullMQ queues and the readiness ping.                                                                      |
-| `BETTER_AUTH_SECRET`           | Secret used by Better Auth. Generate with `openssl rand -base64 32`.                                                          |
+| `BETTER_AUTH_SECRET`           | Signs sessions and seals stored secrets. Required outside tests. Generate with `openssl rand -base64 32`.                     |
 | `BETTER_AUTH_URL`              | Base URL for Better Auth callbacks.                                                                                           |
-| `ATTACHMENT_CAPABILITY_SECRET` | HMAC key for private attachment URLs.                                                                                         |
+| `ATTACHMENT_CAPABILITY_SECRET` | HMAC key for private attachment URLs, 32 characters or more. Required outside tests.                                          |
+| `TRUSTED_PROXY_HOPS`           | Reverse proxies of ours in front of the web app: `1` by default, `0` for none. Finds the client address for PIN limits.       |
 | `R2_ENDPOINT`                  | S3 endpoint; MinIO locally, R2 in production.                                                                                 |
 | `R2_ACCOUNT_ID`                | R2 account id; used to derive the default R2 endpoint.                                                                        |
 | `R2_ACCESS_KEY_ID`             | S3 access key id.                                                                                                             |

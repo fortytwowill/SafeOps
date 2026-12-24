@@ -21,6 +21,7 @@ import { csvRow } from '@/lib/csv'
 import { csvColumns } from '@/lib/export-columns'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { isBulkActionId, newBulkActionBatchId, parseBulkActionIds } from '@/lib/bulk-actions'
+import { canDeleteIncident, canDeleteSomeIncidents } from './_delete-access'
 
 type BulkActionResult =
   { ok: true; updated: number; skipped: number } | { ok: false; error: string }
@@ -28,15 +29,15 @@ type BulkActionResult =
 type BulkCsvResult = { ok: true; filename: string; content: string } | { ok: false; error: string }
 
 /**
- * Soft-delete a batch of incidents. Already-locked rows are skipped so the
- * caller can show "N archived, M skipped".
+ * Soft-delete a batch of incidents. Locked rows and rows the caller may not
+ * delete are skipped so the caller can show "N archived, M skipped".
  */
 export async function bulkArchiveIncidents(args: {
   incidentIds: string[]
 }): Promise<BulkActionResult> {
   const ctx = await requireRequestContext()
-  if (!can(ctx, 'incidents.update')) {
-    return { ok: false, error: 'You do not have permission to update incidents.' }
+  if (!canDeleteSomeIncidents(ctx)) {
+    return { ok: false, error: 'You do not have permission to delete incidents.' }
   }
   const parsedIds = parseBulkActionIds(args?.incidentIds, {
     singular: 'incident',
@@ -60,11 +61,14 @@ export async function bulkArchiveIncidents(args: {
         id: incidents.id,
         locked: incidents.locked,
         deletedAt: incidents.deletedAt,
+        reportedByTenantUserId: incidents.reportedByTenantUserId,
       })
       .from(incidents)
       .where(and(inArray(incidents.id, ids), vis))
 
-    const editable = rows.filter((r) => !r.locked && r.deletedAt === null).map((r) => r.id)
+    const editable = rows
+      .filter((r) => !r.locked && r.deletedAt === null && canDeleteIncident(ctx, r))
+      .map((r) => r.id)
     // Out-of-scope / unknown ids never come back from the scoped select, so
     // count everything that wasn't updated as skipped.
     const skipped = ids.length - editable.length

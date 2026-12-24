@@ -6,12 +6,12 @@
 // configured template for the `ppe` module when one is set, else the generic
 // record summary.
 
-import { assertCan, can } from '@beaconhs/tenant'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { ppeInspections } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
+import { ppeInspectionScopeWhere } from '@/lib/ppe-visibility'
 import { renderModulePdfResponse } from '@/lib/module-pdf'
 import { isRouterPrefetch } from '@/lib/router-prefetch'
 
@@ -35,15 +35,12 @@ export async function GET(
 
   const [inspection] = await ctx.db((tx) =>
     tx
-      .select({ id: ppeInspections.id, inspectedBy: ppeInspections.inspectedByTenantUserId })
+      .select({ id: ppeInspections.id })
       .from(ppeInspections)
-      .where(eq(ppeInspections.id, inspectionId))
+      .where(and(eq(ppeInspections.id, inspectionId), ppeInspectionScopeWhere(ctx)))
       .limit(1),
   )
   if (!inspection) return Response.json({ error: 'Not found' }, { status: 404 })
-  // Readers of all PPE may print any inspection; an inspector may print their own.
-  const ownInspection = ctx.membership?.id != null && inspection.inspectedBy === ctx.membership.id
-  if (!ownInspection && !can(ctx, 'ppe.manage')) assertCan(ctx, 'ppe.read.all')
 
   const response = await renderModulePdfResponse(ctx, { moduleKey: 'ppe', recordId: inspectionId })
   if (response.ok)

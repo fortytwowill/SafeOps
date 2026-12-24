@@ -22,6 +22,7 @@ import { FilterChips } from '@/components/filter-bar'
 import { ListPageLayout } from '@/components/page-layout'
 import { TableToolbar } from '@/components/table-toolbar'
 import { listIncidentClassifications } from './_actions'
+import { canDeleteSomeIncidents } from './_delete-access'
 import { IncidentsRecordsTable, type IncidentsTableRow } from './_records-table'
 
 export async function generateMetadata() {
@@ -74,6 +75,7 @@ export default async function IncidentsPage({
       can(ctx, 'incidents.read.site') ||
       can(ctx, 'incidents.read.self'))
   const canUpdate = can(ctx, 'incidents.update')
+  const canArchive = canDeleteSomeIncidents(ctx)
 
   const { rows, total, typeCounts, statusCounts, involved } = await ctx.db(async (tx) => {
     // Per-user record visibility: read.all → everything, read.site → my sites,
@@ -254,6 +256,7 @@ export default async function IncidentsPage({
                 rows={tableRows}
                 classifications={classifications}
                 canUpdate={canUpdate}
+                canArchive={canArchive}
                 canExport={canExport}
                 basePath="/incidents"
                 currentParams={sp}

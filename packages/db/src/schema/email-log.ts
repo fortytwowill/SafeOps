@@ -48,7 +48,8 @@ export const emailLog = pgTable(
     // Body bytes — let support eyeball "did the email get truncated".
     htmlSize: integer('html_size').default(0).notNull(),
     textSize: integer('text_size').default(0).notNull(),
-    // Bodies live on the detail row; the list page does not select these.
+    // Bodies live on the detail row; the list page does not select these. Null
+    // for emails with a one-time sign-in link.
     htmlBody: text('html_body'),
     textBody: text('text_body'),
     status: emailLogStatus('status').default('queued').notNull(),

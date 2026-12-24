@@ -44,6 +44,21 @@ export type EmailJobData = {
   }
 }
 
+/**
+ * Sign-in, invitation and password reset emails carry a one-time link that
+ * works like a password. Their content is delivered but never logged or shown.
+ */
+export function holdsSignInLink(email: {
+  category: string | null | undefined
+  html: string | null
+  text: string | null
+}): boolean {
+  return (
+    email.category === 'auth' ||
+    [email.html, email.text].some((body) => body?.includes('/api/auth/'))
+  )
+}
+
 export type EnqueueEmailData = Omit<EmailJobData, 'to'> & {
   to: string | string[]
   /**

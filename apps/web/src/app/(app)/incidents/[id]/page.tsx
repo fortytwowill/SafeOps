@@ -1,7 +1,8 @@
+import { canDeleteIncident } from '../_delete-access'
 import { canEditIncidentReporting, canUpdateIncident } from '../_reporting-access'
 import { INCIDENT_METRICS } from '@beaconhs/db/incident-metrics'
 import { activePeopleWhere } from '@beaconhs/db'
-import { assertCanUpdateSomeRecords, canDeleteOwnRecord } from '@/lib/own-record-policy'
+import { assertCanUpdateSomeRecords } from '@/lib/own-record-policy'
 import {
   getGeneratedValueTranslations,
   getGeneratedTranslations,
@@ -78,7 +79,6 @@ import { datetimeLocalValue, formatDate, formatDateTime, parseDatetimeLocal } fr
 import { nextReference } from '@/lib/reference'
 import { assertCan, can, ForbiddenError, getRegulatoryTerminology } from '@beaconhs/tenant'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
-import { canManageModule } from '@/lib/module-admin/guard'
 import { recentActivityForEntity, recordAuditInTransaction, recordAudit } from '@/lib/audit'
 import { recordIncidentCreated, recordIncidentSubmitted } from '@/lib/incident-events'
 import { parseIncidentInjuryInput } from '@/lib/incident-injury-input'
@@ -604,11 +604,7 @@ async function deleteIncident(formData: FormData) {
       .where(and(eq(incidents.id, id), isNull(incidents.deletedAt)))
       .limit(1)
       .for('update')
-    if (
-      !record ||
-      (!canManageModule(ctx, 'incidents') &&
-        !canDeleteOwnRecord(ctx, 'incidents.delete.own', record.reportedByTenantUserId))
-    )
+    if (!record || !canDeleteIncident(ctx, record))
       throw new Error('You cannot delete this incident.')
     await tx.update(incidents).set({ deletedAt: new Date() }).where(eq(incidents.id, id))
     await recordAuditInTransaction(tx, ctx, {
@@ -1559,9 +1555,7 @@ export default async function IncidentDetailPage({
     prevSteps,
   } = data
 
-  const canManage =
-    canManageModule(ctx, 'incidents') ||
-    canDeleteOwnRecord(ctx, 'incidents.delete.own', incident.reportedByTenantUserId)
+  const canDelete = canDeleteIncident(ctx, incident)
   const canInvestigate = can(ctx, 'incidents.investigate')
   const locked = incident.locked
   const canUpdate = canUpdateIncident(ctx, incident)
@@ -1705,7 +1699,7 @@ export default async function IncidentDetailPage({
                 id={id}
                 status={incident.status}
                 statuses={STATUSES}
-                canManage={canManage}
+                canDelete={canDelete}
                 canEdit={canUpdate}
                 canClose={can(ctx, 'incidents.close')}
                 pdfHref={`${basePath}/pdf`}

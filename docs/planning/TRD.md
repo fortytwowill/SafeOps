@@ -82,7 +82,8 @@ PostgreSQL 19 (`postgres:19.0-alpine` in `docker-compose.yml`) with the `pg_trgm
 
 - Better Auth with email and password (8 characters or more) or a one-time magic link that lasts 15 minutes.
 - Sign-up is disabled. An administrator invites each person.
-- Password reset links last one hour. Sessions last 30 days and refresh daily.
+- Emails with a one-time sign-in link are delivered in full, but the email log keeps and shows only their recipient, subject and status.
+- Password reset links last one hour. Setting a new password this way signs the person out on every device. Sessions last 30 days and refresh daily.
 - Old bcrypt hashes from a migrated system still work. New passwords use Better Auth's own hash.
 - There is no multi-factor login and no single sign-on. A search of `packages/auth/src` and `apps/web/src` found no implementation.
 - A super-admin can impersonate a member for 30 minutes. A banner shows it, exports are blocked, and the audit log names the real administrator.
@@ -145,7 +146,7 @@ Bug reports use the platform email provider and go to `BUG_REPORT_EMAIL` ([ADR 0
 | Prompts and tenant data sent to AI                       | The chosen AI provider                                        | That provider, under the operator's or tenant's contract                          |
 | Bug report text, screenshot, name, email, workspace      | Operator's inbox                                              | The operator                                                                      |
 
-Protective measures in the code: a strict per-request content security policy (`apps/web/src/lib/security-headers.ts`), checks on outbound addresses for connectors and AI endpoints, and limits on PIN attempts (8 per device and 30 per tenant in 10 minutes) and API calls (600 per minute).
+Protective measures in the code: a strict per-request content security policy (`apps/web/src/lib/security-headers.ts`), checks on outbound addresses for connectors and AI endpoints, and limits on PIN attempts (a wait after 8 wrong PINs from one address or 30 in one tenant, doubling from one minute to one hour; a kiosk that used the right PIN in the last week is exempt from the tenant-wide wait) and API calls (600 per minute).
 
 ## Choices, reasons and what was rejected
 

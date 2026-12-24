@@ -6,6 +6,7 @@ import { activePeopleWhere, activeTenantUsersWhere } from '@beaconhs/db'
 import { recordSearchWhere } from '@/lib/record-search'
 import { NextResponse } from 'next/server'
 import { personFilterWhere, tenantUserFilterWhere } from '@/lib/people-filter'
+import { canSeeAllPpe } from '@/lib/ppe-visibility'
 import {
   and,
   asc,
@@ -339,7 +340,7 @@ function pickerAuthorized(ctx: RequestContext, lookup: PickerLookup): boolean {
     // Filtering the register is a READ. Gating this on the write
     // permissions would deny the filter to read-only PPE users.
     case 'ppe-register-filter-holders':
-      return canAny('ppe.read.all', 'ppe.manage', 'ppe.issue', 'ppe.inspect')
+      return canSeeAllPpe(ctx)
     case 'equipment-register-filter-holders':
       return canAny('equipment.read.all', 'equipment.read.site')
     case 'ppe-types':

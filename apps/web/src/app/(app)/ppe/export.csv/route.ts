@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
 
   const url = new URL(req.url)
   const sp = Object.fromEntries(url.searchParams.entries())
+  const ctx = await requireExportContext()
   const {
     params,
     statusFilter,
@@ -30,8 +31,7 @@ export async function GET(req: NextRequest) {
     holderFilter,
     where: whereClause,
     orderBy,
-  } = ppeRegisterQuery(sp)
-  const ctx = await requireExportContext()
+  } = ppeRegisterQuery(ctx, sp)
   // PPE has a single read tier (read.all); gate the tenant-wide export on it.
   assertCan(ctx, 'ppe.read.all')
 

@@ -14,12 +14,13 @@ import {
   ppeItems,
   ppeTypes,
 } from '@beaconhs/db/schema'
-import { can, type RequestContext } from '@beaconhs/tenant'
+import type { RequestContext } from '@beaconhs/tenant'
 import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import { getGeneratedTranslations, getGeneratedValueTranslations } from '@/i18n/generated.server'
 import { attachmentUrl } from '@/lib/attachment-url'
 import { formatDate } from '@/lib/datetime'
 import { isUuid } from '@/lib/list-params'
+import { ppeInspectionScopeWhere } from '@/lib/ppe-visibility'
 import { DetailGrid } from '@/components/detail-grid'
 import { DownloadLink } from '@/components/download-link'
 import { RawImage } from '@/components/raw-image'
@@ -35,10 +36,6 @@ const KIND_LABELS = { pre_use: 'Pre-use', annual: 'Annual' } as const
 const RESULT_LABELS = { pass: 'Pass', fail: 'Fail', n_a: 'N/A' } as const
 const ISSUE_STATUS_LABELS = { open: 'Open', resolved: 'Resolved', replaced: 'Replaced' } as const
 
-function canReadAnyPpeInspection(ctx: RequestContext): boolean {
-  return can(ctx, 'ppe.manage') || can(ctx, 'ppe.read.all') || can(ctx, 'ppe.inspect')
-}
-
 export async function PpeInspectionDetailDrawer({
   ctx,
   inspectionId,
@@ -53,9 +50,8 @@ export async function PpeInspectionDetailDrawer({
 }) {
   const tGenerated = await getGeneratedTranslations()
   const tGeneratedValue = await getGeneratedValueTranslations()
-  const allowed = itemId ? true : canReadAnyPpeInspection(ctx)
   const data =
-    allowed && inspectionId && isUuid(inspectionId)
+    inspectionId && isUuid(inspectionId)
       ? await ctx.db(async (tx) => {
           const [head] = await tx
             .select({
@@ -75,6 +71,7 @@ export async function PpeInspectionDetailDrawer({
               and(
                 eq(ppeInspections.id, inspectionId),
                 itemId ? eq(ppeInspections.itemId, itemId) : undefined,
+                ppeInspectionScopeWhere(ctx),
               ),
             )
             .limit(1)

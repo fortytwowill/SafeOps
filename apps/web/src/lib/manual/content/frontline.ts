@@ -459,7 +459,9 @@ If **Manage** is available to your role:
 
 ## Record actions
 
-Use the status selector in the header to change the investigation stage. Open **Actions** for **Print / PDF** and **Copy**. Managers find **Delete** at the bottom. Choosing **Closed** locks the incident; choosing any other status reopens it.
+Use the status selector in the header to change the investigation stage. Open **Actions** for **Print / PDF** and **Copy**. Incident managers find **Delete** at the bottom, and you may find it on your own reports. Choosing **Closed** locks the incident; choosing any other status reopens it.
+
+To remove several reports at once, tick them in the list and choose **Archive**. Locked reports and reports you may not delete are skipped.
 
 ## What this is for
 

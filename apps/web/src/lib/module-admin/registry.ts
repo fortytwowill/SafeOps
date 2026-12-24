@@ -44,7 +44,7 @@ export type ModuleAdmin = {
   /** Manage-hub route. */
   managePath: string
   iconKey: string
-  /** Default permission for the module’s management pages and navigation. */
+  /** Default permission for the module’s management pages and navigation. Never a read permission. */
   permission: string
   /** Operational tab(s) everyone with module access sees (e.g. the workspace). */
   tabs: ModuleAdminTab[]
@@ -92,7 +92,7 @@ export const MODULE_ADMIN: ModuleAdmin[] = [
     href: '/incidents',
     managePath: '/incidents/manage',
     iconKey: 'alert',
-    permission: 'incidents.read.all',
+    permission: 'incidents.manage',
     tabs: [
       { key: 'records', label: 'Records', href: '/incidents' },
       // No Reports tab — incident reporting lives in the global engines: TRIR /

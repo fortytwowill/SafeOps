@@ -25,6 +25,7 @@ import {
   type RoleScope,
 } from '@beaconhs/db/schema'
 import { can } from '@beaconhs/tenant'
+import { loadGrantCeiling, OWN_ACCESS_ERROR } from '@/lib/access-grants'
 import { requireRequestContext } from '@/lib/auth'
 import { isUuid } from '@/lib/list-params'
 import { formatDate } from '@/lib/datetime'
@@ -103,11 +104,18 @@ export default async function AdminUserDetailPage({
       })
       .from(userPermissionOverrides)
       .where(eq(userPermissionOverrides.tenantUserId, id))
-    return { member, assignments, allRoles, overrides }
+    const withinCeiling = await loadGrantCeiling(ctx, tx)
+    const roleOptions = allRoles.map((role) => ({
+      id: role.id,
+      name: role.name,
+      grantable: withinCeiling(role.permissions),
+    }))
+    return { member, assignments, roleOptions, overrides }
   })
 
   if (!data) notFound()
-  const { member, assignments, allRoles, overrides } = data
+  const { member, assignments, roleOptions, overrides } = data
+  const isSelf = member.membership.userId === ctx.userId
   const scopeOptions = await loadScopeOptions(ctx)
   const personLink = await loadPersonLinkData(ctx, member.account.id)
   const activity = await recentActivityForEntity(ctx, 'tenant_user', id)
@@ -522,39 +530,45 @@ export default async function AdminUserDetailPage({
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <form action={assignRole} className="space-y-4">
-                      <input type="hidden" name="membershipId" value={id} />
-                      <div className="space-y-1.5">
-                        <Label htmlFor="roleId">
-                          <GeneratedText id="m_1099c1fe8b6614" />
-                        </Label>
-                        <Select id="roleId" name="roleId" required defaultValue="">
-                          <option value="" disabled>
-                            {'Select a role…'}
-                          </option>
-                          {allRoles.map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {r.name}
+                    {isSelf ? (
+                      <p className="text-sm text-slate-500 dark:text-slate-400">
+                        <GeneratedValue value={OWN_ACCESS_ERROR} />
+                      </p>
+                    ) : (
+                      <form action={assignRole} className="space-y-4">
+                        <input type="hidden" name="membershipId" value={id} />
+                        <div className="space-y-1.5">
+                          <Label htmlFor="roleId">
+                            <GeneratedText id="m_1099c1fe8b6614" />
+                          </Label>
+                          <Select id="roleId" name="roleId" required defaultValue="">
+                            <option value="" disabled>
+                              {'Select a role…'}
                             </option>
-                          ))}
-                        </Select>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          <GeneratedText id="m_0453038ccb73ab" />
-                        </p>
-                      </div>
-                      <ScopePicker
-                        sites={scopeOptions.sites}
-                        crews={scopeOptions.crews}
-                        departments={scopeOptions.departments}
-                        groups={scopeOptions.groups}
-                        people={scopeOptions.people}
-                      />
-                      <div className="flex justify-end">
-                        <Button type="submit">
-                          <GeneratedText id="m_10d33aff52cf3f" />
-                        </Button>
-                      </div>
-                    </form>
+                            {roleOptions.map((r) => (
+                              <option key={r.id} value={r.id} disabled={!r.grantable}>
+                                {r.name}
+                              </option>
+                            ))}
+                          </Select>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            <GeneratedText id="m_0453038ccb73ab" />
+                          </p>
+                        </div>
+                        <ScopePicker
+                          sites={scopeOptions.sites}
+                          crews={scopeOptions.crews}
+                          departments={scopeOptions.departments}
+                          groups={scopeOptions.groups}
+                          people={scopeOptions.people}
+                        />
+                        <div className="flex justify-end">
+                          <Button type="submit">
+                            <GeneratedText id="m_10d33aff52cf3f" />
+                          </Button>
+                        </div>
+                      </form>
+                    )}
                   </CardContent>
                 </Card>
               </div>
@@ -576,40 +590,49 @@ export default async function AdminUserDetailPage({
                     <p className="text-sm text-slate-500 dark:text-slate-400">
                       <GeneratedText id="m_1cd6243befd3ea" />
                     </p>
-                    <form action={setPermissionOverride} className="flex flex-wrap items-end gap-2">
-                      <input type="hidden" name="membershipId" value={id} />
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <Label htmlFor="permission">
-                          <GeneratedText id="m_18994f4f4ed4b7" />
-                        </Label>
-                        <Select id="permission" name="permission" required defaultValue="">
-                          <option value="" disabled>
-                            {'Select a permission…'}
-                          </option>
-                          {PERMISSION_GROUPS.map((g) => (
-                            <optgroup key={g.key} label={tGeneratedValue(g.label)}>
-                              {g.permissions.map((p) => (
-                                <option key={p.key} value={p.key}>
-                                  {p.label}
-                                </option>
-                              ))}
-                            </optgroup>
-                          ))}
-                        </Select>
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="effect">
-                          <GeneratedText id="m_08915780ab8677" />
-                        </Label>
-                        <Select id="effect" name="effect" defaultValue="grant" className="w-32">
-                          <option value="grant">{'Grant'}</option>
-                          <option value="deny">{'Deny'}</option>
-                        </Select>
-                      </div>
-                      <Button type="submit">
-                        <GeneratedText id="m_01185cdc1c20a5" />
-                      </Button>
-                    </form>
+                    {isSelf ? (
+                      <p className="text-sm text-slate-500 dark:text-slate-400">
+                        <GeneratedValue value={OWN_ACCESS_ERROR} />
+                      </p>
+                    ) : (
+                      <form
+                        action={setPermissionOverride}
+                        className="flex flex-wrap items-end gap-2"
+                      >
+                        <input type="hidden" name="membershipId" value={id} />
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <Label htmlFor="permission">
+                            <GeneratedText id="m_18994f4f4ed4b7" />
+                          </Label>
+                          <Select id="permission" name="permission" required defaultValue="">
+                            <option value="" disabled>
+                              {'Select a permission…'}
+                            </option>
+                            {PERMISSION_GROUPS.map((g) => (
+                              <optgroup key={g.key} label={tGeneratedValue(g.label)}>
+                                {g.permissions.map((p) => (
+                                  <option key={p.key} value={p.key}>
+                                    {p.label}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            ))}
+                          </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="effect">
+                            <GeneratedText id="m_08915780ab8677" />
+                          </Label>
+                          <Select id="effect" name="effect" defaultValue="grant" className="w-32">
+                            <option value="grant">{'Grant'}</option>
+                            <option value="deny">{'Deny'}</option>
+                          </Select>
+                        </div>
+                        <Button type="submit">
+                          <GeneratedText id="m_01185cdc1c20a5" />
+                        </Button>
+                      </form>
+                    )}
 
                     <GeneratedValue
                       value={
@@ -628,19 +651,21 @@ export default async function AdminUserDetailPage({
                                 >
                                   <GeneratedValue value={o.effect === 'grant' ? '＋' : '−'} />{' '}
                                   <GeneratedValue value={permissionLabel(o.permission)} />
-                                  <form action={clearPermissionOverride}>
-                                    <input type="hidden" name="membershipId" value={id} />
-                                    <input type="hidden" name="permission" value={o.permission} />
-                                    <button
-                                      type="submit"
-                                      aria-label={tGenerated('m_12d3b187f29bae', {
-                                        value0: permissionLabel(o.permission),
-                                      })}
-                                      className="rounded-full px-1 hover:bg-black/5 dark:hover:bg-white/10"
-                                    >
-                                      ✕
-                                    </button>
-                                  </form>
+                                  {isSelf ? null : (
+                                    <form action={clearPermissionOverride}>
+                                      <input type="hidden" name="membershipId" value={id} />
+                                      <input type="hidden" name="permission" value={o.permission} />
+                                      <button
+                                        type="submit"
+                                        aria-label={tGenerated('m_12d3b187f29bae', {
+                                          value0: permissionLabel(o.permission),
+                                        })}
+                                        className="rounded-full px-1 hover:bg-black/5 dark:hover:bg-white/10"
+                                      >
+                                        ✕
+                                      </button>
+                                    </form>
+                                  )}
                                 </span>
                               ))}
                             />

@@ -25,6 +25,7 @@ import {
 } from '@beaconhs/ui'
 import { requireRequestContext } from '@/lib/auth'
 import { INTL_LOCALE } from '@beaconhs/i18n'
+import { ppeInspectionScopeWhere } from '@/lib/ppe-visibility'
 import { mergeHref, parseListParams, pickString } from '@/lib/list-params'
 import { ListPageLayout } from '@/components/page-layout'
 import { Pagination } from '@/components/pagination'
@@ -89,6 +90,7 @@ export default async function PpeInspectionsPage({
   const term = `%${params.q}%`
   const where = and(
     eq(ppeInspections.tenantId, ctx.tenantId),
+    ppeInspectionScopeWhere(ctx),
     kind ? eq(ppeInspections.kind, kind) : undefined,
     result ? eq(ppeInspections.result, result) : undefined,
     status ? eq(ppeInspections.status, status) : undefined,

@@ -157,6 +157,7 @@ describe('production cutover migration integrity', () => {
       '0105_vehicle_log_template_rows_editor_saved.sql',
       '0106_service_plan_usage_baselines.sql',
       '0107_equipment_inspection_report_scope.sql',
+      '0108_inspection_photo_owner_indexes.sql',
     ])
 
     const journal = JSON.parse(readFileSync(new URL('_journal.json', metaFolder), 'utf8')) as {
@@ -270,6 +271,7 @@ describe('production cutover migration integrity', () => {
       { idx: 104, tag: '0105_vehicle_log_template_rows_editor_saved' },
       { idx: 105, tag: '0106_service_plan_usage_baselines' },
       { idx: 106, tag: '0107_equipment_inspection_report_scope' },
+      { idx: 107, tag: '0108_inspection_photo_owner_indexes' },
     ])
     for (let index = 1; index < journal.entries.length; index++) {
       expect(journal.entries[index]!.when).toBeGreaterThan(journal.entries[index - 1]!.when)

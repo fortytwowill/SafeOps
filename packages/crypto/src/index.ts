@@ -10,22 +10,25 @@
 
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto'
 
-const FALLBACK_SECRET = 'beaconhs-dev-insecure-secret'
+const TEST_SECRET = 'beaconhs-dev-insecure-secret'
 const HKDF_INFO = 'beaconhs.secret.v1'
 
 function sourceSecret(): string {
   const secret = process.env.BETTER_AUTH_SECRET
   if (secret && (process.env.NODE_ENV !== 'production' || secret.length >= 32)) return secret
   // Never let a real deployment seal secrets under a publicly-known key: the
-  // ciphertext would be trivially decryptable by anyone with the source. Local
-  // dev (NODE_ENV !== 'production') keeps the convenience fallback.
+  // ciphertext would be trivially decryptable by anyone with the source. Only
+  // tests may run without a secret; local development sets one in `.env`.
   if (process.env.NODE_ENV === 'production') {
     throw new Error(
       '[crypto] BETTER_AUTH_SECRET must contain at least 32 characters in production to seal tenant secrets. ' +
         'Set it to the same value across every service sharing this database.',
     )
   }
-  return FALLBACK_SECRET
+  if (process.env.NODE_ENV !== 'test') {
+    throw new Error('[crypto] BETTER_AUTH_SECRET is required to seal tenant secrets.')
+  }
+  return TEST_SECRET
 }
 
 // Derived lazily so importing this module never throws at load time (the guard

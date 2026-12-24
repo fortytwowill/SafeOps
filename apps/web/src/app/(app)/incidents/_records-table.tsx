@@ -35,6 +35,7 @@ export function IncidentsRecordsTable({
   rows,
   classifications,
   canUpdate,
+  canArchive,
   canExport,
   basePath,
   currentParams,
@@ -43,8 +44,10 @@ export function IncidentsRecordsTable({
 }: {
   rows: IncidentsTableRow[]
   classifications: IncidentClassificationOption[]
-  /** Archive / classification mutate rows — hidden without incidents.update. */
+  /** Set classification changes rows — hidden without incidents.update. */
   canUpdate: boolean
+  /** Archive deletes rows — hidden without a delete right. */
+  canArchive: boolean
   /** Bulk CSV export needs admin.data.export — hidden without it. */
   canExport: boolean
   basePath: string
@@ -55,7 +58,7 @@ export function IncidentsRecordsTable({
   const tEnum = useEnumLabel()
   const tGeneratedValue = useGeneratedValueTranslations()
   // No permitted bulk action → no selection UI at all.
-  const selectable = canUpdate || canExport
+  const selectable = canUpdate || canArchive || canExport
   const { selected, selectedIds, allSelected, toggleOne, toggleAll, clear } = useRowSelection(rows)
 
   const sortProps = { basePath, currentParams, sort, dir }
@@ -200,6 +203,7 @@ export function IncidentsRecordsTable({
               onClear={clear}
               classifications={classifications}
               canUpdate={canUpdate}
+              canArchive={canArchive}
               canExport={canExport}
             />
           ) : null

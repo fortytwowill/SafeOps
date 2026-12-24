@@ -1054,7 +1054,7 @@ Finish or clear pending items before switching modes. **Instant scanning** still
 1. Open the station and select **Station settings**.
 2. Search **Default check-in location** and choose where returned units go.
 3. Under **Locations that count as “checked in”**, search or filter the location list. Use **Prev** and **Next** to move through every match. Selecting a base checkbox saves it immediately without clearing base locations on other pages.
-4. Choose the scan behaviour, holder requirement, condition prompt, sound setting, and optional kiosk PIN.
+4. Choose the scan behaviour, holder requirement, condition prompt, sound setting, and optional kiosk PIN. A new PIN needs 6 to 12 digits. A shorter PIN set earlier works until you change it.
 5. Select **Save settings**. Base-location checkboxes are already saved separately.
 
 ## Print QR tag labels (managers)
@@ -1260,13 +1260,15 @@ Every serialized item has its own record: who holds it, when it was last inspect
 
 Open **PPE** in the left menu. That opens the list at [PPE](/ppe). It starts on **Active** gear — everything in stock, issued, returned, or out of service. Discarded and expired items are still there: pick **Discarded**, **Expired**, or **All statuses** from the **Status** filter. Search by type, category, serial number, size, notes, or the current holder's name, employee number, email, or job title. Search includes details not displayed in the table. **Export CSV** follows the current search, status, type, holder, and inspection filters and the selected sort order. **Holder** is a search box — start typing a name, and it finds people who hold gear now or ever did, so returned and discarded items stay findable. Sort by **Status changed** to see what moved most recently. **People** starts on **Active only**. Choose **Include inactive** to search former employees or inactive accounts; changing this choice clears the selected person. Historical records stay in the list.
 
+Which gear you see depends on your role. If you view, manage, issue, return, or inspect PPE, you see the whole register and every holder. Otherwise you see only the gear issued to you.
+
 ## See your issued gear
 
 1. Open [PPE](/ppe).
 2. Find your items — **Assigned to** shows the holder and assignment date. **Inspection** shows **Overdue**, **Due today**, **Due soon**, **Current**, **Never inspected**, or **Not required**.
 3. Tap an item to open it. The **Status & schedule** panel shows **Currently with**, **Last inspection**, and **Next inspection due**.
 
-The **My PPE** dashboard card shows assigned gear with an inspection checklist. Gear that needs no inspection is hidden from this card. **View all** opens the PPE register with your name already selected in the **Holder** filter, even when the card is empty. Clear that filter to browse other holders. Full item names and serial numbers wrap onto extra lines on a phone. Annual inspection warnings appear below the item details when an annual check is missing, due, or coming due. Current annual inspections and pre-use checks do not have a status badge here. Items marked **Out of service** must not be used. Tap **Inspect** beside an item with a pre-use checklist to open that checklist directly. The annual warning does not change which checklist the shortcut opens. Only PPE managers can record annual inspections. **Inspect other PPE** at the bottom of the card checks gear that is not in the register.
+The **My PPE** dashboard card shows assigned gear with an inspection checklist. Gear that needs no inspection is hidden from this card. **View all** opens the PPE register with your name already selected in the **Holder** filter, even when the card is empty. If you can see the whole register, clear that filter to browse other holders. Full item names and serial numbers wrap onto extra lines on a phone. Annual inspection warnings appear below the item details when an annual check is missing, due, or coming due. Current annual inspections and pre-use checks do not have a status badge here. Items marked **Out of service** must not be used. Tap **Inspect** beside an item with a pre-use checklist to open that checklist directly. The annual warning does not change which checklist the shortcut opens. Only PPE managers can record annual inspections. **Inspect other PPE** at the bottom of the card checks gear that is not in the register.
 
 ## Review all PPE inspections (managers)
 

@@ -889,6 +889,12 @@ To let a role see every incident or hazard assessment but change only their own,
 
 An invitation cannot reactivate a suspended member or a suspended workspace. Each workspace invitation activates only that workspace.
 
+## Limits on giving access
+
+- You cannot change your own roles or permissions. Ask another administrator.
+- You can give only roles, permissions, and API keys whose permissions you have yourself. A **Tenant Admin** can give any of them.
+- You can always remove access.
+
 ## Change tenant access
 
 Open the member to manage only this workspace's settings:
@@ -974,7 +980,7 @@ Open [Admin](/admin) from the sidebar. You only see the tiles your permissions a
 
 ## Workspace
 
-- **Tenant settings** — branding, languages, regulatory terminology, and hierarchy. In **Branding**, **Primary color (hex)** sets the colour for individual document headers and document books. Press **Save settings**, then regenerate the draft PDF or publish the next version to use it. Already published PDFs keep their saved colour. Risk matrices are configured in each module's own **Manage** area.
+- **Tenant settings** — branding, languages, regulatory terminology, and hierarchy. In **Branding**, **Primary color (hex)** sets the colour for individual document headers and document books. Press **Save settings**, then regenerate the draft PDF or publish the next version to use it. Already published PDFs keep their saved colour. In **People kiosk**, a new **Kiosk PIN** needs 6 to 12 digits; a shorter PIN set earlier works until you change it. Risk matrices are configured in each module's own **Manage** area.
 - **Notifications** — who gets automatic alerts and how often reminders repeat. **Journal emails** sets who gets a copy when someone emails a journal entry. **AI briefs** sets how brief alerts reach their recipients.
 - **Navigation** — reorder the sidebar and pin forms as modules.
 - **Data sources** — reference lists and live data your apps bind to. Search by name, key, or description and filter by **Reference** or **Live responses**. Click **New data source** to create a reference list or a live source from an app; the form opens in a side panel. Inside a reference source, search its row values and its Builder references separately.
@@ -1199,7 +1205,7 @@ On a sync run, use the record-decision search and the **Action** and **Entity** 
 ## Activity
 
 - **Audit log** — every change captured, with who did it and what changed. Search by entity type, summary, or the person who made the change. Filter by **Action**, **Entity**, or **Actor** — the actor list includes former members who still appear in the log.
-- **Email log** and **SMS log** — every message the system sent.
+- **Email log** and **SMS log** — every message the system sent. Sign-in, invitation, and password reset emails show who they went to and whether they were sent, but not their content.
 - **Assistant log** — saved assistant usage by user, date, and response outcome. Conversation contents stay private.
 
 ## Modules

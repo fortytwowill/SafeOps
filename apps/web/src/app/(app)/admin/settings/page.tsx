@@ -18,7 +18,7 @@ import {
   Select,
   Textarea,
 } from '@beaconhs/ui'
-import { db, hashKioskPin, normalizeKioskPin, withSuperAdmin } from '@beaconhs/db'
+import { db, hashKioskPin, parseNewKioskPin, withSuperAdmin } from '@beaconhs/db'
 import { tenantUsers, tenants } from '@beaconhs/db/schema'
 import { LOCALE_OPTIONS, normalizeLocalePolicy } from '@beaconhs/i18n'
 import { resolveTenantLogoUrl } from '@beaconhs/storage'
@@ -85,7 +85,7 @@ async function saveSettings(formData: FormData) {
   const trackClassCustomer = formData.get('trackClassCustomer') === 'on'
   const kioskPinInput = String(formData.get('kioskPin') ?? '').trim()
   const clearKioskPin = formData.get('clearKioskPin') === 'on'
-  const normalizedKioskPin = kioskPinInput ? normalizeKioskPin(kioskPinInput) : null
+  const normalizedKioskPin = kioskPinInput ? parseNewKioskPin(kioskPinInput) : null
   if (kioskPinInput && !normalizedKioskPin) {
     throw new Error(t('invalidKioskPin'))
   }
@@ -291,7 +291,7 @@ export default async function AdminSettingsPage() {
                   name="kioskPin"
                   type="password"
                   inputMode="numeric"
-                  pattern="[0-9]{4,12}"
+                  pattern="[0-9]{6,12}"
                   maxLength={12}
                   placeholder={tGeneratedValue(
                     tenant.kioskPin ? t('keepKioskPin') : t('kioskPinExample'),

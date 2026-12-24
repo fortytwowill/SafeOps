@@ -14,22 +14,15 @@ const SCRYPT_OPTIONS = { N: 16384, r: 8, p: 1 } as const
 // The scrypt pepper derives from BETTER_AUTH_SECRET so every process sharing a
 // database (web, worker, migrate) peppers PINs identically. Resolved lazily —
 // not at module load — so importing @beaconhs/db never requires the secret;
-// only actually hashing/verifying a PIN does. In production a missing secret is
-// fatal: silently falling back to the public dev pepper would both weaken the
-// hash and make PINs written by one process unverifiable by another.
+// only actually hashing/verifying a PIN does. Outside tests a missing secret is
+// fatal: silently falling back to a public pepper would both weaken the hash and
+// make PINs written by one process unverifiable by another.
 let pepperKey: Buffer | null = null
 function getPepperKey(): Buffer {
   if (pepperKey) return pepperKey
   const source = process.env.BETTER_AUTH_SECRET
-  if (!source) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error(
-        'BETTER_AUTH_SECRET must be set in production — kiosk PIN hashing derives its pepper from it and does not fall back to the insecure dev default.',
-      )
-    }
-    console.warn(
-      '[kiosk-pin] BETTER_AUTH_SECRET is not set; using the insecure dev pepper (development only).',
-    )
+  if (!source && process.env.NODE_ENV !== 'test') {
+    throw new Error('BETTER_AUTH_SECRET must be set: kiosk PIN hashing derives its pepper from it.')
   }
   pepperKey = Buffer.from(
     hkdfSync(
@@ -43,6 +36,13 @@ function getPepperKey(): Buffer {
   return pepperKey
 }
 
+/** A PIN being set or changed. Shorter PINs set earlier keep working. */
+export function parseNewKioskPin(value: string | null | undefined): string | null {
+  const pin = value?.trim() ?? ''
+  return /^\d{6,12}$/.test(pin) ? pin : null
+}
+
+/** A PIN typed at a kiosk. */
 export function normalizeKioskPin(value: string | null | undefined): string | null {
   const pin = value?.trim() ?? ''
   if (!/^\d{4,12}$/.test(pin)) return null

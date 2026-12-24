@@ -893,13 +893,13 @@ The tenant owns every business record through `tenant_id`. Inside a tenant, thes
 7. `withSuperAdmin` always uses the `beaconhs_super` connection, which bypasses RLS. The bypass belongs to the database role, not to a setting that a query could change.
 8. A request has exactly one active tenant.
 
-| Database role       | Can log in | Bypasses RLS | Use                              |
-| ------------------- | ---------- | ------------ | -------------------------------- |
-| `beaconhs_owner`    | No         | No           | Owns schema and tables           |
-| `beaconhs_migrator` | Yes        | No           | Migrations; can become the owner |
-| `beaconhs_app`      | Yes        | No           | Normal requests                  |
-| `beaconhs_super`    | Yes        | Yes          | Cross-tenant work                |
-| `beaconhs_backup`   | Yes        | Yes          | Read-only backups                |
+| Database role       | Can log in | Bypasses RLS | Use                                                                       |
+| ------------------- | ---------- | ------------ | ------------------------------------------------------------------------- |
+| `beaconhs_owner`    | No         | No           | Owns schema and tables                                                    |
+| `beaconhs_migrator` | Yes        | No           | Migrations; can become the owner                                          |
+| `beaconhs_app`      | Yes        | No           | Normal requests; audit rows can be added and read, not changed or deleted |
+| `beaconhs_super`    | Yes        | Yes          | Cross-tenant work                                                         |
+| `beaconhs_backup`   | Yes        | Yes          | Read-only backups                                                         |
 
 The roles are created in `scripts/cluster/provision.sql`.
 
@@ -910,7 +910,7 @@ The roles are created in `scripts/cluster/provision.sql`.
 - `getRequestContext` in `apps/web/src/lib/auth.ts` finds the session, the active tenant, the membership, the permissions and the scopes for each request.
 - The active tenant and role are remembered in cookies and checked again on the server.
 - Removing a member sets the membership to `suspended`, clears roles and overrides, and unlinks the person. Their records stay.
-- Kiosks have no login. They use the tenant slug and a PIN of 4 to 12 digits.
+- Kiosks have no login. They use the tenant slug and a PIN. A new PIN has 6 to 12 digits; a PIN of 4 or 5 digits set earlier keeps working.
 - API calls use a key from `api_keys`, with its own permissions.
 
 ## Who can view, create, edit and delete
@@ -935,6 +935,7 @@ Built-in roles. "All", "Site" and "Own" are read tiers. A dash means no permissi
 | Incidents: edit                                 | Own draft, reporting sections | Yes     | Yes            | Yes              |
 | Incidents: investigate and close                | -                             | -       | Yes            | Yes              |
 | Incidents: delete                               | Own                           | Own     | Yes            | Yes              |
+| Incidents: manage setup                         | -                             | -       | Yes            | Yes              |
 | Hazard assessments: view                        | Own                           | Site    | All            | All              |
 | Hazard assessments: create and edit             | Yes                           | Yes     | Yes            | Yes              |
 | Hazard assessments: review                      | -                             | -       | Yes            | Yes              |
@@ -961,6 +962,7 @@ Built-in roles. "All", "Site" and "Own" are read tiers. A dash means no permissi
 | Equipment: manage and check out                 | -                             | -       | Yes            | Yes              |
 | Equipment: inspect                              | -                             | Yes     | Yes            | Yes              |
 | Vehicle log                                     | -                             | Own     | Yes            | Yes              |
+| PPE: view                                       | Own                           | All     | All            | All              |
 | PPE: issue and inspect                          | -                             | Yes     | Yes            | Yes              |
 | PPE: manage and return to service               | -                             | -       | Yes            | Yes              |
 | Compliance: view and assign                     | -                             | Yes     | Yes            | Yes              |
@@ -976,6 +978,10 @@ Notes:
 
 - A person can always see their own private details in `people`. Others need the right to manage people.
 - A worker finishes their own incident draft through `incidents.create`. After it is submitted, only `incidents.update` can change it.
+- Deleting any incident and changing incident setup need `incidents.manage`. A read tier never gives them.
+- A stored file attached to a record opens only for people who may see that record (`apps/web/src/lib/attachment-access.ts`). A file with no owning record there, such as an image in rich text or an answer in a form response, opens for signed-in members of the tenant who have its link.
+- PPE visibility is decided in `apps/web/src/lib/ppe-visibility.ts`: reading, managing, issuing, returning or inspecting PPE shows the whole register; everyone else sees only the PPE they hold.
+- Nobody changes their own roles or permission overrides. An administrator can grant only roles, overrides, role permissions and API key permissions within their own effective permissions; a tenant admin can grant any (`apps/web/src/lib/access-grants.ts`). Roles cannot be edited while viewing as another user.
 - Exports need `admin.data.export` and the read right for that module. They are blocked during impersonation.
 - The built-in roles are stored in each tenant, so a tenant can edit them. The table shows the starting values.
 

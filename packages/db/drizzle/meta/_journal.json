@@ -750,6 +750,13 @@
       "when": 1796137200000,
       "tag": "0107_equipment_inspection_report_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798113006527,
+      "tag": "0108_inspection_photo_owner_indexes",
+      "breakpoints": true
     }
   ]
 }

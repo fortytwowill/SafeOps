@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { RLS_POLICY_SQL, TENANT_SCOPED_TABLES } from './rls'
 import { REPORT_VIEWS_SQL } from './views'
 import { STATS_SQL, STATS_HIGH_VOLUME_TABLES } from './stats'
-import { BUILTIN_ROLES, PERMISSION_CATALOGUE } from './schema'
+import { convergeRolePermissions } from './role-permissions'
 import {
   readMigrationFiles,
   validateMigrationState,
@@ -156,69 +156,6 @@ async function assertKioskPinHashes(db: MigrationDatabase) {
     )
   }
   console.log('✔ Kiosk PIN hash invariant verified')
-}
-
-async function convergeRolePermissions(db: MigrationDatabase) {
-  const fullCatalogueJson = JSON.stringify(PERMISSION_CATALOGUE)
-
-  await db.transaction(async (transaction) => {
-    const tx = transaction as unknown as MigrationDatabase
-    // Clean cutover: remove retired/unknown keys from built-in and custom roles
-    // before adding the current built-in baseline. This prevents deleted
-    // capabilities from surviving indefinitely as inert authorization data.
-    await tx.execute(sql`
-      update "roles"
-      set "permissions" = (
-            select coalesce(jsonb_agg(current_permission."permission" order by current_permission."permission"), '[]'::jsonb)
-            from jsonb_array_elements_text("roles"."permissions") as current_permission("permission")
-            where ${fullCatalogueJson}::jsonb ? current_permission."permission"
-          ),
-          "updated_at" = now()
-      where exists (
-        select 1
-        from jsonb_array_elements_text("roles"."permissions") as current_permission("permission")
-        where not (${fullCatalogueJson}::jsonb ? current_permission."permission")
-      )
-    `)
-
-    await tx.execute(sql`
-      update "roles"
-      set "permissions" = ${fullCatalogueJson}::jsonb,
-          "updated_at" = now()
-      where "key" = 'tenant_admin'
-        and "is_built_in" = true
-        and "permissions" <> ${fullCatalogueJson}::jsonb
-    `)
-
-    for (const [key, def] of Object.entries(BUILTIN_ROLES)) {
-      if (key === 'tenant_admin') continue
-      const baselineJson = JSON.stringify(def.permissions)
-      await tx.execute(sql`
-        update "roles"
-        set "permissions" = (
-              select coalesce(jsonb_agg("permission" order by "permission"), '[]'::jsonb)
-              from (
-                select distinct "permission"
-                from (
-                  select jsonb_array_elements_text("roles"."permissions") as "permission"
-                  union
-                  select jsonb_array_elements_text(${baselineJson}::jsonb) as "permission"
-                ) as combined_permissions
-              ) as deduped_permissions
-            ),
-            "updated_at" = now()
-        where "key" = ${key}
-          and "is_built_in" = true
-          and exists (
-            select 1
-            from jsonb_array_elements_text(${baselineJson}::jsonb) as baseline("permission")
-            where not ("roles"."permissions" ? baseline."permission")
-          )
-      `)
-    }
-  })
-
-  console.log('✔ Built-in role permissions backfilled')
 }
 
 async function assumeOwnerRole(migrationDb: MigrationDatabase, ownerRole: string) {
@@ -404,6 +341,8 @@ async function applyRuntimeGrants(
       `GRANT USAGE ON SCHEMA public TO ${runtime}, ${maintenance}, ${backup}`,
       `REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM ${runtime}, ${maintenance}`,
       `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${runtime}, ${maintenance}`,
+      // The application only adds audit entries. Retention runs as the maintenance role.
+      `REVOKE UPDATE, DELETE ON TABLE public.audit_log FROM ${runtime}`,
       `REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM ${runtime}, ${maintenance}`,
       `GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO ${runtime}, ${maintenance}`,
       `REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM ${backup}`,
@@ -535,6 +474,7 @@ async function main() {
 
     console.log('▶ Converging role permissions…')
     await convergeRolePermissions(maintenanceDb)
+    console.log('✔ Built-in role permissions backfilled')
 
     console.log('▶ Applying planner statistics targets…')
     await applyPlannerStatistics(migrationDb)
