@@ -394,7 +394,7 @@ export default async function AdminUserDetailPage({
                     </p>
                     <GeneratedValue
                       value={
-                        canEditPersonLink ? (
+                        canEditPersonLink && !isSelf ? (
                           <form action={setUserPersonLink} className="space-y-3">
                             <input type="hidden" name="membershipId" value={id} />
                             <div className="space-y-1.5">

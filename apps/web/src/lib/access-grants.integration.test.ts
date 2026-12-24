@@ -20,6 +20,7 @@ import { createClient, withTenant } from '@beaconhs/db'
 import {
   apiKeys,
   BUILTIN_ROLES,
+  people,
   roleAssignments,
   roles,
   tenants,
@@ -41,6 +42,7 @@ import {
   clearPermissionOverride,
   inviteUser,
   setPermissionOverride,
+  setUserPersonLink,
 } from '@/app/(app)/admin/users/_actions'
 import { sendMembershipInviteEmail } from '@/lib/invite-email'
 
@@ -186,6 +188,24 @@ describe('your own access', () => {
       clearPermissionOverride(form({ membershipId: actor.member, permission: 'documents.manage' })),
     ).rejects.toThrow(SELF)
     expect(await overridesOf(actor.member)).toEqual(['deny documents.manage'])
+  })
+
+  it('cannot be changed through a person link', async () => {
+    const personId = randomUUID()
+    await admin.db
+      .insert(people)
+      .values({ id: personId, tenantId, firstName: 'Unlinked', lastName: 'Person' })
+    const linkedUser = async () =>
+      (await admin.db.select().from(people).where(eq(people.id, personId)))[0]!.userId
+    await expect(setUserPersonLink(form({ membershipId: actor.member, personId }))).rejects.toThrow(
+      SELF,
+    )
+    expect(await linkedUser()).toBeNull()
+
+    await expect(
+      setUserPersonLink(form({ membershipId: target.member, personId })),
+    ).rejects.toThrow('Linked the person record.')
+    expect(await linkedUser()).toBe(target.user)
   })
 
   it('cannot be changed by a tenant admin either', async () => {

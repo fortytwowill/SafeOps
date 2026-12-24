@@ -795,6 +795,17 @@ export async function setUserPersonLink(formData: FormData): Promise<void> {
           userId: member.account.id,
         }
       }
+      // The linked person decides which records count as your own.
+      if (member.account.id === ctx.userId) {
+        return {
+          error: OWN_ACCESS_ERROR,
+          changed: false,
+          linkedId: null,
+          linkedName: null,
+          unlinkedId: null,
+          userId: member.account.id,
+        }
+      }
       const userId = member.account.id
       const candidatePredicate = personId
         ? or(eq(people.userId, userId), eq(people.id, personId))

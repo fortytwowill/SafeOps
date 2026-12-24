@@ -984,7 +984,7 @@ Notes:
 - A record makes its files visible, so a caller may link a file only if they can open it before the link is written (`apps/web/src/lib/attachment-linking.ts`). A new upload has no owner and passes. Files the same record already has are not checked again. A hidden file gives the same error as a missing one. Every action that takes a file id from the browser or the API calls this check.
 - A trigger on `form_responses` keeps `form_response_files`, the files named in a response's answers. A file stays listed after its answer changes, because signed versions of an assessment still show it.
 - PPE visibility is decided in `apps/web/src/lib/ppe-visibility.ts`: reading, managing, issuing, returning or inspecting PPE shows the whole register; everyone else sees only the PPE they hold.
-- Nobody changes their own roles or permission overrides. An administrator can grant only roles, overrides, role permissions and API key permissions within their own effective permissions; a tenant admin can grant any (`apps/web/src/lib/access-grants.ts`). Roles cannot be edited while viewing as another user.
+- Nobody changes their own roles, permission overrides or linked person record. An administrator can grant only roles, overrides, role permissions and API key permissions within their own effective permissions; a tenant admin can grant any (`apps/web/src/lib/access-grants.ts`). Roles cannot be edited while viewing as another user.
 - Exports need `admin.data.export` and the read right for that module. They are blocked during impersonation.
 - The built-in roles are stored in each tenant, so a tenant can edit them. The table shows the starting values.
 
