@@ -50,7 +50,8 @@
         "SUPERADMIN_DATABASE_URL",
         "MIGRATION_DATABASE_URL",
         "DATABASE_OWNER_ROLE",
-        "PUPPETEER_EXECUTABLE_PATH"
+        "PUPPETEER_EXECUTABLE_PATH",
+        "PDF_CHROMIUM_SANDBOX"
       ],
       "outputs": []
     },

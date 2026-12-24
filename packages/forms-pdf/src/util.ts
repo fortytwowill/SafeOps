@@ -6,6 +6,11 @@ import { existsSync } from 'node:fs'
 import puppeteer, { type Browser, type HTTPRequest, type Page } from 'puppeteer-core'
 import sharp from 'sharp'
 import { MAX_SECURE_FETCH_RESPONSE_BYTES, secureFetch } from '@beaconhs/sync/egress'
+import {
+  chromiumLaunchArgs,
+  chromiumSandboxEnabled,
+  explainChromiumLaunchFailure,
+} from './chromium-sandbox'
 
 let browserPromise: Promise<Browser> | null = null
 // Image uploads accepted by the platform can be as large as 50 MiB. PDF
@@ -405,16 +410,16 @@ function resolveExecutablePath(): string {
 
 export function getBrowser(): Promise<Browser> {
   if (!browserPromise) {
-    const launch = puppeteer.launch({
-      executablePath: resolveExecutablePath(),
-      timeout: BROWSER_LAUNCH_TIMEOUT_MS,
-      args: [
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        '--disable-dev-shm-usage',
-        '--font-render-hinting=none',
-      ],
-    })
+    const sandbox = chromiumSandboxEnabled(process.env)
+    const launch = puppeteer
+      .launch({
+        executablePath: resolveExecutablePath(),
+        timeout: BROWSER_LAUNCH_TIMEOUT_MS,
+        args: chromiumLaunchArgs(sandbox),
+      })
+      .catch((error: unknown) => {
+        throw explainChromiumLaunchFailure(error, sandbox)
+      })
     browserPromise = launch
     void launch.catch(() => {
       // Do not poison the worker process with a permanently rejected shared
