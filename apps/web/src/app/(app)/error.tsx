@@ -3,6 +3,7 @@
 import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 
 import { captureBrowserDiagnostic } from '@/lib/browser-diagnostics'
+import { reloadForStaleChunk } from '@/lib/stale-chunk-reload'
 import { useEffect } from 'react'
 import Link from 'next/link'
 import * as Sentry from '@sentry/nextjs'
@@ -23,6 +24,7 @@ export default function AppError({
 
   useEffect(() => {
     if (forbidden) return
+    void reloadForStaleChunk(error)
     captureBrowserDiagnostic('react_boundary', error)
     try {
       Sentry.captureException(error)

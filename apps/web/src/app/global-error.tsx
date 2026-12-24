@@ -3,6 +3,7 @@
 import { INTL_LOCALE, localeFromAcceptLanguage, type AppLocale } from '@beaconhs/i18n'
 import { captureBrowserDiagnostic } from '@/lib/browser-diagnostics'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { reloadForStaleChunk } from '@/lib/stale-chunk-reload'
 import { LogoMark } from '@/components/brand-logo'
 import { useEffect, useState } from 'react'
 import * as Sentry from '@sentry/nextjs'
@@ -61,6 +62,7 @@ export default function GlobalError({
   const [locale, setLocale] = useState<AppLocale>('en')
 
   useEffect(() => {
+    void reloadForStaleChunk(error)
     captureBrowserDiagnostic('react_boundary', error)
     try {
       Sentry.captureException(error)
