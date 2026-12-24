@@ -37,10 +37,13 @@ beforeAll(async () => {
   })
 })
 afterAll(async () => {
-  await withSuperAdmin(db, (tx) =>
-    tx.delete(tenants).where(inArray(tenants.id, [tenantA, tenantB])),
-  )
-  await Promise.all(state.pools.map((pool) => pool.end()))
+  try {
+    await withSuperAdmin(db, (tx) =>
+      tx.delete(tenants).where(inArray(tenants.id, [tenantA, tenantB])),
+    )
+  } finally {
+    await Promise.all(state.pools.map((pool) => pool.end()))
+  }
 })
 
 describe('worker event context', () => {
