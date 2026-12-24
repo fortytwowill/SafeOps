@@ -311,6 +311,11 @@ export const equipmentInspectionRecordCriteria = pgTable(
       t.tenantId,
       t.workOrderId,
     ),
+    // Few answers carry photos; this finds the owner of one photo without
+    // reading every answer of the tenant.
+    withPhotosIdx: index('equipment_inspection_record_criteria_with_photos_idx')
+      .on(t.tenantId)
+      .where(sql`${t.photoAttachmentIds} <> '[]'::jsonb`),
     recordCriterionUx: uniqueIndex('equipment_inspection_record_criteria_record_criterion_ux').on(
       t.recordId,
       t.criterionId,
