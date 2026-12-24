@@ -893,13 +893,13 @@ The tenant owns every business record through `tenant_id`. Inside a tenant, thes
 7. `withSuperAdmin` always uses the `beaconhs_super` connection, which bypasses RLS. The bypass belongs to the database role, not to a setting that a query could change.
 8. A request has exactly one active tenant.
 
-| Database role       | Can log in | Bypasses RLS | Use                              |
-| ------------------- | ---------- | ------------ | -------------------------------- |
-| `beaconhs_owner`    | No         | No           | Owns schema and tables           |
-| `beaconhs_migrator` | Yes        | No           | Migrations; can become the owner |
-| `beaconhs_app`      | Yes        | No           | Normal requests                  |
-| `beaconhs_super`    | Yes        | Yes          | Cross-tenant work                |
-| `beaconhs_backup`   | Yes        | Yes          | Read-only backups                |
+| Database role       | Can log in | Bypasses RLS | Use                                                                       |
+| ------------------- | ---------- | ------------ | ------------------------------------------------------------------------- |
+| `beaconhs_owner`    | No         | No           | Owns schema and tables                                                    |
+| `beaconhs_migrator` | Yes        | No           | Migrations; can become the owner                                          |
+| `beaconhs_app`      | Yes        | No           | Normal requests; audit rows can be added and read, not changed or deleted |
+| `beaconhs_super`    | Yes        | Yes          | Cross-tenant work                                                         |
+| `beaconhs_backup`   | Yes        | Yes          | Read-only backups                                                         |
 
 The roles are created in `scripts/cluster/provision.sql`.
 

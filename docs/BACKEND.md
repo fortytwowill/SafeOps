@@ -131,7 +131,8 @@ carries `entityType`, `entityId`, `action`, `summary`, `before`, `after`,
 impersonated sessions; the real admin is stamped into metadata during
 impersonation. `AuditAction` is defined in `packages/audit/src/index.ts`, where
 `audit(db, evt)` writes to the `auditLog` table. `diff()` in that package builds
-`before`/`after` changes. Exports are audited too; CSV/PDF routes should call
+`before`/`after` changes. The runtime database role can only add and read audit
+rows; retention removes old ones as the maintenance role. Exports are audited too; CSV/PDF routes should call
 `requireExportContext()`.
 
 ## Migrations

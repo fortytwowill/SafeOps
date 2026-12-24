@@ -341,6 +341,8 @@ async function applyRuntimeGrants(
       `GRANT USAGE ON SCHEMA public TO ${runtime}, ${maintenance}, ${backup}`,
       `REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM ${runtime}, ${maintenance}`,
       `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${runtime}, ${maintenance}`,
+      // The application only adds audit entries. Retention runs as the maintenance role.
+      `REVOKE UPDATE, DELETE ON TABLE public.audit_log FROM ${runtime}`,
       `REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM ${runtime}, ${maintenance}`,
       `GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO ${runtime}, ${maintenance}`,
       `REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM ${backup}`,

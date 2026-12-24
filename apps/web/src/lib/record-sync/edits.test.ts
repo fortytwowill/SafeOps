@@ -16,7 +16,6 @@ import {
   RecordEditRejection,
   recordLocked,
   recordOp,
-  withinFieldAuditCoalesceWindow,
   type RecordChange,
 } from './edits'
 
@@ -111,79 +110,39 @@ describe('readable field audit summaries', () => {
   })
 })
 
-describe('field audit coalescing', () => {
-  const now = new Date('2026-10-27T12:00:00Z')
-
-  it('only treats rows inside the window as coalesce candidates', () => {
-    expect(withinFieldAuditCoalesceWindow(new Date(now.getTime() - 30_000), now)).toBe(true)
-    expect(withinFieldAuditCoalesceWindow(new Date(now.getTime() - 10 * 60_000), now)).toBe(false)
-  })
-
-  function coalesceTx(recent: unknown[]) {
-    const updates: Record<string, unknown>[] = []
-    const chain = {
-      from: () => chain,
-      where: () => chain,
-      orderBy: () => chain,
-      limit: () => chain,
-      for: async () => recent,
-    }
-    const tx = {
-      select: () => chain,
-      update: () => ({
-        set: (values: Record<string, unknown>) => {
-          updates.push(values)
-          return { where: async () => [] }
-        },
-      }),
-    } as unknown as Database
+describe('field audit entries', () => {
+  it('adds one entry for every edit, however close together, with its own values', async () => {
+    const tx = {} as Database
     const ctx = { tenantId: 'tenant-1', userId: 'user-1' } as unknown as RequestContext
-    return { tx, ctx, updates }
-  }
-
-  it('collapses a rapid repeat edit into the recent row, keeping the final value', async () => {
-    const { tx, ctx, updates } = coalesceTx([
-      { id: 'audit-1', occurredAt: new Date(now.getTime() - 5_000), metadata: {} },
+    const entity = { entityType: 'training_class', entityId: RECORD_ID }
+    await auditFieldChanges(tx, ctx, entity, [{ op: 'title', before: 'Fall', after: 'Fall pro' }])
+    await auditFieldChanges(tx, ctx, entity, [
+      { op: 'title', before: 'Fall pro', after: 'Fall protection' },
+      { op: 'instructorTenantUserId', before: null, after: 'tu-1' },
     ])
-    await auditFieldChanges(
-      tx,
-      ctx,
-      { entityType: 'training_class', entityId: RECORD_ID },
-      [{ op: 'title', before: 'Fall', after: 'Fall protection' }],
-      undefined,
-      now,
-    )
-    expect(updates).toEqual([
+    expect(vi.mocked(recordAuditInTransaction).mock.calls.map(([, , event]) => event)).toEqual([
       {
+        ...entity,
+        action: 'update',
         summary: 'Updated title',
+        before: { title: 'Fall' },
+        after: { title: 'Fall pro' },
+      },
+      {
+        ...entity,
+        action: 'update',
+        summary: 'Updated title',
+        before: { title: 'Fall pro' },
         after: { title: 'Fall protection' },
-        occurredAt: now,
-        metadata: { coalescedEdits: 1 },
+      },
+      {
+        ...entity,
+        action: 'update',
+        summary: 'Updated instructor',
+        before: { instructorTenantUserId: null },
+        after: { instructorTenantUserId: 'tu-1' },
       },
     ])
-    expect(recordAuditInTransaction).not.toHaveBeenCalled()
-  })
-
-  it('writes a fresh row when there is no recent edit to collapse into', async () => {
-    const { tx, ctx, updates } = coalesceTx([])
-    await auditFieldChanges(
-      tx,
-      ctx,
-      { entityType: 'training_class', entityId: RECORD_ID },
-      [{ op: 'instructorTenantUserId', before: null, after: 'tu-1' }],
-      undefined,
-      now,
-    )
-    expect(updates).toEqual([])
-    expect(recordAuditInTransaction).toHaveBeenCalledWith(
-      tx,
-      ctx,
-      expect.objectContaining({
-        entityType: 'training_class',
-        summary: 'Updated instructor',
-        after: { instructorTenantUserId: 'tu-1' },
-      }),
-    )
   })
 })
 
