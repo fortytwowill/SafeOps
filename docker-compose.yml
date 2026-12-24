@@ -15,7 +15,7 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: beaconhs
     ports:
-      - '${POSTGRES_HOST_PORT:-5433}:5432'
+      - '${DEV_BIND:-127.0.0.1}:${POSTGRES_HOST_PORT:-5433}:5432'
     volumes:
       # PostgreSQL 18+ images keep data in a per-version folder under this path.
       - postgres19-data:/var/lib/postgresql
@@ -30,7 +30,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - '${REDIS_HOST_PORT:-6380}:6379'
+      - '${DEV_BIND:-127.0.0.1}:${REDIS_HOST_PORT:-6380}:6379'
     volumes:
       - redis-data:/data
     healthcheck:
@@ -48,8 +48,8 @@ services:
       MINIO_ROOT_USER: beaconhs
       MINIO_ROOT_PASSWORD: beaconhs-dev-secret
     ports:
-      - '${MINIO_HOST_PORT:-9000}:9000'
-      - '${MINIO_CONSOLE_HOST_PORT:-9001}:9001'
+      - '${DEV_BIND:-127.0.0.1}:${MINIO_HOST_PORT:-9000}:9000'
+      - '${DEV_BIND:-127.0.0.1}:${MINIO_CONSOLE_HOST_PORT:-9001}:9001'
     volumes:
       - minio-data:/data
     healthcheck:
@@ -61,8 +61,8 @@ services:
   mailpit:
     image: axllent/mailpit:latest
     ports:
-      - '${MAILPIT_SMTP_HOST_PORT:-1025}:1025'
-      - '${MAILPIT_UI_HOST_PORT:-8025}:8025'
+      - '${DEV_BIND:-127.0.0.1}:${MAILPIT_SMTP_HOST_PORT:-1025}:1025'
+      - '${DEV_BIND:-127.0.0.1}:${MAILPIT_UI_HOST_PORT:-8025}:8025'
 
   # In-browser Word and PowerPoint editor (Documents and PPTX-mastered training
   # decks); opt-in via the `collabora` profile. The app
@@ -80,7 +80,7 @@ services:
       # Keep WOPI loads aligned with MAX_PPTX_FILE_BYTES (exactly 1 GiB).
       - extra_params=--o:ssl.enable=false --o:ssl.termination=false --o:net.frame_ancestors=http://localhost:3000 --o:welcome.enable=false --o:home_mode.enable=true --o:storage.wopi.max_file_size=1073741824
     ports:
-      - '9980:9980'
+      - '${DEV_BIND:-127.0.0.1}:9980:9980'
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     volumes:
