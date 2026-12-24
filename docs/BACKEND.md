@@ -2,7 +2,9 @@
 
 Read [AGENTS.md](../AGENTS.md) first. It holds the engineering rules. This file
 only records how the current code is wired, so you can change it without
-guessing. Paths are from the repository root.
+guessing. Tables, isolation and roles are in
+[the backend schema](planning/BACKEND-SCHEMA.md); the stack and its reasons are in
+[the technical requirements](planning/TRD.md). Paths are from the repository root.
 
 ## Request context and `ctx.db`
 
@@ -175,7 +177,7 @@ cron ticks are:
 | `tick:office_render_reconcile`  | `*/5 * * * *` |
 | `tick:briefs`                   | `* * * * *`   |
 
-These use BullMQ's existing `repeat` API. Do not invent a queue name; add a
+These use BullMQ Job Schedulers (`upsertJobScheduler`). Do not invent a queue name; add a
 handler and a schedule through these modules. Jobs that touch tenant data must
 set up the tenant/RLS context.
 
@@ -315,7 +317,7 @@ libraries, pinned Chrome headless shell, built web output and worker tree).
   the pinned-Chrome installer, deployment scripts, image build/fallback runtime,
   rollback, and the paths in
   [ADR 0002](adr/0002-run-on-bun-with-documented-node-only-paths.md); see also
-  [the migration evidence](BUN-VITEST-MIGRATION.md).
+  [the migration evidence](archive/BUN-VITEST-MIGRATION.md).
 - `bunfig.toml` sets `env = false`. Bun does not auto-load `.env`, so scripts
   such as `db:migrate`, `db:seed` and `dev` pass `--env-file`.
 - Leave `NODE_ENV` unset or set it to `production` when running

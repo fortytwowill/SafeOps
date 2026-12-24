@@ -2,7 +2,9 @@
 
 Read [AGENTS.md](../AGENTS.md) first. It holds the engineering rules. This file
 records the current UI wiring so you can make a change without inventing a
-second convention. Paths are from the repository root.
+second convention. Colours, sizes and states are in
+[the design brief](planning/DESIGN-BRIEF.md); screens are in
+[the flow document](planning/FLOW.md). Paths are from the repository root.
 
 ## `@beaconhs/ui`
 
@@ -113,7 +115,7 @@ filters the full catalogue with that list. Long guide bodies stay server-side.
 ### Adding a string today
 
 Compute the key from the exact English text, add that key to `Generated` in
-`packages/i18n/src/messages/en.json`, `fr.json` and `es.json`, then use
+`en.json`, `fr.json` and `es.json` under `packages/i18n/src/messages/safeops/`, then use
 `GeneratedText` with the id or leave the English literal in place and wrap it
 with `GeneratedValue`. Do not rename a catalogued English literal: that changes
 its key. After adding client-side copy, regenerate the manifest with
