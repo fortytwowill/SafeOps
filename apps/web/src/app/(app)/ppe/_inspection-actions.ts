@@ -28,6 +28,7 @@ import {
 } from '@beaconhs/db/schema'
 import { assertCan, can, ForbiddenError } from '@beaconhs/tenant'
 import { recordModuleFlowEvent } from '@beaconhs/events'
+import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAuditInTransaction } from '@/lib/audit'
 import { materializePpeTypeEvidence } from '@/lib/compliance-type-evidence'
@@ -213,6 +214,12 @@ async function recordPpeInspection(
       if (ownedPhotos.length !== allPhotoIds.length) {
         throw new Error('One or more inspection photos are unavailable')
       }
+      await assertCanLinkAttachments(
+        ctx,
+        tx,
+        allPhotoIds,
+        'One or more inspection photos are unavailable',
+      )
     }
 
     const [row] = await tx

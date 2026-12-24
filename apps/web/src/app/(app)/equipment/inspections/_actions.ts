@@ -26,6 +26,7 @@ import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { finalizeUpload, requestUpload } from '@/lib/uploads'
 import { getGeneratedValueTranslations } from '@/i18n/generated.server'
 import { recordAuditInTransaction } from '@/lib/audit'
+import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { validateTenantImageAttachmentIdsInTx } from '@/lib/attachment-validation'
 import { isDailyOrPreUseInspection, formatInterval } from '@/lib/equipment/intervals'
 import { isUuid } from '@/lib/list-params'
@@ -339,6 +340,11 @@ export async function addCriterionPhotos(formData: FormData) {
       const previousIds = criterion.photoAttachmentIds ?? []
       const nextIds = [...new Set([...previousIds, ...validIds])]
       if (nextIds.length === previousIds.length) return false
+      await assertCanLinkAttachments(
+        ctx,
+        tx,
+        validIds.filter((id) => !previousIds.includes(id)),
+      )
       const [updated] = await tx
         .update(equipmentInspectionRecordCriteria)
         .set({

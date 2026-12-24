@@ -65,6 +65,7 @@ import { canAccessTemplate, canEditResponsePayload } from '@/app/(app)/apps/_lib
 import { riskRating } from './_risk-scale'
 import { hazidAppIsApplicable } from '@/lib/hazid-app-condition'
 import { parsePhotoEdits } from '@/lib/photo-edits'
+import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { validateTenantImageAttachmentIdsInTx } from '@/lib/attachment-validation'
 import {
   ASSESSMENT_LOCKED_MESSAGE,
@@ -601,6 +602,7 @@ export async function captureExternalAssessmentApp(formData: FormData) {
       throw new Error('You do not have permission to complete this assessment app')
     }
     if (photoIds.length) await validateTenantImageAttachmentIdsInTx(tx, ctx.tenantId, photoIds)
+    await assertCanLinkAttachments(ctx, tx, photoIds)
     const [existing] = await tx
       .select({ responseId: hazidAssessmentAppResponses.responseId })
       .from(hazidAssessmentAppResponses)
@@ -1493,6 +1495,7 @@ export async function attachPhotos(formData: FormData) {
     const existingIds = new Set(existing.map((photo) => photo.attachmentId))
     const newAttachmentIds = attachmentIds.filter((attachmentId) => !existingIds.has(attachmentId))
     if (newAttachmentIds.length === 0) return
+    await assertCanLinkAttachments(ctx, tx, newAttachmentIds)
     const baseSortOrder =
       existing.reduce((maximum, photo) => Math.max(maximum, photo.sortOrder), -1) + 1
     await tx.insert(hazidAssessmentPhotos).values(

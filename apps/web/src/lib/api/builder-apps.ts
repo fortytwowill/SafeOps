@@ -39,6 +39,7 @@ import { DEFAULT_LOCALE, localizeText, type AppLocale } from '@beaconhs/i18n'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { computeFormScore } from '@/app/(app)/apps/_lib/score-router'
 import { repopulateParticipants } from '@/app/(app)/apps/_lib/participants'
+import { answerFileError } from '@/lib/attachment-linking'
 import { recordAudit } from '@/lib/audit'
 import { submitFormResponseLifecycle } from '@/lib/forms/form-response-lifecycle'
 import { materializeFormResponseEvidenceChange } from '@/lib/forms/form-response-evidence'
@@ -690,6 +691,9 @@ export async function updateBuilderAppResponse(
       createSystemTranslator(ctx.locale),
     )
     if (errors.length > 0) throw ApiError.invalid('Validation failed', errors)
+
+    const fileError = await answerFileError(ctx, tx, id, nextData)
+    if (fileError) throw ApiError.invalid('Validation failed', [fileError])
 
     const verdict = computeFormScore(row.schema, nextData, repeatingRows(row.schema, nextData))
     const patch: Partial<typeof formResponses.$inferInsert> = {

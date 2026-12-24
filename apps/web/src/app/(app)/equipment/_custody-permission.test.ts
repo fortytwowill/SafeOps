@@ -8,6 +8,10 @@ const mocks = vi.hoisted(() => ({
   scan: vi.fn(),
   audit: vi.fn(),
 }))
+vi.mock('@/lib/attachment-linking', () => ({
+  canLinkAttachments: vi.fn(async () => true),
+  assertCanLinkAttachments: vi.fn(),
+}))
 vi.mock('@/lib/auth', () => ({
   requireRequestContext: mocks.auth,
   requireExportContext: mocks.auth,

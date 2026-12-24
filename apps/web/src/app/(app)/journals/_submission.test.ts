@@ -9,6 +9,10 @@ const mocks = vi.hoisted(() => ({
   compliance: vi.fn(),
   ai: vi.fn(),
 }))
+vi.mock('@/lib/attachment-linking', () => ({
+  canLinkAttachments: vi.fn(async () => true),
+  assertCanLinkAttachments: vi.fn(),
+}))
 vi.mock('@/lib/auth', () => ({ requireRequestContext: mocks.context }))
 vi.mock('@/lib/audit', () => ({ recordAuditInTransaction: mocks.audit, recordAudit: vi.fn() }))
 vi.mock('@beaconhs/events', () => ({

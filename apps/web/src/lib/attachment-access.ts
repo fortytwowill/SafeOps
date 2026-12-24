@@ -240,8 +240,10 @@ function personalFiles(tx: Database, attachmentId: string) {
 export async function canOpenAttachment(
   ctx: RequestContext,
   tx: Database,
-  attachmentId: string,
+  id: string,
 ): Promise<boolean> {
+  // The JSON lists hold ids in lower case.
+  const attachmentId = id.toLowerCase()
   const [files, records, scoped, response] = await Promise.all([
     personalFiles(tx, attachmentId),
     owningRecords(tx, attachmentId),

@@ -1,3 +1,5 @@
+import { canLinkAttachments } from '@/lib/attachment-linking'
+import { ATTACHMENT_NOT_FOUND } from '@/lib/attachment-validation'
 import { RecordActionMenu } from '@/components/record-action-menu'
 import { RecordFlag } from '@/components/record-flag'
 import {
@@ -331,6 +333,8 @@ async function addCertificate(
     d.setFullYear(d.getFullYear() + 1)
     return d.toISOString().slice(0, 10)
   })()
+  const certificateId = input.certificateAttachmentId
+  if (certificateId && !isUuid(certificateId)) return { ok: false, error: ATTACHMENT_NOT_FOUND }
   let id: string | null = null
   try {
     id = await ctx.db(async (tx) => {
@@ -341,6 +345,7 @@ async function addCertificate(
         .limit(1)
         .for('update')
       if (!item) throw new Error('PPE item was not found')
+      if (certificateId && !(await canLinkAttachments(ctx, tx, [certificateId]))) return null
       const [row] = await tx
         .insert(ppeAnnualRecords)
         .values({
@@ -390,6 +395,7 @@ async function addCertificate(
       error: safeDbErrorMessage(e, 'Failed to save the certificate.'),
     }
   }
+  if (!id) return { ok: false, error: ATTACHMENT_NOT_FOUND }
   revalidatePath(`/ppe/${itemId}`)
   return { ok: true }
 }

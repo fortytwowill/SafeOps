@@ -10,7 +10,10 @@ import { revalidatePath } from 'next/cache'
 import { and, eq } from 'drizzle-orm'
 import { personFiles } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
+import { canLinkAttachments } from '@/lib/attachment-linking'
+import { ATTACHMENT_NOT_FOUND } from '@/lib/attachment-validation'
 import { recordAudit } from '@/lib/audit'
+import { isUuid } from '@/lib/list-params'
 import { assertCanActOnPerson } from '../_lib/person-access'
 
 const ALLOWED_KINDS = new Set(['resume', 'certification', 'id_copy', 'other'])
@@ -29,8 +32,10 @@ export async function addPersonFile(args: {
   if (!label) return { ok: false, error: 'Label is required' }
   const kind = ALLOWED_KINDS.has(args.kind) ? args.kind : 'other'
 
-  const [row] = await ctx.db((tx) =>
-    tx
+  const result = await ctx.db(async (tx) => {
+    if (!isUuid(args.attachmentId) || !(await canLinkAttachments(ctx, tx, [args.attachmentId])))
+      return null
+    return tx
       .insert(personFiles)
       .values({
         tenantId: ctx.tenantId,
@@ -40,8 +45,10 @@ export async function addPersonFile(args: {
         kind,
         uploadedBy: ctx.userId,
       })
-      .returning(),
-  )
+      .returning()
+  })
+  if (!result) return { ok: false, error: ATTACHMENT_NOT_FOUND }
+  const [row] = result
   if (!row) return { ok: false, error: 'Insert failed' }
 
   await recordAudit(ctx, {

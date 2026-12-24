@@ -10,6 +10,7 @@ import { revalidatePath } from 'next/cache'
 import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm'
 import { attachments, documentVersions, documents } from '@beaconhs/db/schema'
 import { assertCan, can } from '@beaconhs/tenant'
+import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAuditInTransaction } from '@/lib/audit'
 import { canPublishDocument, nextDocumentMajorVersion } from '@/lib/document-authoring-policy'
@@ -195,6 +196,7 @@ export async function attachFileVersion(input: unknown): Promise<{ ok: boolean; 
         if (existingUse.documentId === documentId) return
         throw new Error('This uploaded PDF already belongs to another document.')
       }
+      await assertCanLinkAttachments(ctx, tx, [attachmentId], 'Uploaded PDF not found.')
 
       const [authoredVersion] = await tx
         .select({ id: documentVersions.id })

@@ -47,7 +47,11 @@ import { withStoredSignatureAttachment } from '@/lib/signature-storage'
 import { canSeeRecord, moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { requireUuidArrayInput, requireUuidInput } from '@/lib/mutation-input'
 import { parsePhotoEdits } from '@/lib/photo-edits'
-import { validateTenantImageAttachmentIdsInTx } from '@/lib/attachment-validation'
+import { canLinkAttachments } from '@/lib/attachment-linking'
+import {
+  ATTACHMENT_NOT_FOUND,
+  validateTenantImageAttachmentIdsInTx,
+} from '@/lib/attachment-validation'
 import { isUuid } from '@/lib/list-params'
 import { renderCorrectiveActionSummaryEmail } from '@/lib/corrective-action-email'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
@@ -268,6 +272,7 @@ export async function createCorrectiveAction(formData: FormData): Promise<void> 
  */
 export async function attachCaPhotos(caId: string, attachmentIds: string[]): Promise<ActionResult> {
   if (attachmentIds.length === 0) return { ok: true }
+  if (!attachmentIds.every(isUuid)) return { ok: false, error: ATTACHMENT_NOT_FOUND }
   const ctx = await requireRequestContext()
   assertCan(ctx, 'ca.update')
   const ca = await loadCA(ctx, caId)
@@ -284,14 +289,18 @@ export async function attachCaPhotos(caId: string, attachmentIds: string[]): Pro
       .for('update')
     if (!current) return { ok: false as const, error: 'Corrective action not found.' }
     if (current.locked) return { ok: false as const, error: 'This action is locked.' }
-    const validIds = await validateTenantImageAttachmentIdsInTx(tx, ctx.tenantId, attachmentIds)
     const existing = await tx
       .select({ attachmentId: caPhotos.attachmentId, sortOrder: caPhotos.sortOrder })
       .from(caPhotos)
       .where(and(eq(caPhotos.tenantId, ctx.tenantId), eq(caPhotos.caId, caId)))
     const existingIds = new Set(existing.map((photo) => photo.attachmentId))
-    const newAttachmentIds = validIds.filter((attachmentId) => !existingIds.has(attachmentId))
+    const newAttachmentIds = [...new Set(attachmentIds.map((id) => id.toLowerCase()))].filter(
+      (attachmentId) => !existingIds.has(attachmentId),
+    )
     if (newAttachmentIds.length === 0) return { ok: true as const }
+    if (!(await canLinkAttachments(ctx, tx, newAttachmentIds)))
+      return { ok: false as const, error: ATTACHMENT_NOT_FOUND }
+    await validateTenantImageAttachmentIdsInTx(tx, ctx.tenantId, newAttachmentIds)
     const baseSortOrder =
       existing.reduce((maximum, photo) => Math.max(maximum, photo.sortOrder), -1) + 1
     await tx.insert(caPhotos).values(

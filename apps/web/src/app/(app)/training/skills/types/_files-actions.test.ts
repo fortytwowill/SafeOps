@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ guard: vi.fn(), audit: vi.fn(), revalidate: vi.fn() }))
+vi.mock('@/lib/attachment-linking', () => ({
+  canLinkAttachments: vi.fn(async () => true),
+  assertCanLinkAttachments: vi.fn(),
+}))
 vi.mock('@/lib/module-admin/guard', () => ({ requireModuleManage: mocks.guard }))
 vi.mock('@/lib/audit', () => ({ recordAuditInTransaction: mocks.audit }))
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidate }))

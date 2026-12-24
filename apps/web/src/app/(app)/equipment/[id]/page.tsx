@@ -1,4 +1,5 @@
 import { complianceDate, resolveComplianceClock } from '@beaconhs/compliance'
+import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { EquipmentPhotoCard } from './_photo-card'
 import { RecordFlag } from '@/components/record-flag'
 import { setEquipmentDeleted } from '../_lifecycle-actions'
@@ -462,6 +463,7 @@ async function attachEquipmentFile(input: {
       if (row.uploadedBy !== ctx.userId) {
         throw new Error('Only the user who uploaded this file can attach it.')
       }
+      await assertCanLinkAttachments(ctx, tx, [row.id], 'Uploaded file was not found.')
       const exif = mergeEquipmentFileMetadata(row.exif, parsed)
       const [updated] = await tx
         .update(attachments)

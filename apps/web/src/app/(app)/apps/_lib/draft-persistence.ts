@@ -21,6 +21,7 @@ import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { normalizeFormResponseDraftData, validateResponse } from '@beaconhs/forms-core'
 import type { requireRequestContext } from '@/lib/auth'
 import type { DraftSaveFailureReason } from '@/lib/offline-drafts/protocol'
+import { answerFileError } from '@/lib/attachment-linking'
 import { recordAudit } from '@/lib/audit'
 import { decideDraftSave } from '@/app/(app)/apps/_lib/draft-save-order'
 import {
@@ -335,6 +336,9 @@ async function persistDraft(
             reason: 'invalid',
           }
         }
+
+        const fileError = await answerFileError(ctx, tx, row.id, normalizedDraft)
+        if (fileError) return { ok: false, error: fileError.message, reason: 'invalid' }
 
         const ownerUnchanged =
           row.submittedBy === null

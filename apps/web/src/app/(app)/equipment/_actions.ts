@@ -32,6 +32,7 @@ import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { optionalTextInput, optionalUuidInput, requireEnumInput } from '@/lib/mutation-input'
 import { csvRow } from '@/lib/csv'
 import { csvColumns } from '@/lib/export-columns'
+import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { validateTenantImageAttachmentIdsInTx } from '@/lib/attachment-validation'
 import { isUuid } from '@/lib/list-params'
 import { isBulkActionId, newBulkActionBatchId, parseBulkActionIds } from '@/lib/bulk-actions'
@@ -485,6 +486,7 @@ export async function setEquipmentPhoto(
       ? await validateTenantImageAttachmentIdsInTx(tx, ctx.tenantId, [attachmentId])
       : []
     if (photoId === item.photoAttachmentId) return
+    if (photoId) await assertCanLinkAttachments(ctx, tx, [photoId])
     await tx
       .update(equipmentItems)
       .set({ photoAttachmentId: photoId })

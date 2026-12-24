@@ -3,6 +3,9 @@ import type { Database } from '@beaconhs/db'
 import { attachments } from '@beaconhs/db/schema'
 import { isUuid } from './list-params'
 
+/** One message for a file that is missing, in another tenant or hidden from the caller. */
+export const ATTACHMENT_NOT_FOUND = 'Uploaded attachment not found.'
+
 /**
  * Validate browser-supplied attachment ids before linking them to a record.
  * The share lock prevents a validated attachment from changing underneath the
@@ -14,7 +17,7 @@ export async function validateTenantImageAttachmentIdsInTx(
   tenantId: string,
   attachmentIds: readonly string[],
 ): Promise<string[]> {
-  const uniqueIds = [...new Set(attachmentIds)]
+  const uniqueIds = [...new Set(attachmentIds.map((id) => id.toLowerCase()))]
   if (uniqueIds.some((id) => !isUuid(id))) {
     throw new Error('One or more photo attachments are invalid')
   }
@@ -32,7 +35,7 @@ export async function validateTenantImageAttachmentIdsInTx(
     )
     .for('share')
   if (rows.length !== uniqueIds.length) {
-    throw new Error('One or more photo attachments do not belong to this workspace')
+    throw new Error(ATTACHMENT_NOT_FOUND)
   }
   return uniqueIds
 }

@@ -1,3 +1,4 @@
+import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { canDeleteOwnRecord } from '@/lib/own-record-policy'
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
@@ -315,6 +316,11 @@ async function addCriterionPhotos(formData: FormData) {
       const previousIds = criterion.photoAttachmentIds ?? []
       const nextIds = [...new Set([...previousIds, ...validIds])]
       if (nextIds.length === previousIds.length) return false
+      await assertCanLinkAttachments(
+        ctx,
+        tx,
+        validIds.filter((id) => !previousIds.includes(id)),
+      )
       const [updated] = await tx
         .update(inspectionRecordCriteria)
         .set({ photoAttachmentIds: nextIds })
@@ -693,6 +699,7 @@ async function attachRecordPhotos(recordId: string, ids: string[]) {
     const existingIds = new Set(existing.map((row) => row.attachmentId))
     const newIds = validIds.filter((id) => !existingIds.has(id))
     if (newIds.length === 0) return 0
+    await assertCanLinkAttachments(ctx, tx, newIds)
     const nextSortOrder =
       existing.reduce((maximum, row) => Math.max(maximum, row.sortOrder), -1) + 1
     await tx.insert(inspectionRecordAttachments).values(

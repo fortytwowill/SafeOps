@@ -7,6 +7,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { and, eq, isNull } from 'drizzle-orm'
 import { attachments, trainingContentItems, trainingLessons } from '@beaconhs/db/schema'
+import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { requireRequestContext } from '@/lib/auth'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
@@ -88,6 +89,7 @@ export async function updateContentItem(id: string, formData: FormData) {
         .where(eq(attachments.id, attachmentId))
         .limit(1)
       if (!attachment) throw new Error('Attachment not found.')
+      await assertCanLinkAttachments(ctx, tx, [attachmentId], 'Attachment not found.')
     }
     const [row] = await tx
       .update(trainingContentItems)
@@ -164,6 +166,7 @@ export async function importContentItemPptx(id: string, attachmentId: string) {
       .where(eq(attachments.id, attachmentId))
       .limit(1)
     if (!attachment) throw new Error('PowerPoint attachment not found.')
+    await assertCanLinkAttachments(ctx, tx, [attachmentId], 'PowerPoint attachment not found.')
     assertTrainingPptxAttachment(attachment)
     const [updated] = await tx
       .update(trainingContentItems)
