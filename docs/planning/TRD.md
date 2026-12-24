@@ -67,7 +67,7 @@ Main packages:
 
 ## Database
 
-PostgreSQL 19 (`postgres:19.0-alpine` in `docker-compose.yml`) with the `pg_trgm` and `pgcrypto` extensions. The schema has 205 tables; 199 are covered by row-level security (RLS). Tables, access rules and deletion are in [the backend schema](BACKEND-SCHEMA.md).
+PostgreSQL 19 (`postgres:19.0-alpine` in `docker-compose.yml`) with the `pg_trgm` and `pgcrypto` extensions. The schema has 206 tables; 200 are covered by row-level security (RLS). Tables, access rules and deletion are in [the backend schema](BACKEND-SCHEMA.md).
 
 | Connection                | Database role       | Used for                                            |
 | ------------------------- | ------------------- | --------------------------------------------------- |
