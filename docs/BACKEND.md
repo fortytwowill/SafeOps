@@ -320,6 +320,9 @@ build-push action and does not push. It starts the local services,
 migrates with the image, runs `storage-init`, `web`, `worker` and the one-shot
 `scheduler`, checks `/api/health/ready`, checks the worker log for
 `[worker] starting`, and prints a PDF from the worker.
+It also prints one with `PDF_CHROMIUM_SANDBOX=1` and the seccomp profile, checks
+that the renderer is sandboxed, and checks that the same run without the profile
+fails with instructions.
 
 `Dockerfile` stages are `bun` (Bun binary source), `base` (Node 24 plus Bun and
 an ICU time-zone check), `builder` (install and `bun run build`), `worker-runtime`
