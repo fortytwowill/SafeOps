@@ -35,13 +35,16 @@ export function BulkIncidentsBar({
   onClear,
   classifications,
   canUpdate,
+  canArchive,
   canExport,
 }: {
   selectedIds: string[]
   onClear: () => void
   classifications: IncidentClassificationOption[]
-  /** Archive / classification mutate rows — hidden without incidents.update. */
+  /** Set classification changes rows — hidden without incidents.update. */
   canUpdate: boolean
+  /** Archive deletes rows — hidden without a delete right. */
+  canArchive: boolean
   /** Bulk CSV export needs admin.data.export — hidden without it. */
   canExport: boolean
 }) {
@@ -50,7 +53,7 @@ export function BulkIncidentsBar({
   const router = useRouter()
   const [pending, start] = useTransition()
   const [action, setAction] = useState<'archive' | 'classification' | 'export'>(
-    canUpdate ? 'archive' : 'export',
+    canArchive ? 'archive' : canUpdate ? 'classification' : 'export',
   )
   const [classificationId, setClassificationId] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -62,7 +65,7 @@ export function BulkIncidentsBar({
   )
 
   if (selectedIds.length === 0) return null
-  if (!canUpdate && !canExport) return null
+  if (!canUpdate && !canArchive && !canExport) return null
 
   async function go() {
     setError(tGeneratedValue(null))
@@ -136,7 +139,7 @@ export function BulkIncidentsBar({
         className="h-8 min-w-[10rem]"
         disabled={pending}
       >
-        {canUpdate ? <option value="archive">{'Archive'}</option> : null}
+        {canArchive ? <option value="archive">{'Archive'}</option> : null}
         {canUpdate ? <option value="classification">{'Set classification'}</option> : null}
         {canExport ? <option value="export">{'Export selected to CSV'}</option> : null}
       </Select>

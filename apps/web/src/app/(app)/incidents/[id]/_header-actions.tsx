@@ -19,7 +19,7 @@ export function IncidentHeaderActions({
   id,
   status,
   statuses,
-  canManage,
+  canDelete,
   canEdit,
   canClose,
   pdfHref,
@@ -31,7 +31,7 @@ export function IncidentHeaderActions({
   id: string
   status: string
   statuses: readonly string[]
-  canManage: boolean
+  canDelete: boolean
   /** Can edit this incident: its own draft, or incidents.update once submitted. */
   canEdit: boolean
   /** incidents.close: closing is its own right, separate from editing. */
@@ -92,7 +92,7 @@ export function IncidentHeaderActions({
       </Select>
       <RecordActionMenu
         destructive={
-          canManage ? (
+          canDelete ? (
             <Link href={deleteHref as never} scroll={false}>
               <Trash2 size={15} /> <GeneratedText id="m_11773f3c3f7558" />
             </Link>
