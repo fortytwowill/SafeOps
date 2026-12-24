@@ -12,7 +12,7 @@
 
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto'
 
-const FALLBACK_SECRET = 'beaconhs-dev-insecure-secret'
+const TEST_SECRET = 'beaconhs-dev-insecure-secret'
 const HKDF_INFO = 'beaconhs.wopi.v2'
 const WOPI_GRANT_VERSION = 2
 const MAX_WOPI_TOKEN_LENGTH = 4096
@@ -21,10 +21,10 @@ const CLOCK_SKEW_MS = 60_000
 function sourceSecret(): string {
   const secret = process.env.BETTER_AUTH_SECRET
   if (secret) return secret
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('[wopi] BETTER_AUTH_SECRET is required in production to sign WOPI tokens.')
+  if (process.env.NODE_ENV !== 'test') {
+    throw new Error('[wopi] BETTER_AUTH_SECRET is required to sign WOPI tokens.')
   }
-  return FALLBACK_SECRET
+  return TEST_SECRET
 }
 
 let cachedKey: Buffer | null = null

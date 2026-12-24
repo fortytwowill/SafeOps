@@ -6,7 +6,7 @@ import { materializeUserIdentityAudienceObligations } from '@beaconhs/compliance
 
 const INVITE_GRANT_VERSION = 1
 const INVITE_HKDF_INFO = 'beaconhs.invite.v1'
-const DEV_SECRET = 'beaconhs-dev-invite-secret'
+const TEST_SECRET = 'beaconhs-dev-invite-secret'
 const MAX_GRANT_LENGTH = 4096
 
 /** Invitations last seven days; ordinary sign-in links use their own shorter limit. */
@@ -54,10 +54,10 @@ type InviteInspection = {
 function sourceSecret(): string {
   const secret = process.env.BETTER_AUTH_SECRET
   if (secret) return secret
-  if (process.env.NODE_ENV === 'production') {
+  if (process.env.NODE_ENV !== 'test') {
     throw new Error('[auth] BETTER_AUTH_SECRET is required to sign invite grants.')
   }
-  return DEV_SECRET
+  return TEST_SECRET
 }
 
 function signingKey(): Buffer {
