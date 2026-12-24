@@ -42,9 +42,11 @@ import {
   inviteUser,
   setPermissionOverride,
 } from '@/app/(app)/admin/users/_actions'
+import { sendMembershipInviteEmail } from '@/lib/invite-email'
 
 const SELF = "You can't change your own access."
 const CEILING = 'You can only grant permissions that you have yourself.'
+const SUPER_ADMIN = 'Only a super-admin can change a super-admin account.'
 const url = process.env.DATABASE_URL,
   adminUrl = process.env.SUPERADMIN_DATABASE_URL
 for (const value of [url, adminUrl]) {
@@ -238,6 +240,26 @@ describe('granting access to another member', () => {
       inviteUser(form({ email, roleId: role.powerful, scope: everyone })),
     ).rejects.toThrow(CEILING)
     expect(await admin.db.select().from(users).where(eq(users.email, email))).toEqual([])
+  })
+
+  it('leaves inviting a super-admin account to super-admins', async () => {
+    const superAdmin = { id: randomUUID(), email: `${randomUUID()}@example.test` }
+    await admin.db.insert(users).values({ ...superAdmin, name: 'Platform', isSuperAdmin: true })
+    const memberships = () =>
+      admin.db.select().from(tenantUsers).where(eq(tenantUsers.userId, superAdmin.id))
+    try {
+      vi.mocked(sendMembershipInviteEmail).mockClear()
+      await expect(inviteUser(form({ email: superAdmin.email }))).rejects.toThrow(SUPER_ADMIN)
+      expect(await memberships()).toEqual([])
+      expect(sendMembershipInviteEmail).not.toHaveBeenCalled()
+
+      auth.context!.isSuperAdmin = true
+      await expect(inviteUser(form({ email: superAdmin.email }))).rejects.toThrow('/admin/users/')
+      expect(await memberships()).toMatchObject([{ tenantId, status: 'invited' }])
+      expect(sendMembershipInviteEmail).toHaveBeenCalledOnce()
+    } finally {
+      await admin.db.delete(users).where(eq(users.id, superAdmin.id))
+    }
   })
 
   it('applies the same limit to the role member tools', async () => {
