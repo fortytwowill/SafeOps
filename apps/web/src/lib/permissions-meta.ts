@@ -53,6 +53,7 @@ const PERMISSION_LABELS: Record<string, string> = {
   'incidents.update.own': 'Edit own incidents',
   'incidents.investigate': 'Investigate incidents',
   'incidents.close': 'Close incidents',
+  'incidents.manage': 'Manage incidents',
 
   'inspections.read.all': 'View all inspections',
   'inspections.read.site': 'View site inspections',

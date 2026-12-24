@@ -10778,7 +10778,8 @@
     "m_1d5d88115ed8bc": "{value0} tarjeta{value1}",
     "m_1154dd22bbecbf": "No tiene acceso",
     "m_03dcd1ab7fc590": "Su rol actual no permite esta página ni esta acción. Pida acceso a su administrador si lo necesita.",
-    "m_01ab85be37f09e": "Su sesión venció. Inicie sesión de nuevo para continuar."
+    "m_01ab85be37f09e": "Su sesión venció. Inicie sesión de nuevo para continuar.",
+    "m_186ba4f4bbd15d": "Administrar incidentes"
   },
   "Languages": {
     "fr": "Francés (Canadá)",

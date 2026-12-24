@@ -935,6 +935,7 @@ Built-in roles. "All", "Site" and "Own" are read tiers. A dash means no permissi
 | Incidents: edit                                 | Own draft, reporting sections | Yes     | Yes            | Yes              |
 | Incidents: investigate and close                | -                             | -       | Yes            | Yes              |
 | Incidents: delete                               | Own                           | Own     | Yes            | Yes              |
+| Incidents: manage setup                         | -                             | -       | Yes            | Yes              |
 | Hazard assessments: view                        | Own                           | Site    | All            | All              |
 | Hazard assessments: create and edit             | Yes                           | Yes     | Yes            | Yes              |
 | Hazard assessments: review                      | -                             | -       | Yes            | Yes              |
@@ -976,6 +977,7 @@ Notes:
 
 - A person can always see their own private details in `people`. Others need the right to manage people.
 - A worker finishes their own incident draft through `incidents.create`. After it is submitted, only `incidents.update` can change it.
+- Deleting any incident and changing incident setup need `incidents.manage`. A read tier never gives them.
 - Exports need `admin.data.export` and the read right for that module. They are blocked during impersonation.
 - The built-in roles are stored in each tenant, so a tenant can edit them. The table shows the starting values.
 

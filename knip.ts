@@ -38,6 +38,7 @@ const config: KnipConfig = {
         'src/scripts/install-training-class-email.ts',
         'src/scripts/import-legacy-passwords.ts',
         'src/scripts/backfill-document-book-pins.ts',
+        'src/scripts/list-custom-roles.ts',
       ],
     },
     'packages/sync': {

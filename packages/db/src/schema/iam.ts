@@ -178,6 +178,9 @@ export const PERMISSION_CATALOGUE = [
   'incidents.update.own',
   'incidents.investigate',
   'incidents.close',
+  // Delete any visible incident and administer classifications, injury types,
+  // hours worked and incident Flows. Reading incidents never implies it.
+  'incidents.manage',
   // Inspections — record visibility tiers + write. `create` = start/perform an
   // inspection record; `update` = answer criteria, lock, sign, edit fields
   // (record-mutation actions additionally re-scope via canSeeRecord).
@@ -409,6 +412,7 @@ export const BUILTIN_ROLES: Record<
       'incidents.update',
       'incidents.investigate',
       'incidents.close',
+      'incidents.manage',
       'inspections.read.all',
       'inspections.delete.own',
       'inspections.create',

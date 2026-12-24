@@ -111,6 +111,16 @@ covers (`read.all` covers `read.site` and `read.self`) and wildcard grants such
 as `incidents.*`. Call `assertCan` in each mutation before writing; see
 `apps/web/src/app/(app)/incidents/_start.ts`.
 
+A module's `permission` in `apps/web/src/lib/module-admin/registry.ts` is never a
+read permission. When a built-in role gains a permission, `convergeRolePermissions`
+(`packages/db/src/role-permissions.ts`) adds it to that role in every tenant on the
+next migration. Custom roles are left alone; list the ones a tenant may want to
+review with this read-only script, run from `packages/db`:
+
+```bash
+bun --env-file=../../.env src/scripts/list-custom-roles.ts incidents.read.all incidents.manage
+```
+
 ## Audit
 
 `recordAudit(ctx, evt)` and `recordAuditInTransaction(tx, ctx, evt)` live in
