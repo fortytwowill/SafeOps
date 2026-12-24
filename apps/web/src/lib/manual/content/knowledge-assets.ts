@@ -1054,7 +1054,7 @@ Finish or clear pending items before switching modes. **Instant scanning** still
 1. Open the station and select **Station settings**.
 2. Search **Default check-in location** and choose where returned units go.
 3. Under **Locations that count as “checked in”**, search or filter the location list. Use **Prev** and **Next** to move through every match. Selecting a base checkbox saves it immediately without clearing base locations on other pages.
-4. Choose the scan behaviour, holder requirement, condition prompt, sound setting, and optional kiosk PIN.
+4. Choose the scan behaviour, holder requirement, condition prompt, sound setting, and optional kiosk PIN. A new PIN needs 6 to 12 digits. A shorter PIN set earlier works until you change it.
 5. Select **Save settings**. Base-location checkboxes are already saved separately.
 
 ## Print QR tag labels (managers)

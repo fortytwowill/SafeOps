@@ -474,6 +474,12 @@ The same `requestId` is included in audit metadata. Audit rows also retain a
 bounded user agent and the TCP socket peer address, marked
 `actorIpSource: socket-peer`; behind Traefik this is the proxy address, not a
 verified employee address. Forwarded IP headers are not trusted for attribution.
+
+Kiosk PIN limits use the address our own proxy adds to `X-Forwarded-For`. Set
+`TRUSTED_PROXY_HOPS` to the number of proxies that add an entry: `1` for Traefik
+alone (the default), `2` when a CDN is in front and Traefik trusts its header.
+A value that is too high lets clients choose their own address.
+
 Live request identity is removed when the response finishes or disconnects.
 
 Search retained logs for `browser_diagnostic`, `request_error` or

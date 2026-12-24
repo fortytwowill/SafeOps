@@ -145,7 +145,7 @@ Bug reports use the platform email provider and go to `BUG_REPORT_EMAIL` ([ADR 0
 | Prompts and tenant data sent to AI                       | The chosen AI provider                                        | That provider, under the operator's or tenant's contract                          |
 | Bug report text, screenshot, name, email, workspace      | Operator's inbox                                              | The operator                                                                      |
 
-Protective measures in the code: a strict per-request content security policy (`apps/web/src/lib/security-headers.ts`), checks on outbound addresses for connectors and AI endpoints, and limits on PIN attempts (8 per device and 30 per tenant in 10 minutes) and API calls (600 per minute).
+Protective measures in the code: a strict per-request content security policy (`apps/web/src/lib/security-headers.ts`), checks on outbound addresses for connectors and AI endpoints, and limits on PIN attempts (a wait after 8 wrong PINs from one address or 30 in one tenant, doubling from one minute to one hour; a kiosk that used the right PIN in the last week is exempt from the tenant-wide wait) and API calls (600 per minute).
 
 ## Choices, reasons and what was rejected
 

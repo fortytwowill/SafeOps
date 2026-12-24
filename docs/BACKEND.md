@@ -264,6 +264,7 @@ worker and database scripts load it with `--env-file`; shell exports win.
 | `BETTER_AUTH_SECRET`           | Secret used by Better Auth. Generate with `openssl rand -base64 32`.                                                          |
 | `BETTER_AUTH_URL`              | Base URL for Better Auth callbacks.                                                                                           |
 | `ATTACHMENT_CAPABILITY_SECRET` | HMAC key for private attachment URLs.                                                                                         |
+| `TRUSTED_PROXY_HOPS`           | Reverse proxies of ours in front of the web app: `1` by default, `0` for none. Finds the client address for PIN limits.       |
 | `R2_ENDPOINT`                  | S3 endpoint; MinIO locally, R2 in production.                                                                                 |
 | `R2_ACCOUNT_ID`                | R2 account id; used to derive the default R2 endpoint.                                                                        |
 | `R2_ACCESS_KEY_ID`             | S3 access key id.                                                                                                             |

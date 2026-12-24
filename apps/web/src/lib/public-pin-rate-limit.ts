@@ -1,100 +1,76 @@
 import { createHash } from 'node:crypto'
 import { headers } from 'next/headers'
 import {
-  getRateLimitStatus,
-  recordRateLimitFailure,
-  resetRateLimit,
-  type RateLimitInput,
+  beginAttempt,
+  clearAttempts,
+  isKeyRemembered,
+  rememberKey,
+  withdrawAttempt,
 } from '@beaconhs/jobs/rate-limit'
+import { clientAddress } from './client-address'
 
-const PIN_WINDOW_SECONDS = 10 * 60
-const CLIENT_LIMIT = 8
-const TENANT_LIMIT = 30
+const BACKOFF = { baseSeconds: 60, maxSeconds: 60 * 60, memorySeconds: 24 * 60 * 60 }
+const CLIENT_ATTEMPTS = 8
+const TENANT_ATTEMPTS = 30
+const KNOWN_CLIENT_SECONDS = 7 * 24 * 60 * 60
 
 type PublicPinRateLimitHandle = {
-  checks: RateLimitInput[]
+  client: string
+  /** Null for a known client, whose attempts do not count towards the tenant. */
+  tenant: string | null
 }
 
-function digest(value: string) {
-  return createHash('sha256').update(value).digest('hex')
+function waitMessage(retryAfterMs: number) {
+  const seconds = Math.max(1, Math.ceil(retryAfterMs / 1_000))
+  const minutes = Math.ceil(seconds / 60)
+  const wait =
+    seconds < 60 ? `${seconds} seconds` : `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
+  return `Too many PIN attempts. Try again in ${wait}.`
 }
 
-function headerFirst(value: string | null) {
-  return value?.split(',')[0]?.trim() || ''
-}
-
-async function clientFingerprint() {
-  const h = await headers()
-  const ip =
-    headerFirst(h.get('x-forwarded-for')) ||
-    h.get('x-real-ip') ||
-    h.get('cf-connecting-ip') ||
-    'unknown'
-  const ua = h.get('user-agent')?.slice(0, 160) || 'unknown'
-  return digest(`${ip}:${ua}`)
-}
-
-function formatReset(resetAt: Date) {
-  const seconds = Math.max(1, Math.ceil((resetAt.getTime() - Date.now()) / 1_000))
-  if (seconds < 60) return `${seconds} seconds`
-  return `${Math.ceil(seconds / 60)} minutes`
-}
-
-function checksFor(scope: string, tenantId: string, fingerprint: string): RateLimitInput[] {
-  return [
-    {
-      key: `public-pin:${scope}:tenant:${tenantId}`,
-      limit: TENANT_LIMIT,
-      windowSeconds: PIN_WINDOW_SECONDS,
-    },
-    {
-      key: `public-pin:${scope}:client:${tenantId}:${fingerprint}`,
-      limit: CLIENT_LIMIT,
-      windowSeconds: PIN_WINDOW_SECONDS,
-    },
-  ]
-}
-
+/**
+ * Count a PIN attempt before the PIN is checked. Wrong PINs make first the
+ * address and then the whole tenant wait, twice as long after every further
+ * attempt. An address that used the right PIN in the last week is a known
+ * kiosk: the tenant-wide wait does not stop it, so guessing from elsewhere
+ * cannot close the kiosk for the crew.
+ */
 export async function guardPublicPinRateLimit(
   scope: 'people-kiosk' | 'equipment-kiosk',
   tenantId: string,
 ): Promise<{ ok: true; handle: PublicPinRateLimitHandle } | { ok: false; error: string }> {
   try {
-    const checks = checksFor(scope, tenantId, await clientFingerprint())
-    const statuses = await Promise.all(checks.map((check) => getRateLimitStatus(check)))
-    const blocked = statuses.find((status) => !status.allowed)
-    if (blocked) {
-      return {
-        ok: false,
-        error: `Too many PIN attempts. Try again in ${formatReset(blocked.resetAt)}.`,
-      }
-    }
-    return { ok: true, handle: { checks } }
+    const address = createHash('sha256')
+      .update(clientAddress(await headers()))
+      .digest('hex')
+    const client = `public-pin:${scope}:client:${tenantId}:${address}`
+    const known = await isKeyRemembered(client)
+    const own = await beginAttempt(client, {
+      ...BACKOFF,
+      freeAttempts: known ? TENANT_ATTEMPTS : CLIENT_ATTEMPTS,
+    })
+    if (!own.allowed) return { ok: false, error: waitMessage(own.retryAfterMs) }
+    if (known) return { ok: true, handle: { client, tenant: null } }
+
+    const tenant = `public-pin:${scope}:tenant:${tenantId}`
+    const shared = await beginAttempt(tenant, { ...BACKOFF, freeAttempts: TENANT_ATTEMPTS })
+    if (shared.allowed) return { ok: true, handle: { client, tenant } }
+    await withdrawAttempt(client)
+    return { ok: false, error: waitMessage(shared.retryAfterMs) }
   } catch (error) {
     console.error('Public PIN rate limit unavailable', error)
     return { ok: false, error: 'Kiosk temporarily unavailable. Try again in a minute.' }
   }
 }
 
-export async function recordPublicPinFailure(
-  handle: PublicPinRateLimitHandle,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+/** The PIN was right: stop counting this attempt and remember the address. */
+export async function acceptPublicPin({ client, tenant }: PublicPinRateLimitHandle) {
   try {
-    await Promise.all(handle.checks.map((check) => recordRateLimitFailure(check)))
-    return { ok: true }
-  } catch (error) {
-    console.error('Public PIN rate limit failure recording unavailable', error)
-    return { ok: false, error: 'Kiosk temporarily unavailable. Try again in a minute.' }
-  }
-}
-
-export async function resetPublicPinRateLimit(handle: PublicPinRateLimitHandle) {
-  try {
-    await Promise.all(
-      handle.checks.map((check) =>
-        resetRateLimit({ key: check.key, windowSeconds: check.windowSeconds }),
-      ),
-    )
+    await Promise.all([
+      clearAttempts(client),
+      rememberKey(client, KNOWN_CLIENT_SECONDS),
+      ...(tenant ? [withdrawAttempt(tenant)] : []),
+    ])
   } catch (error) {
     console.error('Public PIN rate limit reset unavailable', error)
   }

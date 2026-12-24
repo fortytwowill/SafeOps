@@ -12,11 +12,7 @@ import {
   type Database,
 } from '@beaconhs/db'
 import { resolveActiveTenant } from '@/lib/active-tenant'
-import {
-  guardPublicPinRateLimit,
-  recordPublicPinFailure,
-  resetPublicPinRateLimit,
-} from '@/lib/public-pin-rate-limit'
+import { acceptPublicPin, guardPublicPinRateLimit } from '@/lib/public-pin-rate-limit'
 import { isUuid } from '@/lib/list-params'
 import {
   boundPickerOptions,
@@ -51,11 +47,9 @@ async function withVerifiedKioskScope<T>(
     if (!tenant) return { ok: false, error: 'Workspace unavailable' }
     if (!tenant.kioskPin) return { ok: false, error: 'Kiosk PIN not configured for this tenant' }
     if (!(await verifyKioskPin(tenant.kioskPin, pin))) {
-      const recorded = await recordPublicPinFailure(pinLimit.handle)
-      if (!recorded.ok) return { ok: false, error: recorded.error }
       return { ok: false, error: 'Invalid PIN' }
     }
-    await resetPublicPinRateLimit(pinLimit.handle)
+    await acceptPublicPin(pinLimit.handle)
     await tx.execute(sql`SELECT set_config('app.tenant_id', ${tenantId}, true)`)
     return { ok: true, value: await operation(scopedTx) }
   })

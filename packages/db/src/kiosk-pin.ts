@@ -43,6 +43,13 @@ function getPepperKey(): Buffer {
   return pepperKey
 }
 
+/** A PIN being set or changed. Shorter PINs set earlier keep working. */
+export function parseNewKioskPin(value: string | null | undefined): string | null {
+  const pin = value?.trim() ?? ''
+  return /^\d{6,12}$/.test(pin) ? pin : null
+}
+
+/** A PIN typed at a kiosk. */
 export function normalizeKioskPin(value: string | null | undefined): string | null {
   const pin = value?.trim() ?? ''
   if (!/^\d{4,12}$/.test(pin)) return null
