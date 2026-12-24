@@ -159,6 +159,7 @@ export const trainingLessons = pgTable(
       t.assessmentTypeId,
     ),
     classIdx: index('training_lessons_class_idx').on(t.tenantId, t.classId),
+    contentItemIdx: index('training_lessons_content_item_idx').on(t.tenantId, t.contentItemId),
     courseFk: foreignKey({
       name: 'training_lessons_tenant_course_fk',
       columns: [t.tenantId, t.courseId],

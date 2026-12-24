@@ -31,6 +31,7 @@ export const ATTACHMENT_TENANT_REFERENCES = [
   { table: 'equipment_items', column: 'photo_attachment_id', onDelete: 'set null' },
   { table: 'equipment_log_entries', column: 'attachment_id', onDelete: 'set null' },
   { table: 'flow_gates', column: 'signature_attachment_id', onDelete: 'set null' },
+  { table: 'form_response_files', column: 'attachment_id', onDelete: 'cascade' },
   { table: 'form_response_steps', column: 'signature_attachment_id', onDelete: 'set null' },
   { table: 'form_responses', column: 'pdf_attachment_id', onDelete: 'set null' },
   {
