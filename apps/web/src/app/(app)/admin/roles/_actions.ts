@@ -28,8 +28,9 @@ import {
   countComplianceAudienceTargetUses,
   materializeUserIdentityAudienceObligations,
 } from '@beaconhs/compliance'
-import { assertCan } from '@beaconhs/tenant'
+import { assertCan, assertNotImpersonating } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
+import { GRANT_CEILING_ERROR, loadGrantCeiling } from '@/lib/access-grants'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
 import { upsertRoleAssignments } from '@/lib/role-assignment-upsert'
@@ -55,6 +56,14 @@ const BULK_ROLE_OPERATIONS = new Set(['add', 'replace', 'remove'])
 const MAX_BULK_ROLE_MEMBERS = 250
 
 type Ctx = Awaited<ReturnType<typeof requireRequestContext>>
+
+/** Role administration must always run as the real administrator. */
+async function requireRoleAdmin(action: string): Promise<Ctx> {
+  const ctx = await requireRequestContext()
+  assertCan(ctx, 'admin.roles.manage')
+  assertNotImpersonating(ctx, action)
+  return ctx
+}
 
 type RoleForDashboard = {
   id: string
@@ -89,6 +98,10 @@ function rolesPath(msg: { error?: string; notice?: string } = {}): string {
   if (msg.notice) q.set('notice', msg.notice)
   const qs = q.toString()
   return qs ? `/admin/roles?${qs}` : '/admin/roles'
+}
+
+function rolePath(id: string, error: string): string {
+  return `/admin/roles/${id}?error=${encodeURIComponent(error)}`
 }
 
 function uniqueFormStrings(formData: FormData, key: string): string[] {
@@ -259,13 +272,16 @@ async function sanitiseSavedDashboardForRole(ctx: Ctx, role: RoleForDashboard): 
 }
 
 export async function createRole(formData: FormData): Promise<void> {
-  const ctx = await requireRequestContext()
-  assertCan(ctx, 'admin.roles.manage')
+  const ctx = await requireRoleAdmin('create roles')
   const name = String(formData.get('name') ?? '').trim()
   const description = String(formData.get('description') ?? '').trim() || null
   const permissions = readPermissions(formData)
   if (!name) {
     redirect(`/admin/roles/new?error=${encodeURIComponent('Give the role a name.')}`)
+  }
+  const withinCeiling = await ctx.db((tx) => loadGrantCeiling(ctx, tx))
+  if (!withinCeiling(permissions)) {
+    redirect(`/admin/roles/new?error=${encodeURIComponent(GRANT_CEILING_ERROR)}`)
   }
   const key = await uniqueKey(ctx, name)
   const [row] = await ctx.db((tx) =>
@@ -288,8 +304,7 @@ export async function createRole(formData: FormData): Promise<void> {
 }
 
 export async function bulkUpdateRoleAssignments(formData: FormData): Promise<void> {
-  const ctx = await requireRequestContext()
-  assertCan(ctx, 'admin.roles.manage')
+  const ctx = await requireRoleAdmin('change role members')
   assertCan(ctx, 'admin.users.manage')
 
   const operation = String(formData.get('operation') ?? '')
@@ -316,11 +331,14 @@ export async function bulkUpdateRoleAssignments(formData: FormData): Promise<voi
 
   const result = await ctx.db(async (tx) => {
     const [role] = await tx
-      .select({ id: roles.id, name: roles.name })
+      .select({ id: roles.id, name: roles.name, permissions: roles.permissions })
       .from(roles)
       .where(eq(roles.id, roleId))
       .limit(1)
     if (!role) return { changed: 0, skipped: 0, changedIds: [] as string[], roleName: null }
+    if (operation !== 'remove' && !(await loadGrantCeiling(ctx, tx))(role.permissions)) {
+      return { refused: true as const }
+    }
     const roleName = role.name
 
     const selectedMembers = await tx
@@ -434,6 +452,7 @@ export async function bulkUpdateRoleAssignments(formData: FormData): Promise<voi
     }
   })
 
+  if ('refused' in result) redirect(rolesPath({ error: GRANT_CEILING_ERROR }))
   if (!result.roleName) {
     redirect(rolesPath({ error: 'Role not found.' }))
   }
@@ -477,8 +496,7 @@ function revalidateRoleMembership(roleId: string, membershipIds: string[]): void
 }
 
 export async function addRoleMembers(formData: FormData): Promise<void> {
-  const ctx = await requireRequestContext()
-  assertCan(ctx, 'admin.roles.manage')
+  const ctx = await requireRoleAdmin('change role members')
   assertCan(ctx, 'admin.users.manage')
   const roleId = String(formData.get('roleId') ?? '').trim()
   const membershipIds = uniqueFormStrings(formData, 'membershipIds')
@@ -487,11 +505,12 @@ export async function addRoleMembers(formData: FormData): Promise<void> {
 
   const result = await ctx.db(async (tx) => {
     const [role] = await tx
-      .select({ id: roles.id, name: roles.name })
+      .select({ id: roles.id, name: roles.name, permissions: roles.permissions })
       .from(roles)
       .where(eq(roles.id, roleId))
       .limit(1)
     if (!role) return null
+    if (!(await loadGrantCeiling(ctx, tx))(role.permissions)) return { refused: true as const }
 
     const selected = await tx
       .select({
@@ -537,13 +556,14 @@ export async function addRoleMembers(formData: FormData): Promise<void> {
     return { roleName: role.name, changedIds }
   })
 
-  if (!result || result.changedIds.length === 0) return
+  if (!result) return
+  if ('refused' in result) redirect(rolePath(roleId, GRANT_CEILING_ERROR))
+  if (result.changedIds.length === 0) return
   revalidateRoleMembership(roleId, result.changedIds)
 }
 
 export async function updateRoleMemberScope(formData: FormData): Promise<void> {
-  const ctx = await requireRequestContext()
-  assertCan(ctx, 'admin.roles.manage')
+  const ctx = await requireRoleAdmin('change role members')
   assertCan(ctx, 'admin.users.manage')
   const roleId = String(formData.get('roleId') ?? '').trim()
   const assignmentId = String(formData.get('assignmentId') ?? '').trim()
@@ -557,6 +577,7 @@ export async function updateRoleMemberScope(formData: FormData): Promise<void> {
         userId: tenantUsers.userId,
         isSuperAdmin: user.isSuperAdmin,
         roleName: roles.name,
+        rolePermissions: roles.permissions,
       })
       .from(roleAssignments)
       .innerJoin(tenantUsers, eq(tenantUsers.id, roleAssignments.tenantUserId))
@@ -567,6 +588,7 @@ export async function updateRoleMemberScope(formData: FormData): Promise<void> {
       .for('update')
     if (!row) return null
     if (row.userId === ctx.userId || (!ctx.isSuperAdmin && row.isSuperAdmin)) return null
+    if (!(await loadGrantCeiling(ctx, tx))(row.rolePermissions)) return { refused: true as const }
     const changedIds = await upsertRoleAssignments(tx, [
       {
         tenantId: ctx.tenantId,
@@ -588,12 +610,12 @@ export async function updateRoleMemberScope(formData: FormData): Promise<void> {
   })
 
   if (!result) return
+  if ('refused' in result) redirect(rolePath(roleId, GRANT_CEILING_ERROR))
   revalidateRoleMembership(roleId, [result.membershipId])
 }
 
 export async function removeRoleMember(formData: FormData): Promise<void> {
-  const ctx = await requireRequestContext()
-  assertCan(ctx, 'admin.roles.manage')
+  const ctx = await requireRoleAdmin('change role members')
   assertCan(ctx, 'admin.users.manage')
   const roleId = String(formData.get('roleId') ?? '').trim()
   const assignmentId = String(formData.get('assignmentId') ?? '').trim()
@@ -637,8 +659,7 @@ export async function removeRoleMember(formData: FormData): Promise<void> {
 }
 
 export async function updateRoleDetails(formData: FormData): Promise<void> {
-  const ctx = await requireRequestContext()
-  assertCan(ctx, 'admin.roles.manage')
+  const ctx = await requireRoleAdmin('edit roles')
   const id = String(formData.get('id') ?? '')
   if (!id) return
   const name = String(formData.get('name') ?? '').trim()
@@ -666,8 +687,7 @@ export async function updateRoleDetails(formData: FormData): Promise<void> {
 }
 
 export async function updateRolePermissions(formData: FormData): Promise<void> {
-  const ctx = await requireRequestContext()
-  assertCan(ctx, 'admin.roles.manage')
+  const ctx = await requireRoleAdmin('edit roles')
   const id = String(formData.get('id') ?? '')
   if (!id) return
   const before = await ctx.db(async (tx) => {
@@ -677,6 +697,10 @@ export async function updateRolePermissions(formData: FormData): Promise<void> {
   if (!before) return
   const permissions =
     before.isBuiltIn && before.key === 'tenant_admin' ? ALL_PERMISSIONS : readPermissions(formData)
+  // Permissions the role already has may stay; only added ones need the ceiling.
+  const added = permissions.filter((permission) => !before.permissions.includes(permission))
+  const withinCeiling = await ctx.db((tx) => loadGrantCeiling(ctx, tx))
+  if (!withinCeiling(added)) redirect(rolePath(id, GRANT_CEILING_ERROR))
 
   await ctx.db((tx) => tx.update(roles).set({ permissions }).where(eq(roles.id, id)))
   await sanitiseSavedDashboardForRole(ctx, {
@@ -701,8 +725,7 @@ export async function updateRolePermissions(formData: FormData): Promise<void> {
 }
 
 export async function duplicateRole(formData: FormData): Promise<void> {
-  const ctx = await requireRequestContext()
-  assertCan(ctx, 'admin.roles.manage')
+  const ctx = await requireRoleAdmin('create roles')
   const id = String(formData.get('id') ?? '')
   if (!id) return
   const source = await ctx.db(async (tx) => {
@@ -710,6 +733,8 @@ export async function duplicateRole(formData: FormData): Promise<void> {
     return r ?? null
   })
   if (!source) return
+  const withinCeiling = await ctx.db((tx) => loadGrantCeiling(ctx, tx))
+  if (!withinCeiling(source.permissions)) redirect(rolesPath({ error: GRANT_CEILING_ERROR }))
   const name = `${source.name} (copy)`
   const key = await uniqueKey(ctx, name)
   const [row] = await ctx.db(async (tx) => {
@@ -756,8 +781,7 @@ export async function duplicateRole(formData: FormData): Promise<void> {
 }
 
 export async function deleteRole(formData: FormData): Promise<void> {
-  const ctx = await requireRequestContext()
-  assertCan(ctx, 'admin.roles.manage')
+  const ctx = await requireRoleAdmin('delete roles')
   const id = String(formData.get('id') ?? '')
   if (!id) return
   const result = await ctx.db(async (tx) => {

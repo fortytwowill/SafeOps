@@ -37,6 +37,7 @@ import {
 } from '@beaconhs/compliance'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
+import { GRANT_CEILING_ERROR, loadGrantCeiling, OWN_ACCESS_ERROR } from '@/lib/access-grants'
 import { IMPERSONATION_TTL_MS } from '@/lib/impersonation'
 import { sendMembershipInviteEmail } from '@/lib/invite-email'
 import { upsertRoleAssignments } from '@/lib/role-assignment-upsert'
@@ -124,6 +125,18 @@ export async function inviteUser(formData: FormData): Promise<void> {
       return { error: 'Invitations are disabled while this tenant is not active.' } as const
     }
 
+    // Optional initial role — only if the role belongs to this tenant.
+    const [initialRole] = roleId
+      ? await tx
+          .select({ id: roles.id, permissions: roles.permissions })
+          .from(roles)
+          .where(eq(roles.id, roleId))
+          .limit(1)
+      : []
+    if (initialRole && !(await loadGrantCeiling(ctx, tx))(initialRole.permissions)) {
+      return { error: GRANT_CEILING_ERROR } as const
+    }
+
     const [existingUser] = await tx.select().from(users).where(eq(users.email, email)).limit(1)
     let userId = existingUser?.id
     if (!userId) {
@@ -190,23 +203,15 @@ export async function inviteUser(formData: FormData): Promise<void> {
       return { error: 'Could not create or resolve this tenant membership.' } as const
     }
 
-    // Optional initial role — only if the role belongs to this tenant.
-    if (roleId) {
-      const [role] = await tx
-        .select({ id: roles.id })
-        .from(roles)
-        .where(eq(roles.id, roleId))
-        .limit(1)
-      if (role) {
-        await upsertRoleAssignments(tx, [
-          {
-            tenantId: ctx.tenantId,
-            tenantUserId: m.id,
-            roleId: role.id,
-            scope: scopeRaw ? parseRoleScope(scopeRaw) : { type: 'self' },
-          },
-        ])
-      }
+    if (initialRole) {
+      await upsertRoleAssignments(tx, [
+        {
+          tenantId: ctx.tenantId,
+          tenantUserId: m.id,
+          roleId: initialRole.id,
+          scope: scopeRaw ? parseRoleScope(scopeRaw) : { type: 'self' },
+        },
+      ])
     }
 
     await materializeUserIdentityAudienceObligations(tx, ctx.tenantId, [userId])
@@ -506,20 +511,22 @@ export async function assignRole(formData: FormData): Promise<void> {
   const scope = parseRoleScope(String(formData.get('scope') ?? ''))
   if (!membershipId || !roleId) return
 
-  await ctx.db(async (tx) => {
+  const refusal = await ctx.db(async (tx) => {
     const [membership] = await tx
       .select({ id: tenantUsers.id, userId: tenantUsers.userId })
       .from(tenantUsers)
       .where(and(eq(tenantUsers.id, membershipId), isNull(tenantUsers.removedAt)))
       .limit(1)
       .for('update')
-    if (!membership) return
+    if (!membership) return null
+    if (membership.userId === ctx.userId) return OWN_ACCESS_ERROR
     const [role] = await tx
-      .select({ id: roles.id, name: roles.name })
+      .select({ id: roles.id, name: roles.name, permissions: roles.permissions })
       .from(roles)
       .where(eq(roles.id, roleId))
       .limit(1)
-    if (!role) return
+    if (!role) return null
+    if (!(await loadGrantCeiling(ctx, tx))(role.permissions)) return GRANT_CEILING_ERROR
     const changedIds = await upsertRoleAssignments(tx, [
       {
         tenantId: ctx.tenantId,
@@ -538,7 +545,9 @@ export async function assignRole(formData: FormData): Promise<void> {
         metadata: { roleId, scope, operation: 'upsert' },
       })
     }
+    return null
   })
+  if (refusal) backToTab(membershipId, 'roles', { error: refusal })
   revalidatePath(detailPath(membershipId))
   revalidatePath('/admin/users')
 }
@@ -594,14 +603,18 @@ export async function setPermissionOverride(formData: FormData): Promise<void> {
   if (!membershipId || !PERMISSIONS.has(permission) || (effect !== 'grant' && effect !== 'deny')) {
     return
   }
-  const applied = await ctx.db(async (tx) => {
+  const result = await ctx.db(async (tx) => {
     const [membership] = await tx
-      .select({ id: tenantUsers.id })
+      .select({ userId: tenantUsers.userId })
       .from(tenantUsers)
       .where(and(eq(tenantUsers.id, membershipId), isNull(tenantUsers.removedAt)))
       .limit(1)
       .for('update')
-    if (!membership) return false
+    if (!membership) return { applied: false } as const
+    if (membership.userId === ctx.userId) return { error: OWN_ACCESS_ERROR } as const
+    if (effect === 'grant' && !(await loadGrantCeiling(ctx, tx))([permission])) {
+      return { error: GRANT_CEILING_ERROR } as const
+    }
     await tx
       .insert(userPermissionOverrides)
       .values({ tenantId: ctx.tenantId, tenantUserId: membershipId, permission, effect })
@@ -609,9 +622,10 @@ export async function setPermissionOverride(formData: FormData): Promise<void> {
         target: [userPermissionOverrides.tenantUserId, userPermissionOverrides.permission],
         set: { effect, updatedAt: new Date() },
       })
-    return true
+    return { applied: true } as const
   })
-  if (!applied) return
+  if (result.error) backToTab(membershipId, 'permissions', { error: result.error })
+  if (!result.applied) return
   await recordAudit(ctx, {
     entityType: 'tenant_user',
     entityId: membershipId,
@@ -627,16 +641,34 @@ export async function clearPermissionOverride(formData: FormData): Promise<void>
   const membershipId = String(formData.get('membershipId') ?? '')
   const permission = String(formData.get('permission') ?? '').trim()
   if (!membershipId || !permission) return
-  await ctx.db((tx) =>
-    tx
-      .delete(userPermissionOverrides)
+  const result = await ctx.db(async (tx) => {
+    const [override] = await tx
+      .select({
+        id: userPermissionOverrides.id,
+        effect: userPermissionOverrides.effect,
+        userId: tenantUsers.userId,
+      })
+      .from(userPermissionOverrides)
+      .innerJoin(tenantUsers, eq(tenantUsers.id, userPermissionOverrides.tenantUserId))
       .where(
         and(
           eq(userPermissionOverrides.tenantUserId, membershipId),
           eq(userPermissionOverrides.permission, permission),
         ),
-      ),
-  )
+      )
+      .limit(1)
+      .for('update', { of: userPermissionOverrides })
+    if (!override) return { cleared: false } as const
+    if (override.userId === ctx.userId) return { error: OWN_ACCESS_ERROR } as const
+    // Lifting a denial gives the permission back, so it counts as a grant.
+    if (override.effect === 'deny' && !(await loadGrantCeiling(ctx, tx))([permission])) {
+      return { error: GRANT_CEILING_ERROR } as const
+    }
+    await tx.delete(userPermissionOverrides).where(eq(userPermissionOverrides.id, override.id))
+    return { cleared: true } as const
+  })
+  if (result.error) backToTab(membershipId, 'permissions', { error: result.error })
+  if (!result.cleared) return
   await recordAudit(ctx, {
     entityType: 'tenant_user',
     entityId: membershipId,

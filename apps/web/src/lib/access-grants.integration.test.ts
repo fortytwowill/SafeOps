@@ -1,0 +1,361 @@
+import { randomUUID } from 'node:crypto'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RequestContext } from '@beaconhs/tenant'
+const auth = vi.hoisted(() => ({ context: null as RequestContext | null }))
+vi.mock('server-only', () => ({}))
+vi.mock('@/lib/auth', () => ({ requireRequestContext: async () => auth.context }))
+vi.mock('@/lib/invite-email', () => ({ sendMembershipInviteEmail: vi.fn() }))
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+vi.mock('next/headers', () => ({
+  headers: async () => new Headers(),
+  cookies: async () => ({ set: vi.fn() }),
+}))
+vi.mock('next/navigation', () => ({
+  redirect: (href: string) => {
+    throw new Error(decodeURIComponent(href.replaceAll('+', ' ')))
+  },
+}))
+import { and, eq } from 'drizzle-orm'
+import { createClient, withTenant } from '@beaconhs/db'
+import {
+  apiKeys,
+  BUILTIN_ROLES,
+  roleAssignments,
+  roles,
+  tenants,
+  tenantUsers,
+  userPermissionOverrides,
+  users,
+} from '@beaconhs/db/schema'
+import { createApiKey, updateApiKey } from '@/app/(app)/admin/api-keys/_actions'
+import {
+  addRoleMembers,
+  bulkUpdateRoleAssignments,
+  createRole,
+  duplicateRole,
+  updateRoleMemberScope,
+  updateRolePermissions,
+} from '@/app/(app)/admin/roles/_actions'
+import {
+  assignRole,
+  clearPermissionOverride,
+  inviteUser,
+  setPermissionOverride,
+} from '@/app/(app)/admin/users/_actions'
+
+const SELF = "You can't change your own access."
+const CEILING = 'You can only grant permissions that you have yourself.'
+const url = process.env.DATABASE_URL,
+  adminUrl = process.env.SUPERADMIN_DATABASE_URL
+for (const value of [url, adminUrl]) {
+  if (!value || !['localhost', '127.0.0.1'].includes(new URL(value).hostname))
+    throw new Error('Access grant tests require an isolated localhost database')
+}
+const app = createClient({ url, max: 2 }),
+  admin = createClient({ url: adminUrl, max: 2 })
+const tenantId = randomUUID()
+const actor = { user: randomUUID(), member: randomUUID() }
+const target = { user: randomUUID(), member: randomUUID() }
+const role = { reader: randomUUID(), powerful: randomUUID(), tenantAdmin: randomUUID() }
+const DELEGATE = [
+  'admin.users.manage',
+  'admin.roles.manage',
+  'admin.api-keys.manage',
+  'documents.read',
+]
+
+function signIn(permissions: string[], impersonating = false) {
+  auth.context = {
+    tenantId,
+    userId: actor.user,
+    membership: { id: actor.member, displayName: 'Actor' },
+    personId: null,
+    isSuperAdmin: false,
+    permissions: new Set(permissions),
+    scopes: [],
+    timezone: 'America/Toronto',
+    locale: 'en',
+    defaultLocale: 'en',
+    enabledLocales: ['en'],
+    localeOverride: null,
+    impersonation: impersonating
+      ? {
+          actor: { userId: target.user, name: 'Real', email: 'real@example.test' },
+          tenantId,
+          expiresAt: new Date(Date.now() + 60_000),
+        }
+      : null,
+    db: (run) => withTenant(app.db, tenantId, run),
+  }
+}
+function form(values: Record<string, string | string[]>) {
+  const data = new FormData()
+  for (const [key, value] of Object.entries(values))
+    for (const entry of [value].flat()) data.append(key, entry)
+  return data
+}
+const everyone = JSON.stringify({ type: 'tenant' })
+const rolesOf = async (tenantUserId: string) =>
+  (
+    await admin.db
+      .select()
+      .from(roleAssignments)
+      .where(eq(roleAssignments.tenantUserId, tenantUserId))
+  ).map((row) => row.roleId)
+const overridesOf = async (tenantUserId: string) =>
+  (
+    await admin.db
+      .select()
+      .from(userPermissionOverrides)
+      .where(eq(userPermissionOverrides.tenantUserId, tenantUserId))
+  ).map((row) => `${row.effect} ${row.permission}`)
+const permissionsOf = async (id: string) =>
+  (await admin.db.select().from(roles).where(eq(roles.id, id)))[0]!.permissions
+
+beforeAll(async () => {
+  await admin.db.insert(tenants).values({ id: tenantId, slug: tenantId, name: 'Grants' })
+  for (const person of [actor, target]) {
+    await admin.db
+      .insert(users)
+      .values({ id: person.user, name: 'Person', email: `${person.user}@example.test` })
+    await admin.db
+      .insert(tenantUsers)
+      .values({ id: person.member, tenantId, userId: person.user, status: 'active' })
+  }
+})
+beforeEach(async () => {
+  await admin.db.delete(apiKeys).where(eq(apiKeys.tenantId, tenantId))
+  await admin.db.delete(roles).where(eq(roles.tenantId, tenantId))
+  await admin.db
+    .delete(userPermissionOverrides)
+    .where(eq(userPermissionOverrides.tenantId, tenantId))
+  await admin.db.insert(roles).values([
+    { id: role.reader, tenantId, key: 'reader', name: 'Reader', permissions: ['documents.read'] },
+    {
+      id: role.powerful,
+      tenantId,
+      key: 'powerful',
+      name: 'Powerful',
+      permissions: ['documents.read', 'admin.settings.manage'],
+    },
+    {
+      id: role.tenantAdmin,
+      tenantId,
+      key: 'tenant_admin',
+      name: 'Tenant Admin',
+      isBuiltIn: true,
+      permissions: BUILTIN_ROLES.tenant_admin!.permissions,
+    },
+  ])
+  signIn(DELEGATE)
+})
+afterAll(async () => {
+  try {
+    await admin.db.delete(tenants).where(eq(tenants.id, tenantId))
+    for (const person of [actor, target])
+      await admin.db.delete(users).where(eq(users.id, person.user))
+  } finally {
+    await app.sql.end()
+    await admin.sql.end()
+  }
+})
+
+describe('your own access', () => {
+  it('cannot be changed through a role', async () => {
+    await expect(
+      assignRole(form({ membershipId: actor.member, roleId: role.reader, scope: everyone })),
+    ).rejects.toThrow(SELF)
+    expect(await rolesOf(actor.member)).toEqual([])
+  })
+
+  it('cannot be changed through a permission override', async () => {
+    await expect(
+      setPermissionOverride(
+        form({ membershipId: actor.member, permission: 'documents.read', effect: 'grant' }),
+      ),
+    ).rejects.toThrow(SELF)
+    await admin.db.insert(userPermissionOverrides).values({
+      tenantId,
+      tenantUserId: actor.member,
+      permission: 'documents.manage',
+      effect: 'deny',
+    })
+    await expect(
+      clearPermissionOverride(form({ membershipId: actor.member, permission: 'documents.manage' })),
+    ).rejects.toThrow(SELF)
+    expect(await overridesOf(actor.member)).toEqual(['deny documents.manage'])
+  })
+
+  it('cannot be changed by a tenant admin either', async () => {
+    signIn(BUILTIN_ROLES.tenant_admin!.permissions)
+    await expect(
+      assignRole(form({ membershipId: actor.member, roleId: role.reader, scope: everyone })),
+    ).rejects.toThrow(SELF)
+  })
+})
+
+describe('granting access to another member', () => {
+  it('assigns a role only when its permissions are within your own', async () => {
+    await assignRole(form({ membershipId: target.member, roleId: role.reader, scope: everyone }))
+    expect(await rolesOf(target.member)).toEqual([role.reader])
+    await expect(
+      assignRole(form({ membershipId: target.member, roleId: role.powerful, scope: everyone })),
+    ).rejects.toThrow(CEILING)
+    expect(await rolesOf(target.member)).toEqual([role.reader])
+  })
+
+  it('grants a permission only when you have it, and can always deny one', async () => {
+    const set = (permission: string, effect: string) =>
+      setPermissionOverride(form({ membershipId: target.member, permission, effect }))
+    await set('documents.read', 'grant')
+    await expect(set('admin.settings.manage', 'grant')).rejects.toThrow(CEILING)
+    await set('incidents.close', 'deny')
+    expect((await overridesOf(target.member)).sort()).toEqual([
+      'deny incidents.close',
+      'grant documents.read',
+    ])
+  })
+
+  it('lifts a denied permission only when you have it', async () => {
+    await admin.db.insert(userPermissionOverrides).values(
+      (['admin.settings.manage', 'documents.read'] as const).map((permission) => ({
+        tenantId,
+        tenantUserId: target.member,
+        permission,
+        effect: 'deny' as const,
+      })),
+    )
+    const clear = (permission: string) =>
+      clearPermissionOverride(form({ membershipId: target.member, permission }))
+    await expect(clear('admin.settings.manage')).rejects.toThrow(CEILING)
+    await clear('documents.read')
+    expect(await overridesOf(target.member)).toEqual(['deny admin.settings.manage'])
+  })
+
+  it('invites with a role only within your own permissions', async () => {
+    const email = `${randomUUID()}@example.test`
+    await expect(
+      inviteUser(form({ email, roleId: role.powerful, scope: everyone })),
+    ).rejects.toThrow(CEILING)
+    expect(await admin.db.select().from(users).where(eq(users.email, email))).toEqual([])
+  })
+
+  it('applies the same limit to the role member tools', async () => {
+    const members = { membershipIds: target.member, scope: everyone }
+    await expect(addRoleMembers(form({ roleId: role.powerful, ...members }))).rejects.toThrow(
+      CEILING,
+    )
+    for (const operation of ['add', 'replace'])
+      await expect(
+        bulkUpdateRoleAssignments(form({ operation, roleId: role.powerful, ...members })),
+      ).rejects.toThrow(CEILING)
+    expect(await rolesOf(target.member)).toEqual([])
+    await addRoleMembers(form({ roleId: role.reader, ...members }))
+    expect(await rolesOf(target.member)).toEqual([role.reader])
+
+    const [assignment] = await admin.db
+      .insert(roleAssignments)
+      .values({
+        tenantId,
+        tenantUserId: target.member,
+        roleId: role.powerful,
+        scope: { type: 'self' },
+      })
+      .returning()
+    await expect(
+      updateRoleMemberScope(
+        form({ roleId: role.powerful, assignmentId: assignment!.id, scope: everyone }),
+      ),
+    ).rejects.toThrow(CEILING)
+  })
+})
+
+describe('editing roles', () => {
+  it('adds only permissions you have and keeps the ones already there', async () => {
+    const save = (permissions: string[]) =>
+      updateRolePermissions(form({ id: role.powerful, permissions }))
+    await expect(
+      save(['documents.read', 'admin.settings.manage', 'admin.users.impersonate']),
+    ).rejects.toThrow(CEILING)
+    await save(['admin.settings.manage', 'admin.roles.manage'])
+    expect(await permissionsOf(role.powerful)).toEqual([
+      'admin.settings.manage',
+      'admin.roles.manage',
+    ])
+    await save(['admin.roles.manage'])
+    expect(await permissionsOf(role.powerful)).toEqual(['admin.roles.manage'])
+  })
+
+  it('creates and duplicates roles only within your own permissions', async () => {
+    await expect(
+      createRole(form({ name: 'Too much', permissions: 'admin.settings.manage' })),
+    ).rejects.toThrow(CEILING)
+    await expect(duplicateRole(form({ id: role.powerful }))).rejects.toThrow(CEILING)
+    await expect(createRole(form({ name: 'Fine', permissions: 'documents.read' }))).rejects.toThrow(
+      '/admin/roles/',
+    )
+    const stored = await admin.db.select().from(roles).where(eq(roles.tenantId, tenantId))
+    expect(stored.map((row) => row.name).sort()).toEqual([
+      'Fine',
+      'Powerful',
+      'Reader',
+      'Tenant Admin',
+    ])
+  })
+
+  it('is refused while viewing as another user', async () => {
+    signIn(DELEGATE, true)
+    await expect(
+      updateRolePermissions(form({ id: role.reader, permissions: 'documents.read' })),
+    ).rejects.toThrow('blocked while impersonating')
+    await expect(createRole(form({ name: 'Nope', permissions: 'documents.read' }))).rejects.toThrow(
+      'blocked while impersonating',
+    )
+  })
+})
+
+describe('tenant admins', () => {
+  it('may grant any permission, even one denied to themselves', async () => {
+    await admin.db.insert(roleAssignments).values({
+      tenantId,
+      tenantUserId: actor.member,
+      roleId: role.tenantAdmin,
+      scope: { type: 'tenant' },
+    })
+    signIn(DELEGATE)
+    await assignRole(form({ membershipId: target.member, roleId: role.powerful, scope: everyone }))
+    expect(await rolesOf(target.member)).toEqual([role.powerful])
+  })
+
+  it('are recognised only by the built-in role', async () => {
+    await admin.db
+      .update(roles)
+      .set({ isBuiltIn: false, permissions: DELEGATE })
+      .where(eq(roles.id, role.tenantAdmin))
+    await admin.db.insert(roleAssignments).values({
+      tenantId,
+      tenantUserId: actor.member,
+      roleId: role.tenantAdmin,
+      scope: { type: 'tenant' },
+    })
+    await expect(
+      assignRole(form({ membershipId: target.member, roleId: role.powerful, scope: everyone })),
+    ).rejects.toThrow(CEILING)
+  })
+})
+
+describe('API keys', () => {
+  it('carry only permissions their creator has', async () => {
+    const key = (permissions: string[], id?: string) =>
+      form({ name: 'Key', permissions, ...(id ? { id } : {}) })
+    await expect(createApiKey(key(['admin.settings.manage']))).rejects.toThrow(CEILING)
+    await createApiKey(key(['documents.read']))
+    const [created] = await admin.db
+      .select()
+      .from(apiKeys)
+      .where(and(eq(apiKeys.tenantId, tenantId), eq(apiKeys.name, 'Key')))
+    await expect(
+      updateApiKey(key(['documents.read', 'admin.settings.manage'], created!.id)),
+    ).rejects.toThrow(CEILING)
+  })
+})

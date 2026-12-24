@@ -980,6 +980,7 @@ Notes:
 - A worker finishes their own incident draft through `incidents.create`. After it is submitted, only `incidents.update` can change it.
 - Deleting any incident and changing incident setup need `incidents.manage`. A read tier never gives them.
 - PPE visibility is decided in `apps/web/src/lib/ppe-visibility.ts`: reading, managing, issuing, returning or inspecting PPE shows the whole register; everyone else sees only the PPE they hold.
+- Nobody changes their own roles or permission overrides. An administrator can grant only roles, overrides, role permissions and API key permissions within their own effective permissions; a tenant admin can grant any (`apps/web/src/lib/access-grants.ts`). Roles cannot be edited while viewing as another user.
 - Exports need `admin.data.export` and the read right for that module. They are blocked during impersonation.
 - The built-in roles are stored in each tenant, so a tenant can edit them. The table shows the starting values.
 

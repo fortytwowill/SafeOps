@@ -6,6 +6,7 @@ import { and, eq, inArray, isNull } from 'drizzle-orm'
 import type { Database } from '@beaconhs/db'
 import { apiKeys, formTemplates } from '@beaconhs/db/schema'
 import { assertNotImpersonating } from '@beaconhs/tenant'
+import { GRANT_CEILING_ERROR, loadGrantCeiling } from '@/lib/access-grants'
 import { recordAuditInTransaction } from '@/lib/audit'
 import { requireApiKeyAdmin } from './_guard'
 import {
@@ -85,6 +86,9 @@ export async function createApiKey(formData: FormData) {
   let createdKeyId: string
   try {
     createdKeyId = await ctx.db(async (tx) => {
+      if (!(await loadGrantCeiling(ctx, tx))(permissions)) {
+        throw new ApiKeyMutationError(GRANT_CEILING_ERROR)
+      }
       await validateBuilderTemplateIds(tx, builderTemplateIds)
       const [created] = await tx
         .insert(apiKeys)
@@ -164,6 +168,10 @@ export async function updateApiKey(formData: FormData) {
         .limit(1)
       if (!before) throw new Error('API key not found.')
       if (before.revokedAt) return 'revoked'
+      const added = permissions.filter((permission) => !before.permissions.includes(permission))
+      if (!(await loadGrantCeiling(ctx, tx))(added)) {
+        throw new ApiKeyMutationError(GRANT_CEILING_ERROR)
+      }
       await validateBuilderTemplateIds(tx, builderTemplateIds)
 
       if (

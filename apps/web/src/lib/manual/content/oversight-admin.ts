@@ -889,6 +889,12 @@ To let a role see every incident or hazard assessment but change only their own,
 
 An invitation cannot reactivate a suspended member or a suspended workspace. Each workspace invitation activates only that workspace.
 
+## Limits on giving access
+
+- You cannot change your own roles or permissions. Ask another administrator.
+- You can give only roles, permissions, and API keys whose permissions you have yourself. A **Tenant Admin** can give any of them.
+- You can always remove access.
+
 ## Change tenant access
 
 Open the member to manage only this workspace's settings:
