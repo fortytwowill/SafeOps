@@ -18,7 +18,7 @@ import {
   activePeopleWhere,
   activeTenantUsersWhere,
   db as defaultDb,
-  withSuperAdmin,
+  withTenant,
   type Database,
 } from '@beaconhs/db'
 import { enqueueEmail, enqueueNotification, type NotifyJobData } from '@beaconhs/jobs'
@@ -54,13 +54,13 @@ export type EventCtx = {
   db: <T>(fn: (tx: Database) => Promise<T>) => Promise<T>
 }
 
-/** Build a worker-side EventCtx that runs in super-admin (bypass-RLS) mode. */
+/** Build a worker-side EventCtx. Its queries see the rows of `tenantId` only. */
 export function workerEventCtx(tenantId: string, userId = 'system'): EventCtx {
   return {
     tenantId,
     userId,
     membership: null,
-    db: (fn) => withSuperAdmin(defaultDb, fn),
+    db: (fn) => withTenant(defaultDb, tenantId, fn),
   }
 }
 

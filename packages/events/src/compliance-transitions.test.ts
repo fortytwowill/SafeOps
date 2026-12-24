@@ -13,8 +13,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@beaconhs/db', () => ({
   db: {},
-  withSuperAdmin: async (
+  withTenant: async (
     _db: unknown,
+    _tenantId: string,
     run: (tx: {
       select: () => {
         from: () => {

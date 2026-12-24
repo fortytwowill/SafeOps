@@ -343,6 +343,9 @@ async function applyRuntimeGrants(
       `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${runtime}, ${maintenance}`,
       // The application only adds audit entries. Retention runs as the maintenance role.
       `REVOKE UPDATE, DELETE ON TABLE public.audit_log FROM ${runtime}`,
+      // Global tables: written under withSuperAdmin. A tenant may only update its own row.
+      `REVOKE INSERT, UPDATE, DELETE ON TABLE public.platform_settings FROM ${runtime}`,
+      `REVOKE INSERT, DELETE ON TABLE public.tenants FROM ${runtime}`,
       `REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM ${runtime}, ${maintenance}`,
       `GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO ${runtime}, ${maintenance}`,
       `REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM ${backup}`,
