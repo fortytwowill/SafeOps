@@ -52,6 +52,9 @@ services:
       # Private-network database hosts the sync connectors may reach (comma-
       # separated). Set per deployment; empty blocks private-IP database sync.
       SYNC_DATABASE_HOST_ALLOWLIST: ${SYNC_DATABASE_HOST_ALLOWLIST:-}
+      # 1 needs the seccomp profile on this node first. Swarm ignores
+      # security_opt: see "Chromium sandbox for PDFs" in the production runbook.
+      PDF_CHROMIUM_SANDBOX: ${PDF_CHROMIUM_SANDBOX:-}
     # TENANT_PLUGIN_CONFIG_MOUNTS
     networks: [infra-net, dokploy-network]
     healthcheck:
@@ -112,6 +115,9 @@ services:
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY}
       VAPID_SUBJECT: ${VAPID_SUBJECT}
       SYNC_DATABASE_HOST_ALLOWLIST: ${SYNC_DATABASE_HOST_ALLOWLIST:-}
+      # 1 needs the seccomp profile on this node first. Swarm ignores
+      # security_opt: see "Chromium sandbox for PDFs" in the production runbook.
+      PDF_CHROMIUM_SANDBOX: ${PDF_CHROMIUM_SANDBOX:-}
     networks: [infra-net]
     healthcheck:
       test: ['CMD', 'node', 'apps/worker/dist/health.js']

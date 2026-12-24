@@ -100,6 +100,7 @@ Production hosting is not decided. No SafeOps deployment is recorded in the repo
 What exists:
 
 - `Dockerfile` builds one `linux/amd64` image that runs as an unprivileged user.
+- `PDF_CHROMIUM_SANDBOX=1` with `docker/seccomp-chromium.json` runs the PDF browser in its own sandbox on `web` and `worker`. It is off by default.
 - `.github/workflows/safeops-image.yml` builds the image and tests every role. It does not publish it.
 - `deploy/dokploy-dev.compose.yaml` and `.github/workflows/deploy-dev.yml` are upstream's Dokploy setup. SafeOps keeps them but does not run them.
 - `deploy/maintenance.html` is a static page a proxy can show during an outage. No proxy configuration uses it yet.

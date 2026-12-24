@@ -245,9 +245,17 @@ in `Dockerfile`), symlinks it to `/usr/local/bin/chrome-headless-shell`, sets
 shared libraries plus LibreOffice and poppler. The image workflow prints a PDF
 from the worker to prove the path works.
 
+The `web` and `worker` roles both render PDFs. `PDF_CHROMIUM_SANDBOX=1` starts
+Chromium with its own sandbox; unset, empty or `0` passes `--no-sandbox` as
+before, on every platform. `packages/forms-pdf/src/chromium-sandbox.ts` holds the
+switch. With it on, a sandbox that cannot start fails the render with
+instructions; there is no fallback. Containers also need
+`docker/seccomp-chromium.json`: see "Chromium sandbox for PDFs" in
+[the production runbook](PRODUCTION_RUNBOOK.md#chromium-sandbox-for-pdfs).
+
 ## Environment variables
 
-Copy `.env.example` to `.env`. These are all 32 variables in that file. The
+Copy `.env.example` to `.env`. These are all 34 variables in that file. The
 worker and database scripts load it with `--env-file`; shell exports win.
 
 | Variable                       | Meaning                                                                                                                       |
@@ -274,6 +282,7 @@ worker and database scripts load it with `--env-file`; shell exports win.
 | `COLLABORA_URL`                | Browser-reachable Collabora server for document and slide editing.                                                            |
 | `COLLABORA_WOPI_URL`           | This app's URL as seen from Collabora for WOPI callbacks.                                                                     |
 | `PUPPETEER_EXECUTABLE_PATH`    | Explicit Chromium-based binary for PDF rendering; empty means auto-detect.                                                    |
+| `PDF_CHROMIUM_SANDBOX`         | `1` runs Chromium with its sandbox; empty or `0` (default) without. Containers need the seccomp profile first.                |
 | `SMTP_HOST`                    | Local SMTP host used by development auth mail (Mailpit).                                                                      |
 | `SMTP_PORT`                    | Local SMTP port, default local value 1025.                                                                                    |
 | `SMTP_FROM`                    | From header for development auth mail.                                                                                        |
@@ -311,6 +320,9 @@ build-push action and does not push. It starts the local services,
 migrates with the image, runs `storage-init`, `web`, `worker` and the one-shot
 `scheduler`, checks `/api/health/ready`, checks the worker log for
 `[worker] starting`, and prints a PDF from the worker.
+It also prints one with `PDF_CHROMIUM_SANDBOX=1` and the seccomp profile, checks
+that the renderer is sandboxed, and checks that the same run without the profile
+fails with instructions.
 
 `Dockerfile` stages are `bun` (Bun binary source), `base` (Node 24 plus Bun and
 an ICU time-zone check), `builder` (install and `bun run build`), `worker-runtime`

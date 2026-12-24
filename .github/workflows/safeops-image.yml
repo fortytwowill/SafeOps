@@ -87,6 +87,52 @@ jobs:
             if (head !== "%PDF-") throw new Error("not a PDF: " + head);
             console.log("PDF probe ok", pdf.length);
           '
+      - name: PDF rendering works with the Chromium sandbox on
+        run: |
+          cat > "$RUNNER_TEMP/sandbox-probe.ts" <<'EOF'
+          import { readdirSync, readFileSync } from "node:fs";
+          import { getBrowser, newPdfPage } from "/worker/packages/forms-pdf/src/util.ts";
+          const status = (pid, name) =>
+            readFileSync(`/proc/${pid}/status`, "utf8").match(new RegExp(`^${name}:\\s*(.*)$`, "m"))?.[1];
+          const browser = await getBrowser();
+          const page = await newPdfPage(browser);
+          await page.setContent("<h1>SafeOps PDF probe</h1>");
+          const ownFilters = Number(status("self", "Seccomp_filters"));
+          console.log("probe process: NSpid", status("self", "NSpid"), "Seccomp_filters", ownFilters);
+          const renderers = readdirSync("/proc").filter((pid) => {
+            if (!/^\d+$/.test(pid)) return false;
+            try {
+              return readFileSync(`/proc/${pid}/cmdline`, "utf8").includes("--type=renderer");
+            } catch {
+              return false; // The process ended while we were looking.
+            }
+          });
+          if (renderers.length === 0) throw new Error("no renderer process found");
+          for (const pid of renderers) {
+            const namespaces = status(pid, "NSpid").split(/\s+/);
+            const filters = Number(status(pid, "Seccomp_filters"));
+            console.log("renderer: NSpid", namespaces.join(" "), "Seccomp", status(pid, "Seccomp"), "Seccomp_filters", filters);
+            if (namespaces.length < 2) throw new Error("renderer shares the container PID namespace");
+            if (filters <= ownFilters) throw new Error("renderer has no seccomp filter of its own");
+          }
+          const pdf = Buffer.from(await page.pdf({ format: "Letter" }));
+          await browser.close();
+          const head = pdf.subarray(0, 5).toString("latin1");
+          if (head !== "%PDF-") throw new Error("not a PDF: " + head);
+          console.log("sandboxed PDF probe ok", pdf.length);
+          EOF
+          probe() {
+            docker run --rm -i -e PDF_CHROMIUM_SANDBOX=1 "$@" --entrypoint bun safeops:ci run - \
+              < "$RUNNER_TEMP/sandbox-probe.ts"
+          }
+          sysctl kernel.apparmor_restrict_unprivileged_userns || true
+          probe --security-opt seccomp=docker/seccomp-chromium.json
+          # Without the profile it must fail with instructions, not print unsandboxed.
+          if probe > no-profile.log 2>&1; then
+            cat no-profile.log
+            exit 1
+          fi
+          grep -F 'PDF_CHROMIUM_SANDBOX is on, but Chromium could not start its sandbox' no-profile.log
       - name: Logs on failure
         if: failure()
         run: |

@@ -431,6 +431,67 @@ runbook and fingerprint/read-only guards remain authoritative. At minimum:
 6. Re-run dry-run/reconciliation, verify watermarks and attachment/object
    integrity, then resume writers.
 
+## Chromium sandbox for PDFs
+
+The `web` and `worker` services both print PDFs with Chromium. By default it runs
+without its own sandbox, because the default seccomp profile of container
+runtimes blocks the user namespaces the sandbox needs. To turn it on, give both
+services the profile and the variable together:
+
+```yaml
+services:
+  web:
+    environment:
+      PDF_CHROMIUM_SANDBOX: '1'
+    security_opt:
+      - seccomp=./docker/seccomp-chromium.json
+  worker:
+    environment:
+      PDF_CHROMIUM_SANDBOX: '1'
+    security_opt:
+      - seccomp=./docker/seccomp-chromium.json
+```
+
+Compose resolves the path from the project directory; for a single container use
+`--security-opt seccomp=docker/seccomp-chromium.json`. `scheduler` and
+`storage-init` do not print PDFs and keep the default profile.
+
+- Keep the image's non-root user. Chromium refuses to run sandboxed as root.
+- Keep the `SYS_CHROOT` capability, which runtimes grant by default. With
+  `cap_drop: [ALL]`, add `cap_add: [SYS_CHROOT]`.
+- `no-new-privileges` works with the sandbox.
+- Do not use an unconfined seccomp profile, privileged mode or `SYS_ADMIN` for
+  this. Each removes protection from the whole container.
+
+If the sandbox cannot start, PDFs fail with an error that names this section.
+SafeOps never falls back to running without it. After turning it on, export one
+PDF from the web app and check that one worker PDF job (a scheduled report, for
+example) completes. To go back, unset `PDF_CHROMIUM_SANDBOX`.
+
+**Swarm.** `docker stack deploy` ignores `security_opt`, so
+`deploy/dokploy-dev.compose.yaml` can only pass the variable. The profile has to
+be the daemon default (`"seccomp-profile": "/path/to/seccomp-chromium.json"` in
+`/etc/docker/daemon.json`, then a daemon restart) on every node that runs `web` or
+`worker`. That applies it to every container on the node without its own profile,
+so leave the variable unset if that is not acceptable. This route has not been
+tested for SafeOps.
+
+**Where the profile comes from.** `docker/seccomp-chromium.json` is
+[`seccomp/default.json`](https://github.com/moby/profiles/blob/seccomp/v0.3.0/seccomp/default.json)
+from `moby/profiles`, tag `seccomp/v0.3.0` (Apache-2.0, SHA-256
+`6416b47770785a41ac59073cdc77d9fe98517df2799dc83ef207e622de3053f6`), plus four
+rules at the end whose comments start with `SafeOps:`:
+
+- `clone` with `CLONE_NEWUSER` only;
+- `clone` with `CLONE_NEWUSER`, `CLONE_NEWPID` and `CLONE_NEWNET` together;
+- `clone` with `CLONE_NEWPID` only;
+- `unshare` with `CLONE_NEWUSER` only.
+
+Mount, IPC, UTS and cgroup namespaces, `setns` and `mount` stay blocked. The
+profile replaces the runtime's own default, so refresh it when moby publishes a
+new one: take the new `default.json`, append the four rules, and update the tag
+and hashes here and in `packages/forms-pdf/src/chromium-sandbox.test.ts`.
+
 ## Secrets and incident response
 
 - Rotate a credential immediately after suspected output/log exposure. Update
