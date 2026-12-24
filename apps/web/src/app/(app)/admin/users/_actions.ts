@@ -138,6 +138,9 @@ export async function inviteUser(formData: FormData): Promise<void> {
     }
 
     const [existingUser] = await tx.select().from(users).where(eq(users.email, email)).limit(1)
+    if (existingUser && !canActOn(ctx, existingUser)) {
+      return { error: 'Only a super-admin can change a super-admin account.' } as const
+    }
     let userId = existingUser?.id
     if (!userId) {
       const candidateId = crypto.randomUUID()

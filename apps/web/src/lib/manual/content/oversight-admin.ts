@@ -865,6 +865,8 @@ For a signature field that belongs to the person creating the form, open its **D
 
 The membership stays **invited** until the person opens **Accept the invitation and sign in** in their email. The one-time link expires after 7 days. Signing in another way does not activate it.
 
+Only a platform super-admin can invite someone who is already a platform super-admin.
+
 ## Find a member or role
 
 On **Users**, use the search box to find a name, email address, tenant display name, or assigned role. Use **Status** to show active, invited, or suspended memberships. Click a column heading to sort the current list.
