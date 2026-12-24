@@ -120,6 +120,7 @@ export const TENANT_SCOPED_TABLES = [
   'form_templates',
   'form_template_versions',
   'form_responses',
+  'form_response_files',
   'form_response_steps',
   'form_response_scores',
   'form_response_comments',

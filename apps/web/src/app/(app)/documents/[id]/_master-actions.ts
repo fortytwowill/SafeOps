@@ -15,6 +15,7 @@ import { assertCan, can } from '@beaconhs/tenant'
 import { deleteObject, getObject, newAttachmentKey, putObject } from '@beaconhs/storage'
 import { enqueueDocumentVersionRender } from '@beaconhs/jobs'
 import { DOCX_MIME_TYPE, MAX_DOCX_CONVERSION_BYTES } from '@beaconhs/office/limits'
+import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -225,6 +226,7 @@ export async function importDocumentMaster(documentId: string, attachmentId: str
       .where(eq(attachments.id, attachmentId))
       .limit(1)
     if (!att) throw new Error('Uploaded file not found')
+    await assertCanLinkAttachments(ctx, tx, [attachmentId], 'Uploaded file not found')
     assertDocumentMasterAttachment(att)
     await tx
       .update(documents)

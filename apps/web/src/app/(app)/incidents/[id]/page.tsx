@@ -73,6 +73,7 @@ import { IncidentHeaderActions } from './_header-actions'
 import { isUuid, pickString } from '@/lib/list-params'
 import { attachmentUrl } from '@/lib/attachment-url'
 import { parsePhotoEdits } from '@/lib/photo-edits'
+import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { validateTenantImageAttachmentIdsInTx } from '@/lib/attachment-validation'
 import { requireRequestContext } from '@/lib/auth'
 import { datetimeLocalValue, formatDate, formatDateTime, parseDatetimeLocal } from '@/lib/datetime'
@@ -321,6 +322,7 @@ async function attachPhotos(incidentId: string, attachmentIds: string[]) {
     const existingIds = new Set(existing.map((photo) => photo.attachmentId))
     const newAttachmentIds = validIds.filter((attachmentId) => !existingIds.has(attachmentId))
     if (newAttachmentIds.length === 0) return
+    await assertCanLinkAttachments(ctx, tx, newAttachmentIds)
     const baseSortOrder =
       existing.reduce((maximum, photo) => Math.max(maximum, photo.sortOrder), -1) + 1
     await tx.insert(incidentAttachments).values(

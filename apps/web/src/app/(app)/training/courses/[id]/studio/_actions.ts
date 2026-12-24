@@ -8,6 +8,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { and, count, eq, gte, inArray, isNull } from 'drizzle-orm'
+import type { RequestContext } from '@beaconhs/tenant'
 import type { Database } from '@beaconhs/db'
 import {
   attachments,
@@ -22,6 +23,7 @@ import {
 } from '@beaconhs/db/schema'
 import { assertComplianceTargetCanRetire } from '@beaconhs/compliance'
 import { sanitizeDocumentHtml } from '@beaconhs/forms-core'
+import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { requireRequestContext } from '@/lib/auth'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { requireUuidInput } from '@/lib/mutation-input'
@@ -64,7 +66,11 @@ async function requireActiveCourse(tx: Database, courseId: string) {
   return course
 }
 
-async function requireOwnedAttachment(tx: Database, attachmentId: string | null): Promise<void> {
+async function requireLinkableAttachment(
+  ctx: RequestContext,
+  tx: Database,
+  attachmentId: string | null,
+): Promise<void> {
   if (!attachmentId) return
   const [attachment] = await tx
     .select({ id: attachments.id })
@@ -72,9 +78,14 @@ async function requireOwnedAttachment(tx: Database, attachmentId: string | null)
     .where(eq(attachments.id, attachmentId))
     .limit(1)
   if (!attachment) throw new Error('Attachment not found.')
+  await assertCanLinkAttachments(ctx, tx, [attachmentId], 'Attachment not found.')
 }
 
-async function requireOwnedPptxAttachment(tx: Database, attachmentId: string): Promise<void> {
+async function requireLinkablePptxAttachment(
+  ctx: RequestContext,
+  tx: Database,
+  attachmentId: string,
+): Promise<void> {
   const [attachment] = await tx
     .select({
       kind: attachments.kind,
@@ -85,6 +96,7 @@ async function requireOwnedPptxAttachment(tx: Database, attachmentId: string): P
     .where(eq(attachments.id, attachmentId))
     .limit(1)
   if (!attachment) throw new Error('PowerPoint attachment not found.')
+  await assertCanLinkAttachments(ctx, tx, [attachmentId], 'PowerPoint attachment not found.')
   assertTrainingPptxAttachment(attachment)
 }
 
@@ -481,7 +493,7 @@ export async function addCourseFile(
   label = optionalTrainingText(label, 'File label', 255)
   const created = await ctx.db(async (tx) => {
     await requireActiveCourse(tx, courseId)
-    await requireOwnedAttachment(tx, attachmentId)
+    await requireLinkableAttachment(ctx, tx, attachmentId)
     const [duplicate] = await tx
       .select({ id: trainingCourseFiles.id })
       .from(trainingCourseFiles)
@@ -617,7 +629,7 @@ export async function updateLesson(lessonId: string, courseId: string, formData:
 
   const updated = await ctx.db(async (tx) => {
     await requireActiveCourse(tx, courseId)
-    await requireOwnedAttachment(tx, attachmentId)
+    await requireLinkableAttachment(ctx, tx, attachmentId)
     if (assessmentTypeId) {
       const [assessmentType] = await tx
         .select({ id: trainingAssessmentTypes.id })
@@ -745,7 +757,7 @@ export async function importLessonPptx(lessonId: string, courseId: string, attac
   attachmentId = requireTrainingUuid(attachmentId, 'PowerPoint attachment')
   await ctx.db(async (tx) => {
     await requireActiveCourse(tx, courseId)
-    await requireOwnedPptxAttachment(tx, attachmentId)
+    await requireLinkablePptxAttachment(ctx, tx, attachmentId)
     const [updated] = await tx
       .update(trainingLessons)
       .set({ sourceAttachmentId: attachmentId })

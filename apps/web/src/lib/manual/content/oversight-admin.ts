@@ -924,6 +924,7 @@ Platform super-admins manage global identity from **Platform → Users**. Search
 
 - Link the correct **Person record** before assigning self-scoped work.
 - Give the smallest role and scope the person needs.
+- A photo, signature, or file opens only for people who can open a record it is attached to. A saved link to the file is not enough. You can attach a file to a record only if you can open the file yourself.
 - Suspend access when someone is temporarily away. Remove the membership when their workspace access should end. Saved record history is preserved.`,
   },
   {

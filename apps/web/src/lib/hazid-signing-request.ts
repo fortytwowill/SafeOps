@@ -75,3 +75,31 @@ export async function loadOwnSigningRequest(
   if (!current) return { kind: 'removed' as const }
   return { kind: 'changed' as const, ...original, current }
 }
+
+/** Whether /hazard-assessments/sign currently shows the caller this assessment to review. */
+export async function hasOpenHazidSigningRequest(
+  ctx: RequestContext,
+  tx: Database,
+  assessmentId: string,
+): Promise<boolean> {
+  if (!ctx.personId) return false
+  const slots = await tx
+    .select({ id: hazidAssessmentSignatures.id })
+    .from(hazidAssessmentSignatures)
+    .innerJoin(
+      hazidAssessments,
+      and(
+        eq(hazidAssessments.id, hazidAssessmentSignatures.assessmentId),
+        eq(hazidAssessments.signingRevision, hazidAssessmentSignatures.revision),
+      ),
+    )
+    .where(
+      and(
+        eq(hazidAssessmentSignatures.assessmentId, assessmentId),
+        eq(hazidAssessmentSignatures.personId, ctx.personId),
+      ),
+    )
+  for (const slot of slots)
+    if ((await loadOwnSigningRequest(ctx, tx, slot.id)).kind === 'ready') return true
+  return false
+}

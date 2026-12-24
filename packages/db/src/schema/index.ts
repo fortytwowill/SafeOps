@@ -9,6 +9,7 @@ export * from './audit'
 export * from './attachments'
 export * from './storage-object-deletions'
 export * from './forms'
+export * from './form-response-files'
 export * from './forms-participants'
 export * from './ai'
 // incident-classifications must come BEFORE incidents — incidents.ts imports

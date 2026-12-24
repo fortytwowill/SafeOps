@@ -1,14 +1,24 @@
 import 'server-only'
 
 // Who may open a stored file. A file attached to a record is as visible as the
-// record: this module finds the records that own it and applies the same rules
-// as their detail pages.
+// record: this module finds every record that owns the file and applies the rule
+// of that record's own page. One visible owner is enough.
 //
-// A file with no owner found here keeps the older rule (signed in to the same
-// tenant, holding a server-made link): a new upload that is not attached yet,
-// an image in rich text, an answer inside a form response, and files whose
-// owner is not a single record (course material, documents, profile photos,
-// saved signatures, equipment photos).
+// Open to every signed-in member of the tenant who holds the server-made link:
+// - profile photos, and attendee signatures of a training class: any member can
+//   open the profile or the class;
+// - files with no owner found: a new upload that is not attached yet, a file
+//   that was taken off its record, and an image or file placed inside rich text
+//   (a lesson, a description, a document body), which has no owner row.
+//
+// Not looked up because nothing in the app writes or shows them: approval
+// signatures of module records (`flow_gates` rows that are not about a form
+// response) and `safe_distance_records.attachment_ids`.
+//
+// Every lookup goes through an index that starts with the tenant and the file.
+// Two are JSON lists, which row security keeps out of an index: inspection
+// answer photos use a partial index of the answers with photos, and form
+// answers use the table `form_response_files`.
 
 import { eq, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { unionAll } from 'drizzle-orm/pg-core'
@@ -29,26 +39,21 @@ import {
   inspectionRecordAttachments,
   inspectionRecordCriteria,
   inspectionRecords,
-  journalEntries,
-  journalEntryPhotos,
+  jobTitleTaskAcknowledgments,
+  people,
   personFiles,
-  ppeAnnualRecords,
-  ppeInspectionAttachments,
-  ppeInspectionCriteria,
-  ppeInspections,
-  ppeItems,
   trainingRecordFiles,
   trainingRecords,
   trainingSkillAssignmentFiles,
   trainingSkillAssignments,
 } from '@beaconhs/db/schema'
 import { can, type RequestContext } from '@beaconhs/tenant'
-import { journalScopeWhere } from '@beaconhs/tenant/journal-scope'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
-import { getAuthorPersonId } from '@/app/(app)/journals/_lib'
 import { canAccessPersonPrivateDetails } from '@/app/(app)/people/_lib/person-access'
+import { hasOpenHazidSigningRequest } from '@/lib/hazid-signing-request'
 import { canManageModule } from '@/lib/module-admin/guard'
-import { ppeInspectionScopeWhere, ppeItemScopeWhere } from '@/lib/ppe-visibility'
+import { canSeeOwningResponse } from './attachment-form-owners'
+import { scopedOwners } from './attachment-scoped-owners'
 
 type OwnerKind =
   'incidents' | 'ca' | 'inspections' | 'hazid' | 'equipment' | 'training-record' | 'training-skill'
@@ -61,6 +66,8 @@ function owner(
     secondOwner?: AnyColumn
     site?: AnyColumn | SQL
     person?: AnyColumn | SQL
+    /** A hazard assessment whose signing review shows the file. */
+    reviewed?: AnyColumn
   },
 ) {
   const uuid = (column: AnyColumn | SQL | undefined) =>
@@ -71,6 +78,7 @@ function owner(
     secondOwner: uuid(columns.secondOwner).as('second_owner_id'),
     site: uuid(columns.site).as('site_id'),
     person: uuid(columns.person).as('person_id'),
+    reviewed: uuid(columns.reviewed).as('reviewed_id'),
   }
 }
 
@@ -88,10 +96,10 @@ function owningRecords(tx: Database, attachmentId: string) {
     secondOwner: inspectionRecords.submittedByTenantUserId,
     site: inspectionRecords.siteOrgUnitId,
   })
-  const hazid = owner('hazid', {
+  const hazidColumns = {
     owner: hazidAssessments.reportedByTenantUserId,
     site: hazidAssessments.siteOrgUnitId,
-  })
+  }
   const equipment = owner('equipment', {
     owner: equipmentInspectionRecords.inspectorTenantUserId,
     secondOwner: equipmentInspectionRecords.submittedByTenantUserId,
@@ -135,12 +143,12 @@ function owningRecords(tx: Database, attachmentId: string) {
       .from(inspectionRecords)
       .where(eq(inspectionRecords.customerSignatureAttachmentId, attachmentId)),
     tx
-      .select(hazid)
+      .select(owner('hazid', { ...hazidColumns, reviewed: hazidAssessments.id }))
       .from(hazidAssessmentPhotos)
       .innerJoin(hazidAssessments, eq(hazidAssessments.id, hazidAssessmentPhotos.assessmentId))
       .where(eq(hazidAssessmentPhotos.attachmentId, attachmentId)),
     tx
-      .select(hazid)
+      .select(owner('hazid', hazidColumns))
       .from(hazidAssessmentSignatures)
       .innerJoin(hazidAssessments, eq(hazidAssessments.id, hazidAssessmentSignatures.assessmentId))
       .where(eq(hazidAssessmentSignatures.signatureAttachmentId, attachmentId)),
@@ -189,11 +197,11 @@ function owningRecords(tx: Database, attachmentId: string) {
 type OwningRecord = Awaited<ReturnType<typeof owningRecords>>[number]
 
 /** The same rule as the record's detail page. */
-function canSeeOwningRecord(
+async function canSeeOwningRecord(
   ctx: RequestContext,
   tx: Database,
   record: OwningRecord,
-): boolean | Promise<boolean> {
+): Promise<boolean> {
   if (record.kind === 'training-record' || record.kind === 'training-skill') {
     const staff =
       record.kind === 'training-record'
@@ -201,66 +209,49 @@ function canSeeOwningRecord(
         : canManageModule(ctx, 'training')
     return staff || canSeeRecord(ctx, tx, { prefix: 'training', personId: record.person })
   }
-  return canSeeRecord(ctx, tx, {
+  const seen = await canSeeRecord(ctx, tx, {
     prefix: record.kind,
     ownerIds: [record.owner, record.secondOwner],
     siteId: record.site,
     personId: record.person,
   })
+  return seen || (!!record.reviewed && hasOpenHazidSigningRequest(ctx, tx, record.reviewed))
 }
 
-/** Rows owned through journals and PPE, whose rules are SQL predicates. */
-async function scopedOwners(
-  ctx: RequestContext,
-  tx: Database,
-  attachmentId: string,
-): Promise<{ visible: boolean }[]> {
-  const visible = (scope: SQL | undefined) => ({
-    visible: sql<boolean>`coalesce(${scope ?? sql`true`}, false)`,
-  })
-  const journalAuthor = await getAuthorPersonId(ctx, tx)
-  const owners = await Promise.all([
+/** Files of a person's private profile sections; see canAccessPersonPrivateDetails. */
+function personalFiles(tx: Database, attachmentId: string) {
+  return unionAll(
     tx
-      .select(visible(journalScopeWhere(ctx, journalAuthor)))
-      .from(journalEntryPhotos)
-      .innerJoin(journalEntries, eq(journalEntries.id, journalEntryPhotos.entryId))
-      .where(eq(journalEntryPhotos.attachmentId, attachmentId)),
+      .select({ personId: personFiles.personId })
+      .from(personFiles)
+      .where(eq(personFiles.attachmentId, attachmentId)),
     tx
-      .select(visible(ppeInspectionScopeWhere(ctx)))
-      .from(ppeInspectionAttachments)
-      .leftJoin(
-        ppeInspectionCriteria,
-        eq(ppeInspectionCriteria.id, ppeInspectionAttachments.criterionResultId),
-      )
-      .innerJoin(
-        ppeInspections,
-        sql`${ppeInspections.id} = coalesce(${ppeInspectionAttachments.inspectionId}, ${ppeInspectionCriteria.inspectionId})`,
-      )
-      .where(eq(ppeInspectionAttachments.attachmentId, attachmentId)),
+      .select({ personId: people.id })
+      .from(people)
+      .where(eq(people.signatureAttachmentId, attachmentId)),
     tx
-      .select(visible(ppeItemScopeWhere(ctx)))
-      .from(ppeAnnualRecords)
-      .innerJoin(ppeItems, eq(ppeItems.id, ppeAnnualRecords.itemId))
-      .where(eq(ppeAnnualRecords.certificateAttachmentId, attachmentId)),
-  ])
-  return owners.flat()
+      .select({ personId: jobTitleTaskAcknowledgments.personId })
+      .from(jobTitleTaskAcknowledgments)
+      .where(eq(jobTitleTaskAcknowledgments.signatureAttachmentId, attachmentId)),
+  )
 }
 
 /** True when the caller may open the file; `tx` must be the caller's tenant transaction. */
 export async function canOpenAttachment(
   ctx: RequestContext,
   tx: Database,
-  attachmentId: string,
+  id: string,
 ): Promise<boolean> {
-  const [files, records, scoped] = await Promise.all([
-    tx
-      .select({ personId: personFiles.personId })
-      .from(personFiles)
-      .where(eq(personFiles.attachmentId, attachmentId)),
+  // The JSON lists hold ids in lower case.
+  const attachmentId = id.toLowerCase()
+  const [files, records, scoped, response] = await Promise.all([
+    personalFiles(tx, attachmentId),
     owningRecords(tx, attachmentId),
     scopedOwners(ctx, tx, attachmentId),
+    canSeeOwningResponse(ctx, tx, attachmentId),
   ])
-  if (files.length + records.length + scoped.length === 0) return true
+  if (response === null && files.length + records.length + scoped.length === 0) return true
+  if (response) return true
   if (files.some((file) => canAccessPersonPrivateDetails(ctx, file.personId))) return true
   if (scoped.some((row) => row.visible)) return true
   for (const record of records) if (await canSeeOwningRecord(ctx, tx, record)) return true

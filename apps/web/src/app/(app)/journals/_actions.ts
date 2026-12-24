@@ -48,7 +48,11 @@ import { journalMutationWhere, journalReadWhere } from './_mutation-scope'
 import { isJournalDate } from './_dates'
 import { normalizeJournalFilters, normalizeJournalGroupBy } from './_query-input'
 import { parsePhotoEdits } from '@/lib/photo-edits'
-import { validateTenantImageAttachmentIdsInTx } from '@/lib/attachment-validation'
+import { canLinkAttachments } from '@/lib/attachment-linking'
+import {
+  ATTACHMENT_NOT_FOUND,
+  validateTenantImageAttachmentIdsInTx,
+} from '@/lib/attachment-validation'
 
 type ActionOk<T = {}> = { ok: true } & T
 type ActionErr = { ok: false; error: string }
@@ -328,7 +332,7 @@ export async function attachJournalPhotos(input: {
   ) {
     return { ok: false, error: 'Invalid journal photos.' }
   }
-  const attachmentIds = Array.from(new Set(input.attachmentIds))
+  const attachmentIds = Array.from(new Set(input.attachmentIds.map((id) => id.toLowerCase())))
   if (attachmentIds.length === 0) return { ok: true, photoIds: [] }
   const where = await journalMutationWhere(ctx, input.entryId, 'edit')
 
@@ -340,18 +344,15 @@ export async function attachJournalPhotos(input: {
       .limit(1)
       .for('update')
     if (!e) return null
-    const availableAttachmentIds = await validateTenantImageAttachmentIdsInTx(
-      tx,
-      ctx.tenantId,
-      attachmentIds,
-    )
     const existing = await tx
       .select({ attachmentId: journalEntryPhotos.attachmentId })
       .from(journalEntryPhotos)
       .where(eq(journalEntryPhotos.entryId, input.entryId))
     const existingIds = new Set(existing.map((row) => row.attachmentId))
-    const newIds = availableAttachmentIds.filter((id) => !existingIds.has(id))
+    const newIds = attachmentIds.filter((id) => !existingIds.has(id))
     if (!newIds.length) return []
+    if (!(await canLinkAttachments(ctx, tx, newIds))) return 'unavailable'
+    await validateTenantImageAttachmentIdsInTx(tx, ctx.tenantId, newIds)
     const [{ maxOrder } = { maxOrder: -1 }] = await tx
       .select({ maxOrder: sql<number>`coalesce(max(${journalEntryPhotos.sortOrder}), -1)::int` })
       .from(journalEntryPhotos)
@@ -371,6 +372,7 @@ export async function attachJournalPhotos(input: {
     return inserted.map((r) => r.id)
   })
   if (!ids) return { ok: false, error: 'Entry not found.' }
+  if (ids === 'unavailable') return { ok: false, error: ATTACHMENT_NOT_FOUND }
 
   await recordAudit(ctx, {
     entityType: 'journal_entry',

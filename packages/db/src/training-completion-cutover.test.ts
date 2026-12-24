@@ -122,7 +122,12 @@ describe('training completion clean cutover', () => {
         ...ATTACHMENT_TENANT_REFERENCES.map(({ table }) => table).filter(
           // Added after the squashed cutover migration this test audits.
           (table) =>
-            !['training_record_files', 'training_skill_type_files', 'brief_runs'].includes(table),
+            ![
+              'training_record_files',
+              'training_skill_type_files',
+              'brief_runs',
+              'form_response_files',
+            ].includes(table),
         ),
         'attachments',
         'audit_log',

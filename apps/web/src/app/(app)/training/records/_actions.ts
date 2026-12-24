@@ -30,6 +30,7 @@ import {
   trainingRecords,
 } from '@beaconhs/db/schema'
 import { assertCan } from '@beaconhs/tenant'
+import { canLinkAttachments } from '@/lib/attachment-linking'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAuditInTransaction } from '@/lib/audit'
 import { csvRow } from '@/lib/csv'
@@ -273,6 +274,8 @@ export async function addTrainingRecordFile(args: {
       )
       .limit(1)
     if (existing) return { ok: false as const, error: 'This file is already attached.' }
+    if (!(await canLinkAttachments(ctx, tx, [input.attachmentId])))
+      return { ok: false as const, error: 'Uploaded attachment not found.' }
 
     const [file] = await tx
       .insert(trainingRecordFiles)

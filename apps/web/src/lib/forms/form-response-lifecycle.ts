@@ -25,6 +25,7 @@ import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { canEditResponsePayload } from '@/app/(app)/apps/_lib/access-policy'
 import { computeFormScore, type ComputeFormScoreResult } from '@/app/(app)/apps/_lib/score-router'
 import { repopulateParticipants } from '@/app/(app)/apps/_lib/participants'
+import { answerFileError } from '@/lib/attachment-linking'
 import { recordAudit } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
 import { collectResponseEntityReferences } from './response-entity-references'
@@ -243,6 +244,9 @@ export async function submitFormResponseLifecycle(
       createSystemTranslator(ctx.locale),
     )
     if (errors.length > 0) return { ok: false as const, errors }
+
+    const fileError = await answerFileError(ctx, tx, existing?.id ?? null, data)
+    if (fileError) return { ok: false as const, errors: [fileError] }
 
     const entityRefs = collectResponseEntityReferences(version.schema, data)
     const personIds = [

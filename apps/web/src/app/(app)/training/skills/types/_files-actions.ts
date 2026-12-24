@@ -3,6 +3,7 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { attachments, trainingSkillTypes, trainingSkillTypeFiles } from '@beaconhs/db/schema'
+import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { requireModuleManage } from '@/lib/module-admin/guard'
 import { recordAuditInTransaction } from '@/lib/audit'
 import { requireUuidInput, requiredTextInput, requireEnumInput } from '@/lib/mutation-input'
@@ -37,6 +38,7 @@ export async function addSkillTypeFile(input: {
         .where(and(eq(attachments.id, attachmentId), eq(attachments.uploadedBy, ctx.userId)))
         .limit(1)
       if (!attachment) throw new Error('Upload a file before attaching it.')
+      await assertCanLinkAttachments(ctx, tx, [attachmentId], 'Upload a file before attaching it.')
       const [file] = await tx
         .insert(trainingSkillTypeFiles)
         .values({

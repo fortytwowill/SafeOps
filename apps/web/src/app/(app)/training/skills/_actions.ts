@@ -22,6 +22,7 @@ import {
   trainingSkillCertificates,
   trainingSkillTypes,
 } from '@beaconhs/db/schema'
+import { canLinkAttachments } from '@/lib/attachment-linking'
 import { requireRequestContext } from '@/lib/auth'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAuditInTransaction } from '@/lib/audit'
@@ -286,6 +287,8 @@ export async function attachSkillFile(args: {
     if (existing) {
       return { ok: false as const, error: 'This file is already attached to the skill.' }
     }
+    if (!(await canLinkAttachments(ctx, tx, [input.attachmentId])))
+      return { ok: false as const, error: 'Uploaded attachment not found.' }
 
     const [row] = await tx
       .insert(trainingSkillAssignmentFiles)
