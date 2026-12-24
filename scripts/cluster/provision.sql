@@ -108,6 +108,10 @@ GRANT USAGE ON SCHEMA etl TO beaconhs_backup;
 
 REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM beaconhs_app, beaconhs_super;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO beaconhs_app, beaconhs_super;
+-- The blanket grant above must not reopen what the migrator closes.
+SELECT 'REVOKE UPDATE, DELETE ON TABLE public.audit_log FROM beaconhs_app'
+WHERE to_regclass('public.audit_log') IS NOT NULL
+\gexec
 REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM beaconhs_app, beaconhs_super;
 GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO beaconhs_app, beaconhs_super;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO beaconhs_backup;
