@@ -30,6 +30,8 @@ services:
       REDIS_URL: ${REDIS_URL}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       ATTACHMENT_CAPABILITY_SECRET: ${ATTACHMENT_CAPABILITY_SECRET}
+      # Traefik is the only proxy that adds to X-Forwarded-For by default.
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
       BETTER_AUTH_URL: ${APP_URL}
       APP_URL: ${APP_URL}
       R2_ENDPOINT: ${R2_ENDPOINT}
