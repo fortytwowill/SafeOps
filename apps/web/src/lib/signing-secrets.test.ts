@@ -22,6 +22,8 @@ const USES: Record<string, () => unknown> = {
   'invitation links': async () =>
     (await import('@beaconhs/auth/invites')).createInviteGrant({
       membershipId: id,
+      tenantId: id,
+      userId: id,
       invitedAt: new Date(),
     }),
   sessions: async () => (await import('@beaconhs/auth/server')).getAuth(),
