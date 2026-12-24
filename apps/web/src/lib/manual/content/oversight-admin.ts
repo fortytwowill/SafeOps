@@ -1205,7 +1205,7 @@ On a sync run, use the record-decision search and the **Action** and **Entity** 
 ## Activity
 
 - **Audit log** — every change captured, with who did it and what changed. Search by entity type, summary, or the person who made the change. Filter by **Action**, **Entity**, or **Actor** — the actor list includes former members who still appear in the log.
-- **Email log** and **SMS log** — every message the system sent.
+- **Email log** and **SMS log** — every message the system sent. Sign-in, invitation, and password reset emails show who they went to and whether they were sent, but not their content.
 - **Assistant log** — saved assistant usage by user, date, and response outcome. Conversation contents stay private.
 
 ## Modules

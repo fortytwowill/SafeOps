@@ -137,6 +137,41 @@ describe('email worker provider policy', () => {
     })
   })
 
+  it('delivers a sign-in email in full but logs it without its content', async () => {
+    mocks.resolveDelivery.mockResolvedValue({
+      kind: 'transport',
+      transport: { provider: 'smtp', from: 'SafeOps <beacon@example.com>' },
+      source: 'platform',
+    })
+    const { processEmail } = await import('./email')
+    const link = 'https://app.example/api/auth/magic-link/verify?token=abc123'
+    const signIn = job()
+    signIn.data.html = `<a href="${link}">Sign in</a>`
+    signIn.data.text = link
+    signIn.data.meta = { tenantId: 'tenant-1', category: 'auth' }
+
+    await processEmail(signIn)
+
+    expect(mocks.sendVia.mock.calls[0]![1]).toMatchObject({
+      html: signIn.data.html,
+      text: signIn.data.text,
+    })
+    expect(mocks.inserted[0]).toMatchObject({
+      recipientPrimary: 'operator@example.com',
+      htmlBody: null,
+      textBody: null,
+      htmlSize: Buffer.byteLength(signIn.data.html),
+    })
+    expect(JSON.stringify([mocks.inserted, mocks.updated])).not.toContain('abc123')
+  })
+
+  it('logs the content of other emails', async () => {
+    mocks.resolveDelivery.mockResolvedValue({ kind: 'suppressed' })
+    const { processEmail } = await import('./email')
+    await processEmail(job())
+    expect(mocks.inserted[0]).toMatchObject({ htmlBody: '<p>Alert</p>', textBody: 'Alert' })
+  })
+
   it('records and retries an unconfigured provider instead of reporting success', async () => {
     mocks.resolveDelivery.mockResolvedValue({ kind: 'unconfigured' })
     const { processEmail } = await import('./email')
