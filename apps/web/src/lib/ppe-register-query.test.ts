@@ -1,19 +1,24 @@
 import { readFileSync } from 'node:fs'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
+import type { RequestContext } from '@beaconhs/tenant'
 import { ppeRegisterQuery } from './ppe-register-query'
 
 const dialect = new PgDialect()
 const person = '10000000-0000-4000-8000-000000000001'
 const type = '10000000-0000-4000-8000-000000000002'
+const reader = {
+  isSuperAdmin: false,
+  permissions: new Set(['ppe.read.all']),
+} as unknown as RequestContext
 const compile = (sp: Record<string, string>) =>
-  dialect.sqlToQuery(ppeRegisterQuery(sp, '2026-10-06').where!)
+  dialect.sqlToQuery(ppeRegisterQuery(reader, sp, '2026-10-06').where!)
 
 describe('PPE register and CSV query parity', () => {
   it('uses the same complete query on both surfaces', () => {
     for (const path of ['../app/(app)/ppe/page.tsx', '../app/(app)/ppe/export.csv/route.ts']) {
       const source = readFileSync(new URL(path, import.meta.url), 'utf8')
-      expect(source).toContain('ppeRegisterQuery(sp)')
+      expect(source).toContain('ppeRegisterQuery(ctx, sp)')
       expect(source).toContain('.where(whereClause)')
       expect(source).toContain('.orderBy(...orderBy)')
     }
@@ -60,9 +65,9 @@ describe('PPE register and CSV query parity', () => {
   })
 
   it('preserves the register sort and adds a stable tie breaker to CSV ordering', () => {
-    const query = ppeRegisterQuery({ sort: 'assigned', dir: 'desc' }, '2026-10-06')
+    const query = ppeRegisterQuery(reader, { sort: 'assigned', dir: 'desc' }, '2026-10-06')
     expect(dialect.sqlToQuery(query.orderBy[0]!).sql).toContain('desc nulls last')
     expect(dialect.sqlToQuery(query.orderBy.at(-1)!).sql).toBe('"ppe_items"."id" asc')
-    expect(ppeRegisterQuery({}).params.sort).toBe('status_changed')
+    expect(ppeRegisterQuery(reader, {}).params.sort).toBe('status_changed')
   })
 })

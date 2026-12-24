@@ -4,12 +4,12 @@
 // browser. Uses the tenant's configured template for the ppe-issues module
 // when one is set, else the generic record summary.
 
-import { assertCan } from '@beaconhs/tenant'
 import { and, eq } from 'drizzle-orm'
-import { ppeIssueReports } from '@beaconhs/db/schema'
+import { ppeIssueReports, ppeItems } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
+import { ppeItemScopeWhere } from '@/lib/ppe-visibility'
 import { renderModulePdfResponse } from '@/lib/module-pdf'
 import { isRouterPrefetch } from '@/lib/router-prefetch'
 
@@ -30,13 +30,19 @@ export async function GET(
   if (!ctx.tenantId) {
     return Response.json({ error: 'No active tenant' }, { status: 400 })
   }
-  assertCan(ctx, 'ppe.read.all')
 
   const [issue] = await ctx.db((tx) =>
     tx
       .select({ id: ppeIssueReports.id })
       .from(ppeIssueReports)
-      .where(and(eq(ppeIssueReports.id, issueId), eq(ppeIssueReports.itemId, id)))
+      .innerJoin(ppeItems, eq(ppeItems.id, ppeIssueReports.itemId))
+      .where(
+        and(
+          eq(ppeIssueReports.id, issueId),
+          eq(ppeIssueReports.itemId, id),
+          ppeItemScopeWhere(ctx),
+        ),
+      )
       .limit(1),
   )
   if (!issue) return Response.json({ error: 'Not found' }, { status: 404 })

@@ -7,7 +7,9 @@ import {
   ppeTypes,
   ppeTypeInspectionCriteria,
 } from '@beaconhs/db/schema'
+import type { RequestContext } from '@beaconhs/tenant'
 import { isUuid, parseListParams, pickString } from './list-params'
+import { ppeItemScopeWhere } from './ppe-visibility'
 import { recordSearchWhere } from './record-search'
 
 const SORTS = [
@@ -32,8 +34,9 @@ const INSPECTION_FILTERS = [
   'not_required',
 ] as const
 
-/** The PPE register and CSV share their complete search, filters, and stable ordering. */
+/** The PPE register and CSV share their visibility, search, filters, and stable ordering. */
 export function ppeRegisterQuery(
+  ctx: RequestContext,
   sp: Record<string, string | string[] | undefined>,
   todayIso = new Date().toISOString().slice(0, 10),
 ) {
@@ -66,6 +69,8 @@ export function ppeRegisterQuery(
   dueSoonDate.setUTCDate(dueSoonDate.getUTCDate() + 7)
   const dueSoonIso = dueSoonDate.toISOString().slice(0, 10)
   const filters: SQL<unknown>[] = [isNull(ppeItems.deletedAt)]
+  const scope = ppeItemScopeWhere(ctx)
+  if (scope) filters.push(scope)
   const search = recordSearchWhere('ppe', params.q)
   if (search) filters.push(search)
   if (statusFilter === 'active') {

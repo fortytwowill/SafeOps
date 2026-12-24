@@ -88,7 +88,7 @@ The app has 290 `page.tsx` files and 85 route handlers under `apps/web/src/app`.
 | `/equipment/station`                                                                                              | Station       | Scan to check in and out             | `equipment.custody`                                     |
 | `/equipment/inspections`, `/equipment/maintenance`, `/equipment/work-orders`                                      | Upkeep        | Inspections, due work and repairs    | Equipment permissions by action                         |
 | `/equipment/vehicle-log`, `/equipment/vehicle-log/summary`                                                        | Vehicle log   | Daily distance and annual summary    | `equipment.vehicle-log.update.own` or equipment readers |
-| `/ppe`, `/ppe/[id]`, `/ppe/inspections`                                                                           | PPE           | Register, issue and inspect          | `ppe.*` by action                                       |
+| `/ppe`, `/ppe/[id]`, `/ppe/inspections`                                                                           | PPE           | Register, issue and inspect          | Own PPE: everyone; whole register: any `ppe.*` action   |
 | `/ppe/types`, `/ppe/banks`                                                                                        | PPE setup     | Types and criteria                   | `ppe.manage`                                            |
 
 ### Assurance and administration

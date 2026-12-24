@@ -75,6 +75,7 @@ import { canManageModule } from '@/lib/module-admin/guard'
 import { attachmentUrl } from '@/lib/attachment-url'
 import { requireRequestContext } from '@/lib/auth'
 import { formatDate } from '@/lib/datetime'
+import { ppeItemScopeWhere } from '@/lib/ppe-visibility'
 import { LiveField, LiveRemoteSelect, LiveSelect } from '@/components/live-field'
 import { RemoteSelectField } from '@/components/remote-search-select'
 import { CustomFieldsSection } from '@/components/custom-fields/custom-fields-section'
@@ -482,7 +483,7 @@ export default async function PpeDetailPage({
       .from(ppeItems)
       .innerJoin(ppeTypes, eq(ppeTypes.id, ppeItems.typeId))
       .leftJoin(people, eq(people.id, ppeItems.currentHolderPersonId))
-      .where(eq(ppeItems.id, id))
+      .where(and(eq(ppeItems.id, id), ppeItemScopeWhere(ctx)))
       .limit(1)
     if (!row) return null
 

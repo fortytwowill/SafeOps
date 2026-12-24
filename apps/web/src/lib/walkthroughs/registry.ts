@@ -311,7 +311,7 @@ export const WALKTHROUGHS: Walkthrough[] = [
       {
         path: '/ppe',
         title: 'PPE',
-        body: 'This register shows who holds each item and its inspection state. It starts on Active gear; pick Discarded or All statuses to find retired items. Use the Inspection filter to find overdue, due-soon, current, or not-required gear.',
+        body: 'This page shows the gear issued to you and its inspection state. If your role works with the PPE register, it shows every item and who holds it. It starts on Active gear; pick Discarded or All statuses to find retired items. Use the Inspection filter to find overdue, due-soon, current, or not-required gear.',
       },
       {
         title: 'Inspect an item',

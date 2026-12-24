@@ -962,6 +962,7 @@ Built-in roles. "All", "Site" and "Own" are read tiers. A dash means no permissi
 | Equipment: manage and check out                 | -                             | -       | Yes            | Yes              |
 | Equipment: inspect                              | -                             | Yes     | Yes            | Yes              |
 | Vehicle log                                     | -                             | Own     | Yes            | Yes              |
+| PPE: view                                       | Own                           | All     | All            | All              |
 | PPE: issue and inspect                          | -                             | Yes     | Yes            | Yes              |
 | PPE: manage and return to service               | -                             | -       | Yes            | Yes              |
 | Compliance: view and assign                     | -                             | Yes     | Yes            | Yes              |
@@ -978,6 +979,7 @@ Notes:
 - A person can always see their own private details in `people`. Others need the right to manage people.
 - A worker finishes their own incident draft through `incidents.create`. After it is submitted, only `incidents.update` can change it.
 - Deleting any incident and changing incident setup need `incidents.manage`. A read tier never gives them.
+- PPE visibility is decided in `apps/web/src/lib/ppe-visibility.ts`: reading, managing, issuing, returning or inspecting PPE shows the whole register; everyone else sees only the PPE they hold.
 - Exports need `admin.data.export` and the read right for that module. They are blocked during impersonation.
 - The built-in roles are stored in each tenant, so a tenant can edit them. The table shows the starting values.
 
