@@ -979,6 +979,7 @@ Notes:
 - A person can always see their own private details in `people`. Others need the right to manage people.
 - A worker finishes their own incident draft through `incidents.create`. After it is submitted, only `incidents.update` can change it.
 - Deleting any incident and changing incident setup need `incidents.manage`. A read tier never gives them.
+- An API key deletes an incident only with `incidents.manage`, and only one its read tier shows (`incidents.read.all` for the whole tenant).
 - A stored file attached to a record opens only for people who may see that record (`apps/web/src/lib/attachment-access.ts`). One visible owner is enough. Profile photos, and files with no owning record such as an image in rich text, open for signed-in members of the tenant who have the link.
 - A record makes its files visible, so a caller may link a file only if they can open it before the link is written (`apps/web/src/lib/attachment-linking.ts`). A new upload has no owner and passes. Files the same record already has are not checked again. A hidden file gives the same error as a missing one. Every action that takes a file id from the browser or the API calls this check.
 - A trigger on `form_responses` keeps `form_response_files`, the files named in a response's answers. A file stays listed after its answer changes, because signed versions of an assessment still show it.

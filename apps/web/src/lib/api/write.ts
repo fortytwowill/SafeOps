@@ -12,6 +12,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { and, eq, isNull } from 'drizzle-orm'
+import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import {
   correctiveActionSeverity,
   correctiveActionStatus,
@@ -437,7 +438,17 @@ async function updateIncident(ctx: RequestContext, id: string, raw: unknown): Pr
 
 async function deleteIncident(ctx: RequestContext, id: string): Promise<WriteResult> {
   const result = await ctx.db(async (tx) => {
-    const [before] = await tx.select().from(incidents).where(eq(incidents.id, id)).limit(1)
+    // Same read tier as the web app: a record the key cannot see does not exist for it.
+    const vis = await moduleScopeWhere(ctx, tx, {
+      prefix: 'incidents',
+      ownerCols: [incidents.reportedByTenantUserId],
+      siteCol: incidents.siteOrgUnitId,
+    })
+    const [before] = await tx
+      .select()
+      .from(incidents)
+      .where(and(eq(incidents.id, id), vis))
+      .limit(1)
     if (!before || before.deletedAt) throw ApiError.notFound(`No incidents with id ${id}`)
     if (before.locked) throw ApiError.invalid('Incident is locked and cannot be archived')
     const deletedAt = new Date()
@@ -2403,7 +2414,7 @@ const WRITES: Record<string, WriteRegistration> = {
       bodySchema: INCIDENT_PATCH_BODY,
     },
     delete: {
-      permission: 'incidents.update',
+      permission: 'incidents.manage',
       handler: deleteIncident,
     },
   },
