@@ -893,7 +893,7 @@ An invitation cannot reactivate a suspended member or a suspended workspace. Eac
 
 ## Limits on giving access
 
-- You cannot change your own roles or permissions. Ask another administrator.
+- You cannot change your own roles, permissions, or person record. Ask another administrator.
 - You can give only roles, permissions, and API keys whose permissions you have yourself. A **Tenant Admin** can give any of them.
 - You can always remove access.
 
