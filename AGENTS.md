@@ -4,22 +4,41 @@
 
 SafeOps is a modified AGPL-3.0-or-later fork of BeaconHS, a live multi-tenant Health, Safety & Environment platform for industrial sites. Preserve HSE behaviour, tenant isolation (row-level security), audit trails, data integrity and legal notices. Leave the app more coherent than you found it.
 
+## Source of truth
+
+The planning documents in `docs/planning/` describe the product and the code. `docs/planning/README.md` is their index.
+
+- `docs/planning/PRD.md`: read before adding, removing or changing the scope of a feature.
+- `docs/planning/TRD.md`: read before changing the stack, a service, an integration or the hosting shape.
+- `docs/planning/FLOW.md`: read before changing a screen, route or user path.
+- `docs/planning/DESIGN-BRIEF.md`: read before changing how something looks or behaves in the interface.
+- `docs/planning/BACKEND-SCHEMA.md`: read before changing a table, relationship, role, permission or deletion rule.
+- `docs/planning/IMPLEMENTATION-PLAN.md`: read before choosing the next piece of work.
+
+Rules:
+
+- Read the matching file before a change, and update it in the same pull request.
+- If a file and the code disagree, the code is what runs. Say so and fix the file.
+- Build status lives only in `docs/planning/IMPLEMENTATION-PLAN.md`.
+- `docs/IMPLEMENTATION_PLAN.md` (underscore) is upstream history, not the current plan. Do not edit it or plan from it.
+
 ## Read order
 
 1. `GLOSSARY.md` for terms and the French and Spanish terminology table.
-2. `SPEC.md` for what exists, tenancy invariants and runtime topology.
+2. The file in `docs/planning/` that matches the change (see "Source of truth").
 3. `docs/adr/` for decisions (start with 0001, the fork policy).
 4. `docs/BACKEND.md` or `docs/FRONTEND.md`, whichever matches the change.
 5. `docs/UPSTREAM-SYNC.md` before merging from upstream.
 
 ## Fork rules
 
+- SafeOps is pinned at upstream commit `abe32fe4c2d48fee740b88b0756f11c46f58535d` (2026-12-03) of `braedonsaunders/beaconhs`.
 - The GitHub repository is `fortytwowill/SafeOps` (ADR 0012). Keep the root package name `beaconhs`, the `@beaconhs/*` package scope, database role names, environment variable names and upstream identifiers.
 - Put SafeOps logic in new files or in one choke point many callers already use. Keep edits to upstream files small.
 - Never edit `packages/i18n/src/messages/{en,fr,es}.json`. SafeOps translations are overlays in `packages/i18n/src/messages/safeops/`.
 - Never rename `BeaconHS` inside a catalogued English literal: catalogue keys are hashes of the English text, so the edit breaks the key. The brand seam renders the product name.
 - New SafeOps strings get their key in all three overlays in the same commit.
-- Docs move with the change: update this file, `docs/BACKEND.md` or `docs/FRONTEND.md` when a command, rule or convention changes.
+- Docs move with the change: update this file, `docs/BACKEND.md` or `docs/FRONTEND.md` when a command, rule or convention changes, and the matching file in `docs/planning/` when the product, stack, screens, look, data or status changes.
 
 ## Commands
 
@@ -76,7 +95,7 @@ These are BeaconHS's own rules, kept as upstream wrote them (commands changed to
 - `apps/web`: Next.js 16 App Router app. UI, route handlers, server actions,
   authenticated app shell, public login/kiosk/verification pages.
 - `apps/worker`: BullMQ worker and scheduler for PDFs, email, notifications,
-  scheduled reports, compliance scans, plugin cron work, and imports.
+  scheduled reports, compliance scans, briefs, and inbound data sync.
 - `packages/db`: Drizzle schema, migrations, RLS policy installer, seed data,
   canonical templates, DB client helpers.
 - `packages/tenant`: request context, tenant-scoped DB executor, permission and
@@ -99,8 +118,8 @@ These are BeaconHS's own rules, kept as upstream wrote them (commands changed to
   checkouts only. It is Git-ignored and excluded from the public workspace and
   lockfile; install and run it independently.
 - `docs/QUICKSTART.md`: local setup details.
-- `docs/IMPLEMENTATION_PLAN.md`: product history and implementation context;
-  verify against current code before trusting old status notes.
+- `docs/IMPLEMENTATION_PLAN.md`: upstream product history, not the current plan;
+  use `docs/planning/IMPLEMENTATION-PLAN.md` for status.
 
 ## Architecture Rules
 

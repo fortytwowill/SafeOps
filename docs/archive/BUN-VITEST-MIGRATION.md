@@ -1,5 +1,7 @@
 # Bun Vitest migration plan
 
+Archived: historical record, not maintained. Current status: [implementation plan](../planning/IMPLEMENTATION-PLAN.md).
+
 ## Status
 
 Phase 0 passed in draft PR #21. The pinned-Chrome run https://github.com/fortytwowill/SafeOps/actions/runs/50728029716 repeated the full 531-file, 3,323-test baseline with no skips and proved the browser wrapper ran.

@@ -89,7 +89,7 @@ itself editable per tenant — modules are registered, not hard-coded.
   requirements, signatures by role, and one-click _copy assessment_.
 - **Incidents** — full taxonomy plus a real investigation workflow (event
   timeline, contributing factors, 5-whys root cause, preventative steps),
-  lost-time tracking, and TRIR / DART / OSHA-300A reporting.
+  lost-time tracking, TRIR / DART rates and an OSHA 300 recordable log.
 - **Corrective Actions (CAPA)** — standalone or linked to any source, a
   verification step before close, aging reports, photo evidence, and bulk
   reassignment.
@@ -111,13 +111,13 @@ itself editable per tenant — modules are registered, not hard-coded.
 ### Assets & people
 
 - **Equipment** — asset registry, QR labels (single + bulk), check-in/out,
-  location history, work orders, expenses & rates, truck logs, fleet summary and
-  ROI reports, and report-missing/found.
+  location history, work orders, maintenance expense entries, vehicle logs, fleet
+  reports, and report-missing/found.
 - **PPE** — issue / return / inspect lifecycle, per-type criteria, annual
   third-party recertification, and expiry & due reports.
-- **People & org** — divisions, groups, job titles with task-acknowledgment
-  matrices, an org chart, CSV bulk import, personal file uploads, and user
-  signatures.
+- **People & org** — departments, trades, crews, groups, job titles with task-acknowledgment
+  matrices, an org chart, CSV import through Integrations, personal file uploads,
+  and user signatures.
 - **Locations** — sites, projects, and contacts with full activity history.
 
 ### Assurance
@@ -142,8 +142,8 @@ itself editable per tenant — modules are registered, not hard-coded.
 - **Admin** — multi-tenant management, users & roles, editable navigation,
   per-tenant **AI providers** (Anthropic / OpenAI / Google / OpenRouter / Groq /
   xAI / DeepSeek / Mistral / custom), **inbound data sync** connectors
-  (database / NetSuite / CSV / Nango), API keys, audit log, email log, and a
-  plugin registry.
+  (database / HTTP JSON / NetSuite / CSV / Nango / Unity), API keys, audit log and
+  email log.
 
 ## The Builder
 
@@ -228,7 +228,8 @@ Company-specific migration tooling is private, ignored, and excluded from the
 public Bun workspace. See [`docs/migration/README.md`](docs/migration/README.md)
 for the maintainer-only boundary.
 
-See [`AGENTS.md`](AGENTS.md) for the full repo map and engineering conventions.
+See [`docs/planning/README.md`](docs/planning/README.md) for the product, stack, screens, design, data and status, and
+[`AGENTS.md`](AGENTS.md) for the repo map and engineering conventions.
 
 ## Quick start
 
@@ -285,10 +286,9 @@ Production backup, restore, deployment, and incident procedures:
 
 ## Roadmap
 
-The module surface is built; the focus now is hardening, depth, and migration
-tooling. The phased plan and architectural decisions live in
-**[`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md)** — verify status
-against current code, as it doubles as product history.
+Current status and next steps are in the
+**[implementation plan](docs/planning/IMPLEMENTATION-PLAN.md)**. The older
+[`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) is upstream product history.
 
 ## Contributing
 

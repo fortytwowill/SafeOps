@@ -41,7 +41,7 @@ One person's dated field log in `journal_entries`, with title, rich text body, s
 _Avoid_: Diary, log, daily report
 
 **Toolbox talk**:
-A built-in form template seeded per tenant in `packages/db/src/seed/toolbox-template.ts`, named **Toolbox Talk**, that records a group safety talk and attendee sign-in. It is no longer a native module: `apps/web/src/lib/nav/resolve.ts` pins it in the sidebar as **Toolbox talks**.
+A built-in form template from `packages/db/src/seed/toolbox-template.ts`, named **Toolbox Talk**, that records a group safety talk and attendee sign-in. The local seed adds it; new tenants do not receive it by default. It is no longer a native module: `apps/web/src/lib/nav/resolve.ts` pins it in the sidebar as **Toolbox talks** when the tenant has it.
 _Avoid_: Safety meeting, toolbox session, talk
 
 **Lift plan**:

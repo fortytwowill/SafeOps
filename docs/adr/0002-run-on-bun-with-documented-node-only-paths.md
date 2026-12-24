@@ -29,7 +29,7 @@ The `ci` job passes every step with Bun: `bun install --frozen-lockfile`, the lo
 
 ## Phase 1 runtime update
 
-The 18 packages listed in `docs/BUN-VITEST-MIGRATION.md` now run real Vitest with `bun --bun vitest run`. The G3 table above records the original failed spike, not the current scripts. Full-service same-commit Node 24.18.0 parity is the acceptance gate for this phase.
+The 18 packages listed in `docs/archive/BUN-VITEST-MIGRATION.md` now run real Vitest with `bun --bun vitest run`. The G3 table above records the original failed spike, not the current scripts. Full-service same-commit Node 24.18.0 parity is the acceptance gate for this phase.
 
 ## Phase 2 runtime update
 
