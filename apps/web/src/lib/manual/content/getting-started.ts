@@ -340,7 +340,7 @@ Save your signature in **Account → Signature**, then choose **Saved signature 
 2. Enter your **Current password**, then your **New password** and **Confirm new password**.
 3. Tap **Change password**.
 
-If you cannot remember your current password, tap **Forgot current password?** and BeaconHS emails you a reset link.
+If you cannot remember your current password, tap **Forgot current password?** and BeaconHS emails you a reset link. Setting a new password from that link signs you out on every device.
 
 ## Adding a password if you only use magic links
 

@@ -169,6 +169,9 @@ function createAuth() {
       // password sign-in and self-service resets remain available afterward.
       disableSignUp: true,
       requireEmailVerification: false,
+      // A reset is how someone takes their account back, so it signs out every
+      // device. A browser may keep a cached session until `cookieCache` expires.
+      revokeSessionsOnPasswordReset: true,
       minPasswordLength: 8,
       autoSignIn: true,
       password: {

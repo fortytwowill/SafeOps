@@ -82,7 +82,7 @@ PostgreSQL 19 (`postgres:19.0-alpine` in `docker-compose.yml`) with the `pg_trgm
 
 - Better Auth with email and password (8 characters or more) or a one-time magic link that lasts 15 minutes.
 - Sign-up is disabled. An administrator invites each person.
-- Password reset links last one hour. Sessions last 30 days and refresh daily.
+- Password reset links last one hour. Setting a new password this way signs the person out on every device. Sessions last 30 days and refresh daily.
 - Old bcrypt hashes from a migrated system still work. New passwords use Better Auth's own hash.
 - There is no multi-factor login and no single sign-on. A search of `packages/auth/src` and `apps/web/src` found no implementation.
 - A super-admin can impersonate a member for 30 minutes. A banner shows it, exports are blocked, and the audit log names the real administrator.
