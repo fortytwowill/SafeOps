@@ -112,6 +112,12 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO beaconhs_
 SELECT 'REVOKE UPDATE, DELETE ON TABLE public.audit_log FROM beaconhs_app'
 WHERE to_regclass('public.audit_log') IS NOT NULL
 \gexec
+SELECT 'REVOKE INSERT, UPDATE, DELETE ON TABLE public.platform_settings FROM beaconhs_app'
+WHERE to_regclass('public.platform_settings') IS NOT NULL
+\gexec
+SELECT 'REVOKE INSERT, DELETE ON TABLE public.tenants FROM beaconhs_app'
+WHERE to_regclass('public.tenants') IS NOT NULL
+\gexec
 REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM beaconhs_app, beaconhs_super;
 GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO beaconhs_app, beaconhs_super;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO beaconhs_backup;
