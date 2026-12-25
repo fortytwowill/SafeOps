@@ -55,7 +55,9 @@ seconds; re-run it on an existing installation for the cap to apply.
 
 `beaconhs_auth` is the web app's `AUTH_DATABASE_URL`. An existing installation
 re-runs `provision.sql` to create the role, adds the secret, and only then deploys:
-migration and web startup both require it. A transaction pooler needs the user in
+migration and web startup both require it. Re-running the script before the deploy
+leaves the running release's access alone; it takes it away only once the
+migration has installed the auth policies. A transaction pooler needs the user in
 its user list.
 
 Use direct PostgreSQL port 5432 for `MIGRATION_DATABASE_URL`. Runtime URLs may
@@ -421,6 +423,15 @@ scheduler, and waits before migration. Clear the variable after a successful
 cutover. A migration failure keeps the fence in place. Three replicas alone cannot make destructive schema cutovers safe.
 Never restore old writers after a partially committed migration; repair forward
 or explicitly restore a verified database backup.
+
+**The release with migrations 0112 and 0113 (auth login, sealed tokens) requires
+`REQUIRE_WRITER_FENCE=true` and cannot be rolled back by deploying an older
+image.** The workflow refuses to migrate beside a running web service without
+`AUTH_DATABASE_URL` unless the fence is set. An older image on the migrated
+database cannot sign anyone in, deletes a web push subscription each time it
+tries to send to it, and prints badge and certificate QR codes that never
+resolve. If the release fails after migrating, repair forward or restore the
+backup taken before it; do not roll the image back.
 
 When retiring an old hostname, configure `LEGACY_APP_HOST` in repository secrets.
 The deployment renderer adds independent HTTP/HTTPS redirect routers on the new

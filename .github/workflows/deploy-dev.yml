@@ -295,6 +295,45 @@ jobs:
           printf 'TENANT_PLUGIN_CONFIG_FILE=%s\n' "$config_file" >> "$GITHUB_ENV"
           printf 'TENANT_PLUGIN_INSTALLATIONS=%s\n' "$(cat "$staging/installations.json")" >> "$GITHUB_ENV"
 
+      # This release closes the auth tables to the role the previous one signs in
+      # with and seals tokens it cannot read, so the two cannot run side by side.
+      # A running web service without AUTH_DATABASE_URL is that previous release.
+      # The image-only fallback cannot add settings, so it must find them in place.
+      - name: Refuse a rollout the running release cannot work beside
+        env:
+          FENCED: ${{ vars.REQUIRE_WRITER_FENCE }}
+          DATA_ENCRYPTION_KEY: ${{ secrets.DEV_DATA_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          env_of() {
+            docker service inspect "${DOKPLOY_TARGET_STACK}_$1" \
+              --format '{{json .Spec.TaskTemplate.ContainerSpec.Env}}'
+          }
+          # A stack with no web service yet has no old writers.
+          docker service inspect "${DOKPLOY_TARGET_STACK}_web" >/dev/null 2>&1 || exit 0
+          has_auth=false
+          if env_of web | jq -e 'any(.[]?; startswith("AUTH_DATABASE_URL="))' >/dev/null; then
+            has_auth=true
+          fi
+          if [ "$has_auth" = false ] && [ "$FENCED" != true ]; then
+            echo '::error::Set the Actions variable REQUIRE_WRITER_FENCE=true for this release (docs/PRODUCTION_RUNBOOK.md)'
+            exit 1
+          fi
+          if [ "$DOKPLOY_DEPLOY_MODE" = direct ]; then
+            if [ "$has_auth" = false ]; then
+              echo '::error::The direct rollout cannot add AUTH_DATABASE_URL; deploy through Dokploy'
+              exit 1
+            fi
+            for role in web worker; do
+              if ! env_of "$role" | jq -e \
+                '([.[]? | select(startswith("DATA_ENCRYPTION_KEY=")) | ltrimstr("DATA_ENCRYPTION_KEY=")] | first // "") == env.DATA_ENCRYPTION_KEY' \
+                >/dev/null; then
+                echo "::error::The $role service does not have the configured DATA_ENCRYPTION_KEY; deploy through Dokploy"
+                exit 1
+              fi
+            done
+          fi
+
       # Destructive schema releases opt in explicitly. Persist the fence before
       # stopping current writers so a concurrent Dokploy deploy cannot revive them.
       - name: Fence old database writers for a maintenance cutover
