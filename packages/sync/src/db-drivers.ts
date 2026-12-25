@@ -81,6 +81,38 @@ const DEFAULT_PORT: Record<DbKind, number> = {
 
 const CONNECT_TIMEOUT_MS = 15_000
 const QUERY_TIMEOUT_MS = 120_000
+// Totals for one connection, so one sync run, across all of its queries. A very large
+// organisation's people, location and equipment tables stay well below both.
+export const DB_MAX_ROWS = 200_000
+export const DB_MAX_BYTES = 128 * 1024 * 1024
+
+// Approximate in-memory size; strings count their length.
+function rowBytes(row: unknown): number {
+  if (typeof row === 'string' || Buffer.isBuffer(row)) return row.length
+  if (row === null || typeof row !== 'object' || row instanceof Date) return 8
+  let total = 0
+  for (const key in row) total += key.length + rowBytes((row as Record<string, unknown>)[key])
+  return total
+}
+
+// Throws once the rows read on one connection pass either limit. A single row is already
+// in memory when it is counted; the drivers' own packet limits bound that.
+function createRowBudget(): (row: unknown) => void {
+  let rows = 0
+  let bytes = 0
+  return (row) => {
+    rows += 1
+    bytes += rowBytes(row)
+    if (rows > DB_MAX_ROWS) {
+      throw new Error(`The database returned more than ${DB_MAX_ROWS} rows. Narrow the query.`)
+    }
+    if (bytes > DB_MAX_BYTES) {
+      throw new Error(
+        `The database returned more than ${DB_MAX_BYTES / 1024 / 1024} MB. Narrow the query.`,
+      )
+    }
+  }
+}
 
 function connectPinnedTcp(
   resolved: ResolvedPublicHost,
@@ -170,7 +202,9 @@ export async function connectDb(cfg: DbConnectConfig): Promise<DbConn> {
 // --- PostgreSQL (postgres-js) ---------------------------------------------
 
 interface PgClient {
-  unsafe(query: string): Promise<Record<string, unknown>[]>
+  unsafe(query: string): {
+    forEach(fn: (row: Record<string, unknown>) => void): Promise<unknown>
+  }
   end(opts?: { timeout?: number }): Promise<void>
 }
 
@@ -197,12 +231,33 @@ async function connectPostgres(
     prepare: false,
   }) as unknown as PgClient
 
+  const take = createRowBudget()
+  // Rows are taken one at a time so an oversized result is dropped, not buffered.
+  const run = async (q: string): Promise<Record<string, unknown>[]> => {
+    const rows: Record<string, unknown>[] = []
+    let exceeded: unknown
+    try {
+      await client.unsafe(q).forEach((row) => {
+        if (exceeded) return
+        try {
+          take(row)
+          rows.push(row)
+        } catch (error) {
+          exceeded = error
+          void client.end({ timeout: 0 })
+        }
+      })
+    } catch (error) {
+      throw exceeded ?? error
+    }
+    if (exceeded) throw exceeded
+    return rows
+  }
+
   return {
-    async query(q) {
-      return client.unsafe(q)
-    },
+    query: run,
     async listTables() {
-      const rows = await client.unsafe(
+      const rows = await run(
         `select table_schema as schema, table_name as name from information_schema.tables
          where table_type in ('BASE TABLE','VIEW')
            and table_schema not in ('pg_catalog','information_schema')
@@ -212,7 +267,7 @@ async function connectPostgres(
     },
     async listColumns(table) {
       const where = table.schema ? `and table_schema = '${esc(table.schema)}'` : ''
-      const rows = await client.unsafe(
+      const rows = await run(
         `select column_name as name, data_type as type, is_nullable as nullable
          from information_schema.columns
          where table_name = '${esc(table.name)}' ${where}
@@ -232,8 +287,17 @@ async function connectPostgres(
 
 // --- MySQL / MariaDB (mysql2) ----------------------------------------------
 
+interface MyQuery {
+  on(event: 'result', fn: (row: Record<string, unknown>) => void): MyQuery
+  on(event: 'error', fn: (error: Error) => void): MyQuery
+  on(event: 'end', fn: () => void): MyQuery
+}
 interface MyConn {
-  query(sql: string | { sql: string; timeout: number }): Promise<[unknown, unknown]>
+  // The callback-API connection under the promise wrapper; only it emits row by row.
+  connection: {
+    query(options: { sql: string; timeout: number }): MyQuery
+    destroy(): void
+  }
   end(): Promise<void>
 }
 
@@ -258,10 +322,30 @@ async function connectMysql(cfg: DbConnectConfig, resolved: ResolvedPublicHost):
     dateStrings: true,
   })) as unknown as MyConn
 
-  const run = async (q: string): Promise<Record<string, unknown>[]> => {
-    const [rows] = await conn.query({ sql: q, timeout: QUERY_TIMEOUT_MS })
-    return (rows as Record<string, unknown>[]) ?? []
-  }
+  const take = createRowBudget()
+  const run = (q: string) =>
+    new Promise<Record<string, unknown>[]>((resolve, reject) => {
+      const rows: Record<string, unknown>[] = []
+      let failed = false
+      const fail = (error: unknown) => {
+        failed = true
+        reject(error)
+      }
+      conn.connection
+        .query({ sql: q, timeout: QUERY_TIMEOUT_MS })
+        .on('result', (row) => {
+          if (failed) return
+          try {
+            take(row)
+            rows.push(row)
+          } catch (error) {
+            fail(error)
+            conn.connection.destroy()
+          }
+        })
+        .on('error', fail)
+        .on('end', () => resolve(rows))
+    })
 
   return {
     query: run,
@@ -294,7 +378,12 @@ async function connectMysql(cfg: DbConnectConfig, resolved: ResolvedPublicHost):
 // --- SQL Server (mssql / tedious) ------------------------------------------
 
 interface MssqlRequest {
-  query(sql: string): Promise<{ recordset: unknown[] }>
+  stream: boolean
+  on(event: 'row', fn: (row: Record<string, unknown>) => void): void
+  on(event: 'error', fn: (error: Error) => void): void
+  on(event: 'done', fn: () => void): void
+  query(sql: string): unknown
+  cancel(): void
 }
 interface MssqlPool {
   request(): MssqlRequest
@@ -332,10 +421,31 @@ async function connectMssql(cfg: DbConnectConfig, resolved: ResolvedPublicHost):
     requestTimeout: QUERY_TIMEOUT_MS,
   }).connect()
 
-  const run = async (q: string): Promise<Record<string, unknown>[]> => {
-    const r = await pool.request().query(q)
-    return (r.recordset as Record<string, unknown>[]) ?? []
-  }
+  const take = createRowBudget()
+  const run = (q: string) =>
+    new Promise<Record<string, unknown>[]>((resolve, reject) => {
+      const rows: Record<string, unknown>[] = []
+      let failed = false
+      const fail = (error: unknown) => {
+        failed = true
+        reject(error)
+      }
+      const request = pool.request()
+      request.stream = true
+      request.on('row', (row) => {
+        if (failed) return
+        try {
+          take(row)
+          rows.push(row)
+        } catch (error) {
+          fail(error)
+          request.cancel()
+        }
+      })
+      request.on('error', fail)
+      request.on('done', () => resolve(rows))
+      request.query(q)
+    })
 
   return {
     query: run,
