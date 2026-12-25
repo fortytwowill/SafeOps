@@ -59,6 +59,18 @@ Use direct PostgreSQL port 5432 for `MIGRATION_DATABASE_URL`. Runtime URLs may
 use a transaction-mode pooler. Never place `MIGRATION_DATABASE_URL` or
 backup-role credentials in web, worker, or scheduler service environments.
 
+## Database TLS
+
+Nothing forces TLS. When the database or pooler is on another host, end
+`DATABASE_URL`, `SUPERADMIN_DATABASE_URL`, `AUTH_DATABASE_URL` and
+`MIGRATION_DATABASE_URL` with `?sslmode=verify-full`, adding
+`&sslrootcert=/path/to/ca.pem` for a private CA (the file must exist in the web
+and worker containers). Do not use `sslmode=require`: postgres.js then encrypts
+without verifying the server, while the auth pool's driver verifies it, so a
+self-signed certificate breaks sign-in only. A transaction pooler needs its own
+client and server TLS settings. After the deploy, confirm with
+`select usename, ssl from pg_stat_ssl join pg_stat_activity using (pid)`.
+
 ## Dev deployment secret contract
 
 The reusable deployment validates required secret names before it builds an
