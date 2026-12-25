@@ -60,10 +60,10 @@ needs the lines from `.env.example`.
 > `kiri compose up -d` without the `local-db` profile and keep using that
 > database.
 >
-> Fresh local Postgres volumes provision four separate roles automatically:
-> the DML-only app login, the BYPASSRLS maintenance login, a migration-only
-> login, and a NOLOGIN object owner. If your `postgres-data` volume predates
-> this role split, back it up and run `scripts/cluster/provision.sql` as that
+> Fresh local Postgres volumes provision the roles automatically: the DML-only
+> app login, the auth login, the BYPASSRLS maintenance login, a migration-only
+> login, a backup login, and a NOLOGIN object owner. If your `postgres-data`
+> volume predates one of these roles, back it up and run `scripts/cluster/provision.sql` as that
 > volume's existing PostgreSQL superuser before using the current `.env`.
 
 Maintainers using the shared dev PG cluster should keep their real `.env`

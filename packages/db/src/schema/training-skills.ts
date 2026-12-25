@@ -161,6 +161,7 @@ export const trainingSkillCertificates = pgTable(
       .references(() => tenants.id, { onDelete: 'cascade' }),
     skillAssignmentId: uuid('skill_assignment_id').notNull(),
     verifyToken: text('verify_token').notNull(), // public, opaque; resolves to assignment
+    verifyTokenHash: text('verify_token_hash'),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     revokedReason: text('revoked_reason'),
     ...timestamps,
@@ -171,6 +172,9 @@ export const trainingSkillCertificates = pgTable(
       t.skillAssignmentId,
     ),
     tokenIdx: uniqueIndex('training_skill_certificates_verify_token_ux').on(t.verifyToken),
+    tokenHashUx: uniqueIndex('training_skill_certificates_verify_token_hash_ux').on(
+      t.verifyTokenHash,
+    ),
     assignmentFk: foreignKey({
       name: 'training_skill_certificates_tenant_assignment_fk',
       columns: [t.tenantId, t.skillAssignmentId],

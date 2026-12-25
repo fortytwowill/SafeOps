@@ -8,14 +8,16 @@ const DEFAULT_URL = 'postgresql://beaconhs:beaconhs@localhost:5432/beaconhs'
 function runtimeDatabaseUrl(): string {
   const value = process.env.DATABASE_URL
   if (value) return value
-  if (process.env.NODE_ENV !== 'production') return DEFAULT_URL
+  const environment = process.env.NODE_ENV
+  if (environment === 'test' || environment === 'development') return DEFAULT_URL
   throw new Error('[db] DATABASE_URL is required.')
 }
 
 function superAdminDatabaseUrl(): string {
   const value = process.env.SUPERADMIN_DATABASE_URL
   if (value) return value
-  if (process.env.NODE_ENV !== 'production') return runtimeDatabaseUrl()
+  // Only tests may run cross-tenant work on whatever the runtime login is.
+  if (process.env.NODE_ENV === 'test') return runtimeDatabaseUrl()
   throw new Error('[db] SUPERADMIN_DATABASE_URL is required.')
 }
 
@@ -69,7 +71,10 @@ export function extractRows(result: unknown): Record<string, unknown>[] {
 export function parameterizedSql(query: string, parameters: readonly unknown[] = []): SQL {
   const chunks: SQL[] = []
   let cursor = 0
-  for (const match of query.matchAll(/\$(\d+)/g)) {
+  // `$n` inside a string literal or a quoted identifier is text, such as a
+  // tenant's own field key, so those are consumed whole and left alone.
+  for (const match of query.matchAll(/'(?:[^']|'')*'|"(?:[^"]|"")*"|\$(\d+)/g)) {
+    if (match[1] === undefined) continue
     const offset = match.index
     const parameterIndex = Number(match[1]) - 1
     if (!Number.isSafeInteger(parameterIndex) || parameterIndex < 0) {
@@ -125,8 +130,8 @@ export const db = lazyDatabase(
 
 // Dedicated BYPASSRLS pool used by withSuperAdmin(). Structurally identical to
 // `db`; the difference is the connecting role (and therefore RLS behaviour).
-// Local development may share the default URL; production must provide the
-// dedicated credential and fails at the first attempted super-admin operation.
+// Every environment but tests must provide the dedicated credential and fails
+// at the first attempted super-admin operation without it.
 export const superDb = lazyDatabase(
   () => createDatabase(superAdminDatabaseUrl(), poolSize('SUPERADMIN_POOL_MAX', 10)).db,
 )
@@ -144,10 +149,7 @@ export function createClient(opts?: { max?: number; url?: string }) {
 // policy is a single `tenant_id = current_setting('app.tenant_id')` equality
 // under FORCE ROW LEVEL SECURITY with no bypass-GUC branch (see rls.ts), so
 // `set_config('app.bypass_rls','on')` does nothing; only the beaconhs_super role
-// bypasses RLS. Prefer SUPERADMIN_DATABASE_URL; fall back to the direct URL for
-// local dev, where the default connection may be a superuser.
-// If SUPERADMIN_DATABASE_URL is unset against a real DB, cross-tenant writes fail
-// the WITH CHECK loudly rather than corrupting data — point it at beaconhs_super.
+// bypasses RLS. SUPERADMIN_DATABASE_URL names it.
 export function createSuperClient(opts?: { max?: number }) {
   return createClient({
     url: superAdminDatabaseUrl(),

@@ -5,7 +5,7 @@
 
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { notFound } from 'next/navigation'
-import { db, withSuperAdmin } from '@beaconhs/db'
+import { db, withSuperAdmin, storedTokenIs } from '@beaconhs/db'
 import {
   attachments,
   people,
@@ -14,6 +14,7 @@ import {
   trainingCourses,
   trainingRecords,
 } from '@beaconhs/db/schema'
+import { openText } from '@beaconhs/crypto'
 import { createWalletDesignDocument, renderDesignDocumentHtml } from '@beaconhs/design-studio'
 import { presignGet, resolveTenantLogoUrl } from '@beaconhs/storage'
 import { appBaseUrl } from '@/lib/app-base-url'
@@ -45,7 +46,13 @@ export default async function VerifyPersonRecordPage({
       .from(people)
       .leftJoin(attachments, eq(attachments.id, people.photoAttachmentId))
       .innerJoin(tenants, eq(tenants.id, people.tenantId))
-      .where(and(eq(people.badgeToken, token), isNull(people.deletedAt), activeTenantPredicate()))
+      .where(
+        and(
+          storedTokenIs(people.badgeToken, people.badgeTokenHash, token),
+          isNull(people.deletedAt),
+          activeTenantPredicate(),
+        ),
+      )
       .limit(1)
     if (!row) return null
 
@@ -75,7 +82,7 @@ export default async function VerifyPersonRecordPage({
       .orderBy(desc(trainingCertificates.createdAt))
       .limit(1)
 
-    return { ...row, ...record, certToken: cert?.verifyToken ?? null }
+    return { ...row, ...record, certToken: cert ? openText(cert.verifyToken) : null }
   })
 
   if (!data) return <PublicCardNotFound backHref={backHref} />

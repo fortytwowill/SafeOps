@@ -49,6 +49,7 @@ import {
 } from '@/lib/forms/archive-form-response'
 import { domainEventActor, recordDomainEvent } from '@beaconhs/events'
 import { ApiError } from './errors'
+import { parseOffset } from './pagination'
 import { isUuid } from './records'
 
 export const BUILDER_APP_READ_PERMISSION = 'forms.response.read.all'
@@ -479,7 +480,7 @@ export async function listBuilderAppResponses(
   params: URLSearchParams,
 ): Promise<BuilderAppResponsePage> {
   const limit = clampInt(params.get('limit'), DEFAULT_LIMIT, 1, MAX_LIMIT)
-  const offset = clampInt(params.get('offset'), 0, 0, Number.MAX_SAFE_INTEGER)
+  const offset = parseOffset(params)
   const status = params.get('status')
   if (status && !formResponseStatus.enumValues.includes(status as never)) {
     throw ApiError.invalid(`Unknown response status "${status}"`)

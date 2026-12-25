@@ -44,7 +44,7 @@ Start PostgreSQL 19 and provision roles, database and grants with the repository
 
 ```sh
 psql -h <19 host> -U postgres -d postgres -v ON_ERROR_STOP=1 \
-  -v app_password=… -v super_password=… -v migrator_password=… -v backup_password=… \
+  -v app_password=… -v super_password=… -v auth_password=… -v migrator_password=… -v backup_password=… \
   -f scripts/cluster/provision.sql
 ```
 
@@ -68,7 +68,7 @@ pg_restore --exit-on-error --single-transaction --no-owner --no-privileges \
   --dbname=beaconhs -U postgres -h <19 host> backups/beaconhs-<ts>.dump
 
 # Dumps carry no privileges: re-run provision.sql to restore grants and default privileges, then analyze.
-psql -h <19 host> -U postgres -d postgres -v ON_ERROR_STOP=1 -q -v app_password=… -v super_password=… \
+psql -h <19 host> -U postgres -d postgres -v ON_ERROR_STOP=1 -q -v app_password=… -v super_password=… -v auth_password=… \
   -v migrator_password=… -v backup_password=… -f scripts/cluster/provision.sql
 psql -h <19 host> -U postgres -d beaconhs -c ANALYZE
 ```
@@ -82,7 +82,7 @@ Check: `pg_restore` exits 0 (`--exit-on-error` stops at the first failure).
 psql -h <19 host> -U postgres -d beaconhs -At -F "$(printf '\t')" -f counts.sql | diff counts16.tsv - && echo identical
 psql -h <19 host> -U postgres -d beaconhs -Atc "select count(*) from pg_policies" | diff policies16.txt - && echo identical
 
-# migrations apply nothing (set the three database URLs to the 19 cluster first)
+# migrations apply nothing (set the four database URLs to the 19 cluster first)
 cd packages/db && bun src/migrate.ts     # expect: Migration ledger valid: N applied, 0 pending
 ```
 

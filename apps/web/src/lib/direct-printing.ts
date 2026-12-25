@@ -102,14 +102,12 @@ function printingFromSettings(settings: unknown): RawPrintingSettings {
 }
 
 async function readTenantPrinting(tenantId: string): Promise<RawPrintingSettings> {
-  return withSuperAdmin(db, async (tx) => {
-    const [tenant] = await tx
-      .select({ settings: tenants.settings })
-      .from(tenants)
-      .where(eq(tenants.id, tenantId))
-      .limit(1)
-    return printingFromSettings(tenant?.settings)
-  })
+  return db
+    .select({ settings: tenants.settings })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .limit(1)
+    .then(([tenant]) => printingFromSettings(tenant?.settings))
 }
 
 function validPublicHttpsUrl(value: string): string {

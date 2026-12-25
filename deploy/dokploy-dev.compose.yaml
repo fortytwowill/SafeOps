@@ -25,10 +25,13 @@ services:
       SENTRY_DSN: ${SENTRY_DSN}
       SENTRY_ENVIRONMENT: dev
       DATABASE_URL: ${DATABASE_URL}
+      # Better Auth's own login: sessions, credentials and one-time tokens.
+      AUTH_DATABASE_URL: ${AUTH_DATABASE_URL}
       # Dedicated BYPASSRLS pool for super-admin / cross-tenant access.
       SUPERADMIN_DATABASE_URL: ${SUPERADMIN_DATABASE_URL}
       REDIS_URL: ${REDIS_URL}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-}
       ATTACHMENT_CAPABILITY_SECRET: ${ATTACHMENT_CAPABILITY_SECRET}
       # Traefik is the only proxy that adds to X-Forwarded-For by default.
       TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
@@ -97,6 +100,7 @@ services:
       # connector creds) with the same key web seals them with — without this
       # every sealed transport fails closed instead of using the configured provider.
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-}
       DATABASE_URL: ${DATABASE_URL}
       # Dedicated cross-tenant DML pool. Migration credentials are never
       # injected into a long-running application container.

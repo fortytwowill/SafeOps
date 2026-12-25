@@ -18,7 +18,7 @@ import {
   type EmailTarget,
   type EvalContext,
 } from '@beaconhs/forms-core'
-import { db, withSuperAdmin } from '@beaconhs/db'
+import { db } from '@beaconhs/db'
 import {
   domainEventEffects,
   customerContacts,
@@ -501,14 +501,13 @@ export async function executeFlowPlan(
   let tenantNameCache: string | null | undefined
   const tenantName = async (): Promise<string | null> => {
     if (tenantNameCache !== undefined) return tenantNameCache
-    tenantNameCache = await withSuperAdmin(db, async (tx) => {
-      const [t] = await tx
-        .select({ name: tenants.name })
-        .from(tenants)
-        .where(eq(tenants.id, ctx.tenantId))
-        .limit(1)
-      return t?.name ?? null
-    }).catch(() => null)
+    tenantNameCache = await db
+      .select({ name: tenants.name })
+      .from(tenants)
+      .where(eq(tenants.id, ctx.tenantId))
+      .limit(1)
+      .then(([t]) => t?.name ?? null)
+      .catch(() => null)
     return tenantNameCache
   }
 

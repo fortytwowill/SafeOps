@@ -5,6 +5,11 @@ const auth = vi.hoisted(() => ({ context: null as RequestContext | null }))
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/auth', () => ({ requireRequestContext: async () => auth.context }))
 vi.mock('@/lib/invite-email', () => ({ sendMembershipInviteEmail: vi.fn() }))
+const session = vi.hoisted(() => ({ token: '' }))
+vi.mock('@beaconhs/auth', async (original) => ({
+  ...(await original<typeof import('@beaconhs/auth')>()),
+  getAuth: () => ({ api: { getSession: async () => ({ session: { token: session.token } }) } }),
+}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('next/headers', () => ({
   headers: async () => new Headers(),
@@ -23,6 +28,7 @@ import {
   people,
   roleAssignments,
   roles,
+  sessions,
   tenants,
   tenantUsers,
   userPermissionOverrides,
@@ -34,6 +40,7 @@ import {
   bulkUpdateRoleAssignments,
   createRole,
   duplicateRole,
+  removeRoleMember,
   updateRoleMemberScope,
   updateRolePermissions,
 } from '@/app/(app)/admin/roles/_actions'
@@ -41,8 +48,12 @@ import {
   assignRole,
   clearPermissionOverride,
   inviteUser,
+  removeMember,
+  resendInvite,
+  setMemberStatus,
   setPermissionOverride,
   setUserPersonLink,
+  startImpersonation,
 } from '@/app/(app)/admin/users/_actions'
 import { sendMembershipInviteEmail } from '@/lib/invite-email'
 
@@ -399,5 +410,66 @@ describe('API keys', () => {
     await expect(
       updateApiKey(key(['documents.read', 'admin.settings.manage'], created!.id)),
     ).rejects.toThrow(CEILING)
+  })
+})
+
+// These lock the membership beside the global account row, which the app role cannot lock,
+// or write the session table, which it cannot reach at all.
+describe('membership actions that lock rows or touch sessions', () => {
+  const memberStatus = async () =>
+    (await admin.db.select().from(tenantUsers).where(eq(tenantUsers.id, target.member)))[0]!.status
+
+  it('removes a role member', async () => {
+    const [assignment] = await admin.db
+      .insert(roleAssignments)
+      .values({
+        tenantId,
+        tenantUserId: target.member,
+        roleId: role.reader,
+        scope: { type: 'self' },
+      })
+      .returning()
+    await removeRoleMember(form({ roleId: role.reader, assignmentId: assignment!.id }))
+    expect(await rolesOf(target.member)).toEqual([])
+  })
+
+  it('starts viewing as a member', async () => {
+    session.token = randomUUID()
+    await admin.db.insert(sessions).values({
+      id: randomUUID(),
+      userId: actor.user,
+      token: session.token,
+      expiresAt: new Date(Date.now() + 60_000),
+    })
+    signIn(['admin.users.impersonate'])
+    await expect(startImpersonation(form({ membershipId: target.member }))).rejects.toThrow(
+      '/dashboard',
+    )
+    const [row] = await admin.db.select().from(sessions).where(eq(sessions.token, session.token))
+    expect(row!.impersonatingUserId).toBe(target.user)
+    await admin.db.delete(sessions).where(eq(sessions.token, session.token))
+  })
+
+  it('suspends, reactivates, resends to and removes a member', async () => {
+    await setMemberStatus(form({ membershipId: target.member, status: 'suspended' }))
+    expect(await memberStatus()).toBe('suspended')
+    await setMemberStatus(form({ membershipId: target.member, status: 'active' }))
+    expect(await memberStatus()).toBe('active')
+    await admin.db
+      .update(tenantUsers)
+      .set({ status: 'invited', invitedAt: new Date() })
+      .where(eq(tenantUsers.id, target.member))
+    await resendInvite(form({ membershipId: target.member })).catch((error: Error) => {
+      expect(error.message).not.toContain('error=')
+    })
+    expect(sendMembershipInviteEmail).toHaveBeenCalled()
+    await removeMember(form({ membershipId: target.member })).catch((error: Error) => {
+      expect(error.message).not.toContain('error=')
+    })
+    const [removed] = await admin.db
+      .select()
+      .from(tenantUsers)
+      .where(eq(tenantUsers.id, target.member))
+    expect(removed!.removedAt).not.toBeNull()
   })
 })

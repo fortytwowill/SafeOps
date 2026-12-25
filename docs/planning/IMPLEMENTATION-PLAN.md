@@ -59,7 +59,7 @@ Then open `/api/health/ready` on the test address. It must report ready at the d
 
 **Status:** Done.
 
-**What goes in:** the schema and 111 migrations in `packages/db`, the database roles in `scripts/cluster/provision.sql`, and Better Auth.
+**What goes in:** the schema and 112 migrations in `packages/db`, the database roles in `scripts/cluster/provision.sql`, and Better Auth.
 
 **What comes out:** isolated tenants, invitations, password and magic-link login, roles, overrides and an audit log.
 

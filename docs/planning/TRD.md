@@ -73,6 +73,7 @@ PostgreSQL 19 (`postgres:19.0-alpine` in `docker-compose.yml`) with the `pg_trgm
 | ------------------------- | ------------------- | --------------------------------------------------- |
 | `DATABASE_URL`            | `beaconhs_app`      | Normal requests; RLS applies                        |
 | `SUPERADMIN_DATABASE_URL` | `beaconhs_super`    | Cross-tenant work; bypasses RLS                     |
+| `AUTH_DATABASE_URL`       | `beaconhs_auth`     | Better Auth: sessions, passwords, tokens            |
 | `MIGRATION_DATABASE_URL`  | `beaconhs_migrator` | Migrations only; never given to a running container |
 | Backup scripts            | `beaconhs_backup`   | Read-only backups                                   |
 

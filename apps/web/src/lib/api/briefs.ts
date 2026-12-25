@@ -18,6 +18,7 @@ import { recordAudit } from '@/lib/audit'
 import { generateBriefRunNow } from '@/lib/briefs/generate'
 import { isUuid } from '@/lib/list-params'
 import { ApiError } from './errors'
+import { parseOffset } from './pagination'
 
 const MAX_LIMIT = 100
 const DEFAULT_LIMIT = 25
@@ -27,7 +28,7 @@ function pageParams(params: URLSearchParams) {
     MAX_LIMIT,
     Math.max(1, Number(params.get('limit') ?? DEFAULT_LIMIT) || DEFAULT_LIMIT),
   )
-  const offset = Math.max(0, Number(params.get('offset') ?? 0) || 0)
+  const offset = parseOffset(params)
   return { limit, offset }
 }
 

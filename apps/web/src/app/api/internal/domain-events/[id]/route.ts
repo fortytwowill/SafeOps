@@ -58,9 +58,11 @@ export async function POST(
     return new Response('Invalid command actor', { status: 422 })
   }
   // Authentication account IDs are text; only membership and person IDs are UUIDs.
-  const [account] = await withSuperAdmin(db, (tx) =>
-    tx.select({ id: users.id }).from(users).where(eq(users.id, actor.userId)).limit(1),
-  )
+  const [account] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.id, actor.userId))
+    .limit(1)
   if (!account) return new Response('Command actor no longer exists', { status: 422 })
   const localeState = await withSuperAdmin(db, async (tx) => {
     const [tenant] = await tx

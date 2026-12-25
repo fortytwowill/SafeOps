@@ -6,7 +6,7 @@ import { getTranslations } from 'next-intl/server'
 import { eq } from 'drizzle-orm'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, PageHeader } from '@beaconhs/ui'
 import { getAuth } from '@beaconhs/auth'
-import { db, withSuperAdmin } from '@beaconhs/db'
+import { db } from '@beaconhs/db'
 import { attachments, people, users } from '@beaconhs/db/schema'
 import { attachmentUrl } from '@/lib/attachment-url'
 import { requireRequestContext } from '@/lib/auth'
@@ -26,19 +26,16 @@ export default async function AccountPage() {
   const ctx = await requireRequestContext()
   const t = await getTranslations('Account')
 
-  // `users` is global (not tenant-scoped) — read on the super pool, like every
-  // other identity read in getRequestContext / the platform user surfaces.
-  const [account] = await withSuperAdmin(db, (tx) =>
-    tx
-      .select({
-        name: users.name,
-        email: users.email,
-        timezone: users.timezone,
-      })
-      .from(users)
-      .where(eq(users.id, ctx.userId))
-      .limit(1),
-  )
+  // `users` is global (not tenant-scoped); the application role may read it.
+  const [account] = await db
+    .select({
+      name: users.name,
+      email: users.email,
+      timezone: users.timezone,
+    })
+    .from(users)
+    .where(eq(users.id, ctx.userId))
+    .limit(1)
   if (!account) return null
 
   // The signature lives on the linked person record. Read it (tenant-scoped) so

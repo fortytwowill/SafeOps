@@ -60,13 +60,13 @@ export const journalEntries = pgTable(
 
     // The subject of the log (whose day this is). Nullable on a fresh draft
     // until resolved from the author's `people` row.
-    personId: uuid('person_id').references(() => people.id),
-    supervisorPersonId: uuid('supervisor_person_id').references(() => people.id),
+    personId: uuid('person_id'),
+    supervisorPersonId: uuid('supervisor_person_id'),
     // Who actually typed it (always set — the tenant_user behind the request).
-    createdByTenantUserId: uuid('created_by_tenant_user_id').references(() => tenantUsers.id),
+    createdByTenantUserId: uuid('created_by_tenant_user_id'),
 
     entryDate: date('entry_date').notNull(),
-    siteOrgUnitId: uuid('site_org_unit_id').references(() => orgUnits.id),
+    siteOrgUnitId: uuid('site_org_unit_id'),
     definition: journalDefinition('definition').default('worker').notNull(),
 
     title: text('title'),
@@ -106,6 +106,27 @@ export const journalEntries = pgTable(
     siteIdx: index('journal_entries_site_idx').on(t.tenantId, t.siteOrgUnitId),
     statusIdx: index('journal_entries_status_idx').on(t.tenantId, t.status),
     searchIdx: index('journal_entries_search_idx').using('gin', t.searchVector),
+    tenantCreatedByFk: foreignKey({
+      name: 'journal_entries_tenant_created_by_fk',
+      columns: [t.tenantId, t.createdByTenantUserId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.id],
+    }),
+    tenantPersonFk: foreignKey({
+      name: 'journal_entries_tenant_person_fk',
+      columns: [t.tenantId, t.personId],
+      foreignColumns: [people.tenantId, people.id],
+    }),
+    tenantSiteFk: foreignKey({
+      name: 'journal_entries_tenant_site_fk',
+      columns: [t.tenantId, t.siteOrgUnitId],
+      foreignColumns: [orgUnits.tenantId, orgUnits.id],
+    }),
+    tenantSupervisorFk: foreignKey({
+      name: 'journal_entries_tenant_supervisor_fk',
+      columns: [t.tenantId, t.supervisorPersonId],
+      foreignColumns: [people.tenantId, people.id],
+    }),
+    tenantIdUx: uniqueIndex('journal_entries_tenant_id_id_ux').on(t.tenantId, t.id),
   }),
 )
 
@@ -119,9 +140,7 @@ export const journalEntryPhotos = pgTable(
     tenantId: uuid('tenant_id')
       .notNull()
       .references(() => tenants.id, { onDelete: 'cascade' }),
-    entryId: uuid('entry_id')
-      .notNull()
-      .references(() => journalEntries.id, { onDelete: 'cascade' }),
+    entryId: uuid('entry_id').notNull(),
     attachmentId: uuid('attachment_id').notNull(),
     caption: text('caption'), // user or AI caption
     sortOrder: integer('sort_order').default(0).notNull(),
@@ -134,6 +153,11 @@ export const journalEntryPhotos = pgTable(
     ),
     tenantIdx: index('journal_entry_photos_tenant_idx').on(t.tenantId),
     entryIdx: index('journal_entry_photos_entry_idx').on(t.entryId),
+    tenantEntryFk: foreignKey({
+      name: 'journal_entry_photos_tenant_entry_fk',
+      columns: [t.tenantId, t.entryId],
+      foreignColumns: [journalEntries.tenantId, journalEntries.id],
+    }).onDelete('cascade'),
   }),
 )
 
@@ -147,9 +171,7 @@ export const journalEntryTags = pgTable(
     tenantId: uuid('tenant_id')
       .notNull()
       .references(() => tenants.id, { onDelete: 'cascade' }),
-    entryId: uuid('entry_id')
-      .notNull()
-      .references(() => journalEntries.id, { onDelete: 'cascade' }),
+    entryId: uuid('entry_id').notNull(),
     tag: text('tag').notNull(),
     source: journalTagSource('source').default('ai').notNull(),
     ...timestamps,
@@ -158,6 +180,11 @@ export const journalEntryTags = pgTable(
     tenantTagIdx: index('journal_entry_tags_tenant_tag_idx').on(t.tenantId, t.tag),
     entryIdx: index('journal_entry_tags_entry_idx').on(t.entryId),
     entryTagUx: uniqueIndex('journal_entry_tags_entry_tag_ux').on(t.entryId, t.tag),
+    tenantEntryFk: foreignKey({
+      name: 'journal_entry_tags_tenant_entry_fk',
+      columns: [t.tenantId, t.entryId],
+      foreignColumns: [journalEntries.tenantId, journalEntries.id],
+    }).onDelete('cascade'),
   }),
 )
 
@@ -179,12 +206,17 @@ export const journalTags = pgTable(
     name: text('name').notNull(), // canonical, lower-cased
     color: text('color'), // palette key (e.g. 'teal') — null = default
     description: text('description'),
-    createdByTenantUserId: uuid('created_by_tenant_user_id').references(() => tenantUsers.id),
+    createdByTenantUserId: uuid('created_by_tenant_user_id'),
     ...timestamps,
   },
   (t) => ({
     tenantIdx: index('journal_tags_tenant_idx').on(t.tenantId),
     tenantNameUx: uniqueIndex('journal_tags_tenant_name_ux').on(t.tenantId, t.name),
+    tenantCreatedByFk: foreignKey({
+      name: 'journal_tags_tenant_created_by_fk',
+      columns: [t.tenantId, t.createdByTenantUserId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.id],
+    }),
   }),
 )
 

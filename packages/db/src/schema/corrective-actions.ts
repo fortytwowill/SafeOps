@@ -66,9 +66,9 @@ export const correctiveActions = pgTable(
     description: text('description'),
     severity: correctiveActionSeverity('severity').default('medium').notNull(),
     status: correctiveActionStatus('status').default('open').notNull(),
-    assignedByTenantUserId: uuid('assigned_by_tenant_user_id').references(() => tenantUsers.id),
-    ownerTenantUserId: uuid('owner_tenant_user_id').references(() => tenantUsers.id),
-    siteOrgUnitId: uuid('site_org_unit_id').references(() => orgUnits.id),
+    assignedByTenantUserId: uuid('assigned_by_tenant_user_id'),
+    ownerTenantUserId: uuid('owner_tenant_user_id'),
+    siteOrgUnitId: uuid('site_org_unit_id'),
     assignedOn: date('assigned_on'),
     dueOn: date('due_on'),
     rootCause: text('root_cause'),
@@ -85,7 +85,7 @@ export const correctiveActions = pgTable(
     // (often a different tenantUser from the owner) signs off.
     verificationRequired: boolean('verification_required').default(false).notNull(),
     verificationNotes: text('verification_notes'),
-    verifiedByTenantUserId: uuid('verified_by_tenant_user_id').references(() => tenantUsers.id),
+    verifiedByTenantUserId: uuid('verified_by_tenant_user_id'),
     verifiedAt: timestamp('verified_at', { withTimezone: true }),
     // Optional cost impact captured at close time so the by-source / aging
     // reports can roll up financial exposure.
@@ -120,6 +120,26 @@ export const correctiveActions = pgTable(
       t.tenantId,
       t.flowExecutionKey,
     ),
+    tenantAssignedByFk: foreignKey({
+      name: 'corrective_actions_tenant_assigned_by_fk',
+      columns: [t.tenantId, t.assignedByTenantUserId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.id],
+    }),
+    tenantOwnerFk: foreignKey({
+      name: 'corrective_actions_tenant_owner_fk',
+      columns: [t.tenantId, t.ownerTenantUserId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.id],
+    }),
+    tenantSiteFk: foreignKey({
+      name: 'corrective_actions_tenant_site_fk',
+      columns: [t.tenantId, t.siteOrgUnitId],
+      foreignColumns: [orgUnits.tenantId, orgUnits.id],
+    }),
+    tenantVerifiedByFk: foreignKey({
+      name: 'corrective_actions_tenant_verified_by_fk',
+      columns: [t.tenantId, t.verifiedByTenantUserId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.id],
+    }),
   }),
 )
 
@@ -133,9 +153,7 @@ export const caPhotos = pgTable(
     tenantId: uuid('tenant_id')
       .notNull()
       .references(() => tenants.id, { onDelete: 'cascade' }),
-    caId: uuid('ca_id')
-      .notNull()
-      .references(() => correctiveActions.id, { onDelete: 'cascade' }),
+    caId: uuid('ca_id').notNull(),
     attachmentId: uuid('attachment_id').notNull(),
     caption: text('caption'),
     sortOrder: integer('sort_order').default(0).notNull(),
@@ -146,6 +164,11 @@ export const caPhotos = pgTable(
     caIdx: index('ca_photos_ca_idx').on(t.caId),
     caOrderIdx: index('ca_photos_ca_order_idx').on(t.tenantId, t.caId, t.sortOrder),
     tenantIdx: index('ca_photos_tenant_idx').on(t.tenantId),
+    tenantCaFk: foreignKey({
+      name: 'ca_photos_tenant_ca_fk',
+      columns: [t.tenantId, t.caId],
+      foreignColumns: [correctiveActions.tenantId, correctiveActions.id],
+    }).onDelete('cascade'),
   }),
 )
 
@@ -161,12 +184,10 @@ export const caCompleteSteps = pgTable(
     tenantId: uuid('tenant_id')
       .notNull()
       .references(() => tenants.id, { onDelete: 'cascade' }),
-    caId: uuid('ca_id')
-      .notNull()
-      .references(() => correctiveActions.id, { onDelete: 'cascade' }),
+    caId: uuid('ca_id').notNull(),
     kind: correctiveActionCompleteStepKind('kind').notNull(),
     description: text('description'),
-    completedByTenantUserId: uuid('completed_by_tenant_user_id').references(() => tenantUsers.id),
+    completedByTenantUserId: uuid('completed_by_tenant_user_id'),
     completedAt: timestamp('completed_at', { withTimezone: true }).defaultNow().notNull(),
     signatureAttachmentId: uuid('signature_attachment_id'),
     entityOrder: integer('entity_order').default(0).notNull(),
@@ -179,6 +200,16 @@ export const caCompleteSteps = pgTable(
     ),
     caIdx: index('ca_complete_steps_ca_idx').on(t.caId, t.entityOrder),
     tenantIdx: index('ca_complete_steps_tenant_idx').on(t.tenantId),
+    tenantCaFk: foreignKey({
+      name: 'ca_complete_steps_tenant_ca_fk',
+      columns: [t.tenantId, t.caId],
+      foreignColumns: [correctiveActions.tenantId, correctiveActions.id],
+    }).onDelete('cascade'),
+    tenantCompletedByFk: foreignKey({
+      name: 'ca_complete_steps_tenant_completed_by_fk',
+      columns: [t.tenantId, t.completedByTenantUserId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.id],
+    }),
   }),
 )
 

@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import { db, withSuperAdmin } from '@beaconhs/db'
+import { db } from '@beaconhs/db'
 import { tenants } from '@beaconhs/db/schema'
 import { resolveTenantLogoUrl } from '@beaconhs/storage'
 import {
@@ -73,13 +73,11 @@ export async function runReportForViewer(
 }
 
 export async function loadTenantBranding(ctx: RequestContext) {
-  const [tenant] = await withSuperAdmin(db, (tx) =>
-    tx
-      .select({ name: tenants.name, branding: tenants.branding })
-      .from(tenants)
-      .where(eq(tenants.id, ctx.tenantId!))
-      .limit(1),
-  )
+  const [tenant] = await db
+    .select({ name: tenants.name, branding: tenants.branding })
+    .from(tenants)
+    .where(eq(tenants.id, ctx.tenantId!))
+    .limit(1)
   return {
     name: tenant?.name ?? `${PRODUCT_NAME}`,
     logoUrl: await resolveTenantLogoUrl({

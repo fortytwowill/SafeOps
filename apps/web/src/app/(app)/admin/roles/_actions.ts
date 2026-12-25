@@ -585,7 +585,7 @@ export async function updateRoleMemberScope(formData: FormData): Promise<void> {
       .innerJoin(roles, eq(roles.id, roleAssignments.roleId))
       .where(and(eq(roleAssignments.id, assignmentId), eq(roleAssignments.roleId, roleId)))
       .limit(1)
-      .for('update')
+      .for('update', { of: [roleAssignments, tenantUsers, roles] })
     if (!row) return null
     if (row.userId === ctx.userId || (!ctx.isSuperAdmin && row.isSuperAdmin)) return null
     if (!(await loadGrantCeiling(ctx, tx))(row.rolePermissions)) return { refused: true as const }
@@ -635,7 +635,7 @@ export async function removeRoleMember(formData: FormData): Promise<void> {
       .innerJoin(roles, eq(roles.id, roleAssignments.roleId))
       .where(and(eq(roleAssignments.id, assignmentId), eq(roleAssignments.roleId, roleId)))
       .limit(1)
-      .for('update')
+      .for('update', { of: [roleAssignments, tenantUsers, roles] })
     if (!row) return null
     if (row.userId === ctx.userId || (!ctx.isSuperAdmin && row.isSuperAdmin)) return null
     const [deleted] = await tx

@@ -1,7 +1,7 @@
 import 'server-only'
 import { cache } from 'react'
 import { eq } from 'drizzle-orm'
-import { db, withSuperAdmin } from '@beaconhs/db'
+import { db } from '@beaconhs/db'
 import { tenants } from '@beaconhs/db/schema'
 
 /**
@@ -35,19 +35,15 @@ export function levelLabel(level: OrgLevel, opts?: { plural?: boolean }): string
 }
 
 /**
- * This tenant's enabled hierarchy depths. Reads the global tenants row on the
- * super pool (the same pattern the app layout and admin settings use — the
- * tenants table isn't tenant-scoped). Memoised per request so multiple
- * consumers in one render share a single query.
+ * This tenant's enabled hierarchy depths, from the global tenants row. Memoised
+ * per request so multiple consumers in one render share a single query.
  */
 export const getTenantHierarchy = cache(async (tenantId: string): Promise<TenantHierarchy> => {
-  const row = await withSuperAdmin(db, async (tx) => {
-    const [t] = await tx
-      .select({ hierarchy: tenants.hierarchy })
-      .from(tenants)
-      .where(eq(tenants.id, tenantId))
-      .limit(1)
-    return t
-  })
+  const row = await db
+    .select({ hierarchy: tenants.hierarchy })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .limit(1)
+    .then(([t]) => t)
   return { ...DEFAULT_HIERARCHY, ...(row?.hierarchy ?? {}) }
 })

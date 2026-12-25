@@ -161,6 +161,8 @@ describe('production cutover migration integrity', () => {
       '0109_clear_logged_sign_in_links.sql',
       '0110_training_lesson_content_item_index.sql',
       '0111_form_response_files.sql',
+      '0112_tenant_qualified_foreign_keys.sql',
+      '0113_sealed_token_hashes.sql',
     ])
 
     const journal = JSON.parse(readFileSync(new URL('_journal.json', metaFolder), 'utf8')) as {
@@ -278,6 +280,8 @@ describe('production cutover migration integrity', () => {
       { idx: 108, tag: '0109_clear_logged_sign_in_links' },
       { idx: 109, tag: '0110_training_lesson_content_item_index' },
       { idx: 110, tag: '0111_form_response_files' },
+      { idx: 111, tag: '0112_tenant_qualified_foreign_keys' },
+      { idx: 112, tag: '0113_sealed_token_hashes' },
     ])
     for (let index = 1; index < journal.entries.length; index++) {
       expect(journal.entries[index]!.when).toBeGreaterThan(journal.entries[index - 1]!.when)

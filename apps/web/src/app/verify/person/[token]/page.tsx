@@ -5,7 +5,7 @@ import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 // Every row opens the rendered wallet card for that credential.
 
 import { and, asc, eq, isNull, sql } from 'drizzle-orm'
-import { db, primaryPersonTitleName, withSuperAdmin } from '@beaconhs/db'
+import { db, primaryPersonTitleName, withSuperAdmin, storedTokenIs } from '@beaconhs/db'
 import {
   attachments,
   departments,
@@ -62,7 +62,13 @@ async function resolveToken(token: string): Promise<Resolved | null> {
       .leftJoin(departments, eq(departments.id, people.departmentId))
       .leftJoin(attachments, eq(attachments.id, people.photoAttachmentId))
       .innerJoin(tenants, eq(tenants.id, people.tenantId))
-      .where(and(eq(people.badgeToken, token), isNull(people.deletedAt), activeTenantPredicate()))
+      .where(
+        and(
+          storedTokenIs(people.badgeToken, people.badgeTokenHash, token),
+          isNull(people.deletedAt),
+          activeTenantPredicate(),
+        ),
+      )
       .limit(1)
     if (!row) return null
 

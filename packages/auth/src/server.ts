@@ -137,9 +137,10 @@ export function withAuthEmailContext<T>(
 }
 
 function createAuth() {
-  const databaseUrl = process.env.DATABASE_URL
+  // Its own login: sessions, credentials and tokens are closed to the app role.
+  const databaseUrl = process.env.AUTH_DATABASE_URL
   if (!databaseUrl) {
-    throw new Error('[auth] DATABASE_URL is required.')
+    throw new Error('[auth] AUTH_DATABASE_URL is required.')
   }
 
   const baseURL = process.env.BETTER_AUTH_URL ?? 'http://localhost:3000'
@@ -209,6 +210,8 @@ function createAuth() {
       updateAge: 60 * 60 * 24,
       cookieCache: { enabled: true, maxAge: 60 * 5 },
     },
+    // Reset tokens live in the identifier. Rows written before this stay readable.
+    verification: { storeIdentifier: 'hashed' },
     databaseHooks: {
       verification: {
         create: {

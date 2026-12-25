@@ -6,7 +6,7 @@ import { LogoMark } from '@/components/brand-logo'
 
 import { eq } from 'drizzle-orm'
 import { Card, CardContent } from '@beaconhs/ui'
-import { db, withSuperAdmin } from '@beaconhs/db'
+import { db, withSuperAdmin, storedTokenIs } from '@beaconhs/db'
 import {
   people,
   tenants,
@@ -51,7 +51,13 @@ async function resolveToken(token: string): Promise<Resolved | null> {
       .innerJoin(trainingCourses, eq(trainingCourses.id, trainingRecords.courseId))
       .innerJoin(people, eq(people.id, trainingRecords.personId))
       .innerJoin(tenants, eq(tenants.id, trainingCertificates.tenantId))
-      .where(eq(trainingCertificates.verifyToken, token))
+      .where(
+        storedTokenIs(
+          trainingCertificates.verifyToken,
+          trainingCertificates.verifyTokenHash,
+          token,
+        ),
+      )
       .limit(1)
     if (course) {
       return {
@@ -91,7 +97,13 @@ async function resolveToken(token: string): Promise<Resolved | null> {
       )
       .innerJoin(people, eq(people.id, trainingSkillAssignments.personId))
       .innerJoin(tenants, eq(tenants.id, trainingSkillCertificates.tenantId))
-      .where(eq(trainingSkillCertificates.verifyToken, token))
+      .where(
+        storedTokenIs(
+          trainingSkillCertificates.verifyToken,
+          trainingSkillCertificates.verifyTokenHash,
+          token,
+        ),
+      )
       .limit(1)
     if (skill) {
       return {

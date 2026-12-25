@@ -778,6 +778,20 @@
       "when": 1798121100000,
       "tag": "0111_form_response_files",
       "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1798121400000,
+      "tag": "0112_tenant_qualified_foreign_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1798121700000,
+      "tag": "0113_sealed_token_hashes",
+      "breakpoints": true
     }
   ]
 }

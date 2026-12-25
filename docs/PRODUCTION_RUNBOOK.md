@@ -33,6 +33,7 @@ Provision once as a PostgreSQL superuser:
 psql "$CLUSTER_ADMIN_DATABASE_URL" \
   -v app_password="$APP_PASSWORD" \
   -v super_password="$SUPERADMIN_PASSWORD" \
+  -v auth_password="$AUTH_PASSWORD" \
   -v migrator_password="$MIGRATOR_PASSWORD" \
   -v backup_password="$BACKUP_PASSWORD" \
   -f scripts/cluster/provision.sql
@@ -46,11 +47,34 @@ The resulting roles are deliberately non-interchangeable:
 | `beaconhs_migrator` | Direct, unpooled migration login        | Can assume owner | No         | DDL while owner role is active |
 | `beaconhs_app`      | Tenant-scoped web/worker traffic        | No               | No         | DML only                       |
 | `beaconhs_super`    | Intentional cross-tenant maintenance    | No               | Yes        | DML only                       |
+| `beaconhs_auth`     | Better Auth: sessions and credentials   | No               | No         | DML on the auth tables only    |
 | `beaconhs_backup`   | Logical backups                         | No               | Yes        | None; defaults read-only       |
+
+`provision.sql` caps statements of `beaconhs_app` and `beaconhs_auth` at 120
+seconds; re-run it on an existing installation for the cap to apply.
+
+`beaconhs_auth` is the web app's `AUTH_DATABASE_URL`. An existing installation
+re-runs `provision.sql` to create the role, adds the secret, and only then deploys:
+migration and web startup both require it. Re-running the script before the deploy
+leaves the running release's access alone; it takes it away only once the
+migration has installed the auth policies. A transaction pooler needs the user in
+its user list.
 
 Use direct PostgreSQL port 5432 for `MIGRATION_DATABASE_URL`. Runtime URLs may
 use a transaction-mode pooler. Never place `MIGRATION_DATABASE_URL` or
 backup-role credentials in web, worker, or scheduler service environments.
+
+## Database TLS
+
+Nothing forces TLS. When the database or pooler is on another host, end
+`DATABASE_URL`, `SUPERADMIN_DATABASE_URL`, `AUTH_DATABASE_URL` and
+`MIGRATION_DATABASE_URL` with `?sslmode=verify-full`, adding
+`&sslrootcert=/path/to/ca.pem` for a private CA (the file must exist in the web
+and worker containers). Do not use `sslmode=require`: postgres.js then encrypts
+without verifying the server, while the auth pool's driver verifies it, so a
+self-signed certificate breaks sign-in only. A transaction pooler needs its own
+client and server TLS settings. After the deploy, confirm with
+`select usename, ssl from pg_stat_ssl join pg_stat_activity using (pid)`.
 
 ## Dev deployment secret contract
 
@@ -70,6 +94,7 @@ Required GitHub Actions repository secrets:
 ```text
 DEV_APP_URL
 DEV_ATTACHMENT_CAPABILITY_SECRET
+DEV_AUTH_DATABASE_URL
 DEV_BETTER_AUTH_SECRET
 DEV_DATABASE_URL
 DEV_MIGRATION_DATABASE_URL
@@ -87,6 +112,14 @@ VAPID_PRIVATE_KEY
 VAPID_PUBLIC_KEY
 VAPID_SUBJECT
 ```
+
+`DEV_DATA_ENCRYPTION_KEY` is optional. Sealed secrets, kiosk PINs, printed badge
+and certificate tokens and web push keys use it instead of `BETTER_AUTH_SECRET`.
+The migration step seals stored tokens, so it needs the same value as web and
+worker, and a database restore needs it too. Set it for the first time to the current value of
+`DEV_BETTER_AUTH_SECRET`, deploy, and only then may the auth secret change (which
+signs everyone out). Nothing is re-encrypted; a different value makes the sealed
+data unreadable.
 
 `R2_PRIVATE_BUCKET_CONFIRMED` is additionally required when `R2_ENDPOINT` is a
 Cloudflare `r2.cloudflarestorage.com` endpoint. It is unused for the private dev
@@ -390,6 +423,15 @@ scheduler, and waits before migration. Clear the variable after a successful
 cutover. A migration failure keeps the fence in place. Three replicas alone cannot make destructive schema cutovers safe.
 Never restore old writers after a partially committed migration; repair forward
 or explicitly restore a verified database backup.
+
+**The release with migrations 0112 and 0113 (auth login, sealed tokens) requires
+`REQUIRE_WRITER_FENCE=true` and cannot be rolled back by deploying an older
+image.** The workflow refuses to migrate beside a running web service without
+`AUTH_DATABASE_URL` unless the fence is set. An older image on the migrated
+database cannot sign anyone in, deletes a web push subscription each time it
+tries to send to it, and prints badge and certificate QR codes that never
+resolve. If the release fails after migrating, repair forward or restore the
+backup taken before it; do not roll the image back.
 
 When retiring an old hostname, configure `LEGACY_APP_HOST` in repository secrets.
 The deployment renderer adds independent HTTP/HTTPS redirect routers on the new

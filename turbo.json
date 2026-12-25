@@ -4,6 +4,7 @@
   "globalEnv": [
     "NODE_ENV",
     "DATABASE_URL",
+    "AUTH_DATABASE_URL",
     "REDIS_URL",
     "R2_ACCOUNT_ID",
     "R2_ACCESS_KEY_ID",
@@ -11,6 +12,7 @@
     "R2_BUCKET",
     "R2_PRIVATE_BUCKET_CONFIRMED",
     "BETTER_AUTH_SECRET",
+    "DATA_ENCRYPTION_KEY",
     "BETTER_AUTH_URL",
     "SMTP_HOST",
     "SMTP_PORT",

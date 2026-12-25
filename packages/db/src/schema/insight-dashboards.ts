@@ -8,7 +8,17 @@
 // library (status + allowedRoles, mirroring Forms) and pinned by other users
 // (insight_dashboard_pins, in ./insights).
 
-import { index, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import {
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core'
 import { id, softDelete, timestamps } from './_helpers'
 import { tenants, users } from './core'
 
@@ -67,5 +77,6 @@ export const insightDashboards = pgTable(
   (t) => ({
     tenantUserIdx: index('insight_dashboards_tenant_user_idx').on(t.tenantId, t.userId),
     tenantStatusIdx: index('insight_dashboards_tenant_status_idx').on(t.tenantId, t.status),
+    tenantIdUx: uniqueIndex('insight_dashboards_tenant_id_id_ux').on(t.tenantId, t.id),
   }),
 )

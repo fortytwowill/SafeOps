@@ -10,40 +10,42 @@ const state = vi.hoisted(() => ({
   update: vi.fn(async () => undefined),
 }))
 vi.mock('@beaconhs/events', () => ({ verifyDomainEventRequest: () => state.signed }))
-vi.mock('@beaconhs/db', () => ({
-  db: {},
-  withSuperAdmin: async (_db: unknown, run: (tx: unknown) => Promise<unknown>) =>
-    run({
-      select: () => ({
-        from: (table: unknown) => ({
-          where: () => ({
-            limit: async () => {
-              if (table === domainEventOutbox)
-                return [
-                  {
-                    id: ID,
-                    tenantId: TENANT,
-                    status: state.status,
-                    payload: {
-                      web: {
-                        kind: 'module_flow',
-                        moduleKey: 'hazid',
-                        event: 'on_create',
-                        subjectId: SUBJECT,
-                        actor: state.actor,
-                      },
+vi.mock('@beaconhs/db', () => {
+  const tx = {
+    select: () => ({
+      from: (table: unknown) => ({
+        where: () => ({
+          limit: async () => {
+            if (table === domainEventOutbox)
+              return [
+                {
+                  id: ID,
+                  tenantId: TENANT,
+                  status: state.status,
+                  payload: {
+                    web: {
+                      kind: 'module_flow',
+                      moduleKey: 'hazid',
+                      event: 'on_create',
+                      subjectId: SUBJECT,
+                      actor: state.actor,
                     },
                   },
-                ]
-              if (table === users) return state.accountExists ? [{ id: state.actor.userId }] : []
-              if (table === tenants) return [{ defaultLanguage: 'en', enabledLanguages: ['en'] }]
-              return []
-            },
-          }),
+                },
+              ]
+            if (table === users) return state.accountExists ? [{ id: state.actor.userId }] : []
+            if (table === tenants) return [{ defaultLanguage: 'en', enabledLanguages: ['en'] }]
+            return []
+          },
         }),
       }),
     }),
-}))
+  }
+  return {
+    db: tx,
+    withSuperAdmin: async (_db: unknown, run: (executor: unknown) => Promise<unknown>) => run(tx),
+  }
+})
 vi.mock('@beaconhs/tenant', () => ({
   makeTenantContext: (_db: unknown, actor: Record<string, unknown>) => ({
     ...actor,

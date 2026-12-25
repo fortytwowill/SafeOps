@@ -9,7 +9,7 @@ import { redirect } from 'next/navigation'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { INTL_LOCALE } from '@beaconhs/i18n'
 import { can } from '@beaconhs/tenant'
-import { db, withSuperAdmin, type Database, type DocumentBookCoverToken } from '@beaconhs/db'
+import { db, type Database, type DocumentBookCoverToken } from '@beaconhs/db'
 import { documentBookItems, documentBooks, pdfTemplates, tenants } from '@beaconhs/db/schema'
 import { sanitizeTokenizedEmailFragment } from '@beaconhs/email-render'
 import { resolveTenantLogoUrl } from '@beaconhs/storage'
@@ -213,13 +213,11 @@ export async function loadPdfPreviewData(
   }
 
   if (tpl.recordSubjectType === 'module' && tpl.recordSubjectKey === 'document-books') {
-    const [tenant] = await withSuperAdmin(db, (tx) =>
-      tx
-        .select({ name: tenants.name, branding: tenants.branding })
-        .from(tenants)
-        .where(eq(tenants.id, ctx.tenantId!))
-        .limit(1),
-    )
+    const [tenant] = await db
+      .select({ name: tenants.name, branding: tenants.branding })
+      .from(tenants)
+      .where(eq(tenants.id, ctx.tenantId!))
+      .limit(1)
     const sampleBook = await ctx.db(async (tx) => {
       const [book] = await tx
         .select()

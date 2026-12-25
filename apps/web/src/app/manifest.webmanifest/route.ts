@@ -11,7 +11,7 @@
 
 import { NextResponse } from 'next/server'
 import { eq } from 'drizzle-orm'
-import { db, withSuperAdmin } from '@beaconhs/db'
+import { db } from '@beaconhs/db'
 import { tenants } from '@beaconhs/db/schema'
 import { getRequestContext } from '@/lib/auth'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -31,13 +31,11 @@ export async function GET() {
   try {
     const ctx = await getRequestContext()
     if (ctx) {
-      const [tenant] = await withSuperAdmin(db, async (tx) => {
-        return tx
-          .select({ name: tenants.name, branding: tenants.branding })
-          .from(tenants)
-          .where(eq(tenants.id, ctx.tenantId))
-          .limit(1)
-      })
+      const [tenant] = await db
+        .select({ name: tenants.name, branding: tenants.branding })
+        .from(tenants)
+        .where(eq(tenants.id, ctx.tenantId))
+        .limit(1)
       if (tenant) {
         name = tenant.name
         themeColor = tenant.branding?.primaryColor || themeColor

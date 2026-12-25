@@ -182,6 +182,7 @@ export const people = pgTable(
     // lazily the first time a badge is printed; same model as the training
     // certificate verifyToken (randomBytes(20) hex).
     badgeToken: text('badge_token'),
+    badgeTokenHash: text('badge_token_hash'),
     notes: text('notes'),
     status: peopleStatus('status').default('active').notNull(),
     // Denormalised caches synced by the people-groups / people-titles server
@@ -230,6 +231,9 @@ export const people = pgTable(
     badgeTokenUx: uniqueIndex('people_badge_token_ux')
       .on(t.badgeToken)
       .where(sql`${t.badgeToken} is not null`),
+    badgeTokenHashUx: uniqueIndex('people_badge_token_hash_ux')
+      .on(t.badgeTokenHash)
+      .where(sql`${t.badgeTokenHash} is not null`),
     departmentFk: foreignKey({
       name: 'people_tenant_department_fk',
       columns: [t.tenantId, t.departmentId],

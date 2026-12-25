@@ -12,6 +12,7 @@ import {
   trainingSkillCertificates,
   trainingSkillTypes,
 } from '@beaconhs/db/schema'
+import { openText } from '@beaconhs/crypto'
 import {
   credentialOutputPdfFormat,
   directPrintProvider,
@@ -105,7 +106,8 @@ async function prepareTrainingCredential(
     photoUrlForPerson(ctx, person.photoAttachmentId),
     resolveTenantLogoUrl({ tenantId: tenant.id, logoUrl: tenant.branding.logoUrl }),
   ])
-  const verifyUrl = `${appBaseUrl()}/verify/${cert.verifyToken}`
+  const verifyToken = openText(cert.verifyToken)
+  const verifyUrl = `${appBaseUrl()}/verify/${verifyToken}`
   const qrDataUrl = await makeVerifyQr(verifyUrl)
   const fullName = `${person.firstName} ${person.lastName}`
   const output = resolveCourseCredentialOutput(course.metadata, tenant.settings, request)
@@ -129,7 +131,7 @@ async function prepareTrainingCredential(
       instructor: record.instructor,
       grade: record.grade,
       verifyUrl,
-      verifyToken: cert.verifyToken,
+      verifyToken,
       qrDataUrl,
       issuedAt: cert.createdAt,
     },
@@ -184,7 +186,8 @@ async function prepareSkillCredential(
     photoUrlForPerson(ctx, person.photoAttachmentId),
     resolveTenantLogoUrl({ tenantId: tenant.id, logoUrl: tenant.branding.logoUrl }),
   ])
-  const verifyUrl = `${appBaseUrl()}/verify/${cert.verifyToken}`
+  const verifyToken = openText(cert.verifyToken)
+  const verifyUrl = `${appBaseUrl()}/verify/${verifyToken}`
   const qrDataUrl = await makeVerifyQr(verifyUrl)
   const fullName = `${person.firstName} ${person.lastName}`
   const output = resolveSkillCredentialOutput(
@@ -211,7 +214,7 @@ async function prepareSkillCredential(
       completedOn: assignment.grantedOn,
       expiresOn: assignment.expiresOn,
       verifyUrl,
-      verifyToken: cert.verifyToken,
+      verifyToken,
       qrDataUrl,
       issuedAt: cert.createdAt,
     },

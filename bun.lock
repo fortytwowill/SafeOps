@@ -127,6 +127,7 @@
         "@beaconhs/audit": "workspace:*",
         "@beaconhs/briefs": "workspace:*",
         "@beaconhs/compliance": "workspace:*",
+        "@beaconhs/crypto": "workspace:*",
         "@beaconhs/db": "workspace:*",
         "@beaconhs/email-render": "workspace:*",
         "@beaconhs/emails": "workspace:*",
@@ -293,6 +294,7 @@
       "name": "@beaconhs/db",
       "version": "0.1.0",
       "dependencies": {
+        "@beaconhs/crypto": "workspace:*",
         "@beaconhs/email-render": "workspace:*",
         "@beaconhs/forms-core": "workspace:*",
         "@beaconhs/i18n": "workspace:*",
@@ -388,6 +390,7 @@
       "name": "@beaconhs/forms-pdf",
       "version": "0.1.0",
       "dependencies": {
+        "@beaconhs/crypto": "workspace:*",
         "@beaconhs/db": "workspace:*",
         "@beaconhs/design-studio": "workspace:*",
         "@beaconhs/i18n": "workspace:*",

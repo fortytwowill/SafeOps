@@ -148,10 +148,11 @@ in `packages/db/package.json`. `migrate` runs as
 validates the `drizzle.__drizzle_migrations` ledger with
 `packages/db/src/migration-state.ts`, runs Drizzle's `migrate()`, then applies
 RLS, runtime grants, kiosk PIN checks, role convergence, planner statistics and
-reporting views. Rerunning it is safe: Drizzle skips recorded migrations and
+reporting views (all `security_invoker`, so row security is the reader's, not the
+owner's). Rerunning it is safe: Drizzle skips recorded migrations and
 the policy/view SQL uses `DROP … IF EXISTS`. CI runs the migration twice on
-purpose. It needs `MIGRATION_DATABASE_URL`, `DATABASE_URL` and
-`SUPERADMIN_DATABASE_URL`; migration and runtime traffic use different roles.
+purpose. It needs `MIGRATION_DATABASE_URL`, `DATABASE_URL`,
+`SUPERADMIN_DATABASE_URL` and `AUTH_DATABASE_URL`; each uses its own role.
 Seed data is in `packages/db/src/seed.ts` and `packages/db/src/seed/*`.
 
 ## Queues and the scheduler
@@ -256,7 +257,7 @@ instructions; there is no fallback. Containers also need
 
 ## Environment variables
 
-Copy `.env.example` to `.env`. These are all 34 variables in that file. The
+Copy `.env.example` to `.env`. These are all 36 variables in that file. The
 worker and database scripts load it with `--env-file`; shell exports win.
 
 | Variable                       | Meaning                                                                                                                       |
@@ -265,12 +266,14 @@ worker and database scripts load it with `--env-file`; shell exports win.
 | `APP_URL`                      | Public base URL; fallback for worker-to-web calls.                                                                            |
 | `INTERNAL_WEB_URL`             | Worker-to-web address for durable Flow commands.                                                                              |
 | `DATABASE_URL`                 | Runtime DML connection with FORCE RLS.                                                                                        |
-| `SUPERADMIN_DATABASE_URL`      | BYPASSRLS connection for cross-tenant work; falls back to `DATABASE_URL`.                                                     |
+| `AUTH_DATABASE_URL`            | Better Auth connection (required): sessions, passwords, tokens.                                                               |
+| `SUPERADMIN_DATABASE_URL`      | BYPASSRLS connection for cross-tenant work (required).                                                                        |
 | `MIGRATION_DATABASE_URL`       | Direct migration login that can `SET ROLE` to the owner.                                                                      |
 | `DATABASE_OWNER_ROLE`          | NOLOGIN owner of schema objects, default `beaconhs_owner`.                                                                    |
 | `DATABASE_BACKUP_ROLE`         | Read-only backup role, default `beaconhs_backup`.                                                                             |
 | `REDIS_URL`                    | Redis endpoint for BullMQ queues and the readiness ping.                                                                      |
 | `BETTER_AUTH_SECRET`           | Signs sessions and seals stored secrets. Required outside tests. Generate with `openssl rand -base64 32`.                     |
+| `DATA_ENCRYPTION_KEY`          | Seals stored secrets and peppers kiosk PINs. Empty means `BETTER_AUTH_SECRET`.                                                |
 | `BETTER_AUTH_URL`              | Base URL for Better Auth callbacks.                                                                                           |
 | `ATTACHMENT_CAPABILITY_SECRET` | HMAC key for private attachment URLs, 32 characters or more. Required outside tests.                                          |
 | `TRUSTED_PROXY_HOPS`           | Reverse proxies of ours in front of the web app: `1` by default, `0` for none. Finds the client address for PIN limits.       |

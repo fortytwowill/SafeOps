@@ -38,7 +38,8 @@
     "bullmq": "^6.9.0",
     "cron-parser": "^5.10.7",
     "drizzle-orm": "^0.45.4",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "@beaconhs/crypto": "workspace:*"
   },
   "devDependencies": {
     "@sentry/node": "11.28.0",

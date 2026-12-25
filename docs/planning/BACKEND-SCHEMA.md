@@ -169,7 +169,8 @@ Everyone the tenant tracks, with or without a login.
 | `signature_attachment_id` | uuid                                       | no       |          |                                 |
 | `emergency_contact_name`  | text                                       | no       |          |                                 |
 | `emergency_contact_phone` | text                                       | no       |          |                                 |
-| `badge_token`             | text                                       | no       |          | public badge link               |
+| `badge_token`             | text                                       | no       |          | public badge link, sealed       |
+| `badge_token_hash`        | text                                       | no       |          | SHA-256 of the link token       |
 | `notes`                   | text                                       | no       |          |                                 |
 | `status`                  | one of: `active`, `inactive`, `terminated` | yes      | `active` |                                 |
 | `group_ids`               | jsonb                                      | yes      | `[]`     |                                 |
@@ -863,10 +864,10 @@ Also has `created_at` and `updated_at`.
 - A form template has many versions. A response belongs to one version, so older answers keep their original form.
 - An inspection record belongs to a type and has many criteria answers. A hazard assessment works the same way with tasks, hazards, PPE, questions and signatures.
 - An obligation has an audience, many sent reminders and one status for each subject.
-- A course has many classes and records. A record can have a certificate with a public verification token.
+- A course has many classes and records. A record can have a certificate with a public verification token. Badge and certificate tokens are stored sealed with `DATA_ENCRYPTION_KEY` and found by their SHA-256 hash; web push keys are sealed the same way. `migrate.ts` seals values stored before this.
 - An equipment item has a type, a current holder, a current site and a history of checkouts, inspections and work orders.
 
-PostgreSQL does not apply RLS while it checks foreign keys. Links between tenant tables therefore use `(tenant_id, parent_id)` together. The snapshot `packages/db/src/__snapshots__/tenant-relational-integrity.test.ts.snap` lists 21 older links that still use the parent id alone, and the database tests fail if that list changes. Forty-six file columns are covered by `packages/db/src/attachment-integrity.ts`. The reasoning is in [the integrity audit](../TENANT_RELATIONAL_INTEGRITY.md).
+PostgreSQL does not apply RLS while it checks foreign keys. Links between tenant tables therefore use `(tenant_id, parent_id)` together. The database tests fail if a link uses the parent id alone. Forty-six file columns are covered by `packages/db/src/attachment-integrity.ts`. The reasoning is in [the integrity audit](../TENANT_RELATIONAL_INTEGRITY.md).
 
 ## Who owns each record
 
@@ -892,6 +893,7 @@ The tenant owns every business record through `tenant_id`. Inside a tenant, thes
 6. `ctx.db(...)` opens a transaction, sets `app.tenant_id` and runs the query as `beaconhs_app`. The setting ends with the transaction.
 7. `withSuperAdmin` always uses the `beaconhs_super` connection, which bypasses RLS. The bypass belongs to the database role, not to a setting that a query could change.
 8. A request has exactly one active tenant.
+9. `tenants` and `user` have no `tenant_id`, so they have their own policies (`ENABLE`, not `FORCE`: the owner stays exempt). `beaconhs_app` reads every row, updates only `settings` on its own tenant row, and can insert a user who is not a super-admin. `session`, `account` and `verification` are closed to it; Better Auth connects as `beaconhs_auth` through `AUTH_DATABASE_URL`. That login may also read the membership and language columns of `tenant_users` and `tenants`, across tenants, to pick the language of an auth email.
 
 | Database role       | Can log in | Bypasses RLS | Use                                                                       |
 | ------------------- | ---------- | ------------ | ------------------------------------------------------------------------- |
@@ -899,6 +901,7 @@ The tenant owns every business record through `tenant_id`. Inside a tenant, thes
 | `beaconhs_migrator` | Yes        | No           | Migrations; can become the owner                                          |
 | `beaconhs_app`      | Yes        | No           | Normal requests; audit rows can be added and read, not changed or deleted |
 | `beaconhs_super`    | Yes        | Yes          | Cross-tenant work                                                         |
+| `beaconhs_auth`     | Yes        | No           | Better Auth only                                                          |
 | `beaconhs_backup`   | Yes        | Yes          | Read-only backups                                                         |
 
 The roles are created in `scripts/cluster/provision.sql`.
@@ -1020,4 +1023,3 @@ A daily job at 03:30 removes old log rows (`packages/db/src/maintenance.ts`). A 
 2. What happens when a tenant leaves: export, retention and full deletion? No process exists.
 3. Should soft-deleted records ever be removed for good? No job does this today.
 4. Should a corrective action be deletable in the web app, as it is through the API, or is `cancelled` enough?
-5. Should the 21 older single-column links be converted?

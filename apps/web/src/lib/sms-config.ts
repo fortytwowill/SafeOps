@@ -149,15 +149,15 @@ export function mergeSmsConfig(prev: RawSmsConfig, input: SmsSettingsInput): Raw
 // ---------------------------------------------------------------------------
 
 async function readTenantSms(tenantId: string): Promise<RawSmsConfig> {
-  return withSuperAdmin(db, async (tx) => {
-    const [t] = await tx
-      .select({ settings: tenants.settings })
-      .from(tenants)
-      .where(eq(tenants.id, tenantId))
-      .limit(1)
-    const raw = (t?.settings as Record<string, unknown> | undefined)?.sms
-    return (raw && typeof raw === 'object' ? raw : {}) as RawSmsConfig
-  })
+  return db
+    .select({ settings: tenants.settings })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .limit(1)
+    .then(([t]) => {
+      const raw = (t?.settings as Record<string, unknown> | undefined)?.sms
+      return (raw && typeof raw === 'object' ? raw : {}) as RawSmsConfig
+    })
 }
 
 /** UI-facing settings for this tenant (no secret). */
@@ -269,15 +269,15 @@ export async function clearTenantSmsKey(ctx: RequestContext): Promise<SmsConfigC
 // ---------------------------------------------------------------------------
 
 async function readPlatformSms(): Promise<PlatformSmsConfig> {
-  return withSuperAdmin(db, async (tx) => {
-    const [row] = await tx
-      .select({ sms: platformSettings.sms })
-      .from(platformSettings)
-      .where(eq(platformSettings.id, PLATFORM_SETTINGS_ID))
-      .limit(1)
-    const raw = row?.sms
-    return (raw && typeof raw === 'object' ? raw : {}) as PlatformSmsConfig
-  })
+  return db
+    .select({ sms: platformSettings.sms })
+    .from(platformSettings)
+    .where(eq(platformSettings.id, PLATFORM_SETTINGS_ID))
+    .limit(1)
+    .then(([row]) => {
+      const raw = row?.sms
+      return (raw && typeof raw === 'object' ? raw : {}) as PlatformSmsConfig
+    })
 }
 
 export async function getPlatformSmsSettings(): Promise<PlatformSmsSettings> {

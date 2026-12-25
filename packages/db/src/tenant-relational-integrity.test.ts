@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { getTableConfig } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
 import * as schema from './schema'
@@ -367,18 +366,12 @@ describe('tenant relational integrity', () => {
     }
   })
 
-  it('ratchets the reviewed residual single-column tenant FK manifest', () => {
-    const residual = tenantForeignKeys()
-      .filter((reference) => !reference.childColumns.includes('tenant_id'))
-      .map(signature)
-      .sort()
-    const digest = createHash('sha256').update(residual.join('\n')).digest('hex')
-
-    // This is a deliberate ratchet, not acceptance that the residual edges are
-    // safe. Any added, removed, or retargeted edge requires a fresh integrity
-    // review. The architecture audit ranks the remaining conversion batches.
-    expect(residual).toHaveLength(21)
-    expect(digest).toBe('32359ab4ef458799a19b26fcf7ada16672ce32c35bcad094f081f24f640bb075')
-    expect(residual).toMatchSnapshot()
+  it('has no single-column foreign key to a tenant table', () => {
+    // A single-column key would let a row point at another tenant's parent.
+    expect(
+      tenantForeignKeys()
+        .filter((reference) => !reference.childColumns.includes('tenant_id'))
+        .map(signature),
+    ).toEqual([])
   })
 })

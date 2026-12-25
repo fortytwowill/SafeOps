@@ -95,15 +95,15 @@ function toSettings(raw: RawFeedback): FeedbackSettings {
 }
 
 async function readPlatformFeedback(): Promise<RawFeedback> {
-  return withSuperAdmin(db, async (tx) => {
-    const [row] = await tx
-      .select({ feedback: platformSettings.feedback })
-      .from(platformSettings)
-      .where(eq(platformSettings.id, PLATFORM_SETTINGS_ID))
-      .limit(1)
-    const raw = row?.feedback
-    return raw && typeof raw === 'object' ? (raw as RawFeedback) : {}
-  })
+  return db
+    .select({ feedback: platformSettings.feedback })
+    .from(platformSettings)
+    .where(eq(platformSettings.id, PLATFORM_SETTINGS_ID))
+    .limit(1)
+    .then(([row]) => {
+      const raw = row?.feedback
+      return raw && typeof raw === 'object' ? (raw as RawFeedback) : {}
+    })
 }
 
 /** UI-facing platform settings (no secret material). */
@@ -182,14 +182,12 @@ export async function feedbackDenyList(
   ctx: RequestContext,
   email?: string | null,
 ): Promise<string[]> {
-  const tenantName = await withSuperAdmin(db, async (tx) => {
-    const [row] = await tx
-      .select({ name: tenants.name })
-      .from(tenants)
-      .where(eq(tenants.id, ctx.tenantId))
-      .limit(1)
-    return row?.name ?? null
-  })
+  const tenantName = await db
+    .select({ name: tenants.name })
+    .from(tenants)
+    .where(eq(tenants.id, ctx.tenantId))
+    .limit(1)
+    .then(([row]) => row?.name ?? null)
   return [tenantName, ctx.membership?.displayName, email].flatMap((value) => {
     const text = value?.trim()
     return text && text.length >= 3 ? [text] : []

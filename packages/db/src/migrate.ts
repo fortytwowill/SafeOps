@@ -3,10 +3,12 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { sql } from 'drizzle-orm'
 import { fileURLToPath } from 'node:url'
-import { RLS_POLICY_SQL, TENANT_SCOPED_TABLES } from './rls'
+import { RLS_POLICY_SQL, TENANT_ID_SQL, TENANT_SCOPED_TABLES } from './rls'
 import { REPORT_VIEWS_SQL } from './views'
 import { STATS_SQL, STATS_HIGH_VOLUME_TABLES } from './stats'
 import { convergeRolePermissions } from './role-permissions'
+import { sealStoredTokens } from './sealed-tokens'
+import type { Database } from './client'
 import {
   readMigrationFiles,
   validateMigrationState,
@@ -200,6 +202,7 @@ async function assertDatabaseRoles(
   migrationDb: MigrationDatabase,
   runtimeDb: MigrationDatabase,
   maintenanceDb: MigrationDatabase,
+  authDb: MigrationDatabase,
   expectedOwner: string,
   expectedBackup: string,
 ) {
@@ -238,6 +241,25 @@ async function assertDatabaseRoles(
       where rolname = current_user
     `),
   )
+  const auth = firstRow<{
+    role: string
+    is_super: boolean
+    bypass_rls: boolean
+    owner_member: boolean
+    mixes_with_runtime: boolean
+  }>(
+    await authDb.execute(sql`
+      select
+        current_user as role,
+        rolsuper as is_super,
+        rolbypassrls as bypass_rls,
+        pg_has_role(current_user, ${expectedOwner}, 'MEMBER') as owner_member,
+        pg_has_role(current_user, ${runtime?.role ?? ''}::name, 'MEMBER')
+          or pg_has_role(${runtime?.role ?? ''}::name, current_user, 'MEMBER') as mixes_with_runtime
+      from pg_roles
+      where rolname = current_user
+    `),
+  )
   const backup = firstRow<{
     role: string
     can_login: boolean
@@ -258,7 +280,7 @@ async function assertDatabaseRoles(
       where rolname = ${expectedBackup}
     `),
   )
-  if (!migration || !runtime || !maintenance || !backup) {
+  if (!migration || !runtime || !maintenance || !auth || !backup) {
     throw new Error('Unable to resolve database roles for migration preflight')
   }
   if (migration.owner_role !== expectedOwner) {
@@ -271,11 +293,17 @@ async function assertDatabaseRoles(
     migration.owner_role,
     runtime.role,
     maintenance.role,
+    auth.role,
     backup.role,
   ])
-  if (distinctRoles.size !== 5) {
+  if (distinctRoles.size !== 6) {
     throw new Error(
-      'Migration login, owner, runtime, maintenance, and backup roles must all be distinct',
+      'Migration login, owner, runtime, maintenance, auth, and backup roles must all be distinct',
+    )
+  }
+  if (auth.is_super || auth.bypass_rls || auth.owner_member || auth.mixes_with_runtime) {
+    throw new Error(
+      `Auth role ${auth.role} must be NOSUPERUSER, NOBYPASSRLS, and not a member of ${expectedOwner} or ${runtime.role} (nor ${runtime.role} of it)`,
     )
   }
   if (runtime.is_super || runtime.bypass_rls || runtime.owner_member) {
@@ -312,14 +340,54 @@ async function assertDatabaseRoles(
     throw new Error(`Existing app tables are owned by ${tableOwner}; expected ${expectedOwner}`)
   }
   console.log(
-    `✔ Database role preflight passed (${migration.login_role} → ${expectedOwner}; runtime ${runtime.role}; maintenance ${maintenance.role}; backup ${backup.role})`,
+    `✔ Database role preflight passed (${migration.login_role} → ${expectedOwner}; runtime ${runtime.role}; maintenance ${maintenance.role}; auth ${auth.role}; backup ${backup.role})`,
   )
 
   return {
     runtimeRole: runtime.role,
     maintenanceRole: maintenance.role,
+    authRole: auth.role,
     backupRole: backup.role,
   }
+}
+
+/**
+ * `tenants` and the Better Auth tables have no tenant_id, so they get their own
+ * policies. RLS without FORCE: the owner (data migrations, views) stays exempt.
+ * The application reads every tenant and user but updates only its own tenant's
+ * settings; sessions, credentials and tokens belong to the auth login alone.
+ */
+function globalTableIsolation(runtime: string, auth: string): string[] {
+  const ownTenant = `id = ${TENANT_ID_SQL}`
+  return [
+    `REVOKE INSERT, UPDATE, DELETE ON TABLE public.tenants FROM ${runtime}`,
+    `GRANT UPDATE (settings, updated_at) ON TABLE public.tenants TO ${runtime}`,
+    `ALTER TABLE public.tenants NO FORCE ROW LEVEL SECURITY`,
+    `ALTER TABLE public.tenants ENABLE ROW LEVEL SECURITY`,
+    `DROP POLICY IF EXISTS tenants_read ON public.tenants`,
+    `CREATE POLICY tenants_read ON public.tenants FOR SELECT TO ${runtime}, ${auth} USING (true)`,
+    `DROP POLICY IF EXISTS tenants_update_own ON public.tenants`,
+    `CREATE POLICY tenants_update_own ON public.tenants FOR UPDATE TO ${runtime} USING (${ownTenant}) WITH CHECK (${ownTenant})`,
+
+    // Invitations create accounts; nothing else in the application writes them.
+    `REVOKE UPDATE, DELETE ON TABLE public."user" FROM ${runtime}`,
+    `ALTER TABLE public."user" ENABLE ROW LEVEL SECURITY`,
+    `DROP POLICY IF EXISTS user_app_read ON public."user"`,
+    `CREATE POLICY user_app_read ON public."user" FOR SELECT TO ${runtime} USING (true)`,
+    `DROP POLICY IF EXISTS user_app_invite ON public."user"`,
+    `CREATE POLICY user_app_invite ON public."user" FOR INSERT TO ${runtime} WITH CHECK (NOT "isSuperAdmin")`,
+    `DROP POLICY IF EXISTS user_auth ON public."user"`,
+    `CREATE POLICY user_auth ON public."user" FOR ALL TO ${auth} USING (true) WITH CHECK (true)`,
+
+    `REVOKE ALL PRIVILEGES ON TABLE public.session, public.account, public.verification FROM ${runtime}`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."user", public.session, public.account, public.verification TO ${auth}`,
+    // The language of auth mail comes from the recipient's memberships, which the
+    // auth login reads before there is any tenant context: just those columns.
+    `GRANT SELECT (id, default_language, enabled_languages) ON TABLE public.tenants TO ${auth}`,
+    `GRANT SELECT (tenant_id, user_id, status, locale_override, created_at) ON TABLE public.tenant_users TO ${auth}`,
+    `DROP POLICY IF EXISTS membership_auth_read ON public.tenant_users`,
+    `CREATE POLICY membership_auth_read ON public.tenant_users FOR SELECT TO ${auth} USING (true)`,
+  ]
 }
 
 async function applyRuntimeGrants(
@@ -327,25 +395,27 @@ async function applyRuntimeGrants(
   ownerRole: string,
   runtimeRole: string,
   maintenanceRole: string,
+  authRole: string,
   backupRole: string,
 ) {
   const owner = roleIdentifier(ownerRole)
   const runtime = roleIdentifier(runtimeRole)
   const maintenance = roleIdentifier(maintenanceRole)
+  const auth = roleIdentifier(authRole)
   const backup = roleIdentifier(backupRole)
   await db.transaction(async (transaction) => {
     const tx = transaction as unknown as MigrationDatabase
     for (const statement of [
-      `REVOKE CREATE ON SCHEMA public FROM PUBLIC, ${runtime}, ${maintenance}`,
+      `REVOKE CREATE ON SCHEMA public FROM PUBLIC, ${runtime}, ${maintenance}, ${auth}`,
       `REVOKE CREATE ON SCHEMA public FROM ${backup}`,
-      `GRANT USAGE ON SCHEMA public TO ${runtime}, ${maintenance}, ${backup}`,
-      `REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM ${runtime}, ${maintenance}`,
+      `GRANT USAGE ON SCHEMA public TO ${runtime}, ${maintenance}, ${auth}, ${backup}`,
+      `REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM ${runtime}, ${maintenance}, ${auth}`,
       `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${runtime}, ${maintenance}`,
       // The application only adds audit entries. Retention runs as the maintenance role.
       `REVOKE UPDATE, DELETE ON TABLE public.audit_log FROM ${runtime}`,
-      // Global tables: written under withSuperAdmin. A tenant may only update its own row.
+      // Global tables: written under withSuperAdmin.
       `REVOKE INSERT, UPDATE, DELETE ON TABLE public.platform_settings FROM ${runtime}`,
-      `REVOKE INSERT, DELETE ON TABLE public.tenants FROM ${runtime}`,
+      ...globalTableIsolation(runtime, auth),
       `REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM ${runtime}, ${maintenance}`,
       `GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO ${runtime}, ${maintenance}`,
       `REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM ${backup}`,
@@ -368,7 +438,7 @@ async function applyRuntimeGrants(
     }
   })
   console.log(
-    `✔ Least-privilege grants applied (runtime ${runtimeRole}; maintenance ${maintenanceRole}; backup ${backupRole})`,
+    `✔ Least-privilege grants applied (runtime ${runtimeRole}; maintenance ${maintenanceRole}; auth ${authRole}; backup ${backupRole})`,
   )
 }
 
@@ -401,16 +471,28 @@ async function applyReportingViews(db: MigrationDatabase) {
   await db.transaction(async (transaction) => {
     const tx = transaction as unknown as MigrationDatabase
     for (const viewSql of REPORT_VIEWS_SQL) await tx.execute(sql.raw(viewSql))
+    // A view reads with its owner's rights by default, and FORCE ROW LEVEL SECURITY
+    // hides every row from the owner: the bypass role would see nothing through it.
+    await tx.execute(sql`
+      do $$ declare view_name text; begin
+        for view_name in
+          select viewname from pg_views where schemaname = 'public' and viewname like 'report\\_%'
+        loop
+          execute format('alter view public.%I set (security_invoker = true)', view_name);
+        end loop;
+      end $$
+    `)
   })
   console.log(`✔ Views applied atomically (${REPORT_VIEWS_SQL.length} statements)`)
 }
 
 async function main() {
   // DDL uses a dedicated unpooled login that can SET ROLE to a NOLOGIN owner.
-  // Runtime and cross-tenant maintenance are distinct, non-owner logins.
+  // Runtime, cross-tenant maintenance and auth are distinct, non-owner logins.
   const migrationUrl = process.env.MIGRATION_DATABASE_URL
   const runtimeUrl = process.env.DATABASE_URL
   const maintenanceUrl = process.env.SUPERADMIN_DATABASE_URL
+  const authUrl = process.env.AUTH_DATABASE_URL
   const ownerRole = process.env.DATABASE_OWNER_ROLE ?? 'beaconhs_owner'
   const backupRole = process.env.DATABASE_BACKUP_ROLE ?? 'beaconhs_backup'
   roleIdentifier(ownerRole)
@@ -420,6 +502,7 @@ async function main() {
   if (!maintenanceUrl) {
     throw new Error('SUPERADMIN_DATABASE_URL is required for cross-tenant migration maintenance')
   }
+  if (!authUrl) throw new Error('AUTH_DATABASE_URL is required for auth-role grants')
 
   const migrationClient = postgres(migrationUrl, {
     max: 1,
@@ -433,9 +516,11 @@ async function main() {
   })
   const runtimeClient = postgres(runtimeUrl, { max: 1, prepare: false })
   const maintenanceClient = postgres(maintenanceUrl, { max: 1, prepare: false })
+  const authClient = postgres(authUrl, { max: 1, prepare: false })
   const migrationDb = drizzle(migrationClient)
   const runtimeDb = drizzle(runtimeClient)
   const maintenanceDb = drizzle(maintenanceClient)
+  const authDb = drizzle(authClient)
   let lockAcquired = false
 
   try {
@@ -444,6 +529,7 @@ async function main() {
       migrationDb,
       runtimeDb,
       maintenanceDb,
+      authDb,
       ownerRole,
       backupRole,
     )
@@ -469,11 +555,16 @@ async function main() {
       ownerRole,
       roles.runtimeRole,
       roles.maintenanceRole,
+      roles.authRole,
       roles.backupRole,
     )
 
     console.log('▶ Verifying security data invariants…')
     await assertKioskPinHashes(maintenanceDb)
+
+    console.log('▶ Sealing stored tokens…')
+    const sealed = await sealStoredTokens(maintenanceDb as unknown as Database)
+    console.log(`✔ Stored tokens sealed (${sealed} rows)`)
 
     console.log('▶ Converging role permissions…')
     await convergeRolePermissions(maintenanceDb)
@@ -494,7 +585,9 @@ async function main() {
         console.warn('Migration advisory lock will be released when the connection closes', error)
       }
     }
-    await Promise.all([migrationClient.end(), runtimeClient.end(), maintenanceClient.end()])
+    await Promise.all(
+      [migrationClient, runtimeClient, maintenanceClient, authClient].map((client) => client.end()),
+    )
   }
 }
 

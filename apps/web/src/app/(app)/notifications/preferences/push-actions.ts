@@ -8,6 +8,7 @@
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { webpushSubscriptions } from '@beaconhs/db/schema'
+import { openText, sealText } from '@beaconhs/crypto'
 import {
   sendWebPushNotification,
   validateWebPushEndpoint,
@@ -49,6 +50,7 @@ export async function savePushSubscription(input: unknown) {
   // global unique index. Re-subscribing on the same device updates the keys
   // and re-points the row at the current user — last writer wins, since a
   // browser only ever has one live subscription.
+  const sealed = { p256dh: sealText(keys.p256dh), auth: sealText(keys.auth) }
   try {
     await ctx.db((tx) =>
       tx
@@ -57,8 +59,7 @@ export async function savePushSubscription(input: unknown) {
           tenantId: ctx.tenantId,
           userId: ctx.userId,
           endpoint,
-          p256dh: keys.p256dh,
-          auth: keys.auth,
+          ...sealed,
           userAgent,
         })
         .onConflictDoUpdate({
@@ -66,8 +67,7 @@ export async function savePushSubscription(input: unknown) {
           set: {
             tenantId: ctx.tenantId,
             userId: ctx.userId,
-            p256dh: keys.p256dh,
-            auth: keys.auth,
+            ...sealed,
             userAgent,
             updatedAt: new Date(),
           },
@@ -139,12 +139,11 @@ export async function sendTestPush() {
   let sent = 0
   let removed = 0
   for (const sub of subs) {
+    // Outside the try: a key that cannot open these must not delete the device.
+    const keys = { p256dh: openText(sub.p256dh), auth: openText(sub.auth) }
     let subscription
     try {
-      subscription = validateWebPushSubscription({
-        endpoint: sub.endpoint,
-        keys: { p256dh: sub.p256dh, auth: sub.auth },
-      })
+      subscription = validateWebPushSubscription({ endpoint: sub.endpoint, keys })
     } catch {
       await ctx.db((tx) =>
         tx.delete(webpushSubscriptions).where(eq(webpushSubscriptions.id, sub.id)),

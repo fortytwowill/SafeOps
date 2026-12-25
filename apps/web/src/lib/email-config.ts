@@ -170,15 +170,15 @@ export function mergeEmailConfig(prev: RawEmailConfig, input: EmailSettingsInput
 // ---------------------------------------------------------------------------
 
 async function readTenantEmail(tenantId: string): Promise<RawEmailConfig> {
-  return withSuperAdmin(db, async (tx) => {
-    const [t] = await tx
-      .select({ settings: tenants.settings })
-      .from(tenants)
-      .where(eq(tenants.id, tenantId))
-      .limit(1)
-    const raw = (t?.settings as Record<string, unknown> | undefined)?.email
-    return (raw && typeof raw === 'object' ? raw : {}) as RawEmailConfig
-  })
+  return db
+    .select({ settings: tenants.settings })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .limit(1)
+    .then(([t]) => {
+      const raw = (t?.settings as Record<string, unknown> | undefined)?.email
+      return (raw && typeof raw === 'object' ? raw : {}) as RawEmailConfig
+    })
 }
 
 /** UI-facing settings for this tenant (no secret). */
@@ -290,15 +290,15 @@ export async function clearTenantEmailKey(ctx: RequestContext): Promise<EmailCon
 // ---------------------------------------------------------------------------
 
 async function readPlatformEmail(): Promise<PlatformEmailConfig> {
-  return withSuperAdmin(db, async (tx) => {
-    const [row] = await tx
-      .select({ email: platformSettings.email })
-      .from(platformSettings)
-      .where(eq(platformSettings.id, PLATFORM_SETTINGS_ID))
-      .limit(1)
-    const raw = row?.email
-    return (raw && typeof raw === 'object' ? raw : {}) as PlatformEmailConfig
-  })
+  return db
+    .select({ email: platformSettings.email })
+    .from(platformSettings)
+    .where(eq(platformSettings.id, PLATFORM_SETTINGS_ID))
+    .limit(1)
+    .then(([row]) => {
+      const raw = row?.email
+      return (raw && typeof raw === 'object' ? raw : {}) as PlatformEmailConfig
+    })
 }
 
 export async function getPlatformEmailSettings(): Promise<PlatformEmailSettings> {
