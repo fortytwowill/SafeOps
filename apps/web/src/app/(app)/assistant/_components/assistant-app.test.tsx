@@ -85,6 +85,15 @@ describe('assistant prompts', () => {
     expect(sent()).toEqual(['from the launcher'])
   })
 
+  it('drops a prompt that did not reach the assistant within 30 seconds', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000)
+    handOffAssistantPrompt('abandoned')
+    now.mockReturnValue(31_001)
+    await open()
+    now.mockRestore()
+    expect(request).not.toHaveBeenCalled()
+  })
+
   it('sends a prompt submitted while the assistant is open', async () => {
     await open()
     await act(async () => handOffAssistantPrompt('again'))
