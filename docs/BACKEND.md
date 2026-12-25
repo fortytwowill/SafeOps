@@ -148,7 +148,8 @@ in `packages/db/package.json`. `migrate` runs as
 validates the `drizzle.__drizzle_migrations` ledger with
 `packages/db/src/migration-state.ts`, runs Drizzle's `migrate()`, then applies
 RLS, runtime grants, kiosk PIN checks, role convergence, planner statistics and
-reporting views. Rerunning it is safe: Drizzle skips recorded migrations and
+reporting views (all `security_invoker`, so row security is the reader's, not the
+owner's). Rerunning it is safe: Drizzle skips recorded migrations and
 the policy/view SQL uses `DROP … IF EXISTS`. CI runs the migration twice on
 purpose. It needs `MIGRATION_DATABASE_URL`, `DATABASE_URL`,
 `SUPERADMIN_DATABASE_URL` and `AUTH_DATABASE_URL`; each uses its own role.

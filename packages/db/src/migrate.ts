@@ -467,6 +467,17 @@ async function applyReportingViews(db: MigrationDatabase) {
   await db.transaction(async (transaction) => {
     const tx = transaction as unknown as MigrationDatabase
     for (const viewSql of REPORT_VIEWS_SQL) await tx.execute(sql.raw(viewSql))
+    // A view reads with its owner's rights by default, and FORCE ROW LEVEL SECURITY
+    // hides every row from the owner: the bypass role would see nothing through it.
+    await tx.execute(sql`
+      do $$ declare view_name text; begin
+        for view_name in
+          select viewname from pg_views where schemaname = 'public' and viewname like 'report\\_%'
+        loop
+          execute format('alter view public.%I set (security_invoker = true)', view_name);
+        end loop;
+      end $$
+    `)
   })
   console.log(`✔ Views applied atomically (${REPORT_VIEWS_SQL.length} statements)`)
 }
