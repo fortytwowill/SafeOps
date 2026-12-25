@@ -3,6 +3,7 @@ import type { Job } from 'bullmq'
 import { and, eq } from 'drizzle-orm'
 import { db, withTenant } from '@beaconhs/db'
 import { webpushSubscriptions } from '@beaconhs/db/schema'
+import { openText } from '@beaconhs/crypto'
 import {
   assertPushJobData,
   sendWebPushNotification,
@@ -42,7 +43,7 @@ export async function processPush(job: Job<PushJobData>): Promise<void> {
   try {
     validatedSubscription = validateWebPushSubscription({
       endpoint: subscription.endpoint,
-      keys: { p256dh: subscription.p256dh, auth: subscription.auth },
+      keys: { p256dh: openText(subscription.p256dh), auth: openText(subscription.auth) },
     })
   } catch {
     // Persistence validation protects new rows. Prune malformed legacy rows

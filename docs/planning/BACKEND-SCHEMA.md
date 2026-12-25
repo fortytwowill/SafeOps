@@ -169,7 +169,8 @@ Everyone the tenant tracks, with or without a login.
 | `signature_attachment_id` | uuid                                       | no       |          |                                 |
 | `emergency_contact_name`  | text                                       | no       |          |                                 |
 | `emergency_contact_phone` | text                                       | no       |          |                                 |
-| `badge_token`             | text                                       | no       |          | public badge link               |
+| `badge_token`             | text                                       | no       |          | public badge link, sealed       |
+| `badge_token_hash`        | text                                       | no       |          | SHA-256 of the link token       |
 | `notes`                   | text                                       | no       |          |                                 |
 | `status`                  | one of: `active`, `inactive`, `terminated` | yes      | `active` |                                 |
 | `group_ids`               | jsonb                                      | yes      | `[]`     |                                 |
@@ -863,7 +864,7 @@ Also has `created_at` and `updated_at`.
 - A form template has many versions. A response belongs to one version, so older answers keep their original form.
 - An inspection record belongs to a type and has many criteria answers. A hazard assessment works the same way with tasks, hazards, PPE, questions and signatures.
 - An obligation has an audience, many sent reminders and one status for each subject.
-- A course has many classes and records. A record can have a certificate with a public verification token.
+- A course has many classes and records. A record can have a certificate with a public verification token. Badge and certificate tokens are stored sealed with `DATA_ENCRYPTION_KEY` and found by their SHA-256 hash; web push keys are sealed the same way. `migrate.ts` seals values stored before this.
 - An equipment item has a type, a current holder, a current site and a history of checkouts, inspections and work orders.
 
 PostgreSQL does not apply RLS while it checks foreign keys. Links between tenant tables therefore use `(tenant_id, parent_id)` together. The database tests fail if a link uses the parent id alone. Forty-six file columns are covered by `packages/db/src/attachment-integrity.ts`. The reasoning is in [the integrity audit](../TENANT_RELATIONAL_INTEGRITY.md).

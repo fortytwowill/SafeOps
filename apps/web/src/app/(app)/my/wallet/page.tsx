@@ -27,6 +27,7 @@ import {
   trainingSkillCertificates,
   trainingSkillTypes,
 } from '@beaconhs/db/schema'
+import { openText } from '@beaconhs/crypto'
 import { attachmentUrl } from '@/lib/attachment-url'
 import {
   createWalletDesignDocument,
@@ -372,8 +373,8 @@ export default async function MyWalletPage({
   })
   const recipientFullName = `${person.firstName} ${person.lastName}`
 
-  const tokenByRecord = new Map(recordCerts.map((c) => [c.recordId, c.token]))
-  const tokenByAssignment = new Map(skillCerts.map((c) => [c.assignmentId, c.token]))
+  const tokenByRecord = new Map(recordCerts.map((c) => [c.recordId, openText(c.token)]))
+  const tokenByAssignment = new Map(skillCerts.map((c) => [c.assignmentId, openText(c.token)]))
 
   async function qrFor(token: string | undefined): Promise<string | null> {
     if (!token) return null

@@ -9,7 +9,7 @@
 // auth secret rotate on its own without re-sealing anything. This module replaces the four
 // byte-identical copies that previously lived in apps/web, sync, sms and emails.
 
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto'
 
 const TEST_SECRET = 'beaconhs-dev-insecure-secret'
 const HKDF_INFO = 'beaconhs.secret.v1'
@@ -73,4 +73,29 @@ export function unsealSecret(sealed: SealedSecret): string | null {
   } catch {
     return null
   }
+}
+
+// Text-column form of a sealed value. The prefix tells it apart from a value
+// stored before sealing, which readers take as it is.
+const SEALED_PREFIX = 'sealed:v1:'
+
+export function sealText(plain: string): string {
+  const { ciphertext, nonce } = sealSecret(plain)
+  return `${SEALED_PREFIX}${nonce}.${ciphertext}`
+}
+
+/** Throws when a sealed value cannot be opened: that is a wrong key, never "no value". */
+export function openText(stored: string): string {
+  if (!stored.startsWith(SEALED_PREFIX)) return stored
+  const [nonce = '', ciphertext = ''] = stored.slice(SEALED_PREFIX.length).split('.')
+  const plain = unsealSecret({ nonce, ciphertext })
+  if (plain === null) {
+    throw new Error('[crypto] A stored value cannot be opened; check DATA_ENCRYPTION_KEY.')
+  }
+  return plain
+}
+
+/** Lookup key of a random bearer token. Unkeyed: the token brings its own entropy. */
+export function tokenHash(token: string): string {
+  return createHash('sha256').update(token).digest('hex')
 }

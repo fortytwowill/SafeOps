@@ -7,6 +7,8 @@ import { RLS_POLICY_SQL, TENANT_ID_SQL, TENANT_SCOPED_TABLES } from './rls'
 import { REPORT_VIEWS_SQL } from './views'
 import { STATS_SQL, STATS_HIGH_VOLUME_TABLES } from './stats'
 import { convergeRolePermissions } from './role-permissions'
+import { sealStoredTokens } from './sealed-tokens'
+import type { Database } from './client'
 import {
   readMigrationFiles,
   validateMigrationState,
@@ -544,6 +546,10 @@ async function main() {
 
     console.log('▶ Verifying security data invariants…')
     await assertKioskPinHashes(maintenanceDb)
+
+    console.log('▶ Sealing stored tokens…')
+    const sealed = await sealStoredTokens(maintenanceDb as unknown as Database)
+    console.log(`✔ Stored tokens sealed (${sealed} rows)`)
 
     console.log('▶ Converging role permissions…')
     await convergeRolePermissions(maintenanceDb)

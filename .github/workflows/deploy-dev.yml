@@ -355,6 +355,9 @@ jobs:
           DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
           SUPERADMIN_DATABASE_URL: ${{ secrets.DEV_SUPERADMIN_DATABASE_URL }}
           AUTH_DATABASE_URL: ${{ secrets.DEV_AUTH_DATABASE_URL }}
+          # The migration seals stored tokens with the key web and worker open them with.
+          BETTER_AUTH_SECRET: ${{ secrets.DEV_BETTER_AUTH_SECRET }}
+          DATA_ENCRYPTION_KEY: ${{ secrets.DEV_DATA_ENCRYPTION_KEY }}
           DATABASE_OWNER_ROLE: beaconhs_owner
         run: pnpm --filter @beaconhs/db exec tsx src/migrate.ts
 

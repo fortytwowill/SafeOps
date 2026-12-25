@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { eq } from 'drizzle-orm'
+import { sealText, tokenHash } from '@beaconhs/crypto'
 import type { Database } from '@beaconhs/db'
 import { trainingCertificates, trainingSkillCertificates } from '@beaconhs/db/schema'
 
@@ -47,7 +48,8 @@ export async function issueTrainingCertificate(
         .values({
           tenantId: input.tenantId,
           recordId: input.recordId,
-          verifyToken: token,
+          verifyToken: sealText(token),
+          verifyTokenHash: tokenHash(token),
         })
         .onConflictDoNothing()
         .returning()
@@ -76,7 +78,8 @@ export async function issueTrainingSkillCertificate(
         .values({
           tenantId: input.tenantId,
           skillAssignmentId: input.skillAssignmentId,
-          verifyToken: token,
+          verifyToken: sealText(token),
+          verifyTokenHash: tokenHash(token),
         })
         .onConflictDoNothing()
         .returning()

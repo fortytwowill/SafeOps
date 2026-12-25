@@ -8,6 +8,7 @@
 import { randomBytes } from 'node:crypto'
 import { and, eq, isNull } from 'drizzle-orm'
 import QRCode from 'qrcode'
+import { openText, sealText, tokenHash } from '@beaconhs/crypto'
 import { primaryPersonTitleName } from '@beaconhs/db'
 import { attachments, departments, people, tenants } from '@beaconhs/db/schema'
 import { renderDesignDocumentPdf, renderDesignDocumentPngs } from '@beaconhs/forms-pdf'
@@ -35,9 +36,12 @@ async function ensurePersonBadgeToken(
       .limit(1)
       .for('update')
     if (!person) return null
-    if (person.badgeToken) return person.badgeToken
+    if (person.badgeToken) return openText(person.badgeToken)
     const token = randomBytes(20).toString('hex')
-    await tx.update(people).set({ badgeToken: token }).where(eq(people.id, personId))
+    await tx
+      .update(people)
+      .set({ badgeToken: sealText(token), badgeTokenHash: tokenHash(token) })
+      .where(eq(people.id, personId))
     return token
   })
 }

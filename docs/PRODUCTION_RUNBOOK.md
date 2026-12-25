@@ -96,8 +96,10 @@ VAPID_PUBLIC_KEY
 VAPID_SUBJECT
 ```
 
-`DEV_DATA_ENCRYPTION_KEY` is optional. Sealed secrets and kiosk PINs use it
-instead of `BETTER_AUTH_SECRET`. Set it for the first time to the current value of
+`DEV_DATA_ENCRYPTION_KEY` is optional. Sealed secrets, kiosk PINs, printed badge
+and certificate tokens and web push keys use it instead of `BETTER_AUTH_SECRET`.
+The migration step seals stored tokens, so it needs the same value as web and
+worker, and a database restore needs it too. Set it for the first time to the current value of
 `DEV_BETTER_AUTH_SECRET`, deploy, and only then may the auth secret change (which
 signs everyone out). Nothing is re-encrypted; a different value makes the sealed
 data unreadable.
