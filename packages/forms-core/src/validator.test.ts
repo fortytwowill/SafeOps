@@ -686,3 +686,39 @@ describe('rich text parse limits', () => {
     expect(validateFieldValue(rich, html.repeat(400), 'submit')).toBeNull()
   })
 })
+
+describe('rich text nesting and response budget', () => {
+  const rich = field('notes', 'rich_text')
+
+  it.each([
+    ['unclosed nesting', '<div>'.repeat(101)],
+    ['closing tags that match nothing', '<div></p>'.repeat(101)],
+    ['closing tags inside attributes', '<div title="</div>">'.repeat(101)],
+    ['closing tags inside comments', '<div><!-- </div> -->'.repeat(101)],
+    ['closing tags inside bogus comments', '<div><!x </div>'.repeat(101)],
+    ['foreign content', `<svg>${'<source>'.repeat(101)}`],
+  ])('refuses %s', (_name, html) => {
+    expect(validateFieldValue(rich, html, 'draft')).toBe('Text is too long')
+  })
+
+  it('accepts deeply nested editor lists', () => {
+    const html = `${'<ul><li><p>a<br></p>'.repeat(20)}${'</li></ul>'.repeat(20)}`
+    expect(validateFieldValue(rich, html.repeat(5), 'submit')).toBeNull()
+  })
+
+  it('shares one tag budget across repeating rows', () => {
+    const schema = {
+      schemaVersion: 1,
+      title: { en: 'Rows' },
+      sections: [{ id: 'items', repeating: true, fields: [rich] }],
+    } as unknown as FormSchemaV1
+    const row = { notes: '<p>a</p>'.repeat(200) }
+    const rows = (count: number) => ({ items: Array.from({ length: count }, () => row) })
+
+    expect(validateResponse(schema, rows(25), 'draft')).toEqual([])
+    expect(validateResponse(schema, rows(27), 'draft').map((e) => e.fieldId)).toEqual([
+      'items.25.notes',
+      'items.26.notes',
+    ])
+  })
+})

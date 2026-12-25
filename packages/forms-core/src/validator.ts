@@ -36,14 +36,71 @@ const MAX_RICH_TEXT_TAGS = 5_000
 // Unclosed formatting tags that differ by attributes are re-created in every
 // later block. The editor writes none with attributes (links are <a>).
 const MAX_RICH_TEXT_STYLED_TAGS = 20
+// Parse time also grows with nesting; editor lists stay well under this.
+const MAX_RICH_TEXT_DEPTH = 100
+// Shared by every rich-text answer in one response, so rows cannot multiply it.
+const MAX_RESPONSE_RICH_TEXT_TAGS = 10_000
 const HTML_TAG = /<\/?[a-z]/gi
+const MARKUP_START = /<(?:!--|[!?]|\/(?![a-z])|(\/?)([a-z][^\t\n\f\r />]*))/gi
+const TAG_PART =
+  /[\t\n\f\r /]*(?:(>)|[^\t\n\f\r />][^\t\n\f\r />=]*(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*"|'[^']*'|[^\t\n\f\r >"'][^\t\n\f\r >]*))?)/y
+const COMMENT_END = /--!?>/g
+const VOID_TAGS = new Set(
+  'area base br col embed hr img input keygen link meta param source track wbr'.split(' '),
+)
+// The editor cannot produce these, and they change how markup nests.
+const FOREIGN_TAG = /<(?:svg|math)[\t\n\f\r />]/i
+
+function markupEnd(html: string, match: RegExpExecArray): number {
+  if (match[0] === '<!--') {
+    COMMENT_END.lastIndex = match.index + 2
+    return COMMENT_END.exec(html) ? COMMENT_END.lastIndex : Infinity
+  }
+  if (match[2] === undefined) {
+    const end = html.indexOf('>', match.index + 2)
+    return end === -1 ? Infinity : end + 1
+  }
+  TAG_PART.lastIndex = match.index + match[0].length
+  for (let part = TAG_PART.exec(html); part; part = TAG_PART.exec(html)) {
+    if (part[1]) return TAG_PART.lastIndex
+  }
+  return Infinity
+}
+
+/**
+ * Upper bound on element nesting, without parsing. Every opening tag counts,
+ * even one inside a comment or attribute; a closing tag only counts outside
+ * them and when it matches the innermost open element.
+ */
+function isNestedTooDeep(html: string): boolean {
+  const open: string[] = []
+  let ignoreClosesBefore = 0
+  for (const match of html.matchAll(MARKUP_START)) {
+    const outside = match.index >= ignoreClosesBefore
+    if (outside) ignoreClosesBefore = markupEnd(html, match)
+    const name = match[2]?.toLowerCase()
+    if (name === undefined) continue
+    if (match[1]) {
+      if (outside && open.at(-1) === name) open.pop()
+    } else if (!VOID_TAGS.has(name) && open.push(name) > MAX_RICH_TEXT_DEPTH) {
+      return true
+    }
+  }
+  return false
+}
+
+function countTags(html: string): number {
+  return html.match(HTML_TAG)?.length ?? 0
+}
 const STYLED_FORMATTING_TAG = /<(?:b|big|code|em|font|i|nobr|s|small|strike|strong|tt|u)[\s/]/gi
 
 function isOversizedRichText(html: string): boolean {
   return (
     html.length > MAX_RICH_TEXT_HTML_LENGTH ||
-    (html.match(HTML_TAG)?.length ?? 0) > MAX_RICH_TEXT_TAGS ||
-    (html.match(STYLED_FORMATTING_TAG)?.length ?? 0) > MAX_RICH_TEXT_STYLED_TAGS
+    countTags(html) > MAX_RICH_TEXT_TAGS ||
+    (html.match(STYLED_FORMATTING_TAG)?.length ?? 0) > MAX_RICH_TEXT_STYLED_TAGS ||
+    FOREIGN_TAG.test(html) ||
+    isNestedTooDeep(html)
   )
 }
 const MAX_NUMERIC_ABS = 1_000_000_000
@@ -139,6 +196,17 @@ export function validateResponse(
   }
   const ctx: EvalContext = { values, rows }
 
+  let richTextTags = 0
+  const validateAnswer = (field: FormField, value: unknown, fieldStage: 'draft' | 'submit') => {
+    if (field.type === 'rich_text' && typeof value === 'string') {
+      richTextTags += countTags(value)
+      if (richTextTags > MAX_RESPONSE_RICH_TEXT_TAGS) {
+        return field.validation?.message ?? t('Text is too long')
+      }
+    }
+    return validateFieldValue(field, value, fieldStage, t)
+  }
+
   for (const section of schema.sections) {
     const sectionVisible = !section.showIf || evaluateLogicRule(section.showIf, ctx)
 
@@ -168,7 +236,7 @@ export function validateResponse(
           if (!storesResponseValue(field)) continue
           const fieldVisible =
             sectionVisible && (!field.showIf || evaluateLogicRule(field.showIf, rowCtx))
-          const error = validateFieldValue(field, row[field.id], fieldVisible ? stage : 'draft', t)
+          const error = validateAnswer(field, row[field.id], fieldVisible ? stage : 'draft')
           if (error) {
             errors.push({
               fieldId: `${section.id}.${rowIndex}.${field.id}`,
@@ -184,7 +252,7 @@ export function validateResponse(
     for (const field of section.fields) {
       if (!storesResponseValue(field)) continue
       const fieldVisible = sectionVisible && (!field.showIf || evaluateLogicRule(field.showIf, ctx))
-      const error = validateFieldValue(field, values[field.id], fieldVisible ? stage : 'draft', t)
+      const error = validateAnswer(field, values[field.id], fieldVisible ? stage : 'draft')
       if (error) errors.push({ fieldId: field.id, sectionId: section.id, message: error })
     }
   }
