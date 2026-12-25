@@ -76,6 +76,31 @@ export function addIntervalToDate(
   return addInterval(new Date(`${fromIso}T00:00:00Z`), value, unit)
 }
 
+// 270 years of a daily cadence; only a nonsense stored date gets near it.
+const MAX_ROLL_FORWARD_STEPS = 100_000
+
+/**
+ * The first occurrence after `fromIso` that is not before `todayIso`, or null
+ * when there is none: the calendar leaves four-digit years, or the date is so
+ * old that rolling it forward would stall the server.
+ */
+export function nextIntervalOnOrAfter(
+  fromIso: string,
+  value: number,
+  unit: EquipmentIntervalUnit,
+  todayIso: string,
+): string | null {
+  let previous = fromIso
+  for (let step = 0; step < MAX_ROLL_FORWARD_STEPS; step++) {
+    const next = addIntervalToDate(previous, value, unit)
+    // A year past 9999 prints as "+010000-..", which sorts before `previous`.
+    if (next <= previous) return null
+    if (next >= todayIso) return next
+    previous = next
+  }
+  return null
+}
+
 /** Daily checklists can be used as the unit's before-use check without changing their cadence. */
 export function isDailyOrPreUseInspection(type: {
   isPreUse: boolean
