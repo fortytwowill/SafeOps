@@ -50,6 +50,9 @@ The resulting roles are deliberately non-interchangeable:
 | `beaconhs_auth`     | Better Auth: sessions and credentials   | No               | No         | DML on the auth tables only    |
 | `beaconhs_backup`   | Logical backups                         | No               | Yes        | None; defaults read-only       |
 
+`provision.sql` caps statements of `beaconhs_app` and `beaconhs_auth` at 120
+seconds; re-run it on an existing installation for the cap to apply.
+
 `beaconhs_auth` is the web app's `AUTH_DATABASE_URL`. An existing installation
 re-runs `provision.sql` to create the role, adds the secret, and only then deploys:
 migration and web startup both require it. A transaction pooler needs the user in

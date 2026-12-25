@@ -195,6 +195,10 @@ ALTER DEFAULT PRIVILEGES FOR ROLE beaconhs_super IN SCHEMA etl
 ALTER ROLE beaconhs_migrator SET idle_in_transaction_session_timeout = '5min';
 ALTER ROLE beaconhs_app SET idle_in_transaction_session_timeout = '5min';
 ALTER ROLE beaconhs_super SET idle_in_transaction_session_timeout = '5min';
+-- Request traffic only: maintenance and migrations may run for longer. A role
+-- setting, unlike a startup parameter, also holds behind a transaction pooler.
+ALTER ROLE beaconhs_app SET statement_timeout = '120s';
+ALTER ROLE beaconhs_auth SET statement_timeout = '120s';
 ALTER ROLE beaconhs_auth SET idle_in_transaction_session_timeout = '5min';
 ALTER ROLE beaconhs_backup SET default_transaction_read_only = 'on';
 ALTER ROLE beaconhs_backup SET idle_in_transaction_session_timeout = '5min';

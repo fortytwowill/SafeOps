@@ -96,6 +96,8 @@ jobs:
           CREATE ROLE beaconhs_auth LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS PASSWORD 'beaconhs_auth';
           CREATE ROLE beaconhs_backup LOGIN NOINHERIT NOSUPERUSER BYPASSRLS PASSWORD 'beaconhs_backup';
           ALTER ROLE beaconhs_backup SET default_transaction_read_only = 'on';
+          ALTER ROLE beaconhs_app SET statement_timeout = '120s';
+          ALTER ROLE beaconhs_auth SET statement_timeout = '120s';
           GRANT beaconhs_owner TO beaconhs_migrator;
           ALTER DATABASE beaconhs_test OWNER TO beaconhs_owner;
           REVOKE ALL ON DATABASE beaconhs_test FROM PUBLIC;

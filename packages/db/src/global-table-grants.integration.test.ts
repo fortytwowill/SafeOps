@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createClient, type Database } from './client'
+import { createClient, extractRows, type Database } from './client'
 import { withTenant } from './rls'
 import { sessions, tenants, tenantUsers, users } from './schema'
 
@@ -127,5 +127,13 @@ describe('global table privileges', () => {
       )
     expect(await locked([tenantUsers, tenants])).toEqual([{ userId }])
     await expect(locked()).rejects.toMatchObject(denied)
+  })
+  it('caps how long a request statement may run', async () => {
+    // Set on the roles by provision.sql (and the CI workflow).
+    for (const client of [app, auth]) {
+      expect(extractRows(await client.db.execute(sql`show statement_timeout`))).toEqual([
+        { statement_timeout: '2min' },
+      ])
+    }
   })
 })
