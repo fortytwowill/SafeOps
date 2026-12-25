@@ -47,9 +47,9 @@ test('one pull has a total rendering limit across rows and fields', () => {
 
 test('renders that produce nothing still count toward the sync limit', () => {
   const render = createRowRenderer()
-  const template = '{{x}}'.repeat(12_800)
+  const template = `{{${'x'.repeat(9_996)}}}`
   assert.throws(() => {
-    for (let i = 0; i < 2_000; i++) render(template, {}, 'name')
+    for (let i = 0; i < 20_000; i++) render(template, {}, 'name')
   }, /this sync/)
 })
 
