@@ -70,6 +70,8 @@ export interface UpsertCtx {
 export type UpsertAction = Exclude<SyncRecordAction, 'failed' | 'archived'>
 export interface UpsertResult {
   action: UpsertAction
+  /** A requested parent was refused for now; worth applying again after other records. */
+  deferred?: boolean
   canonicalId?: string
   rowHash?: string
   before?: JsonRecord | null
@@ -1303,14 +1305,17 @@ async function createOrgUnit(
 }
 
 // A source can name a unit, or one of its own descendants, as its parent. Storing that
-// would make the hierarchy a loop, so the unit keeps the parent it already has.
+// would make the hierarchy a loop, so the unit keeps the parent it already has. The source
+// row is then not recorded as synced: a later record, or a later run, may free the move.
 async function withoutParentCycle(
   tx: Database,
   ctx: UpsertCtx,
   existing: { id: string; name: string; parentId: string | null },
   fields: OrgUnitFields,
-): Promise<OrgUnitFields> {
-  if (!fields.parentId || fields.parentId === existing.parentId) return fields
+  rowHash: string,
+): Promise<{ fields: OrgUnitFields; savedHash: string; deferred?: string }> {
+  const accepted = { fields, savedHash: rowHash }
+  if (!fields.parentId || fields.parentId === existing.parentId) return accepted
   // UNION, not UNION ALL: the walk also ends if a loop is already stored.
   const rows = await tx.execute(sql`
     WITH RECURSIVE ancestors AS (
@@ -1320,12 +1325,12 @@ async function withoutParentCycle(
     )
     SELECT 1 FROM ancestors WHERE id = ${existing.id}
   `)
-  if (rows.length === 0) return fields
-  ctx.log(
-    'warn',
-    `location "${existing.name}" cannot be placed under itself or one of its sub-locations — parent left unchanged`,
-  )
-  return { ...fields, parentId: existing.parentId }
+  if (rows.length === 0) return accepted
+  return {
+    fields: { ...fields, parentId: existing.parentId },
+    savedHash: '',
+    deferred: `location "${existing.name}" cannot be placed under itself or one of its sub-locations — parent left unchanged`,
+  }
 }
 
 async function updateOrgUnit(
@@ -1338,7 +1343,8 @@ async function updateOrgUnit(
   metadata?: JsonRecord,
 ): Promise<UpsertResult> {
   if (!beforeRow) return createOrgUnit(tx, ctx, externalId, fields, rowHash, metadata)
-  fields = await withoutParentCycle(tx, ctx, beforeRow, fields)
+  const checked = await withoutParentCycle(tx, ctx, beforeRow, fields, rowHash)
+  fields = checked.fields
   const before = snap(beforeRow)
   const after = { ...orgUnitAfter(fields, before, metadata), id: beforeRow.id }
   if (!ctx.dryRun) {
@@ -1346,7 +1352,7 @@ async function updateOrgUnit(
       .update(orgUnits)
       .set(withOrgUnitMetadata(fields, metadata))
       .where(eq(orgUnits.id, beforeRow.id))
-    await linkCrosswalk(tx, ctx, 'org_unit', externalId, beforeRow.id, rowHash)
+    await linkCrosswalk(tx, ctx, 'org_unit', externalId, beforeRow.id, checked.savedHash)
     if (fields.code) ctx.lookups.orgUnitIdByCode.set(fields.code.toLowerCase(), beforeRow.id)
   }
   return {
@@ -1356,6 +1362,8 @@ async function updateOrgUnit(
     before,
     after,
     diff: diff(before, after),
+    message: checked.deferred,
+    deferred: Boolean(checked.deferred),
   }
 }
 
@@ -1370,7 +1378,8 @@ async function restoreOrgUnitOrConflict(
 ): Promise<UpsertResult | null> {
   const archived = await selectOrgUnitAnyState(tx, link.canonicalId)
   if (!archived || !archived.deletedAt) return null
-  fields = await withoutParentCycle(tx, ctx, archived, fields)
+  const checked = await withoutParentCycle(tx, ctx, archived, fields, rowHash)
+  fields = checked.fields
   const before = snap(archived)
   const after = { ...orgUnitAfter(fields, before, metadata), id: archived.id }
   if (isManualConflict(ctx, archived, link)) {
@@ -1389,7 +1398,7 @@ async function restoreOrgUnitOrConflict(
       .update(orgUnits)
       .set({ ...withOrgUnitMetadata(fields, metadata), deletedAt: null })
       .where(eq(orgUnits.id, archived.id))
-    await linkCrosswalk(tx, ctx, 'org_unit', externalId, archived.id, rowHash)
+    await linkCrosswalk(tx, ctx, 'org_unit', externalId, archived.id, checked.savedHash)
     if (fields.code) ctx.lookups.orgUnitIdByCode.set(fields.code.toLowerCase(), archived.id)
   }
   return {
@@ -1399,7 +1408,8 @@ async function restoreOrgUnitOrConflict(
     before,
     after,
     diff: diff(before, after),
-    message: 'Restored a locally archived record from the source.',
+    message: checked.deferred ?? 'Restored a locally archived record from the source.',
+    deferred: Boolean(checked.deferred),
   }
 }
 
@@ -1456,12 +1466,7 @@ async function upsertOrgUnit(
         rowHash,
         metadata,
       )
-      if (restored) {
-        if (!ctx.dryRun && restored.action !== 'conflict') {
-          await touchCrosswalk(tx, ctx, link.id, rowHash)
-        }
-        return restored
-      }
+      if (restored) return restored
       return createOrgUnit(tx, ctx, externalId, fields, rowHash, metadata)
     }
     const linkedFields = await fieldsFor(beforeRow)
@@ -1485,9 +1490,7 @@ async function upsertOrgUnit(
         message: conflictMessage(),
       }
     }
-    const res = await updateOrgUnit(tx, ctx, externalId, beforeRow, linkedFields, rowHash, metadata)
-    if (!ctx.dryRun) await touchCrosswalk(tx, ctx, link.id, rowHash)
-    return res
+    return updateOrgUnit(tx, ctx, externalId, beforeRow, linkedFields, rowHash, metadata)
   }
 
   if (code) {

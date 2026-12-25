@@ -351,6 +351,23 @@ export async function runSync(args: RunSyncArgs): Promise<RunSyncResult> {
     })
   }
 
+  function upsert(sp: Database, rec: CanonicalRecord) {
+    return upsertRecord(
+      sp,
+      {
+        tenantId,
+        connectionId,
+        sourceSystem: conn.connectorKey,
+        lookups,
+        log,
+        dryRun,
+        ownershipMode: policy.ownership,
+      },
+      rec,
+    )
+  }
+  let deferred: Array<{ rec: CanonicalRecord; message: string }> = []
+
   for (const batch of chunk(records, BATCH)) {
     // Accumulate stats + seen ids into a batch-local delta and merge them into
     // the run totals only after the transaction commits. If the batch tx throws
@@ -365,6 +382,7 @@ export async function runSync(args: RunSyncArgs): Promise<RunSyncResult> {
       equipment: new Set(),
       contact: new Set(),
     }
+    const batchDeferred: typeof deferred = []
     try {
       await withTenant(db, tenantId, async (tx) => {
         for (const rec of batch) {
@@ -379,23 +397,14 @@ export async function runSync(args: RunSyncArgs): Promise<RunSyncResult> {
             // batch (up to BATCH records, across all entities) is marked failed.
             const res = await tx.transaction(async (spTx) => {
               const sp = spTx as unknown as Database
-              const r = await upsertRecord(
-                sp,
-                {
-                  tenantId,
-                  connectionId,
-                  sourceSystem: conn.connectorKey,
-                  lookups,
-                  log,
-                  dryRun,
-                  ownershipMode: policy.ownership,
-                },
-                rec,
-              )
+              const r = await upsert(sp, rec)
               await recordChange(sp, rec, r)
               return r
             })
             actionStat(batchStats, rec.entity, res.action)
+            if ('deferred' in res && res.deferred) {
+              batchDeferred.push({ rec, message: res.message ?? '' })
+            }
           } catch (e) {
             const message = errMsg(e)
             s.failed++
@@ -417,6 +426,7 @@ export async function runSync(args: RunSyncArgs): Promise<RunSyncResult> {
       for (const entity of Object.keys(batchSeen) as SyncEntityKey[]) {
         for (const id of batchSeen[entity]) seen[entity].add(id)
       }
+      deferred.push(...batchDeferred)
     } catch (e) {
       // Rolled back — nothing landed; count only failures for the batch.
       for (const rec of batch) {
@@ -426,6 +436,31 @@ export async function runSync(args: RunSyncArgs): Promise<RunSyncResult> {
       log('error', `Batch failed: ${errMsg(e)}`)
     }
   }
+
+  // A refused parent can become valid once later records have moved. Apply those rows again
+  // while that keeps working; location trees are a few levels deep.
+  for (let pass = 0; !dryRun && deferred.length > 0 && pass < 10; pass++) {
+    const remaining: typeof deferred = []
+    try {
+      await withTenant(db, tenantId, async (tx) => {
+        for (const { rec } of deferred) {
+          await tx.transaction(async (spTx) => {
+            const sp = spTx as unknown as Database
+            const res = await upsert(sp, rec)
+            if (res.deferred) remaining.push({ rec, message: res.message ?? '' })
+            else await recordChange(sp, rec, res)
+          })
+        }
+      })
+    } catch (e) {
+      log('error', `Retrying refused location moves failed: ${errMsg(e)}`)
+      break
+    }
+    const progressed = remaining.length < deferred.length
+    deferred = remaining
+    if (!progressed) break
+  }
+  for (const { message } of deferred) log('warn', message)
 
   const processingFailures = Object.values(stats).reduce((total, stat) => total + stat.failed, 0)
   const archiveSafetyErrors: string[] = []
