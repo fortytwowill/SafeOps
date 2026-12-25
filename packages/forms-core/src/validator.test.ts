@@ -669,3 +669,20 @@ describe('validateResponse', () => {
     ])
   })
 })
+
+describe('rich text parse limits', () => {
+  const rich = field('notes', 'rich_text')
+
+  it.each([
+    ['oversized markup with no visible text', '<p></p>'.repeat(80_000)],
+    ['too many tags', '<div>'.repeat(5_001)],
+    ['too many styled formatting tags', '<b data-n="1">'.repeat(21)],
+  ])('refuses %s before parsing', (_name, html) => {
+    expect(validateFieldValue(rich, html, 'draft')).toBe('Text is too long')
+  })
+
+  it('accepts a long formatted answer', () => {
+    const html = '<ul><li><p><strong>Checked</strong> the <a href="/x">anchor</a></p></li></ul>'
+    expect(validateFieldValue(rich, html.repeat(400), 'submit')).toBeNull()
+  })
+})

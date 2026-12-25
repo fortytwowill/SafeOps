@@ -30,6 +30,22 @@ const MAX_ATTACHMENTS = 50
 const MAX_SHORT_TEXT_LENGTH = 10_000
 const MAX_LONG_TEXT_LENGTH = 100_000
 const MAX_RICH_TEXT_HTML_LENGTH = 500_000
+// Parsing cost grows much faster than length for unclosed markup, so tags are
+// bounded before any parse. Editor output is far below both limits.
+const MAX_RICH_TEXT_TAGS = 5_000
+// Unclosed formatting tags that differ by attributes are re-created in every
+// later block. The editor writes none with attributes (links are <a>).
+const MAX_RICH_TEXT_STYLED_TAGS = 20
+const HTML_TAG = /<\/?[a-z]/gi
+const STYLED_FORMATTING_TAG = /<(?:b|big|code|em|font|i|nobr|s|small|strike|strong|tt|u)[\s/]/gi
+
+function isOversizedRichText(html: string): boolean {
+  return (
+    html.length > MAX_RICH_TEXT_HTML_LENGTH ||
+    (html.match(HTML_TAG)?.length ?? 0) > MAX_RICH_TEXT_TAGS ||
+    (html.match(STYLED_FORMATTING_TAG)?.length ?? 0) > MAX_RICH_TEXT_STYLED_TAGS
+  )
+}
 const MAX_NUMERIC_ABS = 1_000_000_000
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -799,6 +815,10 @@ export function validateFieldValue(
   if (!storesResponseValue(field)) return null
 
   const v = field.validation
+  // Checked first: the emptiness test below already parses the markup.
+  if (field.type === 'rich_text' && typeof value === 'string' && isOversizedRichText(value)) {
+    return v?.message ?? t('Text is too long')
+  }
   // Effective `required` is the union of `field.required` and the optional
   const required = field.required || v?.required
   const isEmpty = isFieldValueEmpty(field, value)
@@ -908,7 +928,6 @@ export function validateFieldValue(
     }
     case 'rich_text': {
       if (typeof value !== 'string') return v?.message ?? t('Must be text')
-      if (value.length > MAX_RICH_TEXT_HTML_LENGTH) return v?.message ?? t('Text is too long')
       const text = htmlToText(value)
       if (text.length > MAX_LONG_TEXT_LENGTH) return v?.message ?? t('Text is too long')
       if (v?.minLength !== undefined && text.length < v.minLength)
