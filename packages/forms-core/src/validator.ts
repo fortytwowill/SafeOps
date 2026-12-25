@@ -33,9 +33,10 @@ const MAX_RICH_TEXT_HTML_LENGTH = 500_000
 // Parsing cost grows much faster than length for unclosed markup, so tags are
 // bounded before any parse. Editor output is far below both limits.
 const MAX_RICH_TEXT_TAGS = 5_000
-// Unclosed formatting tags that differ by attributes are re-created in every
-// later block. The editor writes none with attributes (links are <a>).
-const MAX_RICH_TEXT_STYLED_TAGS = 20
+// An unclosed formatting element is re-created, attributes and all, in every
+// later block. Closed ones (any number of links) do not count.
+const MAX_OPEN_FORMATTING_ATTRIBUTES = 20
+const FORMATTING_TAGS = new Set('a b big code em font i nobr s small strike strong tt u'.split(' '))
 // Parse time also grows with nesting; editor lists stay well under this.
 const MAX_RICH_TEXT_DEPTH = 100
 // Shared by every rich-text answer in one response, so rows cannot multiply it.
@@ -80,28 +81,39 @@ function readMarkup(html: string, match: RegExpExecArray): { end: number; attrib
 
 /**
  * Count a rich-text answer's attributes without parsing it, or return null when
- * one tag or the nesting is past its limit. Nesting is an upper bound: every
- * opening tag counts, even one inside a comment or attribute; a closing tag only
- * counts outside them and when it matches the innermost open element.
+ * one tag, the nesting or the open formatting attributes are past their limit.
+ * Open elements are an upper bound: every opening tag counts, even one inside a
+ * comment or attribute; a closing tag only counts outside them and when it
+ * matches the innermost open element.
  */
 function scanMarkup(html: string): number | null {
-  const open: string[] = []
+  const open: { name: string; formatting: number }[] = []
+  let openFormatting = 0
   let ignoreClosesBefore = 0
   let attributes = 0
   for (const match of html.matchAll(MARKUP_START)) {
     const outside = match.index >= ignoreClosesBefore
+    let tagAttributes = 0
     if (outside) {
       const markup = readMarkup(html, match)
       if (markup.attributes > MAX_TAG_ATTRIBUTES) return null
-      attributes += markup.attributes
+      tagAttributes = markup.attributes
+      attributes += tagAttributes
       ignoreClosesBefore = markup.end
     }
     const name = match[2]?.toLowerCase()
     if (name === undefined) continue
     if (match[1]) {
-      if (outside && open.at(-1) === name) open.pop()
-    } else if (!VOID_TAGS.has(name) && open.push(name) > MAX_RICH_TEXT_DEPTH) {
-      return null
+      if (outside && open.at(-1)?.name === name) openFormatting -= open.pop()!.formatting
+    } else if (!VOID_TAGS.has(name)) {
+      const formatting = FORMATTING_TAGS.has(name) ? tagAttributes : 0
+      openFormatting += formatting
+      if (
+        open.push({ name, formatting }) > MAX_RICH_TEXT_DEPTH ||
+        openFormatting > MAX_OPEN_FORMATTING_ATTRIBUTES
+      ) {
+        return null
+      }
     }
   }
   return attributes
@@ -110,18 +122,12 @@ function scanMarkup(html: string): number | null {
 function countTags(html: string): number {
   return html.match(HTML_TAG)?.length ?? 0
 }
-const STYLED_FORMATTING_TAG = /<(?:b|big|code|em|font|i|nobr|s|small|strike|strong|tt|u)[\s/]/gi
 
 /** What parsing this answer costs, or null when it is too costly to parse. */
 function richTextCost(html: string): { tags: number; attributes: number } | null {
   if (html.length > MAX_RICH_TEXT_HTML_LENGTH || UNSUPPORTED_TAG.test(html)) return null
   const tags = countTags(html)
-  if (
-    tags > MAX_RICH_TEXT_TAGS ||
-    (html.match(STYLED_FORMATTING_TAG)?.length ?? 0) > MAX_RICH_TEXT_STYLED_TAGS
-  ) {
-    return null
-  }
+  if (tags > MAX_RICH_TEXT_TAGS) return null
   const attributes = scanMarkup(html)
   return attributes === null || attributes > MAX_RICH_TEXT_ATTRIBUTES ? null : { tags, attributes }
 }

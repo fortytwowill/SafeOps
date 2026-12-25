@@ -756,3 +756,33 @@ describe('rich text attribute limits', () => {
     ])
   })
 })
+
+describe('rich text re-created formatting elements', () => {
+  const rich = field('notes', 'rich_text')
+  const unclosed = Array.from(
+    { length: 20 },
+    (_, i) => `<b ${Array.from({ length: 50 }, (_, j) => `a${i}-${j}`).join(' ')}>`,
+  ).join('')
+
+  it('refuses unclosed formatting elements whose attributes every block would copy', () => {
+    const html = `<p>${unclosed}</p>${'<p>x</p>'.repeat(2_480)}`
+    expect(validateFieldValue(rich, html, 'draft')).toBe('Text is too long')
+  })
+
+  it.each([
+    ['unclosed links', '<p><a href="https://example.com" title="t">x</p>'.repeat(11)],
+    [
+      'end tags that do not match the innermost element',
+      '<a href="/x" title="t"><p></a>'.repeat(11),
+    ],
+  ])('refuses %s', (_name, html) => {
+    expect(validateFieldValue(rich, html, 'draft')).toBe('Text is too long')
+  })
+
+  it('accepts a long list of closed links and styled text', () => {
+    const item =
+      '<li><p><a href="https://example.com" target="_blank" rel="noopener" class="underline">x</a> ' +
+      '<strong><b style="color: red">y</b></strong></p></li>'
+    expect(validateFieldValue(rich, `<ul>${item.repeat(300)}</ul>`, 'submit')).toBeNull()
+  })
+})
