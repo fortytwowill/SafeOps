@@ -6,7 +6,7 @@
 //
 // platform_settings is a GLOBAL table (no RLS — see schema/platform-settings.ts),
 // but the size/row probes below hit RLS-protected tables (audit_log, *_log, …),
-// so every read here runs on the dedicated BYPASSRLS pool via withSuperAdmin().
+// so the probes and the writes run on the BYPASSRLS pool via withSuperAdmin().
 
 import { eq, sql } from 'drizzle-orm'
 import {
@@ -34,15 +34,15 @@ function firstRow<T>(res: unknown): T | undefined {
 
 /** Live retention settings + last-run status from platform_settings.database. */
 export async function getDbMaintenanceSettings(): Promise<DbMaintenanceSettings> {
-  return withSuperAdmin(db, async (tx) => {
-    const [row] = await tx
-      .select({ database: platformSettings.database })
-      .from(platformSettings)
-      .where(eq(platformSettings.id, PLATFORM_SETTINGS_ID))
-      .limit(1)
-    const raw = row?.database
-    return (raw && typeof raw === 'object' ? raw : {}) as DbMaintenanceSettings
-  })
+  return db
+    .select({ database: platformSettings.database })
+    .from(platformSettings)
+    .where(eq(platformSettings.id, PLATFORM_SETTINGS_ID))
+    .limit(1)
+    .then(([row]) => {
+      const raw = row?.database
+      return (raw && typeof raw === 'object' ? raw : {}) as DbMaintenanceSettings
+    })
 }
 
 /**

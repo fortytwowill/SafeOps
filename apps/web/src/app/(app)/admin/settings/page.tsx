@@ -90,10 +90,12 @@ async function saveSettings(formData: FormData) {
     throw new Error(t('invalidKioskPin'))
   }
 
-  const before = await withSuperAdmin(db, async (tx) => {
-    const [t] = await tx.select().from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1)
-    return t
-  })
+  const before = await db
+    .select()
+    .from(tenants)
+    .where(eq(tenants.id, ctx.tenantId))
+    .limit(1)
+    .then(([t]) => t)
   const kioskPin = clearKioskPin
     ? null
     : normalizedKioskPin
@@ -177,10 +179,12 @@ export default async function AdminSettingsPage() {
     getTranslations('TenantSettings'),
     getTranslations('Languages'),
   ])
-  const tenant = await withSuperAdmin(db, async (tx) => {
-    const [t] = await tx.select().from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1)
-    return t
-  })
+  const tenant = await db
+    .select()
+    .from(tenants)
+    .where(eq(tenants.id, ctx.tenantId))
+    .limit(1)
+    .then(([t]) => t)
   if (!tenant) return null
 
   const enabled = new Set(tenant.enabledLanguages)

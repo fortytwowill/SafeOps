@@ -198,15 +198,15 @@ export async function clearTenantAiKey(ctx: RequestContext): Promise<void> {
 // ---------------------------------------------------------------------------
 
 async function readPlatformAi(): Promise<PlatformRawAi> {
-  return withSuperAdmin(db, async (tx) => {
-    const [row] = await tx
-      .select({ ai: platformSettings.ai })
-      .from(platformSettings)
-      .where(eq(platformSettings.id, PLATFORM_SETTINGS_ID))
-      .limit(1)
-    const raw = row?.ai
-    return (raw && typeof raw === 'object' ? raw : {}) as PlatformRawAi
-  })
+  return db
+    .select({ ai: platformSettings.ai })
+    .from(platformSettings)
+    .where(eq(platformSettings.id, PLATFORM_SETTINGS_ID))
+    .limit(1)
+    .then(([row]) => {
+      const raw = row?.ai
+      return (raw && typeof raw === 'object' ? raw : {}) as PlatformRawAi
+    })
 }
 
 export async function getPlatformAiSettings(): Promise<PlatformAiSettings> {

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { enqueueEmail } from '@beaconhs/jobs'
 import { consumeRateLimit } from '@beaconhs/jobs/rate-limit'
-import { db, withSuperAdmin } from '@beaconhs/db'
+import { db } from '@beaconhs/db'
 import { tenants } from '@beaconhs/db/schema'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { isValidEmailAddress } from '@beaconhs/emails'
@@ -139,14 +139,12 @@ export async function POST(request: Request): Promise<Response> {
   const replyTo =
     identity.replyTo && isValidEmailAddress(identity.replyTo) ? identity.replyTo : undefined
 
-  const tenantName = await withSuperAdmin(db, async (tx) => {
-    const [row] = await tx
-      .select({ name: tenants.name })
-      .from(tenants)
-      .where(eq(tenants.id, ctx.tenantId))
-      .limit(1)
-    return row?.name ?? ''
-  })
+  const tenantName = await db
+    .select({ name: tenants.name })
+    .from(tenants)
+    .where(eq(tenants.id, ctx.tenantId))
+    .limit(1)
+    .then(([row]) => row?.name ?? '')
 
   const email = buildBugReportEmail({
     description,

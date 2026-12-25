@@ -14,7 +14,13 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/auth', () => ({ getRequestContext: mocks.auth }))
 vi.mock('@beaconhs/jobs/rate-limit', () => ({ consumeRateLimit: mocks.rate }))
 vi.mock('@beaconhs/jobs', () => ({ enqueueEmail: mocks.enqueue }))
-vi.mock('@beaconhs/db', () => ({ db: {}, withSuperAdmin: async () => 'Acme Construction' }))
+vi.mock('@beaconhs/db', () => ({
+  db: {
+    select: () => ({
+      from: () => ({ where: () => ({ limit: async () => [{ name: 'Acme Construction' }] }) }),
+    }),
+  },
+}))
 vi.mock('@/lib/email-sender', () => ({ actingUserEmailIdentity: mocks.identity }))
 vi.mock('@/lib/audit', () => ({ recordAudit: mocks.audit }))
 vi.mock('@/lib/app-version', () => ({ appVersion: () => '1.2.3' }))

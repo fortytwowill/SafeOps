@@ -28,14 +28,12 @@ export async function saveRiskMatrix(config: RiskMatrixConfig): Promise<SaveResu
   const parsed = validateRiskMatrixConfig(config)
   if (!parsed.ok) return parsed
 
-  const before = await withSuperAdmin(db, async (tx) => {
-    const [t] = await tx
-      .select({ riskMatrix: tenants.riskMatrix })
-      .from(tenants)
-      .where(eq(tenants.id, tenantId))
-      .limit(1)
-    return t?.riskMatrix ?? null
-  })
+  const before = await db
+    .select({ riskMatrix: tenants.riskMatrix })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .limit(1)
+    .then(([t]) => t?.riskMatrix ?? null)
 
   await withSuperAdmin(db, async (tx) => {
     await tx.update(tenants).set({ riskMatrix: parsed.value }).where(eq(tenants.id, tenantId))

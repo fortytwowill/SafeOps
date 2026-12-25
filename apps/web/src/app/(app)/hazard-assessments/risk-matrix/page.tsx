@@ -6,7 +6,7 @@ import { getGeneratedTranslations } from '@/i18n/generated.server'
 
 import { eq } from 'drizzle-orm'
 import { PageHeader } from '@beaconhs/ui'
-import { db, withSuperAdmin } from '@beaconhs/db'
+import { db } from '@beaconhs/db'
 import { tenants } from '@beaconhs/db/schema'
 import { requireModuleManage } from '@/lib/module-admin/guard'
 import { PageContainer } from '@/components/page-layout'
@@ -24,14 +24,12 @@ export default async function RiskMatrixPage() {
   const tGenerated = await getGeneratedTranslations()
   const ctx = await requireModuleManage('hazid')
 
-  const saved = await withSuperAdmin(db, async (tx) => {
-    const [t] = await tx
-      .select({ riskMatrix: tenants.riskMatrix })
-      .from(tenants)
-      .where(eq(tenants.id, ctx.tenantId as string))
-      .limit(1)
-    return t?.riskMatrix ?? null
-  })
+  const saved = await db
+    .select({ riskMatrix: tenants.riskMatrix })
+    .from(tenants)
+    .where(eq(tenants.id, ctx.tenantId as string))
+    .limit(1)
+    .then(([t]) => t?.riskMatrix ?? null)
 
   const initial =
     saved?.axes?.severity?.values?.length &&

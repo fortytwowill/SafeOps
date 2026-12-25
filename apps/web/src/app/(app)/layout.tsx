@@ -4,7 +4,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { and, count, eq, isNull } from 'drizzle-orm'
 import { ThemedToaster } from '@/components/themed-toaster'
-import { db, withSuperAdmin } from '@beaconhs/db'
+import { db } from '@beaconhs/db'
 import { notifications, tenants } from '@beaconhs/db/schema'
 import { can, DEFAULT_REGULATORY_TERMINOLOGY } from '@beaconhs/tenant'
 import {
@@ -54,14 +54,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     feedback,
     bugReportTo,
   ] = await Promise.all([
-    withSuperAdmin(db, async (tx) => {
-      const [t] = await tx
-        .select({ id: tenants.id, name: tenants.name, riskMatrix: tenants.riskMatrix })
-        .from(tenants)
-        .where(eq(tenants.id, ctx.tenantId))
-        .limit(1)
-      return t
-    }),
+    db
+      .select({ id: tenants.id, name: tenants.name, riskMatrix: tenants.riskMatrix })
+      .from(tenants)
+      .where(eq(tenants.id, ctx.tenantId))
+      .limit(1)
+      .then(([t]) => t),
     listAccessibleTenants(),
     listActiveTenantRoles(),
     ctx.db(async (tx) => {
