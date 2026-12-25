@@ -77,7 +77,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # and its 150.x build crashes (SIGTRAP) on headless launch in containers, which
 # silently broke every PDF render. The pinned shell build is version-locked,
 # print-oriented (no dbus/profile/signin subsystems), and puppeteer-tested.
-ARG HEADLESS_SHELL_VERSION=140.0.7339.207
+ARG HEADLESS_SHELL_VERSION=159.0.8154.112
 RUN npx --yes @puppeteer/browsers@3.0.6 install chrome-headless-shell@${HEADLESS_SHELL_VERSION} --path /opt/chrome \
     && shell_path="$(find /opt/chrome/chrome-headless-shell -type f -name chrome-headless-shell -perm -111 -print -quit)" \
     && test -n "$shell_path" \
