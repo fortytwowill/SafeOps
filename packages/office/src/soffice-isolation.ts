@@ -70,7 +70,21 @@ const MAX_RELS_BYTES = 16 * 1024 * 1024
 // An altChunk document holding a chart with its workbook is two levels down.
 const MAX_NESTING = 3
 
-type Budget = { entries: number; bytes: number; relsBytes: number }
+type Budget = { entries: number; bytes: number; relsBytes: number; dropped: string[] }
+
+const DIRECTORY_RECORD = Buffer.from('PK\x01\x02', 'latin1')
+
+/**
+ * Charge every directory record before JSZip parses the package. It allocates for
+ * each one, repeated names included, and the count in the end record can lie.
+ */
+function chargeEntries(data: Buffer, budget: Budget): void {
+  let at = data.indexOf(DIRECTORY_RECORD)
+  while (at !== -1) {
+    if (--budget.entries < 0) throw new Error('Word document has too many parts')
+    at = data.indexOf(DIRECTORY_RECORD, at + DIRECTORY_RECORD.length)
+  }
+}
 
 function inflate(entry: JSZip.JSZipObject, limit: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -112,7 +126,7 @@ const LINK_TARGET = /^(?:https?|mailto|tel):/i
  * phone hyperlinks. LibreOffice resolves a relationship by id whatever its type,
  * so a "hyperlink" with a file target would load like any other.
  */
-function withoutExternalLoads(xml: string): string {
+function withoutExternalLoads(xml: string, dropped: string[]): string {
   const parser = new SaxesParser({ xmlns: false })
   const parts: string[] = []
   let start = 0
@@ -142,6 +156,8 @@ function withoutExternalLoads(xml: string): string {
     ) {
       return
     }
+    // Word points at its author's template; losing that changes nothing visible.
+    if (!attributes.Type?.endsWith('/attachedTemplate')) dropped.push(attributes.Target ?? '')
     parts.push(xml.slice(kept, start))
     kept = parser.position
   })
@@ -151,10 +167,7 @@ function withoutExternalLoads(xml: string): string {
 
 /** Clean `zip` in place, including any package stored inside it. */
 async function cleanPackage(zip: JSZip, budget: Budget, depth: number): Promise<void> {
-  const names = Object.keys(zip.files)
-  budget.entries -= names.length
-  if (budget.entries < 0) throw new Error('Word document has too many parts')
-  for (const name of names) {
+  for (const name of Object.keys(zip.files)) {
     const entry = zip.file(name)
     if (!entry) continue
     const isRels = name.toLowerCase().endsWith('.rels')
@@ -166,11 +179,12 @@ async function cleanPackage(zip: JSZip, budget: Budget, depth: number): Promise<
     if (isRels) {
       budget.relsBytes -= data.length
       const xml = data.toString('utf8')
-      const cleaned = withoutExternalLoads(xml)
+      const cleaned = withoutExternalLoads(xml, budget.dropped)
       if (cleaned !== xml) zip.file(name, cleaned)
     } else if (isPackage(data)) {
       if (depth === MAX_NESTING) throw new Error('Word document nests packages too deeply')
       // Always rebuilt, so LibreOffice only sees what was inspected.
+      chargeEntries(data, budget)
       const nested = await JSZip.loadAsync(data)
       await cleanPackage(nested, budget, depth + 1)
       zip.file(name, await nested.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }))
@@ -180,12 +194,22 @@ async function cleanPackage(zip: JSZip, budget: Budget, depth: number): Promise<
 
 /**
  * The DOCX bytes LibreOffice is allowed to open: a real Word package, rebuilt
- * from what was inspected, with no external loads declared.
+ * from what was inspected, with no external loads declared. `dropped` lists the
+ * targets removed from it, so a caller that saves the result can refuse to.
  */
-export async function sanitizeDocxInput(input: Buffer): Promise<Buffer> {
+export async function sanitizeDocxInput(
+  input: Buffer,
+): Promise<{ docx: Buffer; dropped: string[] }> {
+  const budget: Budget = {
+    entries: MAX_ENTRIES,
+    bytes: MAX_TOTAL_BYTES,
+    relsBytes: MAX_RELS_BYTES,
+    dropped: [],
+  }
+  chargeEntries(input, budget)
   const zip = await JSZip.loadAsync(input).catch(() => null)
   if (!zip?.file('word/document.xml')) throw new Error('Not a Word document')
-  const budget = { entries: MAX_ENTRIES, bytes: MAX_TOTAL_BYTES, relsBytes: MAX_RELS_BYTES }
   await cleanPackage(zip, budget, 0)
-  return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
+  const docx = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
+  return { docx, dropped: budget.dropped }
 }

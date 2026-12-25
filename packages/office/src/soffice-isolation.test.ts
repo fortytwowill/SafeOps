@@ -51,6 +51,17 @@ const word = (parts: Record<string, string | Buffer>) =>
 
 const relationships = (...items: string[]) => `<Relationships>${items.join('')}</Relationships>`
 
+/** A ZIP whose directory repeats one entry, under an end record that says it has one. */
+async function repeatedRecord(times: number): Promise<Buffer> {
+  const zip = await word({})
+  const end = zip.length - 22
+  const start = zip.readUInt32LE(end + 16)
+  const record = zip.subarray(start, end)
+  const tail = Buffer.from(zip.subarray(end))
+  tail.writeUInt32LE(record.length * times, 12)
+  return Buffer.concat([zip.subarray(0, start), ...Array<Buffer>(times).fill(record), tail])
+}
+
 async function convertedPart(input: Buffer, path: string[]): Promise<string> {
   await sofficeConvert(input, 'document.docx', 'pdf')
   let zip = await JSZip.loadAsync(await readFile(join(dir, 'input')))
@@ -166,6 +177,36 @@ describe('sofficeConvert isolation', () => {
     ]) {
       const input = await word({ 'word/_rels/document.xml.rels': xml })
       await expect(sofficeConvert(input, 'document.docx', 'pdf')).rejects.toThrow('relationship')
+    }
+  })
+
+  it('reports the content links it removed, but not the attached template', async () => {
+    const onDroppedLinks = vi.fn()
+    await sofficeConvert(
+      await word({
+        'word/_rels/document.xml.rels': relationships(
+          rel('r1', 'hyperlink', 'file://server/SDS/a.pdf'),
+          rel('r2', 'image', 'http://10.0.0.1/a.png'),
+          rel('r3', 'hyperlink', 'https://example.com/'),
+        ),
+        'word/_rels/settings.xml.rels': relationships(
+          rel('r1', 'attachedTemplate', 'file:///C:/Templates/Normal.dotm'),
+        ),
+      }),
+      'document.docx',
+      'pdf',
+      { onDroppedLinks },
+    )
+    expect(onDroppedLinks).toHaveBeenCalledExactlyOnceWith([
+      'file://server/SDS/a.pdf',
+      'http://10.0.0.1/a.png',
+    ])
+  })
+
+  it('counts directory records before parsing, at every level', async () => {
+    const bomb = await repeatedRecord(20_000)
+    for (const input of [bomb, await word({ 'word/chunk.docx': bomb })]) {
+      await expect(sofficeConvert(input, 'document.docx', 'pdf')).rejects.toThrow('too many parts')
     }
   })
 })

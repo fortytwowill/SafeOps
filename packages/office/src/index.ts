@@ -57,10 +57,19 @@ export async function sofficeConvert(
   input: Buffer,
   inputName: string,
   convertTo: string,
+  options: {
+    /** Called when the conversion input lost external links the DOCX declared. */
+    onDroppedLinks?: (targets: string[]) => void
+  } = {},
 ): Promise<Buffer> {
   // Force the Word importer for DOCX so LibreOffice cannot sniff another format.
   const isDocx = inputName.toLowerCase().endsWith('.docx')
-  const source = isDocx ? await sanitizeDocxInput(input) : input
+  let source = input
+  if (isDocx) {
+    const { docx, dropped } = await sanitizeDocxInput(input)
+    source = docx
+    if (dropped.length > 0) options.onDroppedLinks?.(dropped)
+  }
   const inputFilter = isDocx ? ['--infilter=MS Word 2007 XML'] : []
   const soffice = await resolveSoffice()
   let lastError: unknown
