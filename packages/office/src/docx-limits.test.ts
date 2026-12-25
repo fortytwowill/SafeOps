@@ -10,6 +10,21 @@ async function pack(parts: Record<string, string>): Promise<Buffer> {
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
 }
 
+/** Make one directory record repeat, each copy carrying `fields` empty extra fields. */
+async function paddedRecords(times: number, fields: number): Promise<Buffer> {
+  const zip = await pack({ 'word/document.xml': '<w:document/>' })
+  const end = zip.length - 22
+  const start = zip.readUInt32LE(end + 16)
+  const nameEnd = start + 46 + zip.readUInt16LE(start + 28)
+  const extra = Buffer.alloc(fields * 4)
+  for (let id = 0; id < fields; id++) extra.writeUInt16LE(0x1000 + id, id * 4)
+  const record = Buffer.concat([zip.subarray(start, nameEnd), extra])
+  record.writeUInt16LE(extra.length, 30)
+  const tail = Buffer.from(zip.subarray(end))
+  tail.writeUInt32LE(record.length * times, 12)
+  return Buffer.concat([zip.subarray(0, start), ...Array<Buffer>(times).fill(record), tail])
+}
+
 describe('DOCX inspection limits', () => {
   it('refuses a part that inflates past the per-part limit', async () => {
     const bytes = await pack({ 'word/document.xml': ' '.repeat(MAX_DOCX_PART_BYTES + 1) })
@@ -63,4 +78,8 @@ describe('DOCX inspection limits', () => {
     )
     expect(performance.now() - started).toBeLessThan(2_000)
   }, 120_000)
+
+  it('refuses directory records padded with extra fields', async () => {
+    await expect(docxWording(await paddedRecords(40, 8_000))).rejects.toThrow('oversized')
+  }, 60_000)
 })

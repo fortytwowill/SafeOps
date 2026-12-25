@@ -30,23 +30,28 @@ function inflate(entry: JSZip.JSZipObject, limit: number): Promise<Buffer> {
   })
 }
 
+// Word writes no extra fields; other ZIP tools add a few dozen bytes per part.
+const MAX_EXTRA_BYTES = 1024 * 1024
 const DIRECTORY_RECORD = Buffer.from('PK\x01\x02', 'latin1')
 
 /**
  * Charge every directory record before JSZip parses the package. It allocates for
  * each one, repeated names included, and the count in the end record can lie.
  */
-export function chargeEntries(data: Buffer, budget: { entries: number }): void {
+export function chargeEntries(data: Buffer, budget: { entries: number; extraBytes: number }): void {
   let at = data.indexOf(DIRECTORY_RECORD)
   while (at !== -1) {
     if (--budget.entries < 0) throw new Error('Word document has too many parts')
+    // JSZip also allocates for each extra field, and one record can hold thousands.
+    if (at + 32 <= data.length) budget.extraBytes -= data.readUInt16LE(at + 30)
+    if (budget.extraBytes < 0) throw new Error('Word document has oversized part records')
     at = data.indexOf(DIRECTORY_RECORD, at + DIRECTORY_RECORD.length)
   }
 }
 
 /** Open a DOCX; `read` returns a part's text, or null when the part is absent. */
 export async function openDocx(bytes: Buffer) {
-  chargeEntries(bytes, { entries: MAX_DOCX_ENTRIES })
+  chargeEntries(bytes, { entries: MAX_DOCX_ENTRIES, extraBytes: MAX_EXTRA_BYTES })
   const zip = await JSZip.loadAsync(bytes)
   let budget = MAX_DOCX_READ_BYTES
   const read = async (path: string): Promise<string | null> => {
