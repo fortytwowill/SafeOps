@@ -14,6 +14,7 @@ export function parseCsv(text: string, delimiter = ','): CsvParsed {
   let field = ''
   let row: string[] = []
   let inQuotes = false
+  let cells = 0
   const pushField = () => {
     if (row.length >= CSV_MAX_COLUMNS) {
       throw new Error(`CSV has more than ${CSV_MAX_COLUMNS} columns.`)
@@ -25,10 +26,11 @@ export function parseCsv(text: string, delimiter = ','): CsvParsed {
     pushField()
     // Blank lines are dropped here so they never accumulate or count toward the limits.
     if (row.length > 1 || (row[0] ?? '').trim() !== '') {
-      // records[0] is the header; every data row yields one cell per header.
-      const rows = records.length
-      if (rows > CSV_MAX_ROWS) throw new Error(`CSV has more than ${CSV_MAX_ROWS} rows.`)
-      if (rows * (records[0]?.length ?? 0) > CSV_MAX_CELLS) {
+      // records[0] is the header.
+      if (records.length > CSV_MAX_ROWS) throw new Error(`CSV has more than ${CSV_MAX_ROWS} rows.`)
+      // A data row costs at least one cell per header, and more if it is wider.
+      cells += Math.max(row.length, records[0]?.length ?? 0)
+      if (cells > CSV_MAX_CELLS) {
         throw new Error(`CSV has more than ${CSV_MAX_CELLS} cells.`)
       }
       records.push(row)

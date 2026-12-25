@@ -19,3 +19,8 @@ test('rejects too many rows', () => {
 test('rejects a wide file whose short rows expand into too many cells', () => {
   assert.throws(() => parseCsv(`${','.repeat(499)}\n${'x,\n'.repeat(4_001)}`), /cells/)
 })
+
+test('cells count the real width of rows, not only the header width', () => {
+  const wide = `${'1,'.repeat(499)}1\n`
+  assert.throws(() => parseCsv(`only\n${wide.repeat(4_001)}`), /cells/)
+})
