@@ -105,9 +105,12 @@ const WORK_FACTOR = 10
 // add up to exhaust the process.
 const MAX_PULL_LENGTH = 100_000_000
 
+/** One row's data pushed one render over a limit; other rows may render fine. */
+export class TemplateLimitError extends Error {}
+
 function assertRenderedLength(length: number, maxLength: number): void {
   if (length > maxLength) {
-    throw new Error(`Template output is longer than ${maxLength} characters.`)
+    throw new TemplateLimitError(`Template output is longer than ${maxLength} characters.`)
   }
 }
 
@@ -167,9 +170,13 @@ export function renderTemplate(
   let work = 0
   const worked = (characters: number) => {
     work += characters
-    if (work > maxLength * WORK_FACTOR) throw new Error('Template operations do too much work.')
+    if (work > maxLength * WORK_FACTOR) {
+      throw new TemplateLimitError('Template operations do too much work.')
+    }
     spend(characters)
   }
+  // Scanning the template costs time even when it renders to nothing.
+  spend(template.length)
   // The closing braces are optional in the pattern so an unclosed `{{` is consumed once
   // instead of being rescanned from every later position, which takes polynomial time.
   const result = template.replace(/\{\{([^}]*)(\}\})?/g, (match, expr: string, closed?: string) => {
@@ -195,8 +202,8 @@ export function renderTemplate(
   return result
 }
 
-/** Field and external-ID templates for one pull, sharing a total output budget. */
-export function createRowRenderer(): (template: string, row: SourceRow) => string {
+/** Field and external-ID templates for one pull, sharing a total budget. */
+export function createRowRenderer(): (template: string, row: SourceRow, field: string) => string {
   let used = 0
   const spend = (characters: number) => {
     used += characters
@@ -206,7 +213,14 @@ export function createRowRenderer(): (template: string, row: SourceRow) => strin
       )
     }
   }
-  return (template, row) => renderTemplate(template, row, MAX_FIELD_LENGTH, spend)
+  return (template, row, field) => {
+    try {
+      return renderTemplate(template, row, MAX_FIELD_LENGTH, spend)
+    } catch (error) {
+      if (!(error instanceof TemplateLimitError)) throw error
+      throw new TemplateLimitError(`field "${field}": ${error.message}`)
+    }
+  }
 }
 
 export function fieldFromPath(row: SourceRow, path: string | undefined | null): string | null {

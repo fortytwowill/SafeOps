@@ -6,7 +6,15 @@
 
 import { connectDb, type DbConn, type DbKind } from '../db-drivers'
 import type { CanonicalRecord, Connector, ConnectorRunContext, SyncEntityKey } from '../types'
-import { createRowRenderer, datePart, hashRow, numPart, orgLevel, splitName } from '../transform'
+import {
+  createRowRenderer,
+  datePart,
+  hashRow,
+  numPart,
+  orgLevel,
+  splitName,
+  TemplateLimitError,
+} from '../transform'
 
 type FieldValues = Record<string, string>
 
@@ -140,7 +148,7 @@ function fieldValue(
 ): string | null {
   const templated = m.values?.[field]
   if (templated != null) {
-    const rendered = render(String(templated), row).trim()
+    const rendered = render(String(templated), row, field).trim()
     return rendered === '' ? null : rendered
   }
   return val(row, m.columns?.[field])
@@ -177,7 +185,7 @@ function externalId(
   render: Render,
 ): string {
   if (m.externalIdTemplate?.trim()) {
-    const rendered = render(m.externalIdTemplate, row).trim()
+    const rendered = render(m.externalIdTemplate, row, 'external ID').trim()
     if (rendered) return rendered
   }
   return (m.idColumn ? val(row, m.idColumn) : null) || fallback
@@ -397,6 +405,7 @@ export const databaseConnector: Connector = {
     const nextCursor: Record<string, unknown> = { ...(ctx.since ?? {}) }
     let hasCursorMapping = false
     let usedCursor = false
+    let skipped = false
     try {
       for (const entity of entities) {
         const entityMappings = mappingList(mappings, entity)
@@ -411,9 +420,16 @@ export const databaseConnector: Connector = {
           ctx.log('info', `${entity}/${label}: ${q}`)
           const rows = await conn.query(q)
           ctx.log('info', `${entity}/${label}: ${rows.length} row(s)`)
-          for (const row of rows) {
-            const rec = mapRow(entity, m, row, render)
-            if (rec) out.push(rec)
+          for (const [position, row] of rows.entries()) {
+            try {
+              const rec = mapRow(entity, m, row, render)
+              if (rec) out.push(rec)
+            } catch (e) {
+              if (!(e instanceof TemplateLimitError)) throw e
+              const id = val(row, m.idColumn) ?? `#${position + 1}`
+              ctx.log('warn', `${entity}/${label}: skipped row "${id.slice(0, 100)}", ${e.message}`)
+              skipped = true
+            }
             const cv = cursorValue(row, m)
             if (cv != null) nextCursor[key] = maxCursorValue(nextCursor[key], cv)
           }
@@ -425,7 +441,8 @@ export const databaseConnector: Connector = {
     return {
       records: out,
       nextCursor: hasCursorMapping ? nextCursor : undefined,
-      mode: hasCursorMapping && usedCursor ? 'incremental' : 'full',
+      // A skipped row is missing from the snapshot, so nothing may be archived as absent.
+      mode: skipped || (hasCursorMapping && usedCursor) ? 'incremental' : 'full',
       authoritativeEntities: entities,
     }
   },

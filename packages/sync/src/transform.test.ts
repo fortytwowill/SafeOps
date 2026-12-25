@@ -38,9 +38,19 @@ test('counts the work of intermediate results that the template then throws away
 test('one pull has a total rendering limit across rows and fields', () => {
   const render = createRowRenderer()
   const row = { x: 'a'.repeat(10_000) }
-  for (let i = 0; i < 10_000; i++) render('{{x}}', row)
-  assert.throws(() => render('{{x}}', row), /this sync/)
-  assert.equal(createRowRenderer()('{{x}}', row), row.x)
+  for (let i = 0; i < 9_990; i++) render('{{x}}', row, 'name')
+  assert.throws(() => {
+    for (let i = 0; i < 10; i++) render('{{x}}', row, 'name')
+  }, /this sync/)
+  assert.equal(createRowRenderer()('{{x}}', row, 'name'), row.x)
+})
+
+test('renders that produce nothing still count toward the sync limit', () => {
+  const render = createRowRenderer()
+  const template = '{{x}}'.repeat(12_800)
+  assert.throws(() => {
+    for (let i = 0; i < 2_000; i++) render(template, {}, 'name')
+  }, /this sync/)
 })
 
 test('an unclosed placeholder is scanned once', { timeout: 2000 }, () => {
