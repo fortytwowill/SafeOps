@@ -255,7 +255,7 @@ instructions; there is no fallback. Containers also need
 
 ## Environment variables
 
-Copy `.env.example` to `.env`. These are all 34 variables in that file. The
+Copy `.env.example` to `.env`. These are all 35 variables in that file. The
 worker and database scripts load it with `--env-file`; shell exports win.
 
 | Variable                       | Meaning                                                                                                                       |
@@ -270,6 +270,7 @@ worker and database scripts load it with `--env-file`; shell exports win.
 | `DATABASE_BACKUP_ROLE`         | Read-only backup role, default `beaconhs_backup`.                                                                             |
 | `REDIS_URL`                    | Redis endpoint for BullMQ queues and the readiness ping.                                                                      |
 | `BETTER_AUTH_SECRET`           | Signs sessions and seals stored secrets. Required outside tests. Generate with `openssl rand -base64 32`.                     |
+| `DATA_ENCRYPTION_KEY`          | Seals stored secrets and peppers kiosk PINs. Empty means `BETTER_AUTH_SECRET`.                                                |
 | `BETTER_AUTH_URL`              | Base URL for Better Auth callbacks.                                                                                           |
 | `ATTACHMENT_CAPABILITY_SECRET` | HMAC key for private attachment URLs, 32 characters or more. Required outside tests.                                          |
 | `TRUSTED_PROXY_HOPS`           | Reverse proxies of ours in front of the web app: `1` by default, `0` for none. Finds the client address for PIN limits.       |

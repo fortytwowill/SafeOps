@@ -392,6 +392,7 @@ jobs:
           REDIS_URL: ${{ secrets.DEV_REDIS_URL }}
           APP_URL: ${{ secrets.DEV_APP_URL }}
           BETTER_AUTH_SECRET: ${{ secrets.DEV_BETTER_AUTH_SECRET }}
+          DATA_ENCRYPTION_KEY: ${{ secrets.DEV_DATA_ENCRYPTION_KEY }}
           ATTACHMENT_CAPABILITY_SECRET: ${{ secrets.DEV_ATTACHMENT_CAPABILITY_SECRET }}
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -430,6 +431,7 @@ jobs:
             printf 'REDIS_URL=%s\n' "$REDIS_URL"
             printf 'APP_URL=%s\n' "$APP_URL"
             printf 'BETTER_AUTH_SECRET=%s\n' "$BETTER_AUTH_SECRET"
+            printf 'DATA_ENCRYPTION_KEY=%s\n' "$DATA_ENCRYPTION_KEY"
             printf 'ATTACHMENT_CAPABILITY_SECRET=%s\n' "$ATTACHMENT_CAPABILITY_SECRET"
             printf 'R2_ENDPOINT=%s\n' "$R2_ENDPOINT"
             printf 'R2_ACCESS_KEY_ID=%s\n' "$R2_ACCESS_KEY_ID"

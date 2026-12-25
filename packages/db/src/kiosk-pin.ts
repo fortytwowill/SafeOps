@@ -11,8 +11,8 @@ const FORMAT = 'bhs_pin_scrypt_v1'
 const KEY_LENGTH = 32
 const SCRYPT_OPTIONS = { N: 16384, r: 8, p: 1 } as const
 
-// The scrypt pepper derives from BETTER_AUTH_SECRET so every process sharing a
-// database (web, worker, migrate) peppers PINs identically. Resolved lazily —
+// The scrypt pepper derives from DATA_ENCRYPTION_KEY (BETTER_AUTH_SECRET while
+// that is unset) so every process sharing a database (web, worker, migrate) peppers PINs identically. Resolved lazily —
 // not at module load — so importing @beaconhs/db never requires the secret;
 // only actually hashing/verifying a PIN does. Outside tests a missing secret is
 // fatal: silently falling back to a public pepper would both weaken the hash and
@@ -20,9 +20,11 @@ const SCRYPT_OPTIONS = { N: 16384, r: 8, p: 1 } as const
 let pepperKey: Buffer | null = null
 function getPepperKey(): Buffer {
   if (pepperKey) return pepperKey
-  const source = process.env.BETTER_AUTH_SECRET
+  const source = process.env.DATA_ENCRYPTION_KEY || process.env.BETTER_AUTH_SECRET
   if (!source && process.env.NODE_ENV !== 'test') {
-    throw new Error('BETTER_AUTH_SECRET must be set: kiosk PIN hashing derives its pepper from it.')
+    throw new Error(
+      'DATA_ENCRYPTION_KEY or BETTER_AUTH_SECRET must be set: kiosk PIN hashing derives its pepper from it.',
+    )
   }
   pepperKey = Buffer.from(
     hkdfSync(
