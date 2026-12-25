@@ -13,6 +13,8 @@ import {
   numPart,
   orgLevel,
   renderTemplate,
+  createRowRenderer,
+  MAX_BODY_LENGTH,
   splitName,
   type SourceRow,
 } from '../transform'
@@ -83,10 +85,12 @@ function rowsAt(payload: unknown, path: string | undefined): SourceRow[] {
   return value.filter((row): row is SourceRow => Boolean(row && typeof row === 'object'))
 }
 
-function field(row: SourceRow, mapping: Mapping, key: string): string | null {
+type Render = ReturnType<typeof createRowRenderer>
+
+function field(row: SourceRow, mapping: Mapping, key: string, render: Render): string | null {
   const template = mapping.values?.[key]
   if (template != null) {
-    const rendered = renderTemplate(String(template), row).trim()
+    const rendered = render(String(template), row).trim()
     return rendered === '' ? null : rendered
   }
   return fieldFromPath(row, mapping.columns?.[key])
@@ -119,14 +123,15 @@ function externalId(
   cfg: HttpJsonConfig,
   mapping: Mapping,
   fallback: string,
+  render: Render,
 ): string {
   if (cfg.externalIdTemplate?.trim()) {
-    const rendered = renderTemplate(cfg.externalIdTemplate, row).trim()
+    const rendered = render(cfg.externalIdTemplate, row).trim()
     if (rendered) return rendered
   }
   const direct = fieldFromPath(row, cfg.idPath)
   if (direct) return direct
-  const mapped = field(row, mapping, 'externalId')
+  const mapped = field(row, mapping, 'externalId', render)
   return mapped || fallback
 }
 
@@ -135,8 +140,9 @@ function mapRow(
   cfg: HttpJsonConfig,
   mapping: Mapping,
   row: SourceRow,
+  render: Render,
 ): CanonicalRecord | null {
-  const g = (key: string) => field(row, mapping, key)
+  const g = (key: string) => field(row, mapping, key, render)
   switch (entity) {
     case 'contact':
       return null // not mapped by this connector
@@ -166,6 +172,7 @@ function mapRow(
           cfg,
           mapping,
           data.externalEmployeeId || data.employeeNo || hashRow(row),
+          render,
         ),
         data,
       }
@@ -193,7 +200,7 @@ function mapRow(
       if (!data.name) return null
       return {
         entity: 'org_unit',
-        externalId: externalId(row, cfg, mapping, data.code || hashRow(row)),
+        externalId: externalId(row, cfg, mapping, data.code || hashRow(row), render),
         data,
       }
     }
@@ -210,7 +217,7 @@ function mapRow(
       if (!data.assetTag) return null
       return {
         entity: 'equipment',
-        externalId: externalId(row, cfg, mapping, data.assetTag || hashRow(row)),
+        externalId: externalId(row, cfg, mapping, data.assetTag || hashRow(row), render),
         data,
       }
     }
@@ -245,7 +252,7 @@ async function fetchJson(
   const method = (cfg.method ?? 'GET').toUpperCase() as HttpMethod
   const body =
     method === 'POST' && cfg.bodyTemplate?.trim()
-      ? renderTemplate(cfg.bodyTemplate, { cursor: cursor ?? '' })
+      ? renderTemplate(cfg.bodyTemplate, { cursor: cursor ?? '' }, MAX_BODY_LENGTH)
       : undefined
   if (body) headers['Content-Type'] = headers['Content-Type'] ?? 'application/json'
 
@@ -346,6 +353,7 @@ export const httpJsonConnector: Connector = {
       throw new Error('No target entity selected.')
     }
     const mapping = parseMapping(cfg.mappingJson)
+    const render = createRowRenderer()
     const out: CanonicalRecord[] = []
     let cursor = cursorText(ctx.since?.default)
     let nextCursor: string | null = null
@@ -357,7 +365,7 @@ export const httpJsonConnector: Connector = {
       const rows = rowsAt(payload, cfg.recordsPath)
       ctx.log('info', `HTTP JSON page ${page + 1}: ${rows.length} row(s)`)
       for (const row of rows) {
-        const rec = mapRow(entity, cfg, mapping, row)
+        const rec = mapRow(entity, cfg, mapping, row, render)
         if (rec) out.push(rec)
       }
       nextCursor = cfg.nextCursorPath ? cursorText(getPath(payload, cfg.nextCursorPath)) : null
