@@ -381,8 +381,12 @@ function globalTableIsolation(runtime: string, auth: string): string[] {
 
     `REVOKE ALL PRIVILEGES ON TABLE public.session, public.account, public.verification FROM ${runtime}`,
     `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."user", public.session, public.account, public.verification TO ${auth}`,
-    // The language of auth mail comes from the recipient's membership.
-    `GRANT SELECT ON TABLE public.tenants, public.tenant_users TO ${auth}`,
+    // The language of auth mail comes from the recipient's memberships, which the
+    // auth login reads before there is any tenant context: just those columns.
+    `GRANT SELECT (id, default_language, enabled_languages) ON TABLE public.tenants TO ${auth}`,
+    `GRANT SELECT (tenant_id, user_id, status, locale_override, created_at) ON TABLE public.tenant_users TO ${auth}`,
+    `DROP POLICY IF EXISTS membership_auth_read ON public.tenant_users`,
+    `CREATE POLICY membership_auth_read ON public.tenant_users FOR SELECT TO ${auth} USING (true)`,
   ]
 }
 

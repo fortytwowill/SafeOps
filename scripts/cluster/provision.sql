@@ -127,22 +127,31 @@ WHERE to_regclass('public.audit_log') IS NOT NULL
 SELECT 'REVOKE INSERT, UPDATE, DELETE ON TABLE public.platform_settings FROM beaconhs_app'
 WHERE to_regclass('public.platform_settings') IS NOT NULL
 \gexec
-SELECT 'REVOKE INSERT, UPDATE, DELETE ON TABLE public.tenants FROM beaconhs_app'
+SELECT 'REVOKE INSERT, DELETE ON TABLE public.tenants FROM beaconhs_app'
 WHERE to_regclass('public.tenants') IS NOT NULL
 \gexec
-SELECT 'GRANT UPDATE (settings, updated_at) ON TABLE public.tenants TO beaconhs_app'
-WHERE to_regclass('public.tenants') IS NOT NULL
-\gexec
-SELECT 'REVOKE UPDATE, DELETE ON TABLE public."user" FROM beaconhs_app'
-WHERE to_regclass('public."user"') IS NOT NULL
-\gexec
-SELECT 'REVOKE ALL PRIVILEGES ON TABLE public.session, public.account, public.verification FROM beaconhs_app'
-WHERE to_regclass('public.verification') IS NOT NULL
-\gexec
+-- A release from before the auth login still signs people in as beaconhs_app.
+-- Take that access away again only once migrate.ts has installed the policies
+-- that go with it; re-running this script before a deploy must not.
+SELECT EXISTS (
+  SELECT 1 FROM pg_policies
+  WHERE schemaname = 'public' AND tablename = 'user' AND policyname = 'user_auth'
+) AS auth_isolated
+\gset
+\if :auth_isolated
+REVOKE UPDATE ON TABLE public.tenants FROM beaconhs_app;
+GRANT UPDATE (settings, updated_at) ON TABLE public.tenants TO beaconhs_app;
+REVOKE UPDATE, DELETE ON TABLE public."user" FROM beaconhs_app;
+REVOKE ALL PRIVILEGES ON TABLE public.session, public.account, public.verification FROM beaconhs_app;
+\endif
 SELECT 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."user", public.session, public.account, public.verification TO beaconhs_auth'
 WHERE to_regclass('public.verification') IS NOT NULL
 \gexec
-SELECT 'GRANT SELECT ON TABLE public.tenants, public.tenant_users TO beaconhs_auth'
+-- Only what the language of an auth email needs.
+SELECT 'GRANT SELECT (id, default_language, enabled_languages) ON TABLE public.tenants TO beaconhs_auth'
+WHERE to_regclass('public.tenants') IS NOT NULL
+\gexec
+SELECT 'GRANT SELECT (tenant_id, user_id, status, locale_override, created_at) ON TABLE public.tenant_users TO beaconhs_auth'
 WHERE to_regclass('public.tenant_users') IS NOT NULL
 \gexec
 REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM beaconhs_app, beaconhs_super;

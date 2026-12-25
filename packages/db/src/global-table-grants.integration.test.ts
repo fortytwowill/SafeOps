@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { eq, sql } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createClient, extractRows, type Database } from './client'
 import { withTenant } from './rls'
@@ -128,6 +128,29 @@ describe('global table privileges', () => {
     expect(await locked([tenantUsers, tenants])).toEqual([{ userId }])
     await expect(locked()).rejects.toMatchObject(denied)
   })
+  it('lets the auth login read the language of a membership and nothing more', async () => {
+    // What membershipLocale in packages/auth selects, with no tenant context.
+    const locale = await auth.db
+      .select({
+        localeOverride: tenantUsers.localeOverride,
+        defaultLanguage: tenants.defaultLanguage,
+        enabledLanguages: tenants.enabledLanguages,
+      })
+      .from(tenantUsers)
+      .innerJoin(tenants, eq(tenants.id, tenantUsers.tenantId))
+      .where(and(eq(tenantUsers.userId, userId), eq(tenantUsers.status, 'active')))
+      .orderBy(asc(tenantUsers.createdAt))
+    expect(locale).toMatchObject([{ defaultLanguage: 'en' }])
+    for (const statement of [
+      sql`select kiosk_pin from tenants limit 1`,
+      sql`select display_name from tenant_users limit 1`,
+      sql`select * from tenant_users limit 1`,
+      sql`update tenant_users set status = status where false`,
+    ]) {
+      await expect(auth.db.execute(statement)).rejects.toMatchObject(denied)
+    }
+  })
+
   it('caps how long a request statement may run', async () => {
     // Set on the roles by provision.sql (and the CI workflow).
     for (const client of [app, auth]) {
