@@ -85,18 +85,25 @@ const QUERY_TIMEOUT_MS = 120_000
 // organisation's people, location and equipment tables stay well below both.
 export const DB_MAX_ROWS = 200_000
 export const DB_MAX_BYTES = 128 * 1024 * 1024
+// One column value, or one MySQL row packet. PostgreSQL has no such driver setting.
+const DB_MAX_VALUE_BYTES = 16 * 1024 * 1024
 
 // Approximate in-memory size; strings count their length.
 function rowBytes(row: unknown): number {
-  if (typeof row === 'string' || Buffer.isBuffer(row)) return row.length
+  if (typeof row === 'string' || Buffer.isBuffer(row)) {
+    if (row.length >= DB_MAX_VALUE_BYTES) {
+      throw new Error('The database returned a single value of 16 MB or more. Narrow the query.')
+    }
+    return row.length
+  }
   if (row === null || typeof row !== 'object' || row instanceof Date) return 8
   let total = 0
   for (const key in row) total += key.length + rowBytes((row as Record<string, unknown>)[key])
   return total
 }
 
-// Throws once the rows read on one connection pass either limit. A single row is already
-// in memory when it is counted; the drivers' own packet limits bound that.
+// Throws once the rows read on one connection pass either limit. A row is already in memory
+// when it is counted.
 function createRowBudget(): (row: unknown) => void {
   let rows = 0
   let bytes = 0
@@ -296,7 +303,10 @@ interface MyConn {
   // The callback-API connection under the promise wrapper; only it emits row by row.
   connection: {
     query(options: { sql: string; timeout: number }): MyQuery
+    on(event: 'error', fn: (error: Error) => void): void
+    off(event: 'error', fn: (error: Error) => void): void
     destroy(): void
+    stream: { destroyed: boolean; destroy(): void }
   }
   end(): Promise<void>
 }
@@ -320,17 +330,23 @@ async function connectMysql(cfg: DbConnectConfig, resolved: ResolvedPublicHost):
     },
     connectTimeout: CONNECT_TIMEOUT_MS,
     dateStrings: true,
+    maxAllowedPacket: DB_MAX_VALUE_BYTES,
   })) as unknown as MyConn
+  // A connection error with no query waiting must not crash the shared process.
+  conn.connection.on('error', () => {})
 
   const take = createRowBudget()
   const run = (q: string) =>
     new Promise<Record<string, unknown>[]>((resolve, reject) => {
       const rows: Record<string, unknown>[] = []
       let failed = false
+      // Connection loss and oversized packets are reported on the connection, not the query.
       const fail = (error: unknown) => {
         failed = true
+        conn.connection.off('error', fail)
         reject(error)
       }
+      conn.connection.on('error', fail)
       conn.connection
         .query({ sql: q, timeout: QUERY_TIMEOUT_MS })
         .on('result', (row) => {
@@ -340,11 +356,17 @@ async function connectMysql(cfg: DbConnectConfig, resolved: ResolvedPublicHost):
             rows.push(row)
           } catch (error) {
             fail(error)
+            // destroy() only closes the sending half; the socket must go too, or the
+            // server's rows keep arriving.
             conn.connection.destroy()
+            conn.connection.stream.destroy()
           }
         })
         .on('error', fail)
-        .on('end', () => resolve(rows))
+        .on('end', () => {
+          conn.connection.off('error', fail)
+          resolve(rows)
+        })
     })
 
   return {
@@ -370,7 +392,7 @@ async function connectMysql(cfg: DbConnectConfig, resolved: ResolvedPublicHost):
       }))
     },
     async close() {
-      await conn.end()
+      if (!conn.connection.stream.destroyed) await conn.end()
     },
   }
 }
@@ -379,6 +401,7 @@ async function connectMysql(cfg: DbConnectConfig, resolved: ResolvedPublicHost):
 
 interface MssqlRequest {
   stream: boolean
+  on(event: 'recordset', fn: (columns: Record<string, unknown>) => void): void
   on(event: 'row', fn: (row: Record<string, unknown>) => void): void
   on(event: 'error', fn: (error: Error) => void): void
   on(event: 'done', fn: () => void): void
@@ -409,6 +432,9 @@ async function connectMssql(cfg: DbConnectConfig, resolved: ResolvedPublicHost):
     password: cfg.password,
     options: {
       encrypt: true,
+      // In bytes, so a value the server truncates is still at least DB_MAX_VALUE_BYTES
+      // characters (two bytes each at most) and is refused rather than imported short.
+      textsize: 2 * DB_MAX_VALUE_BYTES,
       trustServerCertificate: false,
       serverName: cfg.tlsServerName ?? resolved.hostname,
       ...(cfg.tlsCa ? { cryptoCredentialsDetails: { ca: cfg.tlsCa } } : {}),
@@ -432,6 +458,15 @@ async function connectMssql(cfg: DbConnectConfig, resolved: ResolvedPublicHost):
       }
       const request = pool.request()
       request.stream = true
+      // For FOR JSON and FOR XML results the driver buffers every row itself and emits
+      // only the joined result, so the limits could not apply.
+      request.on('recordset', (columns) => {
+        if (failed || !Object.keys(columns).some((name) => /^(JSON|XML)_F52E2B61-/.test(name))) {
+          return
+        }
+        fail(new Error('FOR JSON and FOR XML queries are not supported. Return plain rows.'))
+        request.cancel()
+      })
       request.on('row', (row) => {
         if (failed) return
         try {
