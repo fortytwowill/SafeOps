@@ -16,6 +16,18 @@ describe('parameterizedSql', () => {
     expect(built.params).toEqual(['tenant-1', 'open', 'tenant-1'])
   })
 
+  it('leaves dollar signs inside literals and quoted identifiers as text', () => {
+    const built = new PgDialect().sqlToQuery(
+      parameterizedSql(`select data->>'it''s $1' as "cost $2", data->>'$9' from t where id = $1`, [
+        'id-1',
+      ]),
+    )
+    expect(built.sql).toBe(
+      `select data->>'it''s $1' as "cost $2", data->>'$9' from t where id = $1`,
+    )
+    expect(built.params).toEqual(['id-1'])
+  })
+
   it('fails closed when a placeholder has no value', () => {
     expect(() => parameterizedSql('select $2', ['only-one'])).toThrow(
       'SQL parameter $2 has no bound value',

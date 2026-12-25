@@ -69,7 +69,10 @@ export function extractRows(result: unknown): Record<string, unknown>[] {
 export function parameterizedSql(query: string, parameters: readonly unknown[] = []): SQL {
   const chunks: SQL[] = []
   let cursor = 0
-  for (const match of query.matchAll(/\$(\d+)/g)) {
+  // `$n` inside a string literal or a quoted identifier is text, such as a
+  // tenant's own field key, so those are consumed whole and left alone.
+  for (const match of query.matchAll(/'(?:[^']|'')*'|"(?:[^"]|"")*"|\$(\d+)/g)) {
+    if (match[1] === undefined) continue
     const offset = match.index
     const parameterIndex = Number(match[1]) - 1
     if (!Number.isSafeInteger(parameterIndex) || parameterIndex < 0) {
