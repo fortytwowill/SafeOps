@@ -1302,6 +1302,32 @@ async function createOrgUnit(
   }
 }
 
+// A source can name a unit, or one of its own descendants, as its parent. Storing that
+// would make the hierarchy a loop, so the unit keeps the parent it already has.
+async function withoutParentCycle(
+  tx: Database,
+  ctx: UpsertCtx,
+  existing: { id: string; name: string; parentId: string | null },
+  fields: OrgUnitFields,
+): Promise<OrgUnitFields> {
+  if (!fields.parentId || fields.parentId === existing.parentId) return fields
+  // UNION, not UNION ALL: the walk also ends if a loop is already stored.
+  const rows = await tx.execute(sql`
+    WITH RECURSIVE ancestors AS (
+      SELECT id, parent_id FROM org_units WHERE id = ${fields.parentId}
+      UNION
+      SELECT o.id, o.parent_id FROM org_units o JOIN ancestors a ON o.id = a.parent_id
+    )
+    SELECT 1 FROM ancestors WHERE id = ${existing.id}
+  `)
+  if (rows.length === 0) return fields
+  ctx.log(
+    'warn',
+    `location "${existing.name}" cannot be placed under itself or one of its sub-locations — parent left unchanged`,
+  )
+  return { ...fields, parentId: existing.parentId }
+}
+
 async function updateOrgUnit(
   tx: Database,
   ctx: UpsertCtx,
@@ -1312,6 +1338,7 @@ async function updateOrgUnit(
   metadata?: JsonRecord,
 ): Promise<UpsertResult> {
   if (!beforeRow) return createOrgUnit(tx, ctx, externalId, fields, rowHash, metadata)
+  fields = await withoutParentCycle(tx, ctx, beforeRow, fields)
   const before = snap(beforeRow)
   const after = { ...orgUnitAfter(fields, before, metadata), id: beforeRow.id }
   if (!ctx.dryRun) {
@@ -1343,6 +1370,7 @@ async function restoreOrgUnitOrConflict(
 ): Promise<UpsertResult | null> {
   const archived = await selectOrgUnitAnyState(tx, link.canonicalId)
   if (!archived || !archived.deletedAt) return null
+  fields = await withoutParentCycle(tx, ctx, archived, fields)
   const before = snap(archived)
   const after = { ...orgUnitAfter(fields, before, metadata), id: archived.id }
   if (isManualConflict(ctx, archived, link)) {
