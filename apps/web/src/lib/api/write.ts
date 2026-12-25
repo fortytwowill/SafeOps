@@ -2008,6 +2008,14 @@ async function updatePpe(ctx: RequestContext, id: string, raw: unknown): Promise
     if (hasOwn(b, 'typeId')) patch.typeId = b.typeId
     if (hasOwn(b, 'serialNumber')) patch.serialNumber = stripEmpty(b.serialNumber)
     if (hasOwn(b, 'size')) patch.size = stripEmpty(b.size)
+    if (
+      before.status === 'out_of_service' &&
+      (b.status === 'issued' || b.status === 'in_stock' || b.status === 'returned')
+    ) {
+      throw ApiError.invalid(
+        'This PPE is out of service. It must pass a return-to-service inspection first.',
+      )
+    }
     if (hasOwn(b, 'status')) patch.status = b.status
     // A status set through the API still has to answer "who changed this and
     // when" — the register sorts on these and the record page displays them.
