@@ -5,6 +5,7 @@
 
 import type { ReportColumnKind, ReportEntity, ReportEntityColumn } from '@beaconhs/reports'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { MAX_OFFSET } from './pagination'
 import { DEFAULT_LIMIT, MAX_LIMIT } from './query'
 import { PUBLIC_API_ENTITIES, readPermissionForEntity } from './permissions'
 import { isRecordable } from './records'
@@ -113,7 +114,7 @@ function entityPath(entity: ReportEntity): Json {
         {
           name: 'offset',
           in: 'query',
-          schema: { type: 'integer', minimum: 0, default: 0 },
+          schema: { type: 'integer', minimum: 0, maximum: MAX_OFFSET, default: 0 },
           description: 'Number of rows to skip.',
         },
         {
@@ -510,7 +511,11 @@ function builderResponsesPath(options: {
           in: 'query',
           schema: { type: 'integer', minimum: 1, maximum: MAX_LIMIT, default: DEFAULT_LIMIT },
         },
-        { name: 'offset', in: 'query', schema: { type: 'integer', minimum: 0, default: 0 } },
+        {
+          name: 'offset',
+          in: 'query',
+          schema: { type: 'integer', minimum: 0, maximum: MAX_OFFSET, default: 0 },
+        },
         {
           name: 'sort',
           in: 'query',
@@ -759,7 +764,11 @@ function pageParams(): Json[] {
       in: 'query',
       schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 },
     },
-    { name: 'offset', in: 'query', schema: { type: 'integer', minimum: 0, default: 0 } },
+    {
+      name: 'offset',
+      in: 'query',
+      schema: { type: 'integer', minimum: 0, maximum: MAX_OFFSET, default: 0 },
+    },
   ]
 }
 

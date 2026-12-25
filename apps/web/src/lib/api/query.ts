@@ -15,6 +15,7 @@ import { columnRef, entityColumnSql, type ReportColumnKind } from '@beaconhs/rep
 import { augmentBeaconReportEntityWithCustomFields } from '@beaconhs/reports/server'
 import type { ReportEntity } from '@beaconhs/reports/entities'
 import { ApiError } from './errors'
+import { parseOffset } from './pagination'
 import { recordIdColumn } from './records'
 import { documentReadFilter } from '../assistant/doc-access'
 
@@ -146,7 +147,7 @@ export async function readEntityRows(
   // and sortable through the public API like any other column.
   const entity = await ctx.db((tx) => augmentBeaconReportEntityWithCustomFields(tx, baseEntity))
   const limit = clampInt(params.get('limit'), DEFAULT_LIMIT, 1, MAX_LIMIT)
-  const offset = clampInt(params.get('offset'), 0, 0, Number.MAX_SAFE_INTEGER)
+  const offset = parseOffset(params)
   const fields = resolveFields(entity, params)
   const filters = buildFilters(entity, params)
   const filterSql = filters.length
