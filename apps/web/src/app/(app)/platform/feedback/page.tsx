@@ -3,6 +3,7 @@ import { Card, CardContent, DetailHeader } from '@beaconhs/ui'
 import { PageContainer } from '@/components/page-layout'
 import { getPlatformFeedbackSettings } from '@/lib/feedback-config'
 import { PlatformFeedbackForm } from './_form'
+import { requireSuperAdmin } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,6 +13,7 @@ export async function generateMetadata() {
 }
 
 export default async function PlatformFeedbackPage() {
+  await requireSuperAdmin()
   const t = await getTranslations('Feedback')
   const settings = await getPlatformFeedbackSettings()
 

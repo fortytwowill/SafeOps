@@ -4,7 +4,7 @@ import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 import { AlertTriangle, CheckCircle2, Database } from 'lucide-react'
 import { Button, Card, CardContent, DetailHeader, Input, cn } from '@beaconhs/ui'
 import { MAINTENANCE_TABLES, resolveRetentionDays } from '@beaconhs/db'
-import { getRequestContext } from '@/lib/auth'
+import { getRequestContext, requireSuperAdmin } from '@/lib/auth'
 import { INTL_LOCALE } from '@beaconhs/i18n'
 import { formatDateTime } from '@/lib/datetime'
 import { PageContainer } from '@/components/page-layout'
@@ -28,8 +28,8 @@ function formatRows(rows: number, intlTag: string): string {
   return new Intl.NumberFormat(intlTag).format(rows)
 }
 
-// Authorization is enforced once by /platform/layout.tsx (super-admin only).
 export default async function PlatformDatabasePage() {
+  await requireSuperAdmin()
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const [settings, sizes] = await Promise.all([

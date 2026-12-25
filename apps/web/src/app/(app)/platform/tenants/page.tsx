@@ -18,7 +18,7 @@ import {
 } from '@beaconhs/ui'
 import { db, withSuperAdmin } from '@beaconhs/db'
 import { incidents, people, tenantUsers, tenants } from '@beaconhs/db/schema'
-import { getCurrentUserId } from '@/lib/auth'
+import { requireSuperAdmin } from '@/lib/auth'
 import { setActiveTenant } from '@/lib/actions'
 import { PageContainer } from '@/components/page-layout'
 import { FilterChips } from '@/components/filter-bar'
@@ -49,10 +49,9 @@ export default async function AdminTenantsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+  await requireSuperAdmin()
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
-  const userId = await getCurrentUserId()
-  if (!userId) redirect('/login')
   const sp = await searchParams
   const statusParam = pickString(sp.status)
   const statusFilter =

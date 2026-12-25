@@ -28,10 +28,11 @@ import { requireEmailTransport, resolveEmailDelivery } from '../lib/resolve-emai
 //
 // The transport is resolved per send from the platform + tenant config
 // (resolve-email-transport): a tenant's own provider or the platform global
-// default. When the platform admin has
-// globally DISABLED email, the send is recorded as suppressed and skipped (no
-// retry). `withSuperAdmin(db, ...)` runs the writes outside any tenant scope —
-// tenantId is materialised from the job payload meta (else null = platform send).
+// default. Mail holding a sign-in link always uses the platform provider. When
+// the platform admin has globally DISABLED email, the send is recorded as
+// suppressed and skipped (no retry). `withSuperAdmin(db, ...)` runs the writes
+// outside any tenant scope — tenantId is materialised from the job payload meta
+// (else null = platform send).
 
 function asArray(v: string | string[]): string[] {
   return Array.isArray(v) ? v : [v]
@@ -120,7 +121,14 @@ export async function processEmail(job: Job<EmailJobData>): Promise<void> {
 
   // Resolve the effective transport first so we can record the provider used
   // (and the actual sender) on the log row, and honour the global kill switch.
-  const delivery = categorySuppressed ? null : await resolveEmailDelivery(tenantId)
+  // A sign-in link opens a global account, so no tenant's provider may carry it.
+  const delivery = categorySuppressed
+    ? null
+    : await resolveEmailDelivery(
+        holdsSignInLink({ category: categoryKey, html: job.data.html, text: job.data.text })
+          ? null
+          : tenantId,
+      )
   const suppressed = categorySuppressed || delivery?.kind === 'suppressed'
   const transport = delivery?.kind === 'transport' ? delivery.transport : null
   const providerKey = suppressed ? 'suppressed' : (transport?.provider ?? 'unconfigured')

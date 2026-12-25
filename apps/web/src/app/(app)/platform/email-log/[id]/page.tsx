@@ -2,6 +2,7 @@ import { getGeneratedTranslations } from '@/i18n/generated.server'
 import { notFound } from 'next/navigation'
 import { EmailLogDetailView } from '@/components/email-log/detail-view'
 import { isUuid } from '@/lib/list-params'
+import { requireSuperAdmin } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,6 +17,7 @@ export default async function PlatformEmailLogDetailPage({
 }: {
   params: Promise<{ id: string }>
 }) {
+  await requireSuperAdmin()
   const { id } = await params
   if (!isUuid(id)) notFound()
 

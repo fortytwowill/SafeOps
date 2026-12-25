@@ -7,6 +7,7 @@ import { PageContainer } from '@/components/page-layout'
 import { clearPlatformAi, savePlatformAi } from '@/lib/ai-settings-actions'
 import { AiTestButton } from '@/components/ai-settings/test-button'
 import { AiSettingsForm, type ProviderSpecLite } from '@/components/ai-settings/settings-form'
+import { requireSuperAdmin } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 export async function generateMetadata() {
@@ -14,8 +15,8 @@ export async function generateMetadata() {
   return { title: tGenerated('m_08323e078472f2') }
 }
 
-// Authorization is enforced once by /platform/layout.tsx (super-admin only).
 export default async function PlatformAiPage() {
+  await requireSuperAdmin()
   const tGenerated = await getGeneratedTranslations()
   const specs: ProviderSpecLite[] = AI_PROVIDER_SPECS.map((p) => ({
     value: p.value,

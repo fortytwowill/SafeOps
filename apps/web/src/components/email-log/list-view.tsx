@@ -4,8 +4,8 @@ import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import { getGeneratedTranslations } from '@/i18n/generated.server'
 // Shared email-log list — rendered at two routes:
 //   • /admin/email-log    (scope: 'tenant')   — only the active tenant's mail.
-//   • /platform/email-log (scope: 'platform') — every tenant's mail (the
-//     platform layout already gates this to super-admins).
+//   • /platform/email-log (scope: 'platform') — every tenant's mail (the page
+//     must call requireSuperAdmin() before rendering this).
 //
 // The list deliberately does NOT select htmlBody/textBody — they live on the
 // row but get fetched on the detail page only, to keep the list payload tight

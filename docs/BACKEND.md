@@ -226,7 +226,8 @@ tenant config, via `resolveEffectiveTransport()` in
 `packages/emails/src/transport.ts`. Modes `disabled`, `global_only` and
 `tenant_optional` decide whether the platform provider, the tenant provider or
 no provider is used. Providers live in `packages/emails/src/providers.ts` and
-`packages/emails/src/transport.ts`.
+`packages/emails/src/transport.ts`. Mail holding a sign-in link never uses a
+tenant provider, so a platform provider is required to deliver it.
 
 SMS follows the same shape in `packages/sms`: `RawSmsConfig` is persisted per
 platform or tenant with its secret sealed; `resolveEffectiveSmsTransport()` in

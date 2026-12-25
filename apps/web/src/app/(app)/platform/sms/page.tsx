@@ -7,6 +7,7 @@ import { PageContainer } from '@/components/page-layout'
 import { savePlatformSms } from '@/lib/sms-settings-actions'
 import { SmsTestButton } from '@/components/sms-settings/test-button'
 import { SmsSettingsForm, type SmsProviderSpecLite } from '@/components/sms-settings/settings-form'
+import { requireSuperAdmin } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 export async function generateMetadata() {
@@ -14,8 +15,8 @@ export async function generateMetadata() {
   return { title: tGenerated('m_053d737e4723e1') }
 }
 
-// Authorization is enforced once by /platform/layout.tsx (super-admin only).
 export default async function PlatformSmsPage() {
+  await requireSuperAdmin()
   const tGenerated = await getGeneratedTranslations()
   const specs: SmsProviderSpecLite[] = SMS_PROVIDER_SPECS.map((p) => ({
     value: p.value,

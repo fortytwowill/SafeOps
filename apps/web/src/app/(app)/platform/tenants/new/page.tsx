@@ -10,7 +10,7 @@ import { db, withSuperAdmin } from '@beaconhs/db'
 import { auditLog, tenants } from '@beaconhs/db/schema'
 import { LOCALE_OPTIONS, normalizeLocalePolicy } from '@beaconhs/i18n'
 import { provisionTenantDefaults } from '@beaconhs/db/seed/tenant-defaults'
-import { requireRequestContext } from '@/lib/auth'
+import { requireRequestContext, requireSuperAdmin } from '@/lib/auth'
 import { PageContainer } from '@/components/page-layout'
 
 export async function generateMetadata() {
@@ -94,7 +94,12 @@ async function createTenant(formData: FormData): Promise<void> {
   redirect('/platform/tenants')
 }
 
-export default function NewTenantPage() {
+export default async function NewTenantPage() {
+  await requireSuperAdmin()
+  return <NewTenant />
+}
+
+function NewTenant() {
   const tGenerated = useGeneratedTranslations()
   return (
     <PageContainer>
