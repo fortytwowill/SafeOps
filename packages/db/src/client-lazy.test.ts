@@ -64,6 +64,28 @@ describe('lazy database clients', () => {
     expect(mocks.postgres).not.toHaveBeenCalled()
   })
 
+  it.each(['development', 'staging', undefined])(
+    'never stands the runtime login in for the bypass one when NODE_ENV is %s',
+    async (environment) => {
+      process.env.NODE_ENV = environment
+      if (!environment) delete process.env.NODE_ENV
+      process.env.DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
+      delete process.env.SUPERADMIN_DATABASE_URL
+      const { superDb } = await import('./client')
+
+      expect(() => superDb.select).toThrow('[db] SUPERADMIN_DATABASE_URL is required.')
+      expect(mocks.postgres).not.toHaveBeenCalled()
+    },
+  )
+
+  it('falls back to the local default only in tests and development', async () => {
+    delete process.env.NODE_ENV
+    delete process.env.DATABASE_URL
+    const { assertDatabaseConfiguration } = await import('./client')
+
+    expect(() => assertDatabaseConfiguration()).toThrow('[db] DATABASE_URL is required.')
+  })
+
   it('validates both production database roles without constructing clients', async () => {
     process.env.NODE_ENV = 'production'
     process.env.DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'

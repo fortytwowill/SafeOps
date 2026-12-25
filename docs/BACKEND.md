@@ -265,7 +265,7 @@ worker and database scripts load it with `--env-file`; shell exports win.
 | `INTERNAL_WEB_URL`             | Worker-to-web address for durable Flow commands.                                                                              |
 | `DATABASE_URL`                 | Runtime DML connection with FORCE RLS.                                                                                        |
 | `AUTH_DATABASE_URL`            | Better Auth connection (required): sessions, passwords, tokens.                                                               |
-| `SUPERADMIN_DATABASE_URL`      | BYPASSRLS connection for cross-tenant work; falls back to `DATABASE_URL`.                                                     |
+| `SUPERADMIN_DATABASE_URL`      | BYPASSRLS connection for cross-tenant work (required).                                                                        |
 | `MIGRATION_DATABASE_URL`       | Direct migration login that can `SET ROLE` to the owner.                                                                      |
 | `DATABASE_OWNER_ROLE`          | NOLOGIN owner of schema objects, default `beaconhs_owner`.                                                                    |
 | `DATABASE_BACKUP_ROLE`         | Read-only backup role, default `beaconhs_backup`.                                                                             |
