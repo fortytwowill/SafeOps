@@ -37,11 +37,11 @@ const ctx = (...permissions: string[]) =>
     db: (run: Parameters<RequestContext['db']>[0]) => withTenant(app.db, tenantId, run),
   }) as unknown as RequestContext
 
-async function failedItem() {
+async function failedItem(status: 'out_of_service' | 'expired' | 'discarded' = 'out_of_service') {
   const id = randomUUID()
   await admin.db
     .insert(ppeItems)
-    .values({ id, tenantId, typeId, status: 'out_of_service', currentHolderPersonId: holder })
+    .values({ id, tenantId, typeId, status, currentHolderPersonId: holder })
   return id
 }
 async function read(id: string) {
@@ -101,6 +101,42 @@ describe('out-of-service PPE', () => {
       const itemId = await failedItem()
       await expect(patchEntity(ctx(), 'ppe', itemId, { status })).rejects.toThrow('out of service')
       expect(await read(itemId)).toEqual({ status: 'out_of_service', holder })
+    },
+  )
+
+  it.each(['expired', 'discarded'] as const)(
+    'cannot be laundered back into use through %s',
+    async (via) => {
+      const manager = ctx('ppe.manage', 'ppe.return', 'ppe.issue')
+      const itemId = await failedItem()
+      await patchEntity(manager, 'ppe', itemId, { status: via })
+      for (const status of ['issued', 'in_stock', 'returned']) {
+        await expect(patchEntity(manager, 'ppe', itemId, { status })).rejects.toThrow()
+      }
+      for (const action of ['return', 'return_to_stock'] as const) {
+        await recordPpeIssueAction(manager, { itemId, personId: null, action })
+        expect((await read(itemId))?.status).toBe(via)
+      }
+      await expect(
+        recordPpeIssueAction(manager, { itemId, personId: holder, action: 'issue' }),
+      ).rejects.toThrow()
+    },
+  )
+
+  it.each(['expired', 'discarded'] as const)(
+    'lets someone allowed to return to service bring %s PPE back to stock',
+    async (from) => {
+      const inspector = ctx('ppe.return_to_service')
+      const viaPage = await failedItem(from)
+      await recordPpeIssueAction(inspector, {
+        itemId: viaPage,
+        personId: null,
+        action: 'return_to_stock',
+      })
+      const viaApi = await failedItem(from)
+      await patchEntity(inspector, 'ppe', viaApi, { status: 'in_stock' })
+      expect((await read(viaPage))?.status).toBe('in_stock')
+      expect((await read(viaApi))?.status).toBe('in_stock')
     },
   )
 })

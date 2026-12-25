@@ -239,13 +239,18 @@ export async function applyPpeStatusTransition(
       args.action === 'return_to_service' && !item.currentHolderPersonId
         ? 'in_stock'
         : STATUS_AFTER[args.action]
-    // Handing failed gear back changes who holds it, not whether it is safe:
-    // only ppe.return_to_service may lift out_of_service by returning it.
-    const staysOutOfService =
-      item.status === 'out_of_service' &&
+    // Handing gear back changes who holds it, not whether it is safe: only
+    // ppe.return_to_service may return failed, expired or discarded PPE to use.
+    // Expired and discarded count too, or they would launder out_of_service.
+    if (
+      (item.status === 'out_of_service' ||
+        item.status === 'expired' ||
+        item.status === 'discarded') &&
       (args.action === 'return' || args.action === 'return_to_stock') &&
       !can(ctx, 'ppe.return_to_service')
-    if (staysOutOfService) status = 'out_of_service'
+    ) {
+      status = item.status
+    }
     await tx
       .update(ppeItems)
       .set({
