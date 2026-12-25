@@ -6,6 +6,9 @@ vi.mock('server-only', () => ({}))
 vi.mock('@/lib/auth', () => ({ requireRequestContext: async () => auth.context }))
 vi.mock('@beaconhs/jobs/web-push', () => ({
   validateWebPushSubscriptionForPersistence: async (subscription: unknown) => subscription,
+  validateWebPushSubscription: (subscription: unknown) => subscription,
+  vapidDetailsFromEnv: () => ({}),
+  sendWebPushNotification: async () => undefined,
 }))
 import { eq } from 'drizzle-orm'
 import QRCode from 'qrcode'
@@ -22,7 +25,10 @@ import {
   webpushSubscriptions,
 } from '@beaconhs/db/schema'
 import { issueTrainingCertificate } from '@beaconhs/forms-pdf'
-import { savePushSubscription } from '@/app/(app)/notifications/preferences/push-actions'
+import {
+  savePushSubscription,
+  sendTestPush,
+} from '@/app/(app)/notifications/preferences/push-actions'
 import VerifyPage from '@/app/verify/[token]/page'
 import VerifyPersonPage from '@/app/verify/person/[token]/page'
 import { appBaseUrl } from '@/lib/app-base-url'
@@ -169,5 +175,20 @@ describe('sealed bearer tokens', () => {
       .where(eq(webpushSubscriptions.endpoint, endpoint))
     expect([openText(saved!.p256dh), openText(saved!.auth)]).toEqual(['new-key', 'new-auth'])
     expect(saved!.auth).toMatch(/^sealed:v1:/)
+  })
+  it('keeps a subscription whose keys cannot be opened', async () => {
+    const endpoint = `https://push.example.test/unreadable/${userId}`
+    const sealed = 'sealed:v1:bm9uY2U=.Y2lwaGVy'
+    await admin.db
+      .insert(webpushSubscriptions)
+      .values({ tenantId, userId, endpoint, p256dh: sealed, auth: sealed })
+
+    await expect(sendTestPush()).rejects.toThrow('DATA_ENCRYPTION_KEY')
+    expect(
+      await admin.db
+        .select({ endpoint: webpushSubscriptions.endpoint })
+        .from(webpushSubscriptions)
+        .where(eq(webpushSubscriptions.endpoint, endpoint)),
+    ).toHaveLength(1)
   })
 })

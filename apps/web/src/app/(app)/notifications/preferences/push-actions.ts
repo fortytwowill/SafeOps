@@ -139,12 +139,11 @@ export async function sendTestPush() {
   let sent = 0
   let removed = 0
   for (const sub of subs) {
+    // Outside the try: a key that cannot open these must not delete the device.
+    const keys = { p256dh: openText(sub.p256dh), auth: openText(sub.auth) }
     let subscription
     try {
-      subscription = validateWebPushSubscription({
-        endpoint: sub.endpoint,
-        keys: { p256dh: openText(sub.p256dh), auth: openText(sub.auth) },
-      })
+      subscription = validateWebPushSubscription({ endpoint: sub.endpoint, keys })
     } catch {
       await ctx.db((tx) =>
         tx.delete(webpushSubscriptions).where(eq(webpushSubscriptions.id, sub.id)),
