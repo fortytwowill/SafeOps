@@ -30,12 +30,24 @@ function inflate(entry: JSZip.JSZipObject, limit: number): Promise<Buffer> {
   })
 }
 
+const DIRECTORY_RECORD = Buffer.from('PK\x01\x02', 'latin1')
+
+/**
+ * Charge every directory record before JSZip parses the package. It allocates for
+ * each one, repeated names included, and the count in the end record can lie.
+ */
+export function chargeEntries(data: Buffer, budget: { entries: number }): void {
+  let at = data.indexOf(DIRECTORY_RECORD)
+  while (at !== -1) {
+    if (--budget.entries < 0) throw new Error('Word document has too many parts')
+    at = data.indexOf(DIRECTORY_RECORD, at + DIRECTORY_RECORD.length)
+  }
+}
+
 /** Open a DOCX; `read` returns a part's text, or null when the part is absent. */
 export async function openDocx(bytes: Buffer) {
+  chargeEntries(bytes, { entries: MAX_DOCX_ENTRIES })
   const zip = await JSZip.loadAsync(bytes)
-  if (Object.keys(zip.files).length > MAX_DOCX_ENTRIES) {
-    throw new Error('Word document has too many parts')
-  }
   let budget = MAX_DOCX_READ_BYTES
   const read = async (path: string): Promise<string | null> => {
     const entry = zip.file(path)

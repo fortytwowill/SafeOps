@@ -33,6 +33,19 @@ describe('DOCX inspection limits', () => {
     await expect(docxWording(bytes)).rejects.toThrow('too many parts')
   }, 60_000)
 
+  it('counts directory records before parsing, whatever the end record says', async () => {
+    const zip = await pack({ 'word/document.xml': '<w:document/>' })
+    const end = zip.length - 22
+    const start = zip.readUInt32LE(end + 16)
+    const record = zip.subarray(start, end)
+    const tail = Buffer.from(zip.subarray(end))
+    tail.writeUInt32LE(record.length * 20_000, 12)
+    const repeated = Array<Buffer>(20_000).fill(record)
+    const bytes = Buffer.concat([zip.subarray(0, start), ...repeated, tail])
+    await expect(docxWording(bytes)).rejects.toThrow('too many parts')
+    await expect(setDocxPageSize(bytes, 'letter')).rejects.toThrow('too many parts')
+  }, 60_000)
+
   it('scans unterminated tags in linear time', async () => {
     const started = performance.now()
     for (const open of ['<w:pgSz ', '<w:body ', '<w:br ']) {
