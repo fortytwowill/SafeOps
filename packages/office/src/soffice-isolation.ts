@@ -64,13 +64,21 @@ export async function writeSofficeProfile(workDir: string): Promise<string> {
 // for the document and everything nested in it. A large manual has a few hundred
 // parts, well under 1 MiB of relationships and a few hundred MiB of media.
 const MAX_ENTRIES = 10_000
+// Word writes no extra fields; other ZIP tools add a few dozen bytes per part.
+const MAX_EXTRA_BYTES = 1024 * 1024
 const MAX_PART_BYTES = 128 * 1024 * 1024
 const MAX_TOTAL_BYTES = 512 * 1024 * 1024
 const MAX_RELS_BYTES = 16 * 1024 * 1024
 // An altChunk document holding a chart with its workbook is two levels down.
 const MAX_NESTING = 3
 
-type Budget = { entries: number; bytes: number; relsBytes: number; dropped: string[] }
+type Budget = {
+  entries: number
+  extraBytes: number
+  bytes: number
+  relsBytes: number
+  dropped: string[]
+}
 
 const DIRECTORY_RECORD = Buffer.from('PK\x01\x02', 'latin1')
 
@@ -78,10 +86,13 @@ const DIRECTORY_RECORD = Buffer.from('PK\x01\x02', 'latin1')
  * Charge every directory record before JSZip parses the package. It allocates for
  * each one, repeated names included, and the count in the end record can lie.
  */
-function chargeEntries(data: Buffer, budget: Budget): void {
+function chargeEntries(data: Buffer, budget: { entries: number; extraBytes: number }): void {
   let at = data.indexOf(DIRECTORY_RECORD)
   while (at !== -1) {
     if (--budget.entries < 0) throw new Error('Word document has too many parts')
+    // JSZip also allocates for each extra field, and one record can hold thousands.
+    if (at + 32 <= data.length) budget.extraBytes -= data.readUInt16LE(at + 30)
+    if (budget.extraBytes < 0) throw new Error('Word document has oversized part records')
     at = data.indexOf(DIRECTORY_RECORD, at + DIRECTORY_RECORD.length)
   }
 }
@@ -202,6 +213,7 @@ export async function sanitizeDocxInput(
 ): Promise<{ docx: Buffer; dropped: string[] }> {
   const budget: Budget = {
     entries: MAX_ENTRIES,
+    extraBytes: MAX_EXTRA_BYTES,
     bytes: MAX_TOTAL_BYTES,
     relsBytes: MAX_RELS_BYTES,
     dropped: [],

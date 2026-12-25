@@ -86,6 +86,21 @@ async function docx(): Promise<Buffer> {
   return zip.generateAsync({ type: 'nodebuffer' })
 }
 
+/** Make one directory record repeat, each copy carrying `fields` empty extra fields. */
+async function paddedRecords(times: number, fields: number): Promise<Buffer> {
+  const zip = await word({})
+  const end = zip.length - 22
+  const start = zip.readUInt32LE(end + 16)
+  const nameEnd = start + 46 + zip.readUInt16LE(start + 28)
+  const extra = Buffer.alloc(fields * 4)
+  for (let id = 0; id < fields; id++) extra.writeUInt16LE(0x1000 + id, id * 4)
+  const record = Buffer.concat([zip.subarray(start, nameEnd), extra])
+  record.writeUInt16LE(extra.length, 30)
+  const tail = Buffer.from(zip.subarray(end))
+  tail.writeUInt32LE(record.length * times, 12)
+  return Buffer.concat([zip.subarray(0, start), ...Array<Buffer>(times).fill(record), tail])
+}
+
 describe('sofficeConvert isolation', () => {
   it('passes no application secrets and a profile that blocks linked content', async () => {
     await sofficeConvert(await docx(), 'document.docx', 'pdf')
@@ -207,6 +222,13 @@ describe('sofficeConvert isolation', () => {
     const bomb = await repeatedRecord(20_000)
     for (const input of [bomb, await word({ 'word/chunk.docx': bomb })]) {
       await expect(sofficeConvert(input, 'document.docx', 'pdf')).rejects.toThrow('too many parts')
+    }
+  })
+
+  it('refuses directory records padded with extra fields, at every level', async () => {
+    const bomb = await paddedRecords(40, 8_000)
+    for (const input of [bomb, await word({ 'word/chunk.docx': bomb })]) {
+      await expect(sofficeConvert(input, 'document.docx', 'pdf')).rejects.toThrow('oversized')
     }
   })
 })
