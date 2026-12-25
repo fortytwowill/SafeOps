@@ -28,7 +28,6 @@ function formatRows(rows: number, intlTag: string): string {
   return new Intl.NumberFormat(intlTag).format(rows)
 }
 
-// Authorization is enforced once by /platform/layout.tsx (super-admin only).
 export default async function PlatformDatabasePage() {
   await requireSuperAdmin()
   const tGeneratedValue = await getGeneratedValueTranslations()

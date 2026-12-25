@@ -18,7 +18,6 @@ export async function generateMetadata() {
   return { title: tGenerated('m_0cf5298bd5ae73') }
 }
 
-// Authorization is enforced once by /platform/layout.tsx (super-admin only).
 export default async function PlatformEmailPage() {
   await requireSuperAdmin()
   const tGenerated = await getGeneratedTranslations()

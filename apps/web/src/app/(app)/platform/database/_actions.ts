@@ -8,8 +8,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { saveDbMaintenanceRetention } from '@/lib/db-maintenance-config'
 
-// Authorization is also enforced by /platform/layout.tsx (super-admin only); the
-// per-action gate is defence in depth for these deployment-wide mutations.
+// A server action is reached without any layout, so this is its only gate.
 function gatePlatform(ctx: RequestContext) {
   if (!ctx.isSuperAdmin)
     throw new Error('Only platform super-admins can change database maintenance settings.')
