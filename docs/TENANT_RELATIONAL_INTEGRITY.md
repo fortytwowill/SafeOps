@@ -100,14 +100,17 @@ For a new or converted edge `child(tenant_id, parent_id) -> parent(tenant_id, id
      AND child.tenant_id IS DISTINCT FROM parent.tenant_id;
    ```
 
-2. Add a unique parent key on `(tenant_id, id)`. PostgreSQL requires the
+2. Turn `FORCE ROW LEVEL SECURITY` off on the child and parent tables, and
+   restore it before the migration ends. Migrations run as the owner with no
+   tenant set, so under `FORCE` a `VALIDATE` checks no rows and passes blindly.
+3. Add a unique parent key on `(tenant_id, id)`. PostgreSQL requires the
    referenced column set to be backed by an exact primary key, unique
    constraint, or non-partial unique index.
-3. Add the composite foreign key as `NOT VALID`, preserving the existing delete
+4. Add the composite foreign key as `NOT VALID`, preserving the existing delete
    behavior, then run `VALIDATE CONSTRAINT`.
-4. Drop the original single-column foreign key in the same cutover. A permanent
+5. Drop the original single-column foreign key in the same cutover. A permanent
    duplicate FK adds write cost and obscures the canonical invariant.
-5. Keep an index beginning with the child `tenant_id` and relationship column
+6. Keep an index beginning with the child `tenant_id` and relationship column
    where deletes or joins need it.
 
 For nullable child references, PostgreSQL `MATCH SIMPLE` correctly skips the

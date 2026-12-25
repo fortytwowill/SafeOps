@@ -1,7 +1,7 @@
 -- Tenant-qualified foreign keys for the last 21 single-column references, so a row
 -- cannot point at another tenant's parent. Each new constraint is added and validated
 -- before the old one is dropped. VALIDATE fails, and nothing changes, if such a row
--- already exists.
+-- already exists (FORCE is off while it runs, see below).
 CREATE UNIQUE INDEX IF NOT EXISTS "insight_dashboards_tenant_id_id_ux"
   ON "insight_dashboards" USING btree ("tenant_id", "id");
 --> statement-breakpoint
@@ -10,6 +10,40 @@ CREATE UNIQUE INDEX IF NOT EXISTS "journal_entries_tenant_id_id_ux"
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "safe_distance_records_tenant_id_id_ux"
   ON "safe_distance_records" USING btree ("tenant_id", "id");
+--> statement-breakpoint
+-- The owner these statements run as is subject to FORCE ROW LEVEL SECURITY and has no
+-- tenant here, so VALIDATE would check zero rows and pass. Relaxed for this transaction.
+ALTER TABLE "ca_complete_steps" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "ca_photos" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "corrective_actions" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "email_templates" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "insight_dashboard_pins" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "insight_dashboards" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "journal_entries" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "journal_entry_photos" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "journal_entry_tags" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "journal_tags" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "org_units" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "pdf_templates" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "people" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "safe_distance_records" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "safe_distance_segments" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "tenant_users" NO FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "ca_complete_steps" ADD CONSTRAINT "ca_complete_steps_tenant_ca_fk" FOREIGN KEY ("tenant_id", "ca_id")
   REFERENCES "corrective_actions" ("tenant_id", "id") ON DELETE CASCADE NOT VALID;
@@ -157,3 +191,35 @@ ALTER TABLE "safe_distance_segments" ADD CONSTRAINT "safe_distance_segments_tena
 ALTER TABLE "safe_distance_segments" VALIDATE CONSTRAINT "safe_distance_segments_tenant_record_fk";
 --> statement-breakpoint
 ALTER TABLE "safe_distance_segments" DROP CONSTRAINT "safe_distance_segments_record_id_safe_distance_records_id_fk";
+--> statement-breakpoint
+ALTER TABLE "ca_complete_steps" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "ca_photos" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "corrective_actions" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "email_templates" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "insight_dashboard_pins" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "insight_dashboards" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "journal_entries" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "journal_entry_photos" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "journal_entry_tags" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "journal_tags" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "org_units" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "pdf_templates" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "people" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "safe_distance_records" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "safe_distance_segments" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "tenant_users" FORCE ROW LEVEL SECURITY;
