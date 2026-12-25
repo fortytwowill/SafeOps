@@ -60,11 +60,19 @@ export async function writeSofficeProfile(workDir: string): Promise<string> {
   return `-env:UserInstallation=${pathToFileURL(profile).href}`
 }
 
+// The sanitizer must not become a decompression bomb itself, so these are totals
+// for the document and everything nested in it. A large manual has a few hundred
+// parts, well under 1 MiB of relationships and a few hundred MiB of media.
 const MAX_ENTRIES = 10_000
-// Relationship parts are small; a few thousand links fit in well under this.
-const MAX_RELS_BYTES = 4 * 1024 * 1024
+const MAX_PART_BYTES = 128 * 1024 * 1024
+const MAX_TOTAL_BYTES = 512 * 1024 * 1024
+const MAX_RELS_BYTES = 16 * 1024 * 1024
+// An altChunk document holding a chart with its workbook is two levels down.
+const MAX_NESTING = 3
 
-function readRels(entry: JSZip.JSZipObject): Promise<string> {
+type Budget = { entries: number; bytes: number; relsBytes: number }
+
+function inflate(entry: JSZip.JSZipObject, limit: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = []
     let size = 0
@@ -72,43 +80,102 @@ function readRels(entry: JSZip.JSZipObject): Promise<string> {
     stream
       .on('data', (chunk: Buffer) => {
         size += chunk.length
-        if (size <= MAX_RELS_BYTES) {
+        if (size <= limit) {
           chunks.push(chunk)
           return
         }
         stream.pause()
-        reject(new Error(`Word document relationship part is too large: ${entry.name}`))
+        reject(new Error(`Word document is too large once unpacked: ${entry.name}`))
       })
       .on('error', reject)
-      .on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
+      .on('end', () => resolve(Buffer.concat(chunks)))
       .resume()
   })
 }
 
-/** Drop every relationship that points outside the package, except hyperlinks. */
+const OLE_SIGNATURE = Buffer.from('d0cf11e0a1b11ae1', 'hex')
+const ZIP_END = Buffer.from('PK\x05\x06', 'latin1')
+
+/**
+ * ZIP readers locate a package from its end, so neither the name nor the first
+ * bytes of a part say whether LibreOffice can open it as a nested document.
+ * OLE compound files are read as such, even when they carry a ZIP.
+ */
+function isPackage(data: Buffer): boolean {
+  return !data.subarray(0, 8).equals(OLE_SIGNATURE) && data.subarray(-65_557).includes(ZIP_END)
+}
+
+const LINK_TARGET = /^(?:https?|mailto|tel):/i
+
+/**
+ * Drop every relationship that points outside the package, except web, mail and
+ * phone hyperlinks. LibreOffice resolves a relationship by id whatever its type,
+ * so a "hyperlink" with a file target would load like any other.
+ */
 function withoutExternalLoads(xml: string): string {
   const parser = new SaxesParser({ xmlns: false })
   const parts: string[] = []
   let start = 0
   let kept = 0
-  parser.on('opentagstart', () => {
+  let inRelationship = false
+  const refuse = () => {
+    throw new Error('Word document has an unsupported relationship part')
+  }
+  // A DTD or another encoding would let LibreOffice read something else than
+  // what is checked here. Word writes neither.
+  parser.on('doctype', refuse)
+  parser.on('xmldecl', ({ encoding }) => {
+    if (encoding && !/^(utf-8|us-ascii)$/i.test(encoding)) refuse()
+  })
+  parser.on('opentagstart', (tag) => {
+    if (inRelationship) refuse()
+    inRelationship = tag.name.split(':').pop() === 'Relationship'
     start = xml.lastIndexOf('<', parser.position - 1)
   })
   parser.on('closetag', (tag) => {
+    inRelationship = false
     const attributes = tag.attributes as Record<string, string>
     if (
       tag.name.split(':').pop() !== 'Relationship' ||
       attributes.TargetMode?.toLowerCase() !== 'external' ||
-      attributes.Type?.endsWith('/hyperlink')
+      (attributes.Type?.endsWith('/hyperlink') && LINK_TARGET.test(attributes.Target ?? ''))
     ) {
       return
     }
-    // A Relationship has no children, so `start` is still its own open tag.
     parts.push(xml.slice(kept, start))
     kept = parser.position
   })
   parser.write(xml).close()
   return parts.join('') + xml.slice(kept)
+}
+
+/** Clean `zip` in place, including any package stored inside it. */
+async function cleanPackage(zip: JSZip, budget: Budget, depth: number): Promise<void> {
+  const names = Object.keys(zip.files)
+  budget.entries -= names.length
+  if (budget.entries < 0) throw new Error('Word document has too many parts')
+  for (const name of names) {
+    const entry = zip.file(name)
+    if (!entry) continue
+    const isRels = name.toLowerCase().endsWith('.rels')
+    const data = await inflate(
+      entry,
+      Math.min(MAX_PART_BYTES, budget.bytes, isRels ? budget.relsBytes : Infinity),
+    )
+    budget.bytes -= data.length
+    if (isRels) {
+      budget.relsBytes -= data.length
+      const xml = data.toString('utf8')
+      const cleaned = withoutExternalLoads(xml)
+      if (cleaned !== xml) zip.file(name, cleaned)
+    } else if (isPackage(data)) {
+      if (depth === MAX_NESTING) throw new Error('Word document nests packages too deeply')
+      // Always rebuilt, so LibreOffice only sees what was inspected.
+      const nested = await JSZip.loadAsync(data)
+      await cleanPackage(nested, budget, depth + 1)
+      zip.file(name, await nested.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }))
+    }
+  }
 }
 
 /**
@@ -118,15 +185,7 @@ function withoutExternalLoads(xml: string): string {
 export async function sanitizeDocxInput(input: Buffer): Promise<Buffer> {
   const zip = await JSZip.loadAsync(input).catch(() => null)
   if (!zip?.file('word/document.xml')) throw new Error('Not a Word document')
-  const names = Object.keys(zip.files)
-  if (names.length > MAX_ENTRIES) throw new Error('Word document has too many parts')
-  for (const name of names) {
-    if (!name.toLowerCase().endsWith('.rels')) continue
-    const entry = zip.file(name)
-    if (!entry) continue
-    const xml = await readRels(entry)
-    const cleaned = withoutExternalLoads(xml)
-    if (cleaned !== xml) zip.file(name, cleaned)
-  }
+  const budget = { entries: MAX_ENTRIES, bytes: MAX_TOTAL_BYTES, relsBytes: MAX_RELS_BYTES }
+  await cleanPackage(zip, budget, 0)
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
 }

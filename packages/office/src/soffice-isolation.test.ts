@@ -38,6 +38,28 @@ afterAll(async () => {
 const rel = (id: string, type: string, target: string, external = true) =>
   `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${target}"${external ? ' TargetMode="External"' : ''}/>`
 
+const CHUNK_IMAGE = rel('c1', 'image', 'http://10.0.0.1/nested.png')
+
+async function pack(parts: Record<string, string | Buffer>): Promise<Buffer> {
+  const zip = new JSZip()
+  for (const [name, content] of Object.entries(parts)) zip.file(name, content)
+  return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
+}
+
+const word = (parts: Record<string, string | Buffer>) =>
+  pack({ 'word/document.xml': '<w:document/>', ...parts })
+
+const relationships = (...items: string[]) => `<Relationships>${items.join('')}</Relationships>`
+
+async function convertedPart(input: Buffer, path: string[]): Promise<string> {
+  await sofficeConvert(input, 'document.docx', 'pdf')
+  let zip = await JSZip.loadAsync(await readFile(join(dir, 'input')))
+  for (const name of path.slice(0, -1)) {
+    zip = await JSZip.loadAsync(await zip.file(name)!.async('nodebuffer'))
+  }
+  return zip.file(path.at(-1)!)!.async('string')
+}
+
 async function docx(): Promise<Buffer> {
   const zip = new JSZip()
   zip.file('word/document.xml', '<w:document/>')
@@ -76,6 +98,74 @@ describe('sofficeConvert isolation', () => {
       await expect(sofficeConvert(input, 'document.docx', 'pdf')).rejects.toThrow(
         'Not a Word document',
       )
+    }
+  })
+
+  it('keeps external hyperlinks only for web, mail and phone targets', async () => {
+    const link = (id: string, target: string) => rel(id, 'hyperlink', target)
+    const rels = await convertedPart(
+      await word({
+        'word/_rels/document.xml.rels': `\uFEFF<?xml version="1.0" encoding="UTF-8"?>${relationships(
+          link('r1', 'file:///etc/passwd'),
+          link('r2', '../secrets.docx'),
+          link('r3', 'smb://10.0.0.1/share'),
+          link('r4', 'https://example.com/'),
+          link('r5', 'HTTP://example.com/'),
+          link('r6', 'mailto:safety@example.com'),
+          link('r7', 'tel:+15195550100'),
+        )}`,
+      }),
+      ['word/_rels/document.xml.rels'],
+    )
+    expect([...rels.matchAll(/Id="(r\d)"/g)].map((m) => m[1])).toEqual(['r4', 'r5', 'r6', 'r7'])
+  })
+
+  it('cleans packages nested inside the document, whatever they are called', async () => {
+    const chunk = await word({ 'word/_rels/document.xml.rels': relationships(CHUNK_IMAGE) })
+    const outer = await word({
+      'word/chunk.docx': chunk,
+      // Readers accept a ZIP with leading bytes, so the name and the first bytes prove nothing.
+      'word/media/image1.png': Buffer.concat([Buffer.from('junk'), chunk]),
+      'word/embeddings/deep.bin': await pack({ 'inner.docx': chunk }),
+    })
+    for (const path of [
+      ['word/chunk.docx'],
+      ['word/media/image1.png'],
+      ['word/embeddings/deep.bin', 'inner.docx'],
+    ]) {
+      const rels = await convertedPart(outer, [...path, 'word/_rels/document.xml.rels'])
+      expect(rels).not.toContain('10.0.0.1')
+    }
+  })
+
+  it('refuses packages nested too deeply', async () => {
+    let inner = await word({})
+    for (let depth = 0; depth < 5; depth++) inner = await word({ 'word/chunk.docx': inner })
+    await expect(sofficeConvert(inner, 'document.docx', 'pdf')).rejects.toThrow('too deeply')
+  })
+
+  it('refuses relationship parts that are too large together', async () => {
+    const part = relationships(rel('r1', 'image', 'http://10.0.0.1/a.png'), ' '.repeat(4_000_000))
+    const input = await word(
+      Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`word/_rels/p${n}.xml.rels`, part])),
+    )
+    await expect(sofficeConvert(input, 'document.docx', 'pdf')).rejects.toThrow('too large')
+  })
+
+  it('refuses a part that inflates past the per-part limit', async () => {
+    const input = await word({ 'word/media/image1.bmp': Buffer.alloc(128 * 1024 * 1024 + 1) })
+    await expect(sofficeConvert(input, 'document.docx', 'pdf')).rejects.toThrow('too large')
+  }, 60_000)
+
+  it('refuses relationship parts another XML reader could read differently', async () => {
+    const external = rel('r1', 'image', 'http://10.0.0.1/a.png')
+    for (const xml of [
+      relationships(external.replace('/>', '><x/></Relationship>')),
+      `<!DOCTYPE Relationships [<!ATTLIST Relationship TargetMode CDATA "External">]>${relationships()}`,
+      `<?xml version="1.0" encoding="UTF-7"?>${relationships()}`,
+    ]) {
+      const input = await word({ 'word/_rels/document.xml.rels': xml })
+      await expect(sofficeConvert(input, 'document.docx', 'pdf')).rejects.toThrow('relationship')
     }
   })
 })
