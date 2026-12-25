@@ -93,6 +93,17 @@ function boolText(value: string): string {
   return value
 }
 
+// Mappings and request bodies are a few hundred characters and a few chained operations.
+const MAX_TEMPLATE_LENGTH = 64_000
+const MAX_TEMPLATE_OPS = 20
+const MAX_RENDERED_LENGTH = 1_000_000
+
+function assertRenderedLength(length: number): void {
+  if (length > MAX_RENDERED_LENGTH) {
+    throw new Error(`Template output is longer than ${MAX_RENDERED_LENGTH} characters.`)
+  }
+}
+
 function applyTransform(value: string, op: string): string {
   const [nameRaw, ...args] = op.split(':')
   const name = (nameRaw ?? '').trim().toLowerCase()
@@ -125,7 +136,11 @@ function applyTransform(value: string, op: string): string {
       return value.trim() ? value : args.join(':')
     case 'replace': {
       const [from = '', to = ''] = args
-      return from ? value.split(from).join(to) : value
+      if (!from) return value
+      const parts = value.split(from)
+      // Checked before join: one step can multiply the value many thousand times.
+      assertRenderedLength(value.length + (parts.length - 1) * (to.length - from.length))
+      return parts.join(to)
     }
     default:
       return value
@@ -133,10 +148,25 @@ function applyTransform(value: string, op: string): string {
 }
 
 export function renderTemplate(template: string, row: SourceRow): string {
-  return template.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_match, expr: string) => {
+  if (template.length > MAX_TEMPLATE_LENGTH) {
+    throw new Error(`Template is longer than ${MAX_TEMPLATE_LENGTH} characters.`)
+  }
+  let total = template.length
+  // The closing braces are optional in the pattern so an unclosed `{{` is consumed once
+  // instead of being rescanned from every later position, which takes polynomial time.
+  return template.replace(/\{\{([^}]*)(\}\})?/g, (match, expr: string, closed?: string) => {
+    if (!closed || !expr) return match
     const [pathRaw, ...ops] = expr.split('|')
+    if (ops.length > MAX_TEMPLATE_OPS) {
+      throw new Error(`Template chains more than ${MAX_TEMPLATE_OPS} operations.`)
+    }
     let value = scalar(getPath(row, pathRaw?.trim()))
-    for (const op of ops) value = applyTransform(value, op.trim())
+    for (const op of ops) {
+      value = applyTransform(value, op.trim())
+      assertRenderedLength(value.length)
+    }
+    total += value.length - match.length
+    assertRenderedLength(total)
     return value
   })
 }
