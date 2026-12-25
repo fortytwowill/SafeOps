@@ -1,5 +1,6 @@
 import { getGeneratedTranslations } from '@/i18n/generated.server'
 import { EmailLogListView } from '@/components/email-log/list-view'
+import { requireSuperAdmin } from '@/lib/auth'
 
 export async function generateMetadata() {
   const tGenerated = await getGeneratedTranslations()
@@ -12,6 +13,7 @@ export default async function PlatformEmailLogPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+  await requireSuperAdmin()
   const sp = await searchParams
   return (
     <EmailLogListView

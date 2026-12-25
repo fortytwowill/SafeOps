@@ -14,6 +14,7 @@ import {
   Users,
 } from 'lucide-react'
 import { PageContainer } from '@/components/page-layout'
+import { requireSuperAdmin } from '@/lib/auth'
 
 export async function generateMetadata() {
   const tGenerated = await getGeneratedTranslations()
@@ -86,7 +87,12 @@ const TILES: Tile[] = [
   },
 ]
 
-export default function PlatformHubPage() {
+export default async function PlatformHubPage() {
+  await requireSuperAdmin()
+  return <PlatformHub />
+}
+
+function PlatformHub() {
   const tGeneratedValue = useGeneratedValueTranslations()
   return (
     <PageContainer>

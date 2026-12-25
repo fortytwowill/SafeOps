@@ -1,13 +1,10 @@
 import { GeneratedValue } from '@/i18n/generated'
-import { redirect } from 'next/navigation'
-import { requireRequestContext } from '@/lib/auth'
+import { requireSuperAdmin } from '@/lib/auth'
 
-// Single authorization gate for the entire platform (super-admin) area. Every
-// page under /platform is deployment-wide, so it must NOT be reachable by tenant
-// users.
+// Every page under /platform is deployment-wide. This redirects a tenant user
+// early, but each page must call requireSuperAdmin() itself as well.
 export default async function PlatformLayout({ children }: { children: React.ReactNode }) {
-  const ctx = await requireRequestContext()
-  if (!ctx.isSuperAdmin) redirect('/admin')
+  await requireSuperAdmin()
   return (
     <>
       <GeneratedValue value={children} />

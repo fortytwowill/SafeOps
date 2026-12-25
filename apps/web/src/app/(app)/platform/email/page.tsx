@@ -6,6 +6,7 @@ import { getPlatformEmailSettings } from '@/lib/email-config'
 import { PageContainer } from '@/components/page-layout'
 import { savePlatformEmail } from '@/lib/email-settings-actions'
 import { EmailTestButton } from '@/components/email-settings/test-button'
+import { requireSuperAdmin } from '@/lib/auth'
 import {
   EmailSettingsForm,
   type EmailProviderSpecLite,
@@ -19,6 +20,7 @@ export async function generateMetadata() {
 
 // Authorization is enforced once by /platform/layout.tsx (super-admin only).
 export default async function PlatformEmailPage() {
+  await requireSuperAdmin()
   const tGenerated = await getGeneratedTranslations()
   const specs: EmailProviderSpecLite[] = EMAIL_PROVIDER_SPECS.map((p) => ({
     value: p.value,
