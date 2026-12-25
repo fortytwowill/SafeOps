@@ -56,6 +56,10 @@ export async function roleUserIds(tx: Database, tenantId: string, roleKey: strin
     )
 }
 
+// A field value is typed by the person filling in the record. Unbounded, it could
+// push a message over the enqueue limit and silence the configured recipients.
+const MAX_FIELD_RECIPIENTS = 50
+
 export async function resolveEmails(
   tx: Database,
   tenantId: string,
@@ -66,10 +70,18 @@ export async function resolveEmails(
   const out = new Set<string>()
   let invalid = 0
   // A literal or field value may hold a comma/semicolon/space-separated list.
-  const add = (value: string) => {
+  const add = (value: string, max = Infinity) => {
+    let taken = 0
     for (const address of value.split(/[,;\s]+/)) {
-      if (isValidEmailAddress(address)) out.add(address)
-      else if (address) invalid += 1
+      if (!isValidEmailAddress(address)) {
+        if (address) invalid += 1
+      } else if (taken < max) {
+        out.add(address)
+        taken += 1
+      } else {
+        console.warn(`[flow_email] tenant ${tenantId}: field recipients cut to ${max}`)
+        break
+      }
     }
   }
   for (const t of targets) {
@@ -81,7 +93,7 @@ export async function resolveEmails(
       for (const u of await roleUserIds(tx, tenantId, t.role)) if (u.email) add(u.email)
     } else if (t.type === 'field') {
       const v = values[t.field]
-      if (typeof v === 'string') add(v)
+      if (typeof v === 'string') add(v, MAX_FIELD_RECIPIENTS)
     }
   }
   if (invalid > 0) {

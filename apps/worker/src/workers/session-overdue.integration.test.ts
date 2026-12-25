@@ -209,6 +209,32 @@ describe('monitored session overdue scan', () => {
     expect(sent(good.tenantId)).toHaveLength(1)
   })
 
+  it('keeps the configured recipient when a field holds a flood of addresses', async () => {
+    const cc = Array.from({ length: 1_100 }, (_, i) => `p${i}@example.test`).join(',')
+    const flooded = await session(
+      [
+        [
+          {
+            action: 'send_email',
+            to: [
+              { type: 'field', field: 'cc' },
+              { type: 'literal', email: 'lead@example.test' },
+            ],
+            subject: 'Overdue',
+            bodyTemplate: 'Check in',
+          },
+        ],
+      ],
+      { cc },
+    )
+
+    await scan()
+
+    const to = sent(flooded.tenantId).map((d) => d.to)
+    expect(to).toContain('lead@example.test')
+    expect(to).toHaveLength(51)
+  })
+
   it('skips only the action or flow that can never run', async () => {
     const mixed = await session([
       [{ action: 'create_capa', severity: 'high' } as unknown as AutomationAction, notify('One')],
