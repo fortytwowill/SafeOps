@@ -210,6 +210,8 @@ function createAuth() {
       updateAge: 60 * 60 * 24,
       cookieCache: { enabled: true, maxAge: 60 * 5 },
     },
+    // Reset tokens live in the identifier. Rows written before this stay readable.
+    verification: { storeIdentifier: 'hashed' },
     databaseHooks: {
       verification: {
         create: {

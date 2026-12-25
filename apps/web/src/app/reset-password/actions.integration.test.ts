@@ -14,6 +14,7 @@ import { eq } from 'drizzle-orm'
 import { createClient } from '@beaconhs/db'
 import { sessions, users, verification } from '@beaconhs/db/schema'
 import { submitReset } from './actions'
+import { getAuth } from '@beaconhs/auth'
 
 const adminUrl = process.env.SUPERADMIN_DATABASE_URL
 if (!adminUrl || !['localhost', '127.0.0.1'].includes(new URL(adminUrl).hostname))
@@ -62,4 +63,23 @@ it('signs the person out everywhere once a new password is set', async () => {
   await expect(submitReset(null, form)).rejects.toThrow('redirect /login?reset=1')
   expect(await sessionsOf(userId)).toHaveLength(0)
   expect(await sessionsOf(otherId)).toHaveLength(2)
+})
+
+// The test above seeds a plain identifier: a link sent before hashing still works.
+it('stores new reset tokens hashed', async () => {
+  const { internalAdapter } = await getAuth().$context
+  const identifier = `reset-password:${randomUUID()}`
+  await internalAdapter.createVerificationValue({
+    identifier,
+    value: otherId,
+    expiresAt: inOneHour(),
+  })
+  const stored = await admin.db
+    .select({ identifier: verification.identifier })
+    .from(verification)
+    .where(eq(verification.value, otherId))
+  expect(stored).toHaveLength(1)
+  expect(stored[0]!.identifier).not.toBe(identifier)
+  expect(await internalAdapter.findVerificationValue(identifier)).toMatchObject({ value: otherId })
+  await admin.db.delete(verification).where(eq(verification.value, otherId))
 })
