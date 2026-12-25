@@ -12,7 +12,7 @@ function slugify(value: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9_\-\s]/g, '')
     .replace(/\s+/g, '-')
-    .replace(/^-+|-+$/g, '')
+    .replace(/^-+|(?<!-)-+$/g, '') // the lookbehind keeps a long hyphen run linear
 }
 
 export function parseDocumentKey(value: unknown): DocumentKeyResult {
