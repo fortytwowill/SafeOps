@@ -13,6 +13,7 @@ import {
   text,
   uniqueIndex,
   uuid,
+  foreignKey,
 } from 'drizzle-orm/pg-core'
 import { relations } from 'drizzle-orm'
 import { id, timestamps, softDelete } from './_helpers'
@@ -55,7 +56,7 @@ export const emailTemplates = pgTable(
     sourceHtml: text('source_html'),
     mergeFields: jsonb('merge_fields').$type<EmailMergeField[]>().notNull().default([]),
     isActive: boolean('is_active').notNull().default(true),
-    createdByTenantUserId: uuid('created_by_tenant_user_id').references(() => tenantUsers.id),
+    createdByTenantUserId: uuid('created_by_tenant_user_id'),
     ...timestamps,
     ...softDelete,
   },
@@ -63,6 +64,11 @@ export const emailTemplates = pgTable(
     tenantIdx: index('email_templates_tenant_idx').on(t.tenantId),
     tenantKeyUx: uniqueIndex('email_templates_tenant_key_ux').on(t.tenantId, t.key),
     categoryIdx: index('email_templates_category_idx').on(t.tenantId, t.category),
+    tenantCreatedByFk: foreignKey({
+      name: 'email_templates_tenant_created_by_fk',
+      columns: [t.tenantId, t.createdByTenantUserId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.id],
+    }),
   }),
 )
 

@@ -15,6 +15,7 @@ import {
   text,
   uniqueIndex,
   uuid,
+  foreignKey,
 } from 'drizzle-orm/pg-core'
 import { relations, sql } from 'drizzle-orm'
 import { id, timestamps, softDelete } from './_helpers'
@@ -61,7 +62,7 @@ export const pdfTemplates = pgTable(
     // Builder app's response PDF (recordSubjectType='form_template'). At most
     // one per (tenant, subject) — enforced by subjectDefaultUx below.
     isModuleDefault: boolean('is_module_default').notNull().default(false),
-    createdByTenantUserId: uuid('created_by_tenant_user_id').references(() => tenantUsers.id),
+    createdByTenantUserId: uuid('created_by_tenant_user_id'),
     ...timestamps,
     ...softDelete,
   },
@@ -83,6 +84,11 @@ export const pdfTemplates = pgTable(
       .where(
         sql`${t.isModuleDefault} and ${t.recordSubjectType} is not null and ${t.deletedAt} is null`,
       ),
+    tenantCreatedByFk: foreignKey({
+      name: 'pdf_templates_tenant_created_by_fk',
+      columns: [t.tenantId, t.createdByTenantUserId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.id],
+    }),
   }),
 )
 

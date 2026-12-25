@@ -23,6 +23,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  foreignKey,
 } from 'drizzle-orm/pg-core'
 import { id, softDelete, timestamps } from './_helpers'
 import { tenants, users } from './core'
@@ -315,14 +316,17 @@ export const insightDashboardPins = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    dashboardId: uuid('dashboard_id')
-      .notNull()
-      .references(() => insightDashboards.id, { onDelete: 'cascade' }),
+    dashboardId: uuid('dashboard_id').notNull(),
     sortOrder: integer('sort_order').default(0).notNull(),
     ...timestamps,
   },
   (t) => ({
     userDashUx: uniqueIndex('insight_dashboard_pins_user_dashboard_ux').on(t.userId, t.dashboardId),
     tenantUserIdx: index('insight_dashboard_pins_tenant_user_idx').on(t.tenantId, t.userId),
+    tenantDashboardFk: foreignKey({
+      name: 'insight_dashboard_pins_tenant_dashboard_fk',
+      columns: [t.tenantId, t.dashboardId],
+      foreignColumns: [insightDashboards.tenantId, insightDashboards.id],
+    }).onDelete('cascade'),
   }),
 )

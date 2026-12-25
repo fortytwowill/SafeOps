@@ -866,7 +866,7 @@ Also has `created_at` and `updated_at`.
 - A course has many classes and records. A record can have a certificate with a public verification token.
 - An equipment item has a type, a current holder, a current site and a history of checkouts, inspections and work orders.
 
-PostgreSQL does not apply RLS while it checks foreign keys. Links between tenant tables therefore use `(tenant_id, parent_id)` together. The snapshot `packages/db/src/__snapshots__/tenant-relational-integrity.test.ts.snap` lists 21 older links that still use the parent id alone, and the database tests fail if that list changes. Forty-six file columns are covered by `packages/db/src/attachment-integrity.ts`. The reasoning is in [the integrity audit](../TENANT_RELATIONAL_INTEGRITY.md).
+PostgreSQL does not apply RLS while it checks foreign keys. Links between tenant tables therefore use `(tenant_id, parent_id)` together. The database tests fail if a link uses the parent id alone. Forty-six file columns are covered by `packages/db/src/attachment-integrity.ts`. The reasoning is in [the integrity audit](../TENANT_RELATIONAL_INTEGRITY.md).
 
 ## Who owns each record
 
@@ -1022,4 +1022,3 @@ A daily job at 03:30 removes old log rows (`packages/db/src/maintenance.ts`). A 
 2. What happens when a tenant leaves: export, retention and full deletion? No process exists.
 3. Should soft-deleted records ever be removed for good? No job does this today.
 4. Should a corrective action be deletable in the web app, as it is through the API, or is `cancelled` enough?
-5. Should the 21 older single-column links be converted?

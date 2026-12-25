@@ -74,7 +74,11 @@ describe('global table privileges', () => {
       )
     expect(await rename(tenantId)).toEqual([{ id: tenantId }])
     expect(await rename(otherTenantId)).toEqual([])
-    for (const values of [{ name: 'Renamed' }, { slug: randomUUID() }, { status: 'archived' }] as const)
+    for (const values of [
+      { name: 'Renamed' },
+      { slug: randomUUID() },
+      { status: 'archived' },
+    ] as const)
       await expect(
         inTenant((tx) => tx.update(tenants).set(values).where(eq(tenants.id, tenantId))),
       ).rejects.toMatchObject(denied)
@@ -90,9 +94,9 @@ describe('global table privileges', () => {
     await expect(
       inTenant((tx) => tx.update(users).set({ isSuperAdmin: true }).where(eq(users.id, id))),
     ).rejects.toMatchObject(denied)
-    await expect(
-      inTenant((tx) => tx.delete(users).where(eq(users.id, id))),
-    ).rejects.toMatchObject(denied)
+    await expect(inTenant((tx) => tx.delete(users).where(eq(users.id, id)))).rejects.toMatchObject(
+      denied,
+    )
     await admin.db.delete(users).where(eq(users.id, id))
   })
 
@@ -105,9 +109,9 @@ describe('global table privileges', () => {
     await expect(
       inTenant((tx) => tx.delete(sessions).where(eq(sessions.userId, userId))),
     ).rejects.toMatchObject(denied)
-    expect(
-      await auth.db.select({ id: users.id }).from(users).where(eq(users.id, userId)),
-    ).toEqual([{ id: userId }])
+    expect(await auth.db.select({ id: users.id }).from(users).where(eq(users.id, userId))).toEqual([
+      { id: userId },
+    ])
   })
 
   it('locks a membership and its own tenant, but never the global account row', async () => {

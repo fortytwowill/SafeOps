@@ -29,6 +29,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  foreignKey,
 } from 'drizzle-orm/pg-core'
 import { id, softDelete, timestamps } from './_helpers'
 import { tenants, tenantUsers } from './core'
@@ -65,9 +66,9 @@ export const safeDistanceRecords = pgTable(
     testPressure: numeric('test_pressure', { precision: 12, scale: 4 }).default('0').notNull(),
     description: text('description'),
 
-    siteOrgUnitId: uuid('site_org_unit_id').references(() => orgUnits.id),
-    supervisorTenantUserId: uuid('supervisor_tenant_user_id').references(() => tenantUsers.id),
-    operatorPersonId: uuid('operator_person_id').references(() => people.id),
+    siteOrgUnitId: uuid('site_org_unit_id'),
+    supervisorTenantUserId: uuid('supervisor_tenant_user_id'),
+    operatorPersonId: uuid('operator_person_id'),
 
     // Computed + persisted on save (server-authoritative). Volume + all three
     // method results are stored in the record's display unit (ft³/ft for
@@ -95,6 +96,22 @@ export const safeDistanceRecords = pgTable(
     methodIdx: index('safe_distance_records_method_idx').on(t.tenantId, t.method),
     siteIdx: index('safe_distance_records_site_idx').on(t.tenantId, t.siteOrgUnitId),
     occurredIdx: index('safe_distance_records_occurred_idx').on(t.tenantId, t.occurredAt),
+    tenantOperatorFk: foreignKey({
+      name: 'safe_distance_records_tenant_operator_fk',
+      columns: [t.tenantId, t.operatorPersonId],
+      foreignColumns: [people.tenantId, people.id],
+    }),
+    tenantSiteFk: foreignKey({
+      name: 'safe_distance_records_tenant_site_fk',
+      columns: [t.tenantId, t.siteOrgUnitId],
+      foreignColumns: [orgUnits.tenantId, orgUnits.id],
+    }),
+    tenantSupervisorFk: foreignKey({
+      name: 'safe_distance_records_tenant_supervisor_fk',
+      columns: [t.tenantId, t.supervisorTenantUserId],
+      foreignColumns: [tenantUsers.tenantId, tenantUsers.id],
+    }),
+    tenantIdUx: uniqueIndex('safe_distance_records_tenant_id_id_ux').on(t.tenantId, t.id),
   }),
 )
 
@@ -107,9 +124,7 @@ export const safeDistanceSegments = pgTable(
     tenantId: uuid('tenant_id')
       .notNull()
       .references(() => tenants.id, { onDelete: 'cascade' }),
-    recordId: uuid('record_id')
-      .notNull()
-      .references(() => safeDistanceRecords.id, { onDelete: 'cascade' }),
+    recordId: uuid('record_id').notNull(),
     name: text('name'),
     unit: safeDistanceSegmentUnit('unit').default('inch').notNull(),
     lengthValue: numeric('length_value', { precision: 16, scale: 6 }).default('0').notNull(),
@@ -123,6 +138,11 @@ export const safeDistanceSegments = pgTable(
   (t) => ({
     recordIdx: index('safe_distance_segments_record_idx').on(t.recordId, t.sortOrder),
     tenantIdx: index('safe_distance_segments_tenant_idx').on(t.tenantId),
+    tenantRecordFk: foreignKey({
+      name: 'safe_distance_segments_tenant_record_fk',
+      columns: [t.tenantId, t.recordId],
+      foreignColumns: [safeDistanceRecords.tenantId, safeDistanceRecords.id],
+    }).onDelete('cascade'),
   }),
 )
 

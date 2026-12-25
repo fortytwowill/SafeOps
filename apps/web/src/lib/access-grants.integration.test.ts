@@ -422,7 +422,12 @@ describe('membership actions that lock rows or touch sessions', () => {
   it('removes a role member', async () => {
     const [assignment] = await admin.db
       .insert(roleAssignments)
-      .values({ tenantId, tenantUserId: target.member, roleId: role.reader, scope: { type: 'self' } })
+      .values({
+        tenantId,
+        tenantUserId: target.member,
+        roleId: role.reader,
+        scope: { type: 'self' },
+      })
       .returning()
     await removeRoleMember(form({ roleId: role.reader, assignmentId: assignment!.id }))
     expect(await rolesOf(target.member)).toEqual([])

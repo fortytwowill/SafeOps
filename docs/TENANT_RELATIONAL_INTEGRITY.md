@@ -13,25 +13,20 @@ the relationship safe once a foreign UUID is known through an import, an
 integration, a privileged process, a support operation, or a programming bug.
 The database must compare both tenant and id.
 
-The audit introspects all 196 current Drizzle tables and every declared foreign
-key. After the PPE cutover in migration `0018`, it finds 279
-tenant-child-to-tenant-parent relationships in Drizzle, plus 42 attachment
+The audit introspects every declared Drizzle foreign key, plus the attachment
 columns governed by the explicit raw-migration manifest:
 
-- 257 are represented by composite `(tenant_id, parent_id)` Drizzle foreign keys.
-- 22 residual single-column relationships remain in the exact, executable
-  snapshot at
-  `packages/db/src/__snapshots__/tenant-relational-integrity.test.ts.snap`.
+- Every tenant-child-to-tenant-parent relationship is a composite
+  `(tenant_id, parent_id)` foreign key. Migration `0112` converted the last 21,
+  and the database tests fail if a single-column one is added.
 - 42 attachment relationships are represented only by composite constraints
   generated from `packages/db/src/attachment-integrity.ts`; Drizzle intentionally
   declares no redundant `attachment_id -> attachments.id` foreign keys.
 
-The snapshot is a ratchet. Adding, removing, or retargeting one of those 22
-relationships fails the database tests until the edge is reviewed. Attachment
-references have their own exhaustive manifest test. It proves that every
-attachment-id column appears exactly once, none regresses to a single-column
-foreign key, and every raw constraint has bounded naming plus the correct
-composite key and delete action.
+Attachment references have their own exhaustive manifest test. It proves that
+every attachment-id column appears exactly once, none regresses to a
+single-column foreign key, and every raw constraint has bounded naming plus the
+correct composite key and delete action.
 
 ## Completed critical conversions
 
@@ -82,24 +77,7 @@ AI shares also enforce exactly one correctly typed target, use partial unique
 indexes to prevent duplicate shares under concurrency, and insert with conflict
 handling rather than a check-then-insert race.
 
-## Ranked residual conversion batches
-
-The post-`0018` executable ratchet contains exactly 22 edges. This domain split
-is mutually exclusive and therefore sums to the ratchet total:
-
-| Rank | Residual edges | Child domain                                                    |
-| ---- | -------------: | --------------------------------------------------------------- |
-| P2   |              7 | journals: entries, photos, tags, sites, people, and principals  |
-| P2   |              7 | corrective actions: owners, verifiers, steps, photos, and sites |
-| P2   |              8 | remaining templates, reports, insights, and safe-distance links |
-|      |         **22** | exact current residual ratchet                                  |
-
-The highest-fan-out remaining parents are `tenant_users` (9 edges), `people`
-(3), and `org_units` (3). Together those hubs account for 15 of the 22 residual
-relationships, but they cut across the domain batches above and must not be
-added to those totals a second time.
-
-### P0: keep complete before production data is accepted
+## Attachment links
 
 The 42 attachment links are security-sensitive because they can expose private
 objects or signatures. Their canonical model is composite-only: the cutover
@@ -107,22 +85,9 @@ migration installs and validates the manifest constraints, while the Drizzle
 schema emits no parallel simple constraints. Do not reintroduce a second
 foreign key for the same logical relationship.
 
-Each remaining domain must use the same fail-closed cutover pattern already
-proven by forms, HazID, equipment, documents, incidents, training, inspections,
-people/org, and PPE: visible all-tenant preflight, FORCE-RLS restoration before
-durable DDL, validated replacement keys, then legacy-key removal.
-
-### Reviewed hybrid relationship
-
-`report_schedules.definition_id` may target either a global built-in report
-definition (`tenant_id IS NULL`) or a tenant-owned custom definition. A plain
-composite tenant FK would reject every valid built-in schedule. Its final
-cutover needs an explicit hybrid invariant rather than a mechanical composite
-key. It remains in the ratchet until that invariant is implemented and tested.
-
 ## Cutover migration design
 
-For every residual edge `child(tenant_id, parent_id) -> parent(tenant_id, id)`:
+For a new or converted edge `child(tenant_id, parent_id) -> parent(tenant_id, id)`:
 
 1. Abort if any existing relationship crosses tenants. Do not silently rewrite
    ownership:
