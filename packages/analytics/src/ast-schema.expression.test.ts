@@ -34,6 +34,7 @@ describe('BHQL expression parsing cost', () => {
           entityMap,
         ),
       ).toThrow()
+      expect(reads).toBeGreaterThan(0)
       expect(reads).toBeLessThan(50)
     }
   })
