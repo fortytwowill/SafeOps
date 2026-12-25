@@ -722,3 +722,37 @@ describe('rich text nesting and response budget', () => {
     ])
   })
 })
+
+describe('rich text attribute limits', () => {
+  const rich = field('notes', 'rich_text')
+  const attributes = (count: number) => Array.from({ length: count }, (_, i) => `a${i}`).join(' ')
+
+  it.each([
+    ['one tag with many attributes', `<p ${attributes(51)}>x</p>`],
+    ['an end tag with many attributes', `<p>x</p ${attributes(51)}>`],
+    ['too many attributes in one answer', `<p ${attributes(50)}>x</p>`.repeat(101)],
+    ['attributes hidden behind raw text', `<textarea><!--</textarea><p ${attributes(51)}>x</p>`],
+  ])('refuses %s', (_name, html) => {
+    expect(validateFieldValue(rich, html, 'draft')).toBe('Text is too long')
+  })
+
+  it('accepts a table with many attributed cells', () => {
+    const cell = '<td colspan="1" rowspan="1" colwidth="120" style="text-align: left">a</td>'
+    const html = `<table><tbody>${`<tr>${cell.repeat(5)}</tr>`.repeat(100)}</tbody></table>`
+    expect(validateFieldValue(rich, html, 'submit')).toBeNull()
+  })
+
+  it('shares one attribute budget across repeating rows', () => {
+    const schema = {
+      schemaVersion: 1,
+      title: { en: 'Rows' },
+      sections: [{ id: 'items', repeating: true, fields: [rich] }],
+    } as unknown as FormSchemaV1
+    const row = { notes: `<p ${attributes(50)}>x</p>`.repeat(40) }
+    const values = { items: Array.from({ length: 6 }, () => row) }
+
+    expect(validateResponse(schema, values, 'draft').map((e) => e.fieldId)).toEqual([
+      'items.5.notes',
+    ])
+  })
+})
