@@ -1,5 +1,6 @@
 import { getGeneratedTranslations } from '@/i18n/generated.server'
 import { SmsLogListView } from '@/components/sms-log/list-view'
+import { requireSuperAdmin } from '@/lib/auth'
 
 export async function generateMetadata() {
   const tGenerated = await getGeneratedTranslations()
@@ -12,6 +13,7 @@ export default async function PlatformSmsLogPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+  await requireSuperAdmin()
   const sp = await searchParams
   return (
     <SmsLogListView

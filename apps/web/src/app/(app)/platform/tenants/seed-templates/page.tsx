@@ -9,7 +9,6 @@ import { getGeneratedTranslations } from '@/i18n/generated.server'
 // Once every tenant has been backfilled, this page can be archived — but it
 // stays cheap to keep around for new built-in templates we ship later.
 
-import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import Link from 'next/link'
 import { and, asc, count, desc, eq, ilike, isNotNull, isNull, or, type SQL } from 'drizzle-orm'
@@ -35,7 +34,7 @@ import {
   LIFT_PLAN_TEMPLATE_NAME,
   seedLiftPlanTemplate,
 } from '@beaconhs/db/seed/lift-plan-template'
-import { requireRequestContext } from '@/lib/auth'
+import { requireRequestContext, requireSuperAdmin } from '@/lib/auth'
 import { PageContainer } from '@/components/page-layout'
 import { FilterChips } from '@/components/filter-bar'
 import { Pagination } from '@/components/pagination'
@@ -87,9 +86,8 @@ export default async function SeedTemplatesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+  await requireSuperAdmin()
   const tGenerated = await getGeneratedTranslations()
-  const ctx = await requireRequestContext()
-  if (!ctx.isSuperAdmin) redirect('/admin')
   const sp = await searchParams
   const stateParam = pickString(sp.state)
   const stateFilter = stateParam === 'seeded' || stateParam === 'missing' ? stateParam : undefined

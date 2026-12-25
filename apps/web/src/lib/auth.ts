@@ -393,6 +393,16 @@ async function resolveImpersonation(
   })
 }
 
+/**
+ * Every /platform page calls this itself. A layout is not a gate: the caller
+ * chooses which segments are rendered, and can leave the layout out.
+ */
+export async function requireSuperAdmin(): Promise<RequestContext> {
+  const ctx = await requireRequestContext()
+  if (!ctx.isSuperAdmin) redirect('/admin')
+  return ctx
+}
+
 export async function requireRequestContext(): Promise<RequestContext> {
   const ctx = await getRequestContext()
   if (!ctx)

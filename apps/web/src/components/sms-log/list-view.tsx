@@ -4,8 +4,8 @@ import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import { getGeneratedTranslations } from '@/i18n/generated.server'
 // Shared SMS-log list — rendered at two routes:
 //   • /admin/sms-log    (scope: 'tenant')   — only the active tenant's texts.
-//   • /platform/sms-log (scope: 'platform') — every tenant's texts (the
-//     platform layout already gates this to super-admins).
+//   • /platform/sms-log (scope: 'platform') — every tenant's texts (the page
+//     must call requireSuperAdmin() before rendering this).
 //
 // The list does NOT select the full body — it is fetched on the detail page
 // only, to keep the list payload tight. Mirrors the email-log list.

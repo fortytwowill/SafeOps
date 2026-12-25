@@ -2,7 +2,6 @@ import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/
 
 import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
 import {
   and,
   asc,
@@ -21,7 +20,7 @@ import {
 import { Badge, DetailHeader, EmptyState } from '@beaconhs/ui'
 import { db, withSuperAdmin } from '@beaconhs/db'
 import { tenantUsers, tenants, users } from '@beaconhs/db/schema'
-import { getCurrentUserId, getRequestContext } from '@/lib/auth'
+import { getRequestContext, requireSuperAdmin } from '@/lib/auth'
 import { formatDate } from '@/lib/datetime'
 import { PageContainer } from '@/components/page-layout'
 import { SortTh } from '@/components/sortable-th'
@@ -84,11 +83,9 @@ export default async function PlatformUsersPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+  await requireSuperAdmin()
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
-  // The /platform layout already gates super-admin; this just needs a session.
-  const userId = await getCurrentUserId()
-  if (!userId) redirect('/login')
   const requestContext = await getRequestContext()
   const timeZone = requestContext?.timezone ?? 'UTC'
   const locale = requestContext?.locale ?? 'en'

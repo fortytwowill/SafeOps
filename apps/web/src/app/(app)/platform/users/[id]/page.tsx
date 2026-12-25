@@ -1,7 +1,7 @@
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
 import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 import {
   and,
   asc,
@@ -29,7 +29,7 @@ import {
 } from '@beaconhs/ui'
 import { db, withSuperAdmin } from '@beaconhs/db'
 import { roleAssignments, roles, tenantUsers, tenants, users } from '@beaconhs/db/schema'
-import { getCurrentUserId, getRequestContext } from '@/lib/auth'
+import { getRequestContext, requireSuperAdmin } from '@/lib/auth'
 import { formatDate } from '@/lib/datetime'
 import { PageContainer } from '@/components/page-layout'
 import { ConfirmButton } from '@/components/confirm-button'
@@ -70,11 +70,10 @@ export default async function PlatformUserDetailPage({
   params: Promise<{ id: string }>
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+  await requireSuperAdmin()
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const { id } = await params
-  const sessionUserId = await getCurrentUserId()
-  if (!sessionUserId) redirect('/login')
   const requestContext = await getRequestContext()
   const timeZone = requestContext?.timezone ?? 'UTC'
   const locale = requestContext?.locale ?? 'en'
