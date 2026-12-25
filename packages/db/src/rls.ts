@@ -58,7 +58,7 @@ export async function withSuperAdmin<T>(
 // and any RLS-evaluated query on a pooled connection could otherwise crash when
 // no tenant is set. nullif maps
 // '' → NULL so the cast is safe and the row simply does not match (no rows, not an error).
-const TENANT_ID_SQL = `nullif(current_setting('app.tenant_id', true), '')::uuid`
+export const TENANT_ID_SQL = `nullif(current_setting('app.tenant_id', true), '')::uuid`
 
 export const RLS_POLICY_SQL = (table: string) => {
   const reset = `

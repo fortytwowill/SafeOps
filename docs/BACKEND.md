@@ -150,8 +150,8 @@ validates the `drizzle.__drizzle_migrations` ledger with
 RLS, runtime grants, kiosk PIN checks, role convergence, planner statistics and
 reporting views. Rerunning it is safe: Drizzle skips recorded migrations and
 the policy/view SQL uses `DROP … IF EXISTS`. CI runs the migration twice on
-purpose. It needs `MIGRATION_DATABASE_URL`, `DATABASE_URL` and
-`SUPERADMIN_DATABASE_URL`; migration and runtime traffic use different roles.
+purpose. It needs `MIGRATION_DATABASE_URL`, `DATABASE_URL`,
+`SUPERADMIN_DATABASE_URL` and `AUTH_DATABASE_URL`; each uses its own role.
 Seed data is in `packages/db/src/seed.ts` and `packages/db/src/seed/*`.
 
 ## Queues and the scheduler
@@ -255,7 +255,7 @@ instructions; there is no fallback. Containers also need
 
 ## Environment variables
 
-Copy `.env.example` to `.env`. These are all 35 variables in that file. The
+Copy `.env.example` to `.env`. These are all 36 variables in that file. The
 worker and database scripts load it with `--env-file`; shell exports win.
 
 | Variable                       | Meaning                                                                                                                       |
@@ -264,6 +264,7 @@ worker and database scripts load it with `--env-file`; shell exports win.
 | `APP_URL`                      | Public base URL; fallback for worker-to-web calls.                                                                            |
 | `INTERNAL_WEB_URL`             | Worker-to-web address for durable Flow commands.                                                                              |
 | `DATABASE_URL`                 | Runtime DML connection with FORCE RLS.                                                                                        |
+| `AUTH_DATABASE_URL`            | Better Auth connection (required): sessions, passwords, tokens.                                                               |
 | `SUPERADMIN_DATABASE_URL`      | BYPASSRLS connection for cross-tenant work; falls back to `DATABASE_URL`.                                                     |
 | `MIGRATION_DATABASE_URL`       | Direct migration login that can `SET ROLE` to the owner.                                                                      |
 | `DATABASE_OWNER_ROLE`          | NOLOGIN owner of schema objects, default `beaconhs_owner`.                                                                    |

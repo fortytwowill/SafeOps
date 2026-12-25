@@ -33,6 +33,7 @@ Provision once as a PostgreSQL superuser:
 psql "$CLUSTER_ADMIN_DATABASE_URL" \
   -v app_password="$APP_PASSWORD" \
   -v super_password="$SUPERADMIN_PASSWORD" \
+  -v auth_password="$AUTH_PASSWORD" \
   -v migrator_password="$MIGRATOR_PASSWORD" \
   -v backup_password="$BACKUP_PASSWORD" \
   -f scripts/cluster/provision.sql
@@ -46,7 +47,13 @@ The resulting roles are deliberately non-interchangeable:
 | `beaconhs_migrator` | Direct, unpooled migration login        | Can assume owner | No         | DDL while owner role is active |
 | `beaconhs_app`      | Tenant-scoped web/worker traffic        | No               | No         | DML only                       |
 | `beaconhs_super`    | Intentional cross-tenant maintenance    | No               | Yes        | DML only                       |
+| `beaconhs_auth`     | Better Auth: sessions and credentials   | No               | No         | DML on the auth tables only    |
 | `beaconhs_backup`   | Logical backups                         | No               | Yes        | None; defaults read-only       |
+
+`beaconhs_auth` is the web app's `AUTH_DATABASE_URL`. An existing installation
+re-runs `provision.sql` to create the role, adds the secret, and only then deploys:
+migration and web startup both require it. A transaction pooler needs the user in
+its user list.
 
 Use direct PostgreSQL port 5432 for `MIGRATION_DATABASE_URL`. Runtime URLs may
 use a transaction-mode pooler. Never place `MIGRATION_DATABASE_URL` or
@@ -70,6 +77,7 @@ Required GitHub Actions repository secrets:
 ```text
 DEV_APP_URL
 DEV_ATTACHMENT_CAPABILITY_SECRET
+DEV_AUTH_DATABASE_URL
 DEV_BETTER_AUTH_SECRET
 DEV_DATABASE_URL
 DEV_MIGRATION_DATABASE_URL
@@ -87,6 +95,12 @@ VAPID_PRIVATE_KEY
 VAPID_PUBLIC_KEY
 VAPID_SUBJECT
 ```
+
+`DEV_DATA_ENCRYPTION_KEY` is optional. Sealed secrets and kiosk PINs use it
+instead of `BETTER_AUTH_SECRET`. Set it for the first time to the current value of
+`DEV_BETTER_AUTH_SECRET`, deploy, and only then may the auth secret change (which
+signs everyone out). Nothing is re-encrypted; a different value makes the sealed
+data unreadable.
 
 `R2_PRIVATE_BUCKET_CONFIRMED` is additionally required when `R2_ENDPOINT` is a
 Cloudflare `r2.cloudflarestorage.com` endpoint. It is unused for the private dev

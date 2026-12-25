@@ -137,9 +137,10 @@ export function withAuthEmailContext<T>(
 }
 
 function createAuth() {
-  const databaseUrl = process.env.DATABASE_URL
+  // Its own login: sessions, credentials and tokens are closed to the app role.
+  const databaseUrl = process.env.AUTH_DATABASE_URL
   if (!databaseUrl) {
-    throw new Error('[auth] DATABASE_URL is required.')
+    throw new Error('[auth] AUTH_DATABASE_URL is required.')
   }
 
   const baseURL = process.env.BETTER_AUTH_URL ?? 'http://localhost:3000'

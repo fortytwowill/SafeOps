@@ -40,6 +40,7 @@ jobs:
       DATABASE_URL: postgresql://beaconhs_app:beaconhs_app@localhost:5432/beaconhs_test
       MIGRATION_DATABASE_URL: postgresql://beaconhs_migrator:beaconhs_migrator@localhost:5432/beaconhs_test
       SUPERADMIN_DATABASE_URL: postgresql://beaconhs_super:beaconhs_super@localhost:5432/beaconhs_test
+      AUTH_DATABASE_URL: postgresql://beaconhs_auth:beaconhs_auth@localhost:5432/beaconhs_test
       BEACON_TELEMETRY_DB_TEST: '1'
       DATABASE_OWNER_ROLE: beaconhs_owner
       DATABASE_BACKUP_ROLE: beaconhs_backup
@@ -92,12 +93,13 @@ jobs:
           CREATE ROLE beaconhs_migrator LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS PASSWORD 'beaconhs_migrator';
           CREATE ROLE beaconhs_app LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS PASSWORD 'beaconhs_app';
           CREATE ROLE beaconhs_super LOGIN NOINHERIT NOSUPERUSER BYPASSRLS PASSWORD 'beaconhs_super';
+          CREATE ROLE beaconhs_auth LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS PASSWORD 'beaconhs_auth';
           CREATE ROLE beaconhs_backup LOGIN NOINHERIT NOSUPERUSER BYPASSRLS PASSWORD 'beaconhs_backup';
           ALTER ROLE beaconhs_backup SET default_transaction_read_only = 'on';
           GRANT beaconhs_owner TO beaconhs_migrator;
           ALTER DATABASE beaconhs_test OWNER TO beaconhs_owner;
           REVOKE ALL ON DATABASE beaconhs_test FROM PUBLIC;
-          GRANT CONNECT ON DATABASE beaconhs_test TO beaconhs_migrator, beaconhs_app, beaconhs_super, beaconhs_backup;
+          GRANT CONNECT ON DATABASE beaconhs_test TO beaconhs_migrator, beaconhs_app, beaconhs_super, beaconhs_auth, beaconhs_backup;
           \connect beaconhs_test
           ALTER SCHEMA public OWNER TO beaconhs_owner;
           REVOKE ALL ON SCHEMA public FROM PUBLIC;

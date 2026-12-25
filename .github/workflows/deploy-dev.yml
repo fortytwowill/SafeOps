@@ -354,6 +354,7 @@ jobs:
           MIGRATION_DATABASE_URL: ${{ secrets.DEV_MIGRATION_DATABASE_URL }}
           DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
           SUPERADMIN_DATABASE_URL: ${{ secrets.DEV_SUPERADMIN_DATABASE_URL }}
+          AUTH_DATABASE_URL: ${{ secrets.DEV_AUTH_DATABASE_URL }}
           DATABASE_OWNER_ROLE: beaconhs_owner
         run: pnpm --filter @beaconhs/db exec tsx src/migrate.ts
 
@@ -389,6 +390,7 @@ jobs:
           COMPOSE_ID: ${{ secrets.DOKPLOY_COMPOSE_ID }}
           DEV_DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
           DEV_SUPERADMIN_DATABASE_URL: ${{ secrets.DEV_SUPERADMIN_DATABASE_URL }}
+          DEV_AUTH_DATABASE_URL: ${{ secrets.DEV_AUTH_DATABASE_URL }}
           REDIS_URL: ${{ secrets.DEV_REDIS_URL }}
           APP_URL: ${{ secrets.DEV_APP_URL }}
           BETTER_AUTH_SECRET: ${{ secrets.DEV_BETTER_AUTH_SECRET }}
@@ -428,6 +430,7 @@ jobs:
             printf 'COLLABORA_SERVER_NAME=%s\n' "$APP_HOST"
             printf 'DATABASE_URL=%s\n' "$DEV_DATABASE_URL"
             printf 'SUPERADMIN_DATABASE_URL=%s\n' "$DEV_SUPERADMIN_DATABASE_URL"
+            printf 'AUTH_DATABASE_URL=%s\n' "$DEV_AUTH_DATABASE_URL"
             printf 'REDIS_URL=%s\n' "$REDIS_URL"
             printf 'APP_URL=%s\n' "$APP_URL"
             printf 'BETTER_AUTH_SECRET=%s\n' "$BETTER_AUTH_SECRET"

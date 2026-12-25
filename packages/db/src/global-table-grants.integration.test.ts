@@ -3,27 +3,39 @@ import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createClient, type Database } from './client'
 import { withTenant } from './rls'
-import { tenants } from './schema'
+import { sessions, tenants, tenantUsers, users } from './schema'
 
 const url = process.env.DATABASE_URL,
-  adminUrl = process.env.SUPERADMIN_DATABASE_URL
-for (const value of [url, adminUrl]) {
+  adminUrl = process.env.SUPERADMIN_DATABASE_URL,
+  authUrl = process.env.AUTH_DATABASE_URL
+for (const value of [url, adminUrl, authUrl]) {
   if (!value || !['localhost', '127.0.0.1'].includes(new URL(value).hostname))
     throw new Error('Global table grant tests require an isolated localhost database')
 }
 const app = createClient({ url, max: 1 }),
-  admin = createClient({ url: adminUrl, max: 1 })
+  admin = createClient({ url: adminUrl, max: 1 }),
+  auth = createClient({ url: authUrl, max: 1 })
 const tenantId = randomUUID()
+const otherTenantId = randomUUID()
+const userId = randomUUID()
 
 beforeAll(async () => {
-  await admin.db.insert(tenants).values({ id: tenantId, slug: tenantId, name: 'Global grants' })
+  for (const id of [tenantId, otherTenantId])
+    await admin.db.insert(tenants).values({ id, slug: id, name: 'Global grants' })
+  await admin.db
+    .insert(users)
+    .values({ id: userId, name: 'Person', email: `${userId}@example.test` })
+  await admin.db.insert(tenantUsers).values({ tenantId, userId, status: 'active' })
 })
 afterAll(async () => {
   try {
-    await admin.db.delete(tenants).where(eq(tenants.id, tenantId))
+    for (const id of [tenantId, otherTenantId])
+      await admin.db.delete(tenants).where(eq(tenants.id, id))
+    await admin.db.delete(users).where(eq(users.id, userId))
   } finally {
     await app.sql.end()
     await admin.sql.end()
+    await auth.sql.end()
   }
 })
 const inTenant = <T>(run: (tx: Database) => Promise<T>) => withTenant(app.db, tenantId, run)
@@ -51,15 +63,65 @@ describe('global table privileges', () => {
     ).rejects.toMatchObject(denied)
   })
 
-  it('still lets the application update its own tenant', async () => {
-    expect(
-      await inTenant((tx) =>
+  it('lets a tenant update only its own settings', async () => {
+    const rename = (id: string) =>
+      inTenant((tx) =>
         tx
           .update(tenants)
-          .set({ name: 'Renamed' })
-          .where(eq(tenants.id, tenantId))
-          .returning({ name: tenants.name }),
-      ),
-    ).toEqual([{ name: 'Renamed' }])
+          .set({ settings: {}, updatedAt: new Date() })
+          .where(eq(tenants.id, id))
+          .returning({ id: tenants.id }),
+      )
+    expect(await rename(tenantId)).toEqual([{ id: tenantId }])
+    expect(await rename(otherTenantId)).toEqual([])
+    for (const values of [{ name: 'Renamed' }, { slug: randomUUID() }, { status: 'archived' }] as const)
+      await expect(
+        inTenant((tx) => tx.update(tenants).set(values).where(eq(tenants.id, tenantId))),
+      ).rejects.toMatchObject(denied)
+  })
+
+  it('lets the application invite an account but not promote or change one', async () => {
+    const id = randomUUID()
+    const account = { id, name: 'Invitee', email: `${id}@example.test` }
+    await expect(
+      inTenant((tx) => tx.insert(users).values({ ...account, isSuperAdmin: true })),
+    ).rejects.toMatchObject(denied)
+    await inTenant((tx) => tx.insert(users).values(account).returning({ id: users.id }))
+    await expect(
+      inTenant((tx) => tx.update(users).set({ isSuperAdmin: true }).where(eq(users.id, id))),
+    ).rejects.toMatchObject(denied)
+    await expect(
+      inTenant((tx) => tx.delete(users).where(eq(users.id, id))),
+    ).rejects.toMatchObject(denied)
+    await admin.db.delete(users).where(eq(users.id, id))
+  })
+
+  it('keeps sessions, credentials and tokens for the auth login', async () => {
+    for (const table of ['session', 'account', 'verification']) {
+      const read = sql`select 1 from ${sql.identifier(table)} limit 1`
+      await expect(inTenant((tx) => tx.execute(read))).rejects.toMatchObject(denied)
+      await expect(auth.db.execute(read)).resolves.toBeDefined()
+    }
+    await expect(
+      inTenant((tx) => tx.delete(sessions).where(eq(sessions.userId, userId))),
+    ).rejects.toMatchObject(denied)
+    expect(
+      await auth.db.select({ id: users.id }).from(users).where(eq(users.id, userId)),
+    ).toEqual([{ id: userId }])
+  })
+
+  it('locks a membership and its own tenant, but never the global account row', async () => {
+    const locked = (of?: [typeof tenantUsers, typeof tenants]) =>
+      inTenant((tx) =>
+        tx
+          .select({ userId: users.id })
+          .from(tenantUsers)
+          .innerJoin(users, eq(users.id, tenantUsers.userId))
+          .innerJoin(tenants, eq(tenants.id, tenantUsers.tenantId))
+          .where(eq(tenantUsers.userId, userId))
+          .for('update', { of }),
+      )
+    expect(await locked([tenantUsers, tenants])).toEqual([{ userId }])
+    await expect(locked()).rejects.toMatchObject(denied)
   })
 })

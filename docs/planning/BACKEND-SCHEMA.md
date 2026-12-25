@@ -892,6 +892,7 @@ The tenant owns every business record through `tenant_id`. Inside a tenant, thes
 6. `ctx.db(...)` opens a transaction, sets `app.tenant_id` and runs the query as `beaconhs_app`. The setting ends with the transaction.
 7. `withSuperAdmin` always uses the `beaconhs_super` connection, which bypasses RLS. The bypass belongs to the database role, not to a setting that a query could change.
 8. A request has exactly one active tenant.
+9. `tenants` and `user` have no `tenant_id`, so they have their own policies (`ENABLE`, not `FORCE`: the owner stays exempt). `beaconhs_app` reads every row, updates only `settings` on its own tenant row, and can insert a user who is not a super-admin. `session`, `account` and `verification` are closed to it; Better Auth connects as `beaconhs_auth` through `AUTH_DATABASE_URL`.
 
 | Database role       | Can log in | Bypasses RLS | Use                                                                       |
 | ------------------- | ---------- | ------------ | ------------------------------------------------------------------------- |
@@ -899,6 +900,7 @@ The tenant owns every business record through `tenant_id`. Inside a tenant, thes
 | `beaconhs_migrator` | Yes        | No           | Migrations; can become the owner                                          |
 | `beaconhs_app`      | Yes        | No           | Normal requests; audit rows can be added and read, not changed or deleted |
 | `beaconhs_super`    | Yes        | Yes          | Cross-tenant work                                                         |
+| `beaconhs_auth`     | Yes        | No           | Better Auth only                                                          |
 | `beaconhs_backup`   | Yes        | Yes          | Read-only backups                                                         |
 
 The roles are created in `scripts/cluster/provision.sql`.

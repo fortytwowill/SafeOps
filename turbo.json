@@ -4,6 +4,7 @@
   "globalEnv": [
     "NODE_ENV",
     "DATABASE_URL",
+    "AUTH_DATABASE_URL",
     "REDIS_URL",
     "R2_ACCOUNT_ID",
     "R2_ACCESS_KEY_ID",

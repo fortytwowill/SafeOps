@@ -106,7 +106,7 @@ describe('lazy auth runtime', () => {
   }, 30_000)
 
   it('constructs and reuses one configured auth instance on runtime use', async () => {
-    process.env.DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
+    process.env.AUTH_DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
     process.env.BETTER_AUTH_SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
     process.env.BETTER_AUTH_URL = 'https://app.example.test'
     process.env.NODE_ENV = 'production'
@@ -127,7 +127,7 @@ describe('lazy auth runtime', () => {
   })
 
   it('extends only server-authorized invitation credentials and emails the seven-day lifetime', async () => {
-    process.env.DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
+    process.env.AUTH_DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
     process.env.BETTER_AUTH_SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
     process.env.NODE_ENV = 'production'
     const { getAuth, withAuthEmailContext } = await import('./server')
@@ -169,7 +169,7 @@ describe('lazy auth runtime', () => {
   })
 
   it('keeps public sign-in links short even when invitation metadata is spoofed', async () => {
-    process.env.DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
+    process.env.AUTH_DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
     process.env.BETTER_AUTH_SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
     process.env.NODE_ENV = 'production'
     const { getAuth } = await import('./server')
@@ -188,7 +188,7 @@ describe('lazy auth runtime', () => {
   })
 
   it('returns a valid no-op result from the global after hook', async () => {
-    process.env.DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
+    process.env.AUTH_DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
     process.env.BETTER_AUTH_SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
     process.env.NODE_ENV = 'production'
     const { getAuth } = await import('./server')
@@ -202,7 +202,7 @@ describe('lazy auth runtime', () => {
   })
 
   it('durably enqueues production password-reset email without provider environment state', async () => {
-    process.env.DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
+    process.env.AUTH_DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
     process.env.BETTER_AUTH_SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
     process.env.NODE_ENV = 'production'
     const { getAuth } = await import('./server')
@@ -226,7 +226,7 @@ describe('lazy auth runtime', () => {
   })
 
   it('attributes an auth email to the tenant-scoped operation that requested it', async () => {
-    process.env.DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
+    process.env.AUTH_DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
     process.env.BETTER_AUTH_SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
     process.env.NODE_ENV = 'production'
     const { getAuth, withAuthEmailContext } = await import('./server')
@@ -248,7 +248,7 @@ describe('lazy auth runtime', () => {
   })
 
   it('uses the explicit loopback-only SMTP transport for local magic links', async () => {
-    process.env.DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
+    process.env.AUTH_DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
     process.env.NODE_ENV = 'development'
     process.env.SMTP_HOST = 'localhost'
     process.env.SMTP_PORT = '1025'
@@ -281,7 +281,7 @@ describe('lazy auth runtime', () => {
   })
 
   it('renders password-reset emails in the recipient language', async () => {
-    process.env.DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
+    process.env.AUTH_DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
     process.env.BETTER_AUTH_SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
     process.env.NODE_ENV = 'production'
     const { getAuth } = await import('./server')
@@ -322,7 +322,7 @@ describe('lazy auth runtime', () => {
   })
 
   it('prefers the recipient membership locale over request headers', async () => {
-    process.env.DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
+    process.env.AUTH_DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
     process.env.BETTER_AUTH_SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
     process.env.NODE_ENV = 'production'
     mocks.poolQuery.mockResolvedValue({
@@ -349,7 +349,7 @@ describe('lazy auth runtime', () => {
   })
 
   it('renders magic-link and invitation emails in the recipient language', async () => {
-    process.env.DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
+    process.env.AUTH_DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
     process.env.BETTER_AUTH_SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
     process.env.NODE_ENV = 'production'
     const { getAuth } = await import('./server')
@@ -381,18 +381,18 @@ describe('lazy auth runtime', () => {
   })
 
   it('fails closed at runtime when production configuration is missing', async () => {
-    delete process.env.DATABASE_URL
+    delete process.env.AUTH_DATABASE_URL
     delete process.env.BETTER_AUTH_SECRET
     process.env.NODE_ENV = 'production'
     const { getAuth } = await import('./server')
 
-    expect(() => getAuth()).toThrow('[auth] DATABASE_URL is required.')
+    expect(() => getAuth()).toThrow('[auth] AUTH_DATABASE_URL is required.')
     expect(mocks.pool).not.toHaveBeenCalled()
     expect(mocks.betterAuth).not.toHaveBeenCalled()
   })
 
   it('rejects a weak production signing secret before constructing auth', async () => {
-    process.env.DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
+    process.env.AUTH_DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
     process.env.BETTER_AUTH_SECRET = 'too-short'
     process.env.NODE_ENV = 'production'
     const { getAuth } = await import('./server')

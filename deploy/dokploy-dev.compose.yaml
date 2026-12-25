@@ -25,6 +25,8 @@ services:
       SENTRY_DSN: ${SENTRY_DSN}
       SENTRY_ENVIRONMENT: dev
       DATABASE_URL: ${DATABASE_URL}
+      # Better Auth's own login: sessions, credentials and one-time tokens.
+      AUTH_DATABASE_URL: ${AUTH_DATABASE_URL}
       # Dedicated BYPASSRLS pool for super-admin / cross-tenant access.
       SUPERADMIN_DATABASE_URL: ${SUPERADMIN_DATABASE_URL}
       REDIS_URL: ${REDIS_URL}

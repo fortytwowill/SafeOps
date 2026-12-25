@@ -1,6 +1,6 @@
 'use server'
 
-import { activePeopleWhere } from '@beaconhs/db'
+import { activePeopleWhere, db, withSuperAdmin } from '@beaconhs/db'
 
 // Server actions behind /admin/users — membership lifecycle (invite, status,
 // remove), role assignment + per-assignment data scope, per-user permission
@@ -281,7 +281,7 @@ export async function resendInvite(formData: FormData): Promise<void> {
       .innerJoin(tenants, eq(tenants.id, tenantUsers.tenantId))
       .where(and(eq(tenantUsers.id, membershipId), isNull(tenantUsers.removedAt)))
       .limit(1)
-      .for('update')
+      .for('update', { of: [tenantUsers, tenants] })
     if (!row) return { error: 'Membership not found.' } as const
     if (!canActOn(ctx, row.account)) {
       return { error: 'Only a super-admin can change a super-admin account.' } as const
@@ -407,7 +407,7 @@ export async function setMemberStatus(formData: FormData): Promise<void> {
       .innerJoin(users, eq(users.id, tenantUsers.userId))
       .where(and(eq(tenantUsers.id, membershipId), isNull(tenantUsers.removedAt)))
       .limit(1)
-      .for('update')
+      .for('update', { of: [tenantUsers] })
     if (!member) return { error: 'Membership not found.' } as const
     if (member.membership.userId === ctx.userId) {
       return { error: "You can't change your own status." } as const
@@ -478,7 +478,7 @@ export async function removeMember(formData: FormData): Promise<void> {
         ),
       )
       .limit(1)
-      .for('update')
+      .for('update', { of: [tenantUsers] })
     if (!member) return { error: 'Membership not found.' } as const
     if (member.membership.userId === ctx.userId) {
       return { error: "You can't remove your own membership." } as const
@@ -774,7 +774,7 @@ export async function setUserPersonLink(formData: FormData): Promise<void> {
           ),
         )
         .limit(1)
-        .for('update')
+        .for('update', { of: [tenantUsers] })
       if (!member) {
         return {
           error: 'Membership not found.',
@@ -999,7 +999,8 @@ export async function startImpersonation(formData: FormData): Promise<void> {
   }
 
   const expiresAt = new Date(Date.now() + IMPERSONATION_TTL_MS)
-  await ctx.db((tx) =>
+  // Sessions are closed to the app role.
+  await withSuperAdmin(db, (tx) =>
     tx
       .update(sessions)
       .set({
