@@ -26,6 +26,8 @@ import {
   isValidEmailAddress,
   normalizeEmailDeliveryInput,
 } from '@beaconhs/email-render/delivery-input'
+import { translateSystemCopy } from '@beaconhs/i18n/messages'
+import { appBaseUrl } from './app-base-url'
 
 export function interpolate(tpl: string, values: Record<string, unknown>): string {
   return tpl.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_m, k: string) => {
@@ -183,18 +185,9 @@ export async function runSessionOverdueFlows(args: {
         const to = await resolveEmails(tx, tenantId, action.to, submitterEmail, data)
         if (to.length === 0) continue
         const locale = await tenantDefaultLocale(tx, tenantId)
-        let email: EnqueueEmailData
-        try {
-          const rendered = renderEmail(
-            {
-              mode: 'inline',
-              subject: action.subject || 'Monitored session check-in overdue',
-              bodyTemplate: action.bodyTemplate ?? '',
-              locale,
-            },
-            data,
-          )
-          email = {
+        const compose = (content: Parameters<typeof renderEmail>[0], values = {}) => {
+          const rendered = renderEmail(content, values)
+          const email: EnqueueEmailData = {
             to,
             subject: rendered.subject,
             text: rendered.text,
@@ -210,6 +203,38 @@ export async function runSessionOverdueFlows(args: {
             deliverAsSingleMessage: action.individualCopies === false,
           }
           normalizeEmailDeliveryInput(email)
+          return email
+        }
+        let email: EnqueueEmailData
+        try {
+          try {
+            email = compose(
+              {
+                mode: 'inline',
+                subject: action.subject || 'Monitored session check-in overdue',
+                bodyTemplate: action.bodyTemplate ?? '',
+                locale,
+              },
+              data,
+            )
+          } catch (error) {
+            // Record content is typed by the monitored person and must not be
+            // able to silence the alert: send the fixed default instead.
+            console.warn(
+              `[session_overdue] tenant ${tenantId} response ${responseId} flow ${flow.id}: default email sent — ${error instanceof Error ? error.message : error}`,
+            )
+            const title = translateSystemCopy(locale, 'Monitored session check-in overdue')
+            email = compose({
+              mode: 'inline',
+              subject: title,
+              bodyTemplate: title,
+              locale,
+              cta: {
+                label: translateSystemCopy(locale, 'Open in app'),
+                url: `${appBaseUrl()}/apps/responses/${responseId}`,
+              },
+            })
+          }
         } catch (error) {
           skip(error)
           continue

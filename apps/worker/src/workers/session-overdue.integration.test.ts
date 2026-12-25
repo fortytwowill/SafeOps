@@ -235,6 +235,33 @@ describe('monitored session overdue scan', () => {
     expect(to).toHaveLength(51)
   })
 
+  it('sends the default alert when record content makes the email impossible to render', async () => {
+    const huge = await session(
+      [
+        [
+          {
+            action: 'send_email',
+            to: [{ type: 'literal', email: 'lead@example.test' }],
+            subject: 'Overdue',
+            bodyTemplate: 'Note: {{note}}',
+          },
+        ],
+      ],
+      { note: 'x'.repeat(2_100_000) },
+    )
+
+    await scan()
+
+    expect(await status(huge.responseId)).toBe('escalated')
+    const [mail, ...rest] = sent(huge.tenantId)
+    expect(rest).toEqual([])
+    expect(mail).toMatchObject({
+      to: 'lead@example.test',
+      subject: 'Monitored session check-in overdue',
+    })
+    expect(mail?.text).toContain(`http://localhost:3000/apps/responses/${huge.responseId}`)
+  })
+
   it('skips only the action or flow that can never run', async () => {
     const mixed = await session([
       [{ action: 'create_capa', severity: 'high' } as unknown as AutomationAction, notify('One')],
