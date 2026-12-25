@@ -335,6 +335,13 @@ async function connectMysql(cfg: DbConnectConfig, resolved: ResolvedPublicHost):
   // A connection error with no query waiting must not crash the shared process.
   conn.connection.on('error', () => {})
 
+  // destroy() only closes the sending half; the socket must go too, or the server's rows
+  // keep arriving.
+  const discard = () => {
+    conn.connection.destroy()
+    conn.connection.stream.destroy()
+  }
+
   const take = createRowBudget()
   const run = (q: string) =>
     new Promise<Record<string, unknown>[]>((resolve, reject) => {
@@ -344,6 +351,9 @@ async function connectMysql(cfg: DbConnectConfig, resolved: ResolvedPublicHost):
       const fail = (error: unknown) => {
         failed = true
         conn.connection.off('error', fail)
+        // A timed-out query is still running: nothing else stops its rows arriving, and
+        // close() would wait behind it.
+        if ((error as { code?: string }).code === 'PROTOCOL_SEQUENCE_TIMEOUT') discard()
         reject(error)
       }
       conn.connection.on('error', fail)
@@ -356,10 +366,7 @@ async function connectMysql(cfg: DbConnectConfig, resolved: ResolvedPublicHost):
             rows.push(row)
           } catch (error) {
             fail(error)
-            // destroy() only closes the sending half; the socket must go too, or the
-            // server's rows keep arriving.
-            conn.connection.destroy()
-            conn.connection.stream.destroy()
+            discard()
           }
         })
         .on('error', fail)

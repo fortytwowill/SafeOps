@@ -33,12 +33,20 @@ interface FakeServer {
   close(): void
   _server: Server
 }
+interface RawConnection {
+  stream: Socket
+  query(options: { sql: string; timeout: number }): unknown
+}
 let mysqlSocket: Socket
 mock.module('mysql2/promise', () => ({
   ...realMysql,
   createConnection: async (options: Record<string, unknown>) => {
     const conn = await createConnection({ ...options, ssl: undefined })
-    mysqlSocket = (conn as unknown as { connection: { stream: Socket } }).connection.stream
+    const raw = (conn as unknown as { connection: RawConnection }).connection
+    mysqlSocket = raw.stream
+    // The driver's 120 s limit, shortened for the query that never answers.
+    const query = raw.query.bind(raw)
+    raw.query = (options) => query(options.sql === 'hang' ? { ...options, timeout: 200 } : options)
     return conn
   },
 }))
@@ -60,6 +68,7 @@ async function mysqlServer(): Promise<FakeServer> {
     })
     client.on('query', (sql) => {
       if (sql === 'drop') return void client.stream.destroy()
+      if (sql === 'hang') return
       client.writeColumns([
         { ...column, characterSet: 33, columnLength: 255, columnType: 253, flags: 0, decimals: 0 },
       ])
@@ -172,6 +181,15 @@ test('MySQL stops receiving once the row limit is passed, counted across queries
 test('MySQL reports a dropped connection at once', { timeout: 2000 }, async () => {
   await withMysql(async (conn) => {
     await assert.rejects(conn.query('drop'), /Connection lost/)
+  })
+})
+
+test('MySQL drops the connection when a query times out', { timeout: 2000 }, async () => {
+  await withMysql(async (conn) => {
+    await assert.rejects(conn.query('hang'), /timeout/)
+    assert.equal(mysqlSocket.destroyed, true)
+    // The pull waits on close(), so it must not wait for the server.
+    await conn.close()
   })
 })
 
