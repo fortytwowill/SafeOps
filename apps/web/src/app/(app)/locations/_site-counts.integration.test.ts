@@ -5,6 +5,12 @@ import { createClient, createSuperClient, withTenant } from '@beaconhs/db'
 import { orgUnits, tenants } from '@beaconhs/db/schema'
 import { countSitesByRoot } from './_site-counts'
 
+describe('countSitesByRoot roots', () => {
+  it('returns nothing for no roots without querying', async () => {
+    expect((await countSitesByRoot({} as never, [])).size).toBe(0)
+  })
+})
+
 describe.skipIf(!process.env.DATABASE_URL)('countSitesByRoot', () => {
   it('finishes when stored parents form a loop', async () => {
     const app = createClient({ max: 1 })

@@ -6,6 +6,7 @@ export async function countSitesByRoot(
   tx: Database,
   rootIds: string[],
 ): Promise<Map<string, number>> {
+  if (rootIds.length === 0) return new Map() // `IN ()` is a syntax error
   // Drizzle's sql tag binds arrays as single params which Postgres can't parse,
   // so the ID list is expanded via sql.join. UNION (not UNION ALL) drops rows
   // already visited, so the walk ends even when stored parents form a loop.
