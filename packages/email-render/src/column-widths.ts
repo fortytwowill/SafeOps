@@ -93,12 +93,15 @@ const TOKEN = /\{\{\{?\s*([^{}]*?)\s*\}?\}\}/g
 
 /** Visible text of a fragment of cell markup: no tags, entities as one character. */
 function visibleText(markup: string): string {
-  return markup
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;|&#160;|\u00a0/g, ' ')
-    .replace(/&[a-z]+;|&#\d+;/gi, 'x')
-    .replace(/\s+/g, ' ')
-    .trim()
+  return (
+    markup
+      // '<' is excluded so an unmatched one stops the scan at the next one.
+      .replace(/<[^<>]*>/g, ' ')
+      .replace(/&nbsp;|&#160;|\u00a0/g, ' ')
+      .replace(/&[a-z]+;|&#\d+;/gi, 'x')
+      .replace(/\s+/g, ' ')
+      .trim()
+  )
 }
 
 function tokenExtent(

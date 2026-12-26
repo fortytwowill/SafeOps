@@ -14,7 +14,7 @@ import { formAutomations, tenants } from '@beaconhs/db/schema'
 import { planAutomation } from '@beaconhs/forms-core'
 import { enqueueEmail, enqueueNotification } from '@beaconhs/jobs'
 import { tenantDefaultLocale } from '@beaconhs/tenant/recipient-locale'
-import { interpolate, resolveEmails, roleUserIds } from './session-overdue-flows'
+import { notificationTitle, resolveEmails, roleUserIds } from './session-overdue-flows'
 import { lastCronOccurrenceBetween, parseCron, type CronFields } from './cron'
 import { renderEmail } from '@beaconhs/email-render'
 
@@ -104,7 +104,7 @@ export async function scanScheduledFlows(now: Date = new Date()): Promise<Schedu
                     userIds,
                     category: 'automation',
                     type: 'flow.scheduled',
-                    title: interpolate(action.message, {}) || 'Scheduled automation',
+                    title: notificationTitle(action.message, {}) || 'Scheduled automation',
                     i18n: action.message
                       ? undefined
                       : { title: { source: 'Scheduled automation' } },
