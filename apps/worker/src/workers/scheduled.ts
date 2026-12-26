@@ -5,6 +5,7 @@ import {
   isFormResponseParentLockedError,
   lockFormResponseForMutation,
   withSuperAdmin,
+  type Database,
 } from '@beaconhs/db'
 import { formResponseCheckins, formResponses, tenantUsers, users } from '@beaconhs/db/schema'
 import { assertScheduledTick, type ScheduledTick } from '@beaconhs/jobs'
@@ -155,14 +156,13 @@ const MAX_SESSIONS_PER_TICK = 500
 
 async function scanFormSessionOverdue(): Promise<void> {
   let processed = 0
+  let failed = 0
   let cursor: { nextCheckinDueAt: Date; id: string } | null = null
   while (processed < MAX_SESSIONS_PER_TICK) {
     const page = await withSuperAdmin(db, async (tx) => {
-      const now = new Date()
       // Compare against the DB clock (now()) — avoids worker/DB clock skew and
       // keyset-page the bounded candidates so locked parent assessments cannot
-      // starve later sessions. Each candidate is serialized by the shared
-      // parent-first response lock before its conditional claim.
+      // starve later sessions.
       const overdue = await tx
         .select({
           id: formResponses.id,
@@ -187,71 +187,87 @@ async function scanFormSessionOverdue(): Promise<void> {
         )
         .orderBy(asc(formResponses.nextCheckinDueAt), asc(formResponses.id))
         .limit(Math.min(SESSION_SCAN_BATCH, MAX_SESSIONS_PER_TICK - processed))
-      for (const s of overdue) {
-        let mutable: typeof formResponses.$inferSelect | null
-        try {
-          mutable = await lockFormResponseForMutation(tx, s.tenantId, s.id)
-        } catch (error) {
-          if (isFormResponseParentLockedError(error)) continue
-          throw error
-        }
-        if (!mutable) continue
-        const [claimed] = await tx
-          .update(formResponses)
-          .set({ monitorStatus: 'escalated', escalatedAt: now })
-          .where(
-            and(
-              eq(formResponses.id, s.id),
-              eq(formResponses.tenantId, s.tenantId),
-              eq(formResponses.monitorStatus, 'active'),
-              sql`${formResponses.nextCheckinDueAt} + ((coalesce(${formResponses.gracePeriodMinutes}, 0))::text || ' minutes')::interval <= now()`,
-            ),
-          )
-          .returning({ id: formResponses.id })
-        if (!claimed) continue
-        await tx.insert(formResponseCheckins).values({
-          tenantId: s.tenantId,
-          responseId: s.id,
-          kind: 'missed',
-          recordedAt: now,
-        })
-        let submitterEmail: string | null = null
-        if (mutable.submittedBy) {
-          const [u] = await tx
-            .select({ email: users.email })
-            .from(tenantUsers)
-            .innerJoin(users, eq(users.id, tenantUsers.userId))
-            .where(
-              and(eq(tenantUsers.id, mutable.submittedBy), eq(tenantUsers.tenantId, s.tenantId)),
-            )
-            .limit(1)
-          submitterEmail = u?.email ?? null
-        }
-        // Alerting is the monitored app's own session_overdue Flow — a Builder
-        // app is per-tenant + dynamic, so the worker does not invent a second
-        // fallback audience.
-        await runSessionOverdueFlows({
-          tx,
-          tenantId: s.tenantId,
-          responseId: s.id,
-          templateId: mutable.templateId,
-          data: (mutable.data ?? {}) as Record<string, unknown>,
-          submitterEmail,
-        })
-      }
       const last = overdue.at(-1)
       if (last && !last.nextCheckinDueAt) {
         throw new Error('Overdue monitored response is missing its next check-in timestamp')
       }
       return {
-        batchSize: overdue.length,
+        overdue,
         nextCursor: last ? { nextCheckinDueAt: last.nextCheckinDueAt!, id: last.id } : null,
       }
     })
-    processed += page.batchSize
+    // One transaction per response: a failure rolls back only that response,
+    // which is retried on the next tick.
+    for (const s of page.overdue) {
+      try {
+        await withSuperAdmin(db, (tx) => escalateOverdueSession(tx, s))
+      } catch (error) {
+        failed += 1
+        console.error(
+          `[scheduled] session_overdue: tenant ${s.tenantId} response ${s.id} failed`,
+          error,
+        )
+      }
+    }
+    processed += page.overdue.length
     cursor = page.nextCursor
-    if (page.batchSize < SESSION_SCAN_BATCH || !cursor) break
+    if (page.overdue.length < SESSION_SCAN_BATCH || !cursor) break
   }
+  if (failed > 0)
+    throw new Error(`Session overdue scan completed with ${failed} failed response(s)`)
+}
+
+// Serialized by the shared parent-first response lock before the conditional claim.
+async function escalateOverdueSession(tx: Database, s: { id: string; tenantId: string }) {
+  const now = new Date()
+  let mutable: typeof formResponses.$inferSelect | null
+  try {
+    mutable = await lockFormResponseForMutation(tx, s.tenantId, s.id)
+  } catch (error) {
+    if (isFormResponseParentLockedError(error)) return
+    throw error
+  }
+  if (!mutable) return
+  const [claimed] = await tx
+    .update(formResponses)
+    .set({ monitorStatus: 'escalated', escalatedAt: now })
+    .where(
+      and(
+        eq(formResponses.id, s.id),
+        eq(formResponses.tenantId, s.tenantId),
+        eq(formResponses.monitorStatus, 'active'),
+        sql`${formResponses.nextCheckinDueAt} + ((coalesce(${formResponses.gracePeriodMinutes}, 0))::text || ' minutes')::interval <= now()`,
+      ),
+    )
+    .returning({ id: formResponses.id })
+  if (!claimed) return
+  await tx.insert(formResponseCheckins).values({
+    tenantId: s.tenantId,
+    responseId: s.id,
+    kind: 'missed',
+    recordedAt: now,
+  })
+  let submitterEmail: string | null = null
+  if (mutable.submittedBy) {
+    const [u] = await tx
+      .select({ email: users.email })
+      .from(tenantUsers)
+      .innerJoin(users, eq(users.id, tenantUsers.userId))
+      .where(and(eq(tenantUsers.id, mutable.submittedBy), eq(tenantUsers.tenantId, s.tenantId)))
+      .limit(1)
+    submitterEmail = u?.email ?? null
+  }
+  // Alerting is the monitored app's own session_overdue Flow — a Builder
+  // app is per-tenant + dynamic, so the worker does not invent a second
+  // fallback audience.
+  await runSessionOverdueFlows({
+    tx,
+    tenantId: s.tenantId,
+    responseId: s.id,
+    templateId: mutable.templateId,
+    data: (mutable.data ?? {}) as Record<string, unknown>,
+    submitterEmail,
+  })
 }
 
 // Cert expiry, document review, and corrective-action overdue are NOT scanned

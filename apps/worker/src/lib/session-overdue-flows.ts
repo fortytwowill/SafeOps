@@ -13,15 +13,32 @@ import { createHash } from 'node:crypto'
 import type { Database } from '@beaconhs/db'
 import { planAutomation, type EmailTarget } from '@beaconhs/forms-core'
 import { formAutomations, roleAssignments, roles, tenantUsers, users } from '@beaconhs/db/schema'
-import { enqueueEmail, enqueueNotification } from '@beaconhs/jobs'
+import {
+  enqueueEmail,
+  enqueueNotification,
+  normalizeNotifyJobData,
+  type EnqueueEmailData,
+  type NotifyJobData,
+} from '@beaconhs/jobs'
 import { tenantDefaultLocale } from '@beaconhs/tenant/recipient-locale'
 import { renderEmail } from '@beaconhs/email-render'
+import {
+  isValidEmailAddress,
+  normalizeEmailDeliveryInput,
+} from '@beaconhs/email-render/delivery-input'
+import { translateSystemCopy } from '@beaconhs/i18n/messages'
+import { appBaseUrl } from './app-base-url'
 
 export function interpolate(tpl: string, values: Record<string, unknown>): string {
   return tpl.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_m, k: string) => {
     const v = values[k]
     return v == null ? '' : String(v)
   })
+}
+
+/** An interpolated flow message, cut to the notification title limit. */
+export function notificationTitle(message: string, values: Record<string, unknown>): string {
+  return interpolate(message, values).slice(0, 500)
 }
 
 export async function roleUserIds(tx: Database, tenantId: string, roleKey: string) {
@@ -41,6 +58,10 @@ export async function roleUserIds(tx: Database, tenantId: string, roleKey: strin
     )
 }
 
+// A field value is typed by the person filling in the record. Unbounded, it could
+// push a message over the enqueue limit and silence the configured recipients.
+const MAX_FIELD_RECIPIENTS = 50
+
 export async function resolveEmails(
   tx: Database,
   tenantId: string,
@@ -49,17 +70,36 @@ export async function resolveEmails(
   values: Record<string, unknown>,
 ): Promise<string[]> {
   const out = new Set<string>()
+  let invalid = 0
+  // A literal or field value may hold a comma/semicolon/space-separated list.
+  const add = (value: string, max = Infinity) => {
+    let taken = 0
+    for (const address of value.split(/[,;\s]+/)) {
+      if (!isValidEmailAddress(address)) {
+        if (address) invalid += 1
+      } else if (taken < max) {
+        out.add(address)
+        taken += 1
+      } else {
+        console.warn(`[flow_email] tenant ${tenantId}: field recipients cut to ${max}`)
+        break
+      }
+    }
+  }
   for (const t of targets) {
     if (t.type === 'literal') {
-      if (t.email.includes('@')) out.add(t.email.trim())
+      add(t.email)
     } else if (t.type === 'submitter') {
-      if (submitterEmail) out.add(submitterEmail)
+      if (submitterEmail) add(submitterEmail)
     } else if (t.type === 'role') {
-      for (const u of await roleUserIds(tx, tenantId, t.role)) if (u.email) out.add(u.email)
+      for (const u of await roleUserIds(tx, tenantId, t.role)) if (u.email) add(u.email)
     } else if (t.type === 'field') {
       const v = values[t.field]
-      if (typeof v === 'string' && v.includes('@')) out.add(v.trim())
+      if (typeof v === 'string') add(v, MAX_FIELD_RECIPIENTS)
     }
+  }
+  if (invalid > 0) {
+    console.warn(`[flow_email] tenant ${tenantId}: dropped ${invalid} invalid recipient(s)`)
   }
   return Array.from(out)
 }
@@ -67,8 +107,10 @@ export async function resolveEmails(
 /**
  * Run the template's `session_overdue` Flow escalation actions for an overdue
  * monitored response. Returns true if any action ran (caller skips the default
- * alert). Queue failures throw so the caller's status transaction rolls back;
- * deterministic job ids make a partial publication safe to retry.
+ * alert). Database and queue failures throw so the caller's status transaction
+ * rolls back; deterministic job ids make a partial publication safe to retry. A
+ * flow or action whose own content can never be sent is logged and skipped, so
+ * it neither blocks the other flows nor repeats their sends on every scan.
  */
 export async function runSessionOverdueFlows(args: {
   tx: Database
@@ -91,13 +133,24 @@ export async function runSessionOverdueFlows(args: {
       ),
     )
   for (const flow of flows) {
-    const plan = planAutomation(flow.graph, 'session_overdue', {
-      values: data,
-      rows: {},
-      entities: {},
-    })
+    const skip = (reason: unknown) =>
+      console.warn(
+        `[session_overdue] tenant ${tenantId} response ${responseId} flow ${flow.id}: skipped — ${reason instanceof Error ? reason.message : reason}`,
+      )
+    let plan: ReturnType<typeof planAutomation>
+    try {
+      plan = planAutomation(flow.graph, 'session_overdue', {
+        values: data,
+        rows: {},
+        entities: {},
+      })
+    } catch (error) {
+      skip(error)
+      continue
+    }
     if (plan.gates.length > 0) {
-      throw new Error('Session-overdue flows cannot enter a human approval gate')
+      skip('Session-overdue flows cannot enter a human approval gate')
+      continue
     }
     for (const [index, action] of plan.actions.entries()) {
       const suffix = createHash('sha256')
@@ -106,59 +159,90 @@ export async function runSessionOverdueFlows(args: {
       if (action.action === 'notify_role') {
         const recipients = await roleUserIds(tx, tenantId, action.role)
         const userIds = recipients.map((r: { userId: string }) => r.userId)
-        if (userIds.length > 0) {
-          await enqueueNotification(
-            {
-              tenantId,
-              userIds,
-              category: 'monitored_session',
-              type: 'monitored_session.overdue',
-              title: interpolate(action.message, data) || 'Monitored session check-in overdue',
-              i18n: action.message
-                ? undefined
-                : { title: { source: 'Monitored session check-in overdue' } },
-              linkPath: `/apps/responses/${responseId}`,
-              isCritical: true,
-              channels: action.channel === 'email' ? ['in_app', 'email'] : ['in_app'],
-            },
-            { jobId: `session-overdue-notify|${suffix}` },
-          )
-          ran = true
+        if (userIds.length === 0) continue
+        let notification: NotifyJobData
+        try {
+          notification = normalizeNotifyJobData({
+            tenantId,
+            userIds,
+            category: 'monitored_session',
+            type: 'monitored_session.overdue',
+            title: notificationTitle(action.message, data) || 'Monitored session check-in overdue',
+            i18n: action.message
+              ? undefined
+              : { title: { source: 'Monitored session check-in overdue' } },
+            linkPath: `/apps/responses/${responseId}`,
+            isCritical: true,
+            channels: action.channel === 'email' ? ['in_app', 'email'] : ['in_app'],
+          })
+        } catch (error) {
+          skip(error)
+          continue
         }
+        await enqueueNotification(notification, { jobId: `session-overdue-notify|${suffix}` })
+        ran = true
       } else if (action.action === 'send_email') {
         const to = await resolveEmails(tx, tenantId, action.to, submitterEmail, data)
-        if (to.length > 0) {
-          const rendered = renderEmail(
-            {
-              mode: 'inline',
-              subject: action.subject || 'Monitored session check-in overdue',
-              bodyTemplate: action.bodyTemplate ?? '',
-              locale: await tenantDefaultLocale(tx, tenantId),
+        if (to.length === 0) continue
+        const locale = await tenantDefaultLocale(tx, tenantId)
+        const compose = (content: Parameters<typeof renderEmail>[0], values = {}) => {
+          const rendered = renderEmail(content, values)
+          const email: EnqueueEmailData = {
+            to,
+            subject: rendered.subject,
+            text: rendered.text,
+            html: rendered.html,
+            meta: {
+              tenantId,
+              category: 'monitored_session',
+              subjectType: 'form_response',
+              subjectId: responseId,
             },
-            data,
-          )
-          await enqueueEmail(
-            {
-              to,
-              subject: rendered.subject,
-              text: rendered.text,
-              html: rendered.html,
-              meta: {
-                tenantId,
-                category: 'monitored_session',
-                subjectType: 'form_response',
-                subjectId: responseId,
-              },
-              // Worker mail has always fanned out; only an explicit shared
-              // opt-out (individualCopies false) joins everyone on one message.
-              deliverAsSingleMessage: action.individualCopies === false,
-            },
-            { jobId: `session-overdue-email|${suffix}` },
-          )
-          ran = true
+            // Worker mail has always fanned out; only an explicit shared
+            // opt-out (individualCopies false) joins everyone on one message.
+            deliverAsSingleMessage: action.individualCopies === false,
+          }
+          normalizeEmailDeliveryInput(email)
+          return email
         }
+        let email: EnqueueEmailData
+        try {
+          try {
+            email = compose(
+              {
+                mode: 'inline',
+                subject: action.subject || 'Monitored session check-in overdue',
+                bodyTemplate: action.bodyTemplate ?? '',
+                locale,
+              },
+              data,
+            )
+          } catch (error) {
+            // Record content is typed by the monitored person and must not be
+            // able to silence the alert: send the fixed default instead.
+            console.warn(
+              `[session_overdue] tenant ${tenantId} response ${responseId} flow ${flow.id}: default email sent — ${error instanceof Error ? error.message : error}`,
+            )
+            const title = translateSystemCopy(locale, 'Monitored session check-in overdue')
+            email = compose({
+              mode: 'inline',
+              subject: title,
+              bodyTemplate: title,
+              locale,
+              cta: {
+                label: translateSystemCopy(locale, 'Open in app'),
+                url: `${appBaseUrl()}/apps/responses/${responseId}`,
+              },
+            })
+          }
+        } catch (error) {
+          skip(error)
+          continue
+        }
+        await enqueueEmail(email, { jobId: `session-overdue-email|${suffix}` })
+        ran = true
       } else {
-        throw new Error(
+        skip(
           `${action.action} is not supported for a session-overdue worker flow; use notify_role or send_email`,
         )
       }
