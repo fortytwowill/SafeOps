@@ -125,6 +125,9 @@ export function reportPresentationFromLayout(layout: unknown): ReportPresentatio
 }
 
 const TOKEN = /\{\{([^{}]+)\}\}/g
+// Templates are bounded, but each token and each repeated section multiplies them.
+// The budget covers all text the presentation adds to one report.
+const MAX_RENDERED_CHARS = 20_000_000
 const TENANT_FIELDS = new Set(['name', 'companyName', 'companyAddress'])
 
 /** All referenced data must be explicitly selected by the authorized query. */
@@ -201,31 +204,36 @@ export function presentReportResult(
     ),
     year: new Intl.DateTimeFormat('en', { timeZone: timezone, year: 'numeric' }).format(printedAt),
   }
+  let remaining = MAX_RENDERED_CHARS
+  const spend = (value: string) => {
+    remaining -= value.length
+    if (remaining < 0)
+      throw new Error('Report content is too large. Shorten the templates or narrow the report.')
+    return value
+  }
+  // One pass over a group's rows per token, however often the token repeats.
+  const aggregates = new Map<ReportGroup | undefined, Map<string, string>>()
+  const aggregate = (token: string, group?: ReportGroup) => {
+    let cache = aggregates.get(group)
+    if (!cache) aggregates.set(group, (cache = new Map()))
+    let text = cache.get(token)
+    if (text !== undefined) return text
+    const key = token.slice(6)
+    const present = group?.rows
+      .map((row) => row[key])
+      .filter((value) => value !== null && value !== undefined && value !== '')
+    if (token.startsWith('count.'))
+      text = String((group && counts?.get(group.title)?.[key]) ?? new Set(present).size)
+    else text = [...new Set(present?.map(String))].join(', ')
+    cache.set(token, text)
+    return text
+  }
   const renderText = (template: string, group?: ReportGroup) =>
-    template.replace(TOKEN, (_, token: string) => {
-      if (token.startsWith('tenant.')) return tenant[token.slice(7) as keyof typeof tenant]
-      if (token === 'group.title') return group?.title ?? ''
-      if (token.startsWith('date.')) return date[token.slice(5) as keyof typeof date]
-      const key = token.slice(6)
-      if (token.startsWith('count.') && group && counts?.get(group.title)?.[key] !== undefined)
-        return String(counts.get(group.title)![key])
-      if (token.startsWith('count.'))
-        return String(
-          new Set(
-            group?.rows
-              .map((row) => row[key])
-              .filter((value) => value !== null && value !== undefined && value !== ''),
-          ).size,
-        )
-      const values = [
-        ...new Set(
-          group?.rows
-            .map((row) => row[key])
-            .filter((value) => value !== null && value !== undefined && value !== '')
-            .map(String),
-        ),
-      ]
-      return values.join(', ')
+    spend(template).replace(TOKEN, (_, token: string) => {
+      if (token.startsWith('tenant.')) return spend(tenant[token.slice(7) as keyof typeof tenant])
+      if (token === 'group.title') return spend(group?.title ?? '')
+      if (token.startsWith('date.')) return spend(date[token.slice(5) as keyof typeof date])
+      return spend(aggregate(token, group))
     })
   const renderSections = (sections: ReportSection[], group?: ReportGroup): ReportGroup[] =>
     sections.map((section) => ({
@@ -233,7 +241,7 @@ export function presentReportResult(
       title: renderText(section.title, group),
       columns: section.fields.map((field, index) => ({
         key: `field_${index}`,
-        label: field.label,
+        label: spend(field.label),
         semanticType: 'category',
       })),
       rows: [
@@ -307,7 +315,7 @@ export function presentReportResult(
                         ? value === rule.equals.toLowerCase()
                         : value !== rule.notEquals!.toLowerCase()
                     })
-                    return [column.key, rule?.value ?? column.defaultValue ?? '']
+                    return [column.key, spend(rule?.value ?? column.defaultValue ?? '')]
                   }),
               )
               return {
