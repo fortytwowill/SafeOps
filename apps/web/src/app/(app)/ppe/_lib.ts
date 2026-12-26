@@ -12,7 +12,7 @@
 
 import { and, asc, eq, sql } from 'drizzle-orm'
 import type { Database } from '@beaconhs/db'
-import type { RequestContext } from '@beaconhs/tenant'
+import { can, type RequestContext } from '@beaconhs/tenant'
 import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
 import {
   correctiveActions,
@@ -235,10 +235,22 @@ export async function applyPpeStatusTransition(
     // person who has it, so its holder is deliberately preserved.
     const clearsHolder =
       args.action === 'return' || args.action === 'discard' || args.action === 'return_to_stock'
-    const status =
+    let status =
       args.action === 'return_to_service' && !item.currentHolderPersonId
         ? 'in_stock'
         : STATUS_AFTER[args.action]
+    // Handing gear back changes who holds it, not whether it is safe: only
+    // ppe.return_to_service may return failed, expired or discarded PPE to use.
+    // Expired and discarded count too, or they would launder out_of_service.
+    if (
+      (item.status === 'out_of_service' ||
+        item.status === 'expired' ||
+        item.status === 'discarded') &&
+      (args.action === 'return' || args.action === 'return_to_stock') &&
+      !can(ctx, 'ppe.return_to_service')
+    ) {
+      status = item.status
+    }
     await tx
       .update(ppeItems)
       .set({

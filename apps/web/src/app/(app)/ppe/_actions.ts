@@ -40,8 +40,8 @@ function safeTenantUserId(ctx: Awaited<ReturnType<typeof requireRequestContext>>
 }
 
 /**
- * Issue every selected PPE item to a single person. Skips items already
- * discarded or expired so the resulting ledger reflects only legal
+ * Issue every selected PPE item to a single person. Skips items that are out of
+ * service, discarded or expired so the resulting ledger reflects only legal
  * transitions.
  */
 export async function bulkIssuePpeToPerson(args: {
@@ -92,7 +92,13 @@ export async function bulkIssuePpeToPerson(args: {
       .orderBy(asc(ppeItems.id))
       .for('update')
     const editable = rows
-      .filter((r) => r.deletedAt === null && r.status !== 'discarded' && r.status !== 'expired')
+      .filter(
+        (r) =>
+          r.deletedAt === null &&
+          r.status !== 'out_of_service' &&
+          r.status !== 'discarded' &&
+          r.status !== 'expired',
+      )
       .map((r) => r.id)
     const skipped = ids.length - editable.length
     if (editable.length === 0) return { updated: 0, skipped }

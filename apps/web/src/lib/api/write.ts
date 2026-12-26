@@ -52,7 +52,7 @@ import {
 } from '@beaconhs/compliance'
 import { correctiveActionCreatedEvent } from '@beaconhs/integrations'
 import { recordIncidentCreated } from '@/lib/incident-events'
-import type { RequestContext } from '@beaconhs/tenant'
+import { can, type RequestContext } from '@beaconhs/tenant'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { dateIsoInTimeZone } from '@/lib/datetime'
 import {
@@ -2008,6 +2008,20 @@ async function updatePpe(ctx: RequestContext, id: string, raw: unknown): Promise
     if (hasOwn(b, 'typeId')) patch.typeId = b.typeId
     if (hasOwn(b, 'serialNumber')) patch.serialNumber = stripEmpty(b.serialNumber)
     if (hasOwn(b, 'size')) patch.size = stripEmpty(b.size)
+    const toUse = b.status === 'issued' || b.status === 'in_stock' || b.status === 'returned'
+    if (before.status === 'out_of_service' && toUse) {
+      throw ApiError.invalid(
+        'This PPE is out of service. It must pass a return-to-service inspection first.',
+      )
+    }
+    // Expired and discarded PPE must not be a way around that.
+    if (
+      (before.status === 'expired' || before.status === 'discarded') &&
+      toUse &&
+      (b.status === 'issued' || !can(ctx, 'ppe.return_to_service'))
+    ) {
+      throw ApiError.invalid('Discarded or expired PPE cannot be put back into use.')
+    }
     if (hasOwn(b, 'status')) patch.status = b.status
     // A status set through the API still has to answer "who changed this and
     // when" — the register sorts on these and the record page displays them.
