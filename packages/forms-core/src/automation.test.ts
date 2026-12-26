@@ -89,6 +89,8 @@ function graphWith(action: AutomationGraph['nodes'][number]['data']): Automation
   }
 }
 
+const EMPTY = { values: {}, rows: {}, entities: {} }
+
 describe('lintWorkerTriggerCompatibility', () => {
   it('allows inline worker-safe notifications', () => {
     expect(
@@ -110,6 +112,26 @@ describe('lintWorkerTriggerCompatibility', () => {
         }),
       ),
     ).toContain('Trigger trigger: "scheduled" runs in the worker and cannot execute "create_capa".')
+  })
+
+  it('checks what the planner runs beyond a chained trigger', () => {
+    const graph = graphWith({
+      kind: 'action',
+      action: { action: 'create_capa', titleTemplate: 'Fix it' },
+    })
+    graph.nodes.push({
+      id: 'second',
+      position: { x: 50, y: 0 },
+      data: { kind: 'trigger', trigger: { trigger: 'on_submit' } },
+    })
+    graph.edges = [
+      { id: 'a', source: 'trigger', target: 'second' },
+      { id: 'b', source: 'second', target: 'action' },
+    ]
+    expect(planAutomation(graph, 'scheduled', EMPTY).actions).toHaveLength(1)
+    expect(lintWorkerTriggerCompatibility(graph)).toContain(
+      'Trigger trigger: "scheduled" runs in the worker and cannot execute "create_capa".',
+    )
   })
 
   it('rejects template/pdf email modes for worker triggers', () => {
