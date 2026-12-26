@@ -57,6 +57,11 @@ describe('inlineEmailCss', () => {
     expect(rendered).toMatch(/<div id="i1999" style="[^"]*font-size: 14px/)
   })
 
+  it('still substitutes ordinary CSS variables', () => {
+    const html = `<style>p { --brand: #123456; color: var(--brand); }</style>${'<p>x</p>'.repeat(500)}`
+    expect(inlineEmailCss(html)).toContain('style="color: #123456;"')
+  })
+
   it('does not multiply a large CSS variable into every use', () => {
     const uses = Array.from({ length: 20 }, (_, i) => `--copy-${i}: var(--big);`).join(' ')
     const colours = `color: var(--big); background: var(--big); border-color: var(--big);`
