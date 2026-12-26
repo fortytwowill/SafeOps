@@ -744,7 +744,8 @@ describe('rich text nesting and response budget', () => {
       'items.25.notes',
       'items.26.notes',
     ])
-  })
+    // Parses over 10,000 tags: 0.1 s alone, up to 7 s on a CI runner sharing its cores.
+  }, 30_000)
 })
 
 describe('rich text attribute limits', () => {
