@@ -68,7 +68,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Install pinned Chrome for PDF tests
         env:
-          HEADLESS_SHELL_VERSION: 140.0.7339.207
+          HEADLESS_SHELL_VERSION: 159.0.8154.112
         run: |
           node node_modules/@puppeteer/browsers/lib/main-cli.js install chrome-headless-shell@${HEADLESS_SHELL_VERSION} --path "$RUNNER_TEMP/chrome"
           shell_path="$(find "$RUNNER_TEMP/chrome/chrome-headless-shell" -type f -name chrome-headless-shell -perm -111 -print -quit)"
