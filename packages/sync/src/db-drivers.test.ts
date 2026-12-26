@@ -171,14 +171,19 @@ async function withMysql(run: (conn: Awaited<ReturnType<typeof open>>) => Promis
   }
 }
 
-test('MySQL stops receiving once the row limit is passed, counted across queries', async () => {
-  await withMysql(async (conn) => {
-    assert.equal((await conn.query('150000')).length, 150_000)
-    await assert.rejects(conn.query('60000 endless'), /200000 rows/)
-    // destroy() alone only closes the sending half and keeps receiving.
-    assert.equal(mysqlSocket.destroyed, true)
-  })
-})
+// Reads over 200,000 rows: more than the default 5 s on a loaded runner.
+test(
+  'MySQL stops receiving once the row limit is passed, counted across queries',
+  { timeout: 30_000 },
+  async () => {
+    await withMysql(async (conn) => {
+      assert.equal((await conn.query('150000')).length, 150_000)
+      await assert.rejects(conn.query('60000 endless'), /200000 rows/)
+      // destroy() alone only closes the sending half and keeps receiving.
+      assert.equal(mysqlSocket.destroyed, true)
+    })
+  },
+)
 
 test('MySQL reports a dropped connection at once', { timeout: 2000 }, async () => {
   await withMysql(async (conn) => {
