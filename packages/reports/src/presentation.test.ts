@@ -197,3 +197,38 @@ describe('saved tenant report content', () => {
     expect(result.summary).toEqual(input.summary)
   })
 })
+
+describe('rendered report content budget', () => {
+  const group = (title: string, names: string[]) => ({
+    kind: 'results' as const,
+    title,
+    columns: [{ key: 'person_name', label: 'Person', semanticType: 'category' as const }],
+    rows: names.map((person_name) => ({ person_name })),
+  })
+  const section = (value: string, fields: number) => ({
+    title: 'Summary',
+    fields: Array.from({ length: fields }, (_, i) => ({ label: `Field ${i}`, value })),
+  })
+  const render = (groups: ReturnType<typeof group>[], value: string, fields: number) =>
+    presentReportResult(
+      { ...input, groups },
+      { version: 1, afterEachGroup: [section(value, fields)] },
+      tenant,
+    )
+  const names = Array.from({ length: 1000 }, (_, i) => `Person ${i}`.padEnd(100, '.'))
+
+  it('renders a long joined value repeated a few times', () => {
+    const output = render([group('A', names)], '{{value.person_name}}', 12)
+    expect(String(output.groups[1]!.rows[0]!.field_11)).toContain('Person 999')
+  })
+
+  it('stops a template whose repeated tokens expand past the budget', () => {
+    const template = '{{value.person_name}}'.repeat(190)
+    expect(() => render([group('A', names)], template, 2)).toThrow('Report content is too large')
+  })
+
+  it('counts sections repeated for every group against the same budget', () => {
+    const groups = Array.from({ length: 500 }, (_, i) => group(`Group ${i}`, ['One']))
+    expect(() => render(groups, 'x'.repeat(4000), 12)).toThrow('Report content is too large')
+  })
+})
