@@ -555,6 +555,7 @@ it('reschedules waiting reminders and cancels them through the saved admin polic
     digestHourUtc: 7,
     quietHours: null,
   }
+  const savedFrom = Date.now()
   await saveNotificationConfiguration([], policy)
   await ctx.db(async (tx) => {
     const [row] = await tx
@@ -569,7 +570,8 @@ it('reschedules waiting reminders and cancels them through the saved admin polic
         minute: '2-digit',
       }).format(row!.publishAvailableAt),
     ).toBe('09:00')
-    expect(row!.publishAvailableAt.getTime()).toBeGreaterThan(Date.now())
+    // Due at once when saved during the 09:00 minute, otherwise at the next 09:00.
+    expect(row!.publishAvailableAt.getTime()).toBeGreaterThanOrEqual(savedFrom)
   })
   await saveNotificationConfiguration([], { ...policy, remindersEnabled: false })
   await ctx.db(async (tx) => {
