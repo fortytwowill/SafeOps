@@ -67,6 +67,8 @@ async function mysqlServer(): Promise<FakeServer> {
       capabilityFlags: 0xffffff & ~0x800,
     })
     client.on('query', (sql) => {
+      // Replies start at packet 1; any other number makes mysql2 warn once per row.
+      client.sequenceId = 1
       if (sql === 'drop') return void client.stream.destroy()
       if (sql === 'hang') return
       client.writeColumns([
