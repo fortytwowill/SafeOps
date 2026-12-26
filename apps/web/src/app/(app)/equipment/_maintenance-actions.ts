@@ -23,6 +23,7 @@ import { canSeeRecord, moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import {
   addIntervalToDate,
   formatInterval,
+  nextIntervalOnOrAfter,
   parseIntervalUnit,
   type EquipmentIntervalUnit,
 } from '@/lib/equipment/intervals'
@@ -220,6 +221,14 @@ export async function deleteEquipmentSchedule(input: {
 
 // --- reminders ----------------------------------------------------------------
 
+function reminderDueDate(value: unknown): string {
+  const dueOn = requiredDateInput(value, 'Due date')
+  if (dueOn < '1900-01-01' || dueOn > '2999-12-31') {
+    throw new Error('Due date is outside the allowed range.')
+  }
+  return dueOn
+}
+
 export async function saveEquipmentReminder(input: {
   id?: string
   equipmentItemId: string
@@ -247,7 +256,7 @@ export async function saveEquipmentReminder(input: {
       equipmentItemId: requireUuidInput(input.equipmentItemId, 'Equipment item'),
       title: requiredTextInput(input.title, 'Title', 500),
       details: optionalTextInput(input.details, 'Details', 10_000),
-      dueOn: requiredDateInput(input.dueOn, 'Due date'),
+      dueOn: reminderDueDate(input.dueOn),
       assignedToPersonId: optionalUuidInput(input.assignedToPersonId, 'Assignee'),
     }
   } catch (error) {
@@ -357,29 +366,25 @@ export async function completeEquipmentReminder(formData: FormData) {
       .where(eq(equipmentReminders.id, id))
     if (reminder.repeatIntervalValue && reminder.repeatIntervalUnit) {
       const todayIso = new Date().toISOString().slice(0, 10)
-      let nextDue = addIntervalToDate(
+      const nextDue = nextIntervalOnOrAfter(
         reminder.dueOn,
         reminder.repeatIntervalValue,
         reminder.repeatIntervalUnit,
+        todayIso,
       )
-      while (nextDue < todayIso) {
-        nextDue = addIntervalToDate(
-          nextDue,
-          reminder.repeatIntervalValue,
-          reminder.repeatIntervalUnit,
-        )
+      if (nextDue) {
+        await tx.insert(equipmentReminders).values({
+          tenantId: ctx.tenantId,
+          equipmentItemId: reminder.equipmentItemId,
+          title: reminder.title,
+          details: reminder.details,
+          dueOn: nextDue,
+          repeatIntervalValue: reminder.repeatIntervalValue,
+          repeatIntervalUnit: reminder.repeatIntervalUnit,
+          assignedToPersonId: reminder.assignedToPersonId,
+          createdByTenantUserId: ctx.membership?.id ?? null,
+        })
       }
-      await tx.insert(equipmentReminders).values({
-        tenantId: ctx.tenantId,
-        equipmentItemId: reminder.equipmentItemId,
-        title: reminder.title,
-        details: reminder.details,
-        dueOn: nextDue,
-        repeatIntervalValue: reminder.repeatIntervalValue,
-        repeatIntervalUnit: reminder.repeatIntervalUnit,
-        assignedToPersonId: reminder.assignedToPersonId,
-        createdByTenantUserId: ctx.membership?.id ?? null,
-      })
     }
     return reminder
   })
