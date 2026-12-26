@@ -43,7 +43,7 @@ const sources = [
       host: 'templates.invalid',
       database: 'd',
       username: 'u',
-      mappings: { equipment: { table: 't', idColumn: 'id', values } },
+      mappings: { equipment: { table: 't', idColumn: 'id', cursorColumn: 'id', values } },
     },
   },
   {
@@ -77,5 +77,7 @@ for (const { connector, config } of sources) {
     assert.match(warnings[0]!, /"2".*field "name".*longer than 10000/)
     // A partial snapshot: the skipped record must not be archived as missing.
     assert.equal(pulled.mode, 'incremental')
+    // Nor may the cursor move past it.
+    assert.equal(pulled.nextCursor, undefined)
   })
 }

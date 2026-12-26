@@ -440,7 +440,8 @@ export const databaseConnector: Connector = {
     }
     return {
       records: out,
-      nextCursor: hasCursorMapping ? nextCursor : undefined,
+      // Hold the cursor past a skipped row too, so it is pulled again once the template is fixed.
+      nextCursor: hasCursorMapping && !skipped ? nextCursor : undefined,
       // A skipped row is missing from the snapshot, so nothing may be archived as absent.
       mode: skipped || (hasCursorMapping && usedCursor) ? 'incremental' : 'full',
       authoritativeEntities: entities,
