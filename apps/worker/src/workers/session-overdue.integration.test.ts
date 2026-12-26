@@ -18,7 +18,7 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('@beaconhs/db', async (load) => {
-  const actual = await load<typeof import('@beaconhs/db')>()
+  const actual = (await load()) as typeof import('@beaconhs/db')
   for (const value of [process.env.DATABASE_URL, process.env.SUPERADMIN_DATABASE_URL])
     if (!value || !['localhost', '127.0.0.1', '::1', '[::1]'].includes(new URL(value).hostname))
       throw new Error('Overdue scan tests require an isolated localhost database')
@@ -34,7 +34,7 @@ vi.mock('@beaconhs/db', async (load) => {
 })
 // Only Redis is replaced; the real enqueue validation still runs.
 vi.mock('bullmq', async (load) => ({
-  ...(await load<typeof import('bullmq')>()),
+  ...((await load()) as typeof import('bullmq')),
   Queue: class {
     constructor(private queue: string) {}
     async add(_name: string, data: Record<string, unknown>, opts?: { jobId?: string }) {
