@@ -464,8 +464,6 @@ export function lintWorkerTriggerCompatibility(graph: AutomationGraph): string[]
       seen.add(nodeId)
       const node = byId.get(nodeId)
       if (!node) return
-      if (node.id !== trigger.id && node.data.kind === 'trigger') return
-
       if (node.data.kind === 'gate') {
         errors.push(
           `Trigger ${trigger.id}: "${triggerName}" runs in the worker and cannot pause for approval gates.`,
