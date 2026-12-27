@@ -11,7 +11,6 @@ import {
 
 import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
-import { randomUUID } from 'node:crypto'
 import { getTranslations } from 'next-intl/server'
 import { notFound, redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
@@ -55,6 +54,7 @@ import {
   people,
 } from '@beaconhs/db/schema'
 import { LostTimeAddForm } from './_lost-time-form'
+import { changeIncidentStatus, deleteIncidentChild, updateIncidentChild } from './_mutations'
 import {
   EventDrawer,
   FactorDrawer,
@@ -112,8 +112,6 @@ import {
   LiveMetricRating,
   LiveToggle,
 } from '@/components/live-field'
-import { moduleFlowCommand, recordDomainEvent } from '@beaconhs/events'
-import { incidentStatusChangedEvent } from '@beaconhs/integrations'
 import { SeverityBadge, StatusBadge } from '../_badges'
 import {
   INCIDENT_SEVERITIES as SEVERITIES,
@@ -170,69 +168,7 @@ async function updateStatus(formData: FormData) {
   else assertCanUpdateSomeRecords(ctx, 'incidents')
   // Closing is its own right; any other status change is an edit of this incident.
   await assertCanSeeIncident(ctx, id, closing ? 'read' : 'update')
-  const eventKey = randomUUID()
-  const changed = await ctx.db(async (tx) => {
-    const [row] = await tx
-      .select({
-        status: incidents.status,
-        reference: incidents.reference,
-        title: incidents.title,
-        type: incidents.type,
-        severity: incidents.severity,
-      })
-      .from(incidents)
-      .where(eq(incidents.id, id))
-      .limit(1)
-      .for('update')
-    if (!row || row.status === status) return null
-    await tx
-      .update(incidents)
-      .set({
-        status: status as any,
-        closedAt: closing ? new Date() : null,
-        inProgress: !closing,
-        locked: closing,
-      })
-      .where(eq(incidents.id, id))
-    await recordDomainEvent(tx, {
-      tenantId: ctx.tenantId,
-      eventType: 'incident.status_changed',
-      subjectId: id,
-      dedupKey: `incident.status_changed:${id}:${eventKey}`,
-      payload: {
-        notification: {
-          kind: 'incident_status_changed',
-          incidentId: id,
-          fromStatus: row.status,
-          toStatus: status,
-        },
-        integration: incidentStatusChangedEvent(ctx.tenantId, {
-          id,
-          reference: row.reference,
-          title: row.title,
-          type: row.type,
-          severity: row.severity,
-          fromStatus: row.status,
-          toStatus: status,
-        }),
-        web: moduleFlowCommand(ctx, {
-          subjectId: id,
-          moduleKey: 'incidents',
-          event: 'status_change',
-          toStatus: status,
-        }),
-      },
-    })
-    return true
-  })
-  if (!changed) return
-  await recordAudit(ctx, {
-    entityType: 'incident',
-    entityId: id,
-    action: 'update',
-    summary: `Status changed to "${status.replace(/_/g, ' ')}"`,
-    after: { status },
-  })
+  if (!(await changeIncidentStatus(ctx, id, status as (typeof STATUSES)[number]))) return
   revalidatePath(`/incidents/${id}`)
   revalidatePath('/incidents')
 }
@@ -631,22 +567,14 @@ async function saveIncidentPerson(input: PersonInput): Promise<{ ok: boolean; er
     return { ok: false, error: 'Pick a person or type a name.' }
   await assertCanSeeIncident(ctx, input.incidentId, 'update')
   if (input.id) {
-    await ctx.db((tx) =>
-      tx
-        .update(incidentPeople)
-        .set({
-          personId: input.personId,
-          personNameText: input.personNameText,
-          role: input.role,
-        })
-        .where(eq(incidentPeople.id, input.id!)),
+    const updated = await updateIncidentChild(
+      ctx,
+      incidentPeople,
+      { id: input.id, incidentId: input.incidentId },
+      { personId: input.personId, personNameText: input.personNameText, role: input.role },
+      () => ({ summary: 'Edited person involved' }),
     )
-    await recordAudit(ctx, {
-      entityType: 'incident',
-      entityId: input.incidentId,
-      action: 'update',
-      summary: 'Edited person involved',
-    })
+    if (!updated) return { ok: false, error: 'Person not found.' }
   } else {
     await ctx.db((tx) =>
       tx.insert(incidentPeople).values({
@@ -676,13 +604,10 @@ async function deleteIncidentPerson(formData: FormData) {
   const incidentId = String(formData.get('incidentId') ?? '')
   if (!id || !incidentId) return
   await assertCanSeeIncident(ctx, incidentId, 'update')
-  await ctx.db((tx) => tx.delete(incidentPeople).where(eq(incidentPeople.id, id)))
-  await recordAudit(ctx, {
-    entityType: 'incident',
-    entityId: incidentId,
-    action: 'update',
+  const removed = await deleteIncidentChild(ctx, incidentPeople, { id, incidentId }, () => ({
     summary: 'Removed person involved',
-  })
+  }))
+  if (!removed) return
   revalidatePath(`/incidents/${incidentId}`)
 }
 
@@ -954,22 +879,15 @@ async function deleteLostTimeEvent(formData: FormData) {
   const incidentId = String(formData.get('incidentId') ?? '')
   if (!id || !incidentId) return
   await assertCanSeeIncident(ctx, incidentId, 'update')
-  const before = await ctx.db(async (tx) => {
-    const [row] = await tx
-      .select()
-      .from(incidentLostTimeEvents)
-      .where(eq(incidentLostTimeEvents.id, id))
-      .limit(1)
-    return row ?? null
-  })
-  if (!before) return
-  await ctx.db((tx) => tx.delete(incidentLostTimeEvents).where(eq(incidentLostTimeEvents.id, id)))
-  await recordAudit(ctx, {
-    entityType: 'incident',
-    entityId: incidentId,
-    action: 'update',
-    summary: `Removed lost-time row (${before.status.replace(/_/g, ' ')}, from ${before.validFrom})`,
-  })
+  const removed = await deleteIncidentChild(
+    ctx,
+    incidentLostTimeEvents,
+    { id, incidentId },
+    (before) => ({
+      summary: `Removed lost-time row (${before.status.replace(/_/g, ' ')}, from ${before.validFrom})`,
+    }),
+  )
+  if (!removed) return
   revalidatePath(`/incidents/${incidentId}`)
 }
 
@@ -992,29 +910,18 @@ async function saveEventAction(input: {
   await assertCanSeeIncident(ctx, input.incidentId)
 
   if (input.id) {
-    const before = await ctx.db(async (tx) => {
-      const [row] = await tx
-        .select()
-        .from(incidentEvents)
-        .where(eq(incidentEvents.id, input.id!))
-        .limit(1)
-      return row ?? null
-    })
-    if (!before) return { ok: false, error: 'Event not found.' }
-    await ctx.db((tx) =>
-      tx
-        .update(incidentEvents)
-        .set({ occurredAt: occurred, description: desc })
-        .where(eq(incidentEvents.id, input.id!)),
+    const updated = await updateIncidentChild(
+      ctx,
+      incidentEvents,
+      { id: input.id, incidentId: input.incidentId },
+      { occurredAt: occurred, description: desc },
+      (before) => ({
+        summary: 'Edited timeline event',
+        before: { occurredAt: before.occurredAt, description: before.description },
+        after: { occurredAt: occurred, description: desc },
+      }),
     )
-    await recordAudit(ctx, {
-      entityType: 'incident',
-      entityId: input.incidentId,
-      action: 'update',
-      summary: `Edited timeline event`,
-      before: { occurredAt: before.occurredAt, description: before.description },
-      after: { occurredAt: occurred, description: desc },
-    })
+    if (!updated) return { ok: false, error: 'Event not found.' }
   } else {
     const [row] = await ctx.db((tx) =>
       tx
@@ -1049,19 +956,11 @@ async function deleteEvent(formData: FormData) {
   const incidentId = String(formData.get('incidentId') ?? '')
   if (!id || !incidentId) return
   await assertCanSeeIncident(ctx, incidentId)
-  const before = await ctx.db(async (tx) => {
-    const [row] = await tx.select().from(incidentEvents).where(eq(incidentEvents.id, id)).limit(1)
-    return row ?? null
-  })
-  if (!before) return
-  await ctx.db((tx) => tx.delete(incidentEvents).where(eq(incidentEvents.id, id)))
-  await recordAudit(ctx, {
-    entityType: 'incident',
-    entityId: incidentId,
-    action: 'update',
-    summary: `Removed timeline event`,
+  const removed = await deleteIncidentChild(ctx, incidentEvents, { id, incidentId }, (before) => ({
+    summary: 'Removed timeline event',
     before: { occurredAt: before.occurredAt, description: before.description },
-  })
+  }))
+  if (!removed) return
   revalidatePath(`/incidents/${incidentId}`)
 }
 
@@ -1084,29 +983,18 @@ async function saveFactorAction(input: {
   await assertCanSeeIncident(ctx, input.incidentId)
 
   if (input.id) {
-    const before = await ctx.db(async (tx) => {
-      const [row] = await tx
-        .select()
-        .from(incidentContributingFactors)
-        .where(eq(incidentContributingFactors.id, input.id!))
-        .limit(1)
-      return row ?? null
-    })
-    if (!before) return { ok: false, error: 'Factor not found.' }
-    await ctx.db((tx) =>
-      tx
-        .update(incidentContributingFactors)
-        .set({ category: input.category, description: desc })
-        .where(eq(incidentContributingFactors.id, input.id!)),
+    const updated = await updateIncidentChild(
+      ctx,
+      incidentContributingFactors,
+      { id: input.id, incidentId: input.incidentId },
+      { category: input.category, description: desc },
+      (before) => ({
+        summary: `Edited contributing factor (${input.category})`,
+        before: { category: before.category, description: before.description },
+        after: { category: input.category, description: desc },
+      }),
     )
-    await recordAudit(ctx, {
-      entityType: 'incident',
-      entityId: input.incidentId,
-      action: 'update',
-      summary: `Edited contributing factor (${input.category})`,
-      before: { category: before.category, description: before.description },
-      after: { category: input.category, description: desc },
-    })
+    if (!updated) return { ok: false, error: 'Factor not found.' }
   } else {
     const [row] = await ctx.db((tx) =>
       tx
@@ -1140,25 +1028,16 @@ async function deleteFactor(formData: FormData) {
   const incidentId = String(formData.get('incidentId') ?? '')
   if (!id || !incidentId) return
   await assertCanSeeIncident(ctx, incidentId)
-  const before = await ctx.db(async (tx) => {
-    const [row] = await tx
-      .select()
-      .from(incidentContributingFactors)
-      .where(eq(incidentContributingFactors.id, id))
-      .limit(1)
-    return row ?? null
-  })
-  if (!before) return
-  await ctx.db((tx) =>
-    tx.delete(incidentContributingFactors).where(eq(incidentContributingFactors.id, id)),
+  const removed = await deleteIncidentChild(
+    ctx,
+    incidentContributingFactors,
+    { id, incidentId },
+    (before) => ({
+      summary: `Removed contributing factor (${before.category})`,
+      before: { category: before.category, description: before.description },
+    }),
   )
-  await recordAudit(ctx, {
-    entityType: 'incident',
-    entityId: incidentId,
-    action: 'update',
-    summary: `Removed contributing factor (${before.category})`,
-    before: { category: before.category, description: before.description },
-  })
+  if (!removed) return
   revalidatePath(`/incidents/${incidentId}`)
 }
 
@@ -1180,29 +1059,18 @@ async function saveWhyAction(input: {
   await assertCanSeeIncident(ctx, input.incidentId)
 
   if (input.id) {
-    const before = await ctx.db(async (tx) => {
-      const [row] = await tx
-        .select()
-        .from(incidentRootCauseWhys)
-        .where(eq(incidentRootCauseWhys.id, input.id!))
-        .limit(1)
-      return row ?? null
-    })
-    if (!before) return { ok: false, error: 'Why step not found.' }
-    await ctx.db((tx) =>
-      tx
-        .update(incidentRootCauseWhys)
-        .set({ ordinal: input.ordinal, whyText: text })
-        .where(eq(incidentRootCauseWhys.id, input.id!)),
+    const updated = await updateIncidentChild(
+      ctx,
+      incidentRootCauseWhys,
+      { id: input.id, incidentId: input.incidentId },
+      { ordinal: input.ordinal, whyText: text },
+      (before) => ({
+        summary: `Edited "why" step #${input.ordinal}`,
+        before: { ordinal: before.ordinal, whyText: before.whyText },
+        after: { ordinal: input.ordinal, whyText: text },
+      }),
     )
-    await recordAudit(ctx, {
-      entityType: 'incident',
-      entityId: input.incidentId,
-      action: 'update',
-      summary: `Edited "why" step #${input.ordinal}`,
-      before: { ordinal: before.ordinal, whyText: before.whyText },
-      after: { ordinal: input.ordinal, whyText: text },
-    })
+    if (!updated) return { ok: false, error: 'Why step not found.' }
   } else {
     const [row] = await ctx.db((tx) =>
       tx
@@ -1236,23 +1104,16 @@ async function deleteWhy(formData: FormData) {
   const incidentId = String(formData.get('incidentId') ?? '')
   if (!id || !incidentId) return
   await assertCanSeeIncident(ctx, incidentId)
-  const before = await ctx.db(async (tx) => {
-    const [row] = await tx
-      .select()
-      .from(incidentRootCauseWhys)
-      .where(eq(incidentRootCauseWhys.id, id))
-      .limit(1)
-    return row ?? null
-  })
-  if (!before) return
-  await ctx.db((tx) => tx.delete(incidentRootCauseWhys).where(eq(incidentRootCauseWhys.id, id)))
-  await recordAudit(ctx, {
-    entityType: 'incident',
-    entityId: incidentId,
-    action: 'update',
-    summary: `Removed "why" step #${before.ordinal}`,
-    before: { ordinal: before.ordinal, whyText: before.whyText },
-  })
+  const removed = await deleteIncidentChild(
+    ctx,
+    incidentRootCauseWhys,
+    { id, incidentId },
+    (before) => ({
+      summary: `Removed "why" step #${before.ordinal}`,
+      before: { ordinal: before.ordinal, whyText: before.whyText },
+    }),
+  )
+  if (!removed) return
   revalidatePath(`/incidents/${incidentId}`)
 }
 
@@ -1277,44 +1138,33 @@ async function savePrevStepAction(input: {
   await assertCanSeeIncident(ctx, input.incidentId)
 
   if (input.id) {
-    const before = await ctx.db(async (tx) => {
-      const [row] = await tx
-        .select()
-        .from(incidentPreventativeSteps)
-        .where(eq(incidentPreventativeSteps.id, input.id!))
-        .limit(1)
-      return row ?? null
-    })
-    if (!before) return { ok: false, error: 'Preventative step not found.' }
-    await ctx.db((tx) =>
-      tx
-        .update(incidentPreventativeSteps)
-        .set({
-          description: desc,
-          ownerPersonId: input.ownerPersonId,
-          targetDate: input.targetDate,
-          status: input.status,
-        })
-        .where(eq(incidentPreventativeSteps.id, input.id!)),
-    )
-    await recordAudit(ctx, {
-      entityType: 'incident',
-      entityId: input.incidentId,
-      action: 'update',
-      summary: `Edited preventative step (${input.status.replace(/_/g, ' ')})`,
-      before: {
-        description: before.description,
-        ownerPersonId: before.ownerPersonId,
-        targetDate: before.targetDate,
-        status: before.status,
-      },
-      after: {
+    const updated = await updateIncidentChild(
+      ctx,
+      incidentPreventativeSteps,
+      { id: input.id, incidentId: input.incidentId },
+      {
         description: desc,
         ownerPersonId: input.ownerPersonId,
         targetDate: input.targetDate,
         status: input.status,
       },
-    })
+      (before) => ({
+        summary: `Edited preventative step (${input.status.replace(/_/g, ' ')})`,
+        before: {
+          description: before.description,
+          ownerPersonId: before.ownerPersonId,
+          targetDate: before.targetDate,
+          status: before.status,
+        },
+        after: {
+          description: desc,
+          ownerPersonId: input.ownerPersonId,
+          targetDate: input.targetDate,
+          status: input.status,
+        },
+      }),
+    )
+    if (!updated) return { ok: false, error: 'Preventative step not found.' }
   } else {
     const [row] = await ctx.db((tx) =>
       tx
@@ -1355,25 +1205,16 @@ async function deletePrevStep(formData: FormData) {
   const incidentId = String(formData.get('incidentId') ?? '')
   if (!id || !incidentId) return
   await assertCanSeeIncident(ctx, incidentId)
-  const before = await ctx.db(async (tx) => {
-    const [row] = await tx
-      .select()
-      .from(incidentPreventativeSteps)
-      .where(eq(incidentPreventativeSteps.id, id))
-      .limit(1)
-    return row ?? null
-  })
-  if (!before) return
-  await ctx.db((tx) =>
-    tx.delete(incidentPreventativeSteps).where(eq(incidentPreventativeSteps.id, id)),
+  const removed = await deleteIncidentChild(
+    ctx,
+    incidentPreventativeSteps,
+    { id, incidentId },
+    (before) => ({
+      summary: 'Removed preventative step',
+      before: { description: before.description, status: before.status },
+    }),
   )
-  await recordAudit(ctx, {
-    entityType: 'incident',
-    entityId: incidentId,
-    action: 'update',
-    summary: `Removed preventative step`,
-    before: { description: before.description, status: before.status },
-  })
+  if (!removed) return
   revalidatePath(`/incidents/${incidentId}`)
 }
 

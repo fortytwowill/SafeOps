@@ -125,7 +125,10 @@ bun --env-file=../../.env src/scripts/list-custom-roles.ts incidents.read.all in
 
 `recordAudit(ctx, evt)` and `recordAuditInTransaction(tx, ctx, evt)` live in
 `apps/web/src/lib/audit.ts`. The transaction form keeps the business write and
-its audit row in one commit; prefer it for safety-critical mutations. The event
+its audit row in one commit; prefer it for safety-critical mutations. When the
+client names a child row and its parent record, filter the write on both ids:
+authorizing the parent says nothing about the row, and RLS only separates
+tenants (`apps/web/src/app/(app)/incidents/[id]/_mutations.ts`). The event
 carries `entityType`, `entityId`, `action`, `summary`, `before`, `after`,
 `metadata` and an optional `dedupKey`. Attribution includes API-key actors and
 impersonated sessions; the real admin is stamped into metadata during
