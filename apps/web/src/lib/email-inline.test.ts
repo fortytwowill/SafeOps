@@ -57,6 +57,13 @@ describe('inlineEmailCss', () => {
     expect(rendered).toMatch(/<div id="i1999" style="[^"]*font-size: 14px/)
   })
 
+  it('refuses a design that is nested too deeply', () => {
+    const nested = (levels: number) =>
+      `<style>p { color: red; }</style>${'<div>'.repeat(levels)}<p>x</p>${'</div>'.repeat(levels)}`
+    expect(inlineEmailCss(nested(100))).toContain('style="color: red;"')
+    expect(() => inlineEmailCss(nested(5_000))).toThrow('nested too deeply')
+  })
+
   it('still substitutes ordinary CSS variables', () => {
     const html = `<style>p { --brand: #123456; color: var(--brand); }</style>${'<p>x</p>'.repeat(500)}`
     expect(inlineEmailCss(html)).toContain('style="color: #123456;"')

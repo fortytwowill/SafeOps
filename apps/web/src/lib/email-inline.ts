@@ -7,6 +7,8 @@ import juice from 'juice'
 const MAX_PROJECTED_STYLE_CHARS = 5_000_000
 // The most juice's var() substitution can add to one value.
 const MAX_VAR_GROWTH = 64 * 1024
+// Far past any builder design; the selector code juice runs does not cope with very deep trees.
+const MAX_NESTING_DEPTH = 256
 
 class EmailDesignTooLargeError extends Error {}
 
@@ -15,6 +17,20 @@ type JuiceUtils = { utils: { parseCSS(css: string): [string, Declaration[]][] } 
 // juice's index.d.ts leaves out `utils`, which holds the parser juice itself uses.
 const untypedJuice: unknown = juice
 const { utils } = untypedJuice as JuiceUtils
+
+/** Throw when the document nests too deeply. Walks by level, before any selector runs. */
+function checkNestingDepth($: Parameters<typeof juice.juiceDocument>[0]): void {
+  type Node = { children?: Node[] }
+  let level: Node[] = $.root().toArray()
+  for (let depth = 0; level.length > 0; depth++) {
+    if (depth > MAX_NESTING_DEPTH) {
+      throw new EmailDesignTooLargeError(
+        'The email design is nested too deeply. Remove some blocks inside blocks.',
+      )
+    }
+    level = level.flatMap((node) => node.children ?? [])
+  }
+}
 
 /**
  * Throw when the style text juice is about to write could be too large. Returns whether
@@ -82,6 +98,7 @@ function checkInlinedSize($: Parameters<typeof juice.juiceDocument>[0]): boolean
 // juice() looks this up on each call, which gives the check juice's own parsed document.
 const juiceDocument = juice.juiceDocument
 juice.juiceDocument = (document, options) => {
+  checkNestingDepth(document)
   const resolveCSSVariables = checkInlinedSize(document)
   return juiceDocument(document, { ...options, resolveCSSVariables })
 }
