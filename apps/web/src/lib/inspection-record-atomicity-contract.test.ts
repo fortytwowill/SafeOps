@@ -209,8 +209,10 @@ describe('inspection record atomicity contract', () => {
       expect(action).toContain("event: 'on_submit'")
       expect(action).toContain('recordAuditInTransaction(')
     }
+    expect(apiUpdate).toContain('lockInspectionRecordForMutation(')
+    // Delete takes the same row lock through the helper that also applies the read tier.
+    expect(apiDelete).toContain('lockVisibleInspectionRecord(')
     for (const action of [apiUpdate, apiDelete]) {
-      expect(action).toContain('lockInspectionRecordForMutation(')
       expect(action).toContain('eq(inspectionRecords.tenantId, ctx.tenantId)')
       expect(action).toContain('isNull(inspectionRecords.deletedAt)')
       expect(action).not.toContain('recordAudit(ctx,')

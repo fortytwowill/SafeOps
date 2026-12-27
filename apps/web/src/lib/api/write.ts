@@ -67,6 +67,7 @@ import {
   assertInspectionStatusTransitionInTx,
   inspectionStatusMilestonePatch,
   lockInspectionRecordForMutation,
+  lockVisibleInspectionRecord,
   materialiseCriteriaForRecordInTx,
   nextInspectionReferenceInTx,
   syncInspectionCorrectiveActionsOnSubmitInTx,
@@ -356,11 +357,25 @@ const incidentPatch = incidentCreate.partial().extend({
   status: z.enum(['reported', 'under_investigation', 'pending_review', 'reopened']).optional(),
 })
 
+/** Same read tier as the web app: a record the key cannot see does not exist for it. */
+function incidentReadScope(ctx: RequestContext, tx: TenantTx) {
+  return moduleScopeWhere(ctx, tx, {
+    prefix: 'incidents',
+    ownerCols: [incidents.reportedByTenantUserId],
+    siteCol: incidents.siteOrgUnitId,
+  })
+}
+
 async function updateIncident(ctx: RequestContext, id: string, raw: unknown): Promise<WriteResult> {
   const b = parsePatch(incidentPatch, raw)
 
   const result = await ctx.db(async (tx) => {
-    const [before] = await tx.select().from(incidents).where(eq(incidents.id, id)).limit(1)
+    const vis = await incidentReadScope(ctx, tx)
+    const [before] = await tx
+      .select()
+      .from(incidents)
+      .where(and(eq(incidents.id, id), vis))
+      .limit(1)
     if (!before || before.deletedAt) throw ApiError.notFound(`No incidents with id ${id}`)
     if (before.locked) throw ApiError.invalid('Incident is locked and cannot be updated')
 
@@ -449,12 +464,7 @@ async function updateIncident(ctx: RequestContext, id: string, raw: unknown): Pr
 
 async function deleteIncident(ctx: RequestContext, id: string): Promise<WriteResult> {
   const result = await ctx.db(async (tx) => {
-    // Same read tier as the web app: a record the key cannot see does not exist for it.
-    const vis = await moduleScopeWhere(ctx, tx, {
-      prefix: 'incidents',
-      ownerCols: [incidents.reportedByTenantUserId],
-      siteCol: incidents.siteOrgUnitId,
-    })
+    const vis = await incidentReadScope(ctx, tx)
     const [before] = await tx
       .select()
       .from(incidents)
@@ -810,10 +820,15 @@ async function updateCorrectiveAction(
 
 async function deleteCorrectiveAction(ctx: RequestContext, id: string): Promise<WriteResult> {
   const result = await ctx.db(async (tx) => {
+    const vis = await moduleScopeWhere(ctx, tx, {
+      prefix: 'ca',
+      ownerCols: [correctiveActions.ownerTenantUserId],
+      siteCol: correctiveActions.siteOrgUnitId,
+    })
     const [before] = await tx
       .select()
       .from(correctiveActions)
-      .where(eq(correctiveActions.id, id))
+      .where(and(eq(correctiveActions.id, id), vis))
       .limit(1)
       .for('update')
     if (!before || before.deletedAt) {
@@ -1169,7 +1184,7 @@ async function updateInspection(
 
 async function deleteInspection(ctx: RequestContext, id: string): Promise<WriteResult> {
   const result = await ctx.db(async (tx) => {
-    const before = await lockInspectionRecordForMutation(tx, ctx.tenantId, id)
+    const before = await lockVisibleInspectionRecord(tx, ctx, id)
     if (!before) throw ApiError.notFound(`No inspections with id ${id}`)
     if (before.locked || before.status === 'closed') {
       throw ApiError.invalid('Inspection is closed or locked and cannot be archived')
@@ -1805,10 +1820,15 @@ async function updateEquipment(
 
 async function deleteEquipment(ctx: RequestContext, id: string): Promise<WriteResult> {
   const result = await ctx.db(async (tx) => {
+    const vis = await moduleScopeWhere(ctx, tx, {
+      prefix: 'equipment',
+      personCol: equipmentItems.currentHolderPersonId,
+      siteCol: equipmentItems.currentSiteOrgUnitId,
+    })
     const [before] = await tx
       .select()
       .from(equipmentItems)
-      .where(eq(equipmentItems.id, id))
+      .where(and(eq(equipmentItems.id, id), vis))
       .limit(1)
       .for('update')
     if (!before || before.deletedAt) throw ApiError.notFound(`No equipment with id ${id}`)

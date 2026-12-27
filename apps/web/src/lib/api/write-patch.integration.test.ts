@@ -50,7 +50,7 @@ const ctx = {
   userId: randomUUID(),
   membership: null,
   isSuperAdmin: false,
-  permissions: new Set<string>(),
+  permissions: new Set<string>(['incidents.read.all']),
   scopes: [],
   timezone: 'UTC',
   db: (run: Parameters<RequestContext['db']>[0]) => withTenant(app.db, tenantId, run),
