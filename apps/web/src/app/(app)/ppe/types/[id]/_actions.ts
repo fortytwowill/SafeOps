@@ -76,7 +76,7 @@ export async function updateType(input: {
         sizingScheme:
           input.sizingScheme && input.sizingScheme.length > 0 ? input.sizingScheme : null,
       })
-      .where(eq(ppeTypes.id, input.id)),
+      .where(and(eq(ppeTypes.id, input.id), eq(ppeTypes.tenantId, ctx.tenantId))),
   )
   await recordAudit(ctx, {
     entityType: 'ppe_type',
