@@ -18,7 +18,7 @@ import {
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
 import { DELETE, PATCH } from '@/app/api/v1/[entity]/[id]/route'
-import { deleteEntity } from './write'
+import { deleteEntity, patchEntity } from './write'
 
 const url = process.env.DATABASE_URL,
   adminUrl = process.env.SUPERADMIN_DATABASE_URL
@@ -144,14 +144,17 @@ it('edits and archives an incident only inside the key read tier', async () => {
 })
 
 it.each([
-  ['corrective_actions', 'ca.read.all'],
-  ['inspections', 'inspections.read.all'],
-  ['equipment', 'equipment.read.all'],
-] as const)('archives %s only inside the key read tier', async (entity, read) => {
-  await expect(deleteEntity(keyContext([]), entity, ids[entity])).rejects.toMatchObject({
-    status: 404,
-  })
-  expect((await row(entity)).deletedAt).toBeNull()
-  await deleteEntity(keyContext([read]), entity, ids[entity])
+  ['corrective_actions', 'ca.read.all', { title: 'Changed' }],
+  ['inspections', 'inspections.read.all', { notes: 'Changed' }],
+  ['equipment', 'equipment.read.all', { notes: 'Changed' }],
+] as const)('edits and archives %s only inside the key read tier', async (entity, read, edit) => {
+  const before = await row(entity)
+  const id = ids[entity]
+  await expect(patchEntity(keyContext([]), entity, id, edit)).rejects.toMatchObject({ status: 404 })
+  await expect(deleteEntity(keyContext([]), entity, id)).rejects.toMatchObject({ status: 404 })
+  expect(await row(entity)).toEqual(before)
+  await patchEntity(keyContext([read]), entity, id, edit)
+  expect(await row(entity)).toMatchObject(edit)
+  await deleteEntity(keyContext([read]), entity, id)
   expect((await row(entity)).deletedAt).toBeInstanceOf(Date)
 })

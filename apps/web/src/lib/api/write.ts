@@ -66,7 +66,6 @@ import {
   InspectionTransitionError,
   assertInspectionStatusTransitionInTx,
   inspectionStatusMilestonePatch,
-  lockInspectionRecordForMutation,
   lockVisibleInspectionRecord,
   materialiseCriteriaForRecordInTx,
   nextInspectionReferenceInTx,
@@ -682,6 +681,14 @@ const correctiveActionPatch = correctiveActionCreate.partial().extend({
   actionTaken: z.string().max(5000).nullish(),
 })
 
+function correctiveActionReadScope(ctx: RequestContext, tx: TenantTx) {
+  return moduleScopeWhere(ctx, tx, {
+    prefix: 'ca',
+    ownerCols: [correctiveActions.ownerTenantUserId],
+    siteCol: correctiveActions.siteOrgUnitId,
+  })
+}
+
 async function updateCorrectiveAction(
   ctx: RequestContext,
   id: string,
@@ -690,10 +697,11 @@ async function updateCorrectiveAction(
   const b = parsePatch(correctiveActionPatch, raw)
 
   const result = await ctx.db(async (tx) => {
+    const vis = await correctiveActionReadScope(ctx, tx)
     const [before] = await tx
       .select()
       .from(correctiveActions)
-      .where(eq(correctiveActions.id, id))
+      .where(and(eq(correctiveActions.id, id), vis))
       .limit(1)
       .for('update')
     if (!before || before.deletedAt) {
@@ -820,11 +828,7 @@ async function updateCorrectiveAction(
 
 async function deleteCorrectiveAction(ctx: RequestContext, id: string): Promise<WriteResult> {
   const result = await ctx.db(async (tx) => {
-    const vis = await moduleScopeWhere(ctx, tx, {
-      prefix: 'ca',
-      ownerCols: [correctiveActions.ownerTenantUserId],
-      siteCol: correctiveActions.siteOrgUnitId,
-    })
+    const vis = await correctiveActionReadScope(ctx, tx)
     const [before] = await tx
       .select()
       .from(correctiveActions)
@@ -1032,7 +1036,7 @@ async function updateInspection(
   const b = parsePatch(inspectionPatch, raw)
 
   const result = await ctx.db(async (tx) => {
-    const before = await lockInspectionRecordForMutation(tx, ctx.tenantId, id)
+    const before = await lockVisibleInspectionRecord(tx, ctx, id)
     if (!before) throw ApiError.notFound(`No inspections with id ${id}`)
     if (before.locked || before.status === 'closed') {
       throw ApiError.invalid('Inspection is closed or locked and cannot be updated')
@@ -1662,6 +1666,14 @@ function equipmentResult(row: typeof equipmentItems.$inferSelect): WriteResult {
 
 const equipmentPatch = equipmentCreate.partial()
 
+function equipmentReadScope(ctx: RequestContext, tx: TenantTx) {
+  return moduleScopeWhere(ctx, tx, {
+    prefix: 'equipment',
+    personCol: equipmentItems.currentHolderPersonId,
+    siteCol: equipmentItems.currentSiteOrgUnitId,
+  })
+}
+
 async function updateEquipment(
   ctx: RequestContext,
   id: string,
@@ -1670,10 +1682,11 @@ async function updateEquipment(
   const b = parsePatch(equipmentPatch, raw)
 
   const result = await ctx.db(async (tx) => {
+    const vis = await equipmentReadScope(ctx, tx)
     const [before] = await tx
       .select()
       .from(equipmentItems)
-      .where(eq(equipmentItems.id, id))
+      .where(and(eq(equipmentItems.id, id), vis))
       .limit(1)
       .for('update')
     if (!before || before.deletedAt) throw ApiError.notFound(`No equipment with id ${id}`)
@@ -1820,11 +1833,7 @@ async function updateEquipment(
 
 async function deleteEquipment(ctx: RequestContext, id: string): Promise<WriteResult> {
   const result = await ctx.db(async (tx) => {
-    const vis = await moduleScopeWhere(ctx, tx, {
-      prefix: 'equipment',
-      personCol: equipmentItems.currentHolderPersonId,
-      siteCol: equipmentItems.currentSiteOrgUnitId,
-    })
+    const vis = await equipmentReadScope(ctx, tx)
     const [before] = await tx
       .select()
       .from(equipmentItems)
