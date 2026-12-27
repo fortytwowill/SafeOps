@@ -73,7 +73,6 @@ const STATUSES = [
 ] as const
 const PRIORITIES = ['low', 'med', 'high'] as const
 
-/** A closed work order reads as completed. */
 function statusKey(s: string) {
   return s === 'closed' ? 'completed' : s
 }

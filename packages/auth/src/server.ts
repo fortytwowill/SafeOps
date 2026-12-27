@@ -9,6 +9,7 @@ import { Pool } from 'pg'
 import { PRODUCT_NAME } from '@beaconhs/safeops-brand'
 import { tenants, tenantUsers } from '@beaconhs/db/schema'
 import {
+  PUBLIC_LOCALE_COOKIE,
   DEFAULT_LOCALE,
   localeFromAcceptLanguage,
   parseAppLocale,
@@ -30,8 +31,6 @@ export type AuthEmailContext = {
 
 const authEmailContext = new AsyncLocalStorage<AuthEmailContext>()
 const SIGN_IN_LINK_TTL_SECONDS = 15 * 60
-// Mirrors apps/web/src/i18n/public-locale-cookie.ts; packages/auth cannot import from apps/web.
-const PUBLIC_LOCALE_COOKIE = 'safeops-locale'
 let authPool: Pool | undefined
 
 function localeFromRequest(request?: Request | null): AppLocale {

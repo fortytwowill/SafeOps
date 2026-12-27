@@ -2,8 +2,7 @@
 
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
-import { parseAppLocale } from '@beaconhs/i18n'
-import { PUBLIC_LOCALE_COOKIE } from '@/i18n/public-locale-cookie'
+import { PUBLIC_LOCALE_COOKIE, parseAppLocale } from '@beaconhs/i18n'
 
 export async function setPublicLocale(value: string): Promise<void> {
   const locale = parseAppLocale(value)
