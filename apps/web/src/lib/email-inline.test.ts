@@ -64,6 +64,12 @@ describe('inlineEmailCss', () => {
     expect(() => inlineEmailCss(nested(5_000))).toThrow('nested too deeply')
   })
 
+  it('refuses a design with too many nodes side by side', () => {
+    const wide = (count: number) => `<style>p { color: red; }</style>${'<p>x</p>'.repeat(count)}`
+    expect(inlineEmailCss(wide(5_000))).toContain('style="color: red;"')
+    expect(() => inlineEmailCss(wide(15_000))).toThrow('too many blocks or lines')
+  })
+
   it('still substitutes ordinary CSS variables', () => {
     const html = `<style>p { --brand: #123456; color: var(--brand); }</style>${'<p>x</p>'.repeat(500)}`
     expect(inlineEmailCss(html)).toContain('style="color: #123456;"')
