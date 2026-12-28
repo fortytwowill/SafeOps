@@ -42,7 +42,9 @@ describe('document book publication snapshot contract', () => {
     const worker = source('../../../worker/src/workers/pdf.ts')
     expect(worker).toContain("mode: row.b.status === 'published' ? 'published-render'")
     expect(worker).toContain('inArray(documentVersions.id, pinnedIds)')
-    expect(worker).toContain('metadata.contentLength !== e.sizeBytes')
+    const sources = source('../../../worker/src/workers/document-book-sources.ts')
+    expect(worker).toContain('loadBookSources(')
+    expect(sources).toContain('metadata.contentLength !== entry.sizeBytes')
     expect(worker).not.toContain('(no published PDF)')
   })
 

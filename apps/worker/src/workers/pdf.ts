@@ -53,6 +53,7 @@ import {
   renderDocumentVersionPdf,
 } from './document-render'
 import { countPages, pdfUnite } from '@beaconhs/office'
+import { loadBookSources } from './document-book-sources'
 import { composeDocumentBook, type ComposeBookNode } from './document-book-compose'
 import { renderTemplate } from '@beaconhs/email-render'
 import { audit } from '@beaconhs/audit'
@@ -189,9 +190,6 @@ async function loadBookCoverTemplate(
     marginMm: tpl.marginMm,
   }
 }
-
-const MAX_DOCUMENT_BOOK_SOURCE_BYTES = 50 * 1024 * 1024
-const MAX_DOCUMENT_BOOK_TOTAL_SOURCE_BYTES = 250 * 1024 * 1024
 
 function assertGeneratedPdf(pdf: Buffer): void {
   if (pdf.length === 0 || pdf.length > MAX_GENERATED_PDF_BYTES) {
@@ -921,34 +919,7 @@ async function renderDocumentBook(
   // which dominated the render time.
   // Section dividers are generated, not fetched — only documents have bytes.
   const documentEntries = data.entries.flatMap((e) => (e.kind === 'document' ? [e] : []))
-  const fetched = await Promise.all(
-    documentEntries.map(async (e) => {
-      const metadata = await headObject({ key: e.pdfKey })
-      if (!metadata) throw new Error(`Published PDF object is missing for document ${e.key}.`)
-      if (
-        metadata.contentLength <= 0 ||
-        metadata.contentLength !== e.sizeBytes ||
-        metadata.contentLength > MAX_DOCUMENT_BOOK_SOURCE_BYTES
-      ) {
-        throw new Error(`Published PDF for document ${e.key} exceeds the document-book size limit.`)
-      }
-      const bytes = await getObject({ key: e.pdfKey })
-      if (
-        bytes.length !== metadata.contentLength ||
-        !bytes.subarray(0, 5).equals(Buffer.from('%PDF-'))
-      ) {
-        throw new Error(`Published PDF for document ${e.key} is missing, truncated, or invalid.`)
-      }
-      return { entry: e, bytes }
-    }),
-  )
-
-  // The per-document cap is enforced above; this is the whole-book ceiling, so
-  // it has to be checked once the sizes are known rather than as they arrive.
-  const totalSourceBytes = fetched.reduce((sum, f) => sum + f.bytes.length, 0)
-  if (totalSourceBytes > MAX_DOCUMENT_BOOK_TOTAL_SOURCE_BYTES) {
-    throw new Error('Document book exceeds the total source size limit.')
-  }
+  const fetched = await loadBookSources(documentEntries)
 
   const pageCounts = await Promise.all(fetched.map((f) => countPages(f.bytes)))
 
