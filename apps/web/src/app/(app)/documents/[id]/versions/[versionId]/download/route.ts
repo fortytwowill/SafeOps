@@ -7,6 +7,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { attachments, documentVersions, documents } from '@beaconhs/db/schema'
 import { assertCan, can } from '@beaconhs/tenant'
 import { getObjectStream } from '@beaconhs/storage'
+import { documentReadFilter } from '@/lib/assistant/doc-access'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { renderOnDemandPdfResponse } from '@/lib/pdf-route'
@@ -45,6 +46,7 @@ export async function GET(
           eq(documentVersions.id, versionId),
           eq(documentVersions.documentId, id),
           isNull(documents.deletedAt),
+          documentReadFilter(ctx),
         ),
       )
       .limit(1)
