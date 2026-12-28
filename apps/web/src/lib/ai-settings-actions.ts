@@ -17,6 +17,7 @@ import {
   clearTenantAiKey,
   getPlatformAiConfig,
   getTenantOwnAiConfig,
+  sameAiEndpoint,
   savePlatformAiSettings,
   saveTenantAiSettings,
   type AiSettingsInput,
@@ -133,8 +134,8 @@ export async function testAiConnection(input: {
 
 /**
  * List the models a provider exposes, for the settings dropdowns. Uses the key
- * typed into the form; falls back to the scope's saved key when the provider is
- * unchanged.
+ * typed into the form; falls back to the scope's saved key when the provider and
+ * base URL are unchanged.
  */
 export async function listAiModels(input: {
   scope: 'tenant' | 'platform'
@@ -152,8 +153,8 @@ export async function listAiModels(input: {
     const saved =
       input.scope === 'platform' ? await getPlatformAiConfig() : await getTenantOwnAiConfig(ctx)
     if (saved && saved.provider === provider) {
-      apiKey = saved.apiKey
       if (!baseUrl) baseUrl = saved.baseUrl ?? ''
+      if (sameAiEndpoint(saved, { provider, baseUrl })) apiKey = saved.apiKey
     }
   }
   if (!apiKey) {
