@@ -30,17 +30,35 @@ export function resolveValue(expr: unknown, item: Item): Scalar {
 export function resolveText(
   tpl: string,
   item: Item,
-  encode: (text: string, key: string) => string = (text) => text,
+  encode: (text: string) => string = (text) => text,
 ): string {
   return tpl.replace(ANY, (_, k: string) => {
     const v = item[k]
-    return v === undefined || v === null ? '' : encode(String(v), k)
+    return v === undefined || v === null ? '' : encode(String(v))
   })
 }
 
-/** Text for the inside of a JSON string literal; numbers and booleans are unchanged. */
-export function encodeJsonText(text: string): string {
-  return JSON.stringify(text).slice(1, -1)
+const JSON_STRING_OR_TOKEN = /"(?:[^"\\]|\\[^])*"|\{\{\s*[\w.]+\s*\}\}/g
+
+/**
+ * Resolve a JSON template. Inside a string a value stays text. On its own it is one
+ * JSON value: a number, a list or table answer (stored as JSON text), else a string.
+ */
+export function resolveJson(tpl: string, item: Item): string {
+  return tpl.replace(JSON_STRING_OR_TOKEN, (part) =>
+    part.startsWith('"')
+      ? resolveText(part, item, (text) => JSON.stringify(text).slice(1, -1))
+      : resolveText(part, item, (text) => (isJson(text) ? text : JSON.stringify(text))),
+  )
+}
+
+function isJson(text: string): boolean {
+  try {
+    JSON.parse(text)
+    return true
+  } catch {
+    return false
+  }
 }
 
 /**

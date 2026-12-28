@@ -51,6 +51,21 @@ for (const mode of [{}, { batch: true }, { wholeEvent: true }]) {
   })
 }
 
+test('an unquoted token becomes one JSON value', async () => {
+  const body = '{"note":"crew: {{crew}}","crew":{{crew}},"name":{{name}},"hours":{{hours}}}'
+  await deliver({}, body, { crew: '["a","b"]', name: hostile, hours: 7.5 })
+  assert.deepEqual(JSON.parse(sent[0]!.body), {
+    note: 'crew: ["a","b"]',
+    crew: ['a', 'b'],
+    name: hostile,
+    hours: 7.5,
+  })
+
+  await deliver({ wholeEvent: true }, '{"rows":{{items}},"text":"{{items}}"}', { crew: '["a"]' })
+  const items = [{ crew: '["a"]' }]
+  assert.deepEqual(JSON.parse(sent[1]!.body), { rows: items, text: JSON.stringify(items) })
+})
+
 test('a record value stays one field of a form body', async () => {
   await deliver({ contentType: 'application/x-www-form-urlencoded' }, 'name={{name}}&role=user', {
     name: 'x&role=admin',

@@ -8,7 +8,7 @@
 // optional sealed auth header value carries a bearer token / API key.
 
 import { secureFetch } from '@beaconhs/sync'
-import { encodeJsonText, resolveText, resolveUrl } from '../resolve'
+import { resolveJson, resolveText, resolveUrl } from '../resolve'
 import { deliveryRef } from '../idempotency'
 import type {
   DeliverContext,
@@ -97,17 +97,17 @@ function headersFor(
   return out
 }
 
-/** How a record value must be written inside a body template of this content type. */
-function encoderFor(contentType: string): (text: string) => string {
-  if (/json/i.test(contentType)) return encodeJsonText
-  if (/x-www-form-urlencoded/i.test(contentType)) return encodeURIComponent
-  return (text) => text
+/** Fill a body template, writing record values as this content type needs them. */
+function resolveBody(tpl: string, item: Item, contentType: string): string {
+  if (/json/i.test(contentType)) return resolveJson(tpl, item)
+  if (/x-www-form-urlencoded/i.test(contentType)) return resolveText(tpl, item, encodeURIComponent)
+  return resolveText(tpl, item)
 }
 
 function bodyFor(mapping: Record<string, unknown>, item: Item, contentType: string): string {
   const tpl = String(mapping.body ?? '')
   if (!tpl.trim()) return JSON.stringify(item)
-  return resolveText(tpl, item, encoderFor(contentType))
+  return resolveBody(tpl, item, contentType)
 }
 
 /**
@@ -126,8 +126,7 @@ export function eventBodyFor(
   if (!tpl.trim()) {
     return JSON.stringify({ trigger: ctx.triggerKey, subjectId: ctx.subjectId, items: ctx.items })
   }
-  const encode = encoderFor(contentType)
-  return resolveText(
+  return resolveBody(
     tpl,
     {
       ...ctx.items[0],
@@ -135,8 +134,7 @@ export function eventBodyFor(
       subjectId: ctx.subjectId,
       triggerKey: ctx.triggerKey,
     },
-    // In a JSON body the items are the array itself, not text inside a string.
-    (text, key) => (key === 'items' && encode === encodeJsonText ? text : encode(text)),
+    contentType,
   )
 }
 

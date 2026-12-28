@@ -5,7 +5,7 @@
 
 import { secureFetch } from '@beaconhs/sync'
 import { PRODUCT_NAME } from '@beaconhs/safeops-brand'
-import { encodeJsonText, resolveText } from '../resolve'
+import { resolveJson, resolveText } from '../resolve'
 import { deliveryRef } from '../idempotency'
 import type {
   DeliverContext,
@@ -75,7 +75,7 @@ async function deliver(ctx: DeliverContext): Promise<DeliverResult> {
       const text = resolveText(tpl, it)
       let blocks: unknown
       try {
-        blocks = JSON.parse(resolveText(blocksTpl, it, encodeJsonText))
+        blocks = JSON.parse(resolveJson(blocksTpl, it))
       } catch {
         blocks = undefined
       }
