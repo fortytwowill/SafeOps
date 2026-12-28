@@ -3,7 +3,7 @@ import { assertCanUpdateSomeRecords } from '@/lib/own-record-policy'
 import { signingResult } from '@/lib/hazid-signing-action-result'
 
 import { randomUUID } from 'node:crypto'
-import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
 import { activePeopleWhere, activeTenantUsersWhere } from '@beaconhs/db'
@@ -508,6 +508,24 @@ async function performChangeSignature(
     if (!signature) throw new HazidSigningError('Signature not found')
     if ((signature.signedAt?.toISOString() ?? null) !== input.signedAt)
       throw new HazidSigningError('The signature changed. Refresh the crew before continuing.')
+    if (parent.locked && signature.signatureAttachmentId) {
+      const [other] = await tx
+        .select({ id: hazidAssessmentSignatures.id })
+        .from(hazidAssessmentSignatures)
+        .where(
+          and(
+            eq(hazidAssessmentSignatures.tenantId, ctx.tenantId),
+            eq(hazidAssessmentSignatures.assessmentId, input.assessmentId),
+            eq(hazidAssessmentSignatures.revision, input.revision),
+            ne(hazidAssessmentSignatures.id, input.signatureId),
+            isNotNull(hazidAssessmentSignatures.signatureAttachmentId),
+          ),
+        )
+        .limit(1)
+      // Submitting needs a signature, so a submitted assessment keeps one.
+      if (!other)
+        throw new HazidSigningError('Unlock the assessment before you remove its last signature')
+    }
     if (remove) {
       await tx.delete(hazidAssessmentSignatures).where(predicate)
     } else {

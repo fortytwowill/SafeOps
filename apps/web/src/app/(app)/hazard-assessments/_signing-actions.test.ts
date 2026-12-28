@@ -130,6 +130,7 @@ describe('submitted JSA signature mutations', () => {
           signedAt: new Date(signedAt),
         },
       ],
+      [{ id: 'another signature' }],
     ])
     expect(await clearCrewSignature(input)).toMatchObject({ ok: true })
     expect(tx.set).toHaveBeenCalledExactlyOnceWith({
@@ -158,6 +159,7 @@ describe('submitted JSA signature mutations', () => {
           signedAt: new Date(signedAt),
         },
       ],
+      [{ id: 'another signature' }],
     ])
     expect(await removeSigningCrew(input)).toMatchObject({ ok: true })
     expect(tx.remove).toHaveBeenCalledTimes(1)
@@ -172,6 +174,26 @@ describe('submitted JSA signature mutations', () => {
     )
     expect(mocks.evidence).toHaveBeenCalledTimes(1)
   })
+  it.each([clearCrewSignature, removeSigningCrew])(
+    'keeps the last signature of a submitted assessment until it is unlocked',
+    async (action) => {
+      const signed = {
+        signerName: 'Visitor',
+        signatureAttachmentId: attachmentId,
+        signedAt: new Date(signedAt),
+      }
+      tx = database([[signed], []])
+      expect(await action(input)).toEqual({
+        ok: false,
+        error: 'Unlock the assessment before you remove its last signature',
+      })
+      expect(tx.set).not.toHaveBeenCalled()
+      expect(tx.remove).not.toHaveBeenCalled()
+      mocks.lock.mockResolvedValue({ id: assessmentId, locked: false, signingRevision: 2 })
+      tx = database([[signed]])
+      expect(await action(input)).toMatchObject({ ok: true })
+    },
+  )
   it.each([clearCrewSignature, removeSigningCrew])(
     'rejects a stale page after the signer signs again',
     async (action) => {
