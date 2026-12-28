@@ -1,6 +1,6 @@
 'use server'
 
-import { activeTenantUsersWhere } from '@beaconhs/db'
+import { activeTenantUsersWhere, type Database } from '@beaconhs/db'
 
 // Server actions for the corrective-actions suite.
 //
@@ -517,9 +517,11 @@ export async function appendCompleteStep(args: {
   return insertCompleteStep(ctx, args)
 }
 
+class ActionLockedError extends Error {}
+
 // Timeline-step writer shared by the exported `appendCompleteStep` action and
 // the verify/close flows. The callers are responsible for their own permission
-// gate + lock check; this only performs the insert + audit so a verifier
+// gate + lock check; this rechecks the lock, inserts and audits, so a verifier
 // (ca.verify, not necessarily ca.update) can still record their sign-off step.
 async function insertCompleteStep(
   ctx: Awaited<ReturnType<typeof requireRequestContext>>,
@@ -530,7 +532,14 @@ async function insertCompleteStep(
     signatureDataUrl?: string | null
   },
 ): Promise<ActionResult> {
-  await withStoredSignatureAttachment(ctx, args.signatureDataUrl, async (tx, attachmentId) => {
+  const write = async (tx: Database, attachmentId: string | null) => {
+    // A close that committed after the caller's check freezes the timeline too.
+    const [current] = await tx
+      .select({ locked: correctiveActions.locked })
+      .from(correctiveActions)
+      .where(and(eq(correctiveActions.id, args.caId), isNull(correctiveActions.deletedAt)))
+      .for('update')
+    if (!current || current.locked) throw new ActionLockedError()
     const [nextOrder] = await tx
       .select({
         n: sql<number>`COALESCE(MAX(${caCompleteSteps.entityOrder}), 0) + 1`,
@@ -547,7 +556,13 @@ async function insertCompleteStep(
       completedByTenantUserId: safeTenantUserId(ctx),
       entityOrder: Number(nextOrder?.n ?? 1),
     })
-  })
+  }
+  try {
+    await withStoredSignatureAttachment(ctx, args.signatureDataUrl, write)
+  } catch (error) {
+    if (error instanceof ActionLockedError) return { ok: false, error: 'This action is locked.' }
+    throw error
+  }
   await recordAudit(ctx, {
     entityType: 'corrective_action',
     entityId: args.caId,
@@ -634,7 +649,7 @@ export async function verifyCorrectiveAction(args: {
 
   // Persist the verification step + optional signature on the timeline so it
   // shows up in the CA "Complete steps" panel.
-  await insertCompleteStep(ctx, {
+  const step = await insertCompleteStep(ctx, {
     caId: args.caId,
     kind: 'verification',
     description: args.notes,
@@ -650,7 +665,7 @@ export async function verifyCorrectiveAction(args: {
   })
   revalidatePath(`/corrective-actions/${args.caId}`)
   if (transitioning) revalidatePath('/corrective-actions')
-  return { ok: true }
+  return step
 }
 
 // ---------- Close (lock + cost impact) ----------------------------------
