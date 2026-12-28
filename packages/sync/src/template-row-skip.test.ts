@@ -12,13 +12,15 @@ const rows = [
   { id: '3', tag: 'T3', notes: 'short' },
 ]
 
+const queries: string[] = []
+
 const drivers = await import('./db-drivers')
 const connectDb = drivers.connectDb
 mock.module('./db-drivers', () => ({
   ...drivers,
   connectDb: async (config: Parameters<typeof connectDb>[0]) =>
     config.host === 'templates.invalid'
-      ? { query: async () => rows, close: async () => {} }
+      ? { query: async (sql: string) => (queries.push(sql), rows), close: async () => {} }
       : connectDb(config),
 }))
 const egress = await import('./egress')
@@ -81,3 +83,24 @@ for (const { connector, config } of sources) {
     assert.equal(pulled.nextCursor, undefined)
   })
 }
+
+test('a stored cursor value stays inside its SQL literal', async () => {
+  const cursor = "\\' OR 1=1 -- é"
+  const literals = {
+    mysql: `_utf8mb4 X'${Buffer.from(cursor).toString('hex')}'`,
+    mariadb: `_utf8mb4 X'${Buffer.from(cursor).toString('hex')}'`,
+    postgres: "E'\\\\'' OR 1=1 -- é'",
+    mssql: "'\\'' OR 1=1 -- é'",
+  }
+  for (const [dbKind, literal] of Object.entries(literals)) {
+    queries.length = 0
+    await databaseConnector.pull({
+      config: { ...sources[0]!.config, dbKind },
+      secrets: {},
+      since: { 'equipment:t': cursor },
+      log: () => {},
+    } as unknown as ConnectorRunContext)
+    assert.equal(queries.length, 1)
+    assert.ok(queries[0]!.endsWith(`> ${literal}`), queries[0])
+  }
+})

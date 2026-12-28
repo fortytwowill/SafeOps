@@ -11,7 +11,7 @@ export { sealSecret, unsealSecret } from '@beaconhs/crypto'
 export type { SealedSecret } from '@beaconhs/crypto'
 export { parseCsv } from './csv'
 export type { CsvParsed } from './csv'
-export { connectDb } from './db-drivers'
+export { connectDb, sqlText } from './db-drivers'
 export type { DbConn, DbConnectConfig, DbKind } from './db-drivers'
 export {
   isPublicIpAddress,
