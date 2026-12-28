@@ -237,8 +237,9 @@ export async function deleteTypeGroup(input: { typeId: string; id: string }) {
 export async function reorderTypeGroups(input: { typeId: string; ids: string[] }) {
   const ctx = await manageCtx()
   await ctx.db(async (tx) => {
+    const moved: string[] = []
     for (let i = 0; i < input.ids.length; i++) {
-      await tx
+      const rows = await tx
         .update(inspectionTypeGroups)
         .set({ sequence: i })
         .where(
@@ -247,13 +248,16 @@ export async function reorderTypeGroups(input: { typeId: string; ids: string[] }
             eq(inspectionTypeGroups.typeId, input.typeId),
           ),
         )
+        .returning({ id: inspectionTypeGroups.id })
+      moved.push(...rows.map((row) => row.id))
     }
+    if (moved.length === 0) return
     await recordAuditInTransaction(tx, ctx, {
       entityType: 'inspection_type',
       entityId: input.typeId,
       action: 'update',
       summary: 'Reordered the criteria groups',
-      after: { groupIds: input.ids },
+      after: { groupIds: moved },
     })
   })
   revalidateType(input.typeId)
@@ -421,8 +425,9 @@ export async function reorderTypeCriteria(input: {
   const ctx = await manageCtx()
   await ctx.db(async (tx) => {
     if (input.groupId) await lockGroup(tx, input.typeId, input.groupId)
+    const moved: string[] = []
     for (let i = 0; i < input.ids.length; i++) {
-      await tx
+      const rows = await tx
         .update(inspectionTypeCriteria)
         .set({ sequence: i, groupId: input.groupId })
         .where(
@@ -431,13 +436,16 @@ export async function reorderTypeCriteria(input: {
             eq(inspectionTypeCriteria.typeId, input.typeId),
           ),
         )
+        .returning({ id: inspectionTypeCriteria.id })
+      moved.push(...rows.map((row) => row.id))
     }
+    if (moved.length === 0) return
     await recordAuditInTransaction(tx, ctx, {
       entityType: 'inspection_type',
       entityId: input.typeId,
       action: 'update',
       summary: 'Reordered criteria',
-      after: { groupId: input.groupId, criterionIds: input.ids },
+      after: { groupId: input.groupId, criterionIds: moved },
     })
   })
   revalidateType(input.typeId)
