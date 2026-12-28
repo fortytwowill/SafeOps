@@ -140,17 +140,24 @@ const SEARCH_STOPWORDS = new Set([
   'your',
 ])
 
+// The search cost is terms × every section of every article, on the request
+// thread. A real question fits easily inside both limits.
+const SEARCH_QUERY_MAX_CHARS = 500
+const SEARCH_MAX_TERMS = 24
+
 /** Lowercase, strip punctuation, split. Keeps intra-word hyphens and apostrophes. */
-function searchTerms(query: string): { all: string[]; meaningful: string[] } {
-  const all = query
+function searchTerms(query: string): string[] {
+  const terms = query
+    .slice(0, SEARCH_QUERY_MAX_CHARS)
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s'-]+/gu, ' ')
     .split(/\s+/)
     .map((term) => term.replace(/^[-']+|[-']+$/g, ''))
     .filter(Boolean)
+  const all = [...new Set(terms)]
   const meaningful = all.filter((term) => term.length > 1 && !SEARCH_STOPWORDS.has(term))
   // An all-stopword query ("how do I") still has to search something.
-  return { all, meaningful: meaningful.length > 0 ? meaningful : all }
+  return (meaningful.length > 0 ? meaningful : all).slice(0, SEARCH_MAX_TERMS)
 }
 
 type ArticleSection = { heading: string; body: string; offset: number }
@@ -183,7 +190,7 @@ function articleSections(body: string): ArticleSection[] {
  */
 export function searchManualArticles(ctx: RequestContext, query: string): ManualSearchHit[] {
   const articles = visibleManualArticles(ctx)
-  const { meaningful } = searchTerms(query)
+  const meaningful = searchTerms(query)
   if (meaningful.length === 0) return articles.map((article) => ({ article, excerpt: '' }))
 
   const scored: { hit: ManualSearchHit; score: number; matched: number }[] = []
