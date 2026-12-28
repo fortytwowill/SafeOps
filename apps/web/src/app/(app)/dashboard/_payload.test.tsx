@@ -4,6 +4,10 @@ import { expect, it, vi } from 'vitest'
 const WORKER = { permissions: new Set<string>(), isSuperAdmin: false, timezone: 'UTC' }
 const WIDGET_IDS = ['personal-inbox', 'personal-actions', 'list-expiring-training']
 const LAYOUT = { widgets: WIDGET_IDS.map((id) => ({ id, x: 0, y: 0, w: 1, h: 1 })) }
+const { SYSTEM_CARDS, loadDashboardCardRenders } = vi.hoisted(() => ({
+  SYSTEM_CARDS: new Map<string, { id: string }>(),
+  loadDashboardCardRenders: vi.fn(async () => []),
+}))
 const COLLEAGUE = { personName: 'Colleague Name' }
 
 vi.mock('server-only', () => ({}))
@@ -26,12 +30,13 @@ vi.mock('./_operational-widgets', () => ({
   isOperationalWidget: () => false,
 }))
 vi.mock('../insights/cards/_data', () => ({ loadCardsForPalette: async () => [] }))
-vi.mock('../insights/_data', () => ({ loadDashboardCardRenders: async () => [] }))
-vi.mock('../insights/_system-cards', () => ({ ensureSystemCards: async () => new Map() }))
+vi.mock('../insights/_data', () => ({ loadDashboardCardRenders }))
+vi.mock('../insights/_system-cards', () => ({ ensureSystemCards: async () => SYSTEM_CARDS }))
 vi.mock('../insights/_viz/card-cell.client', () => ({ CardCell: () => null }))
 
 import { DashboardGrid } from './_dashboard-grid'
 import { loadDashboardEditCanvas } from './_edit-canvas'
+import { WIDGET_CARD_KEY, WIDGETS } from './_widget-registry'
 import DashboardPage from './page'
 
 type Nodes = Record<string, ReactNode>
@@ -64,4 +69,16 @@ it('sends none when they customize it either', async () => {
     allowedWidgetIds: new Set(['personal-inbox', 'personal-actions']),
   })
   expect(sent(nodes)).toEqual(personalOnly)
+})
+
+it('sends a role editor only the names of widgets they may not see themselves', async () => {
+  for (const key of Object.values(WIDGET_CARD_KEY)) SYSTEM_CARDS.set(key, { id: key })
+  const { nodes } = await loadDashboardEditCanvas(WORKER as never, LAYOUT as never, {
+    includeLibraryCards: false,
+    allowedWidgetIds: new Set(Object.keys(WIDGETS)),
+  })
+  expect(nodes['list-expiring-training']).toBeTruthy()
+  expect(sent(nodes)['list-expiring-training']).toBeUndefined()
+  expect(sent(nodes)).toMatchObject(personalOnly)
+  expect(loadDashboardCardRenders).not.toHaveBeenCalled()
 })

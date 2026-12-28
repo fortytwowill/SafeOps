@@ -1,6 +1,8 @@
 import type React from 'react'
 import type { RequestContext } from '@beaconhs/tenant'
 import type { DashboardLayoutData } from '@beaconhs/db/schema'
+import { Card } from '@beaconhs/ui'
+import { GeneratedValue } from '@/i18n/generated'
 import { loadCardsForPalette, type CardRow } from '../insights/cards/_data'
 import { loadDashboardCardRenders } from '../insights/_data'
 import { ensureSystemCards } from '../insights/_system-cards'
@@ -10,6 +12,7 @@ import { WIDGETS, WIDGET_CARD_KEY } from './_widget-registry'
 import { widgetData } from './_widget-data'
 import { WidgetCard } from './_widget-views'
 import { OperationalWidget, isOperationalWidget } from './_operational-widgets'
+import { canSeeWidget } from './_widget-access'
 import { isUuid } from '@/lib/list-params'
 
 export async function loadDashboardEditCanvas(
@@ -20,9 +23,9 @@ export async function loadDashboardEditCanvas(
     filterLibraryCard?: (card: CardRow) => boolean
     /**
      * When set, registry widgets (and their Insights system-card renders) are
-     * only built for these ids. The personal customize page MUST pass the
-     * viewer's `canSeeWidget` set so edit mode never renders org data that view
-     * mode hides; the admin role-default editor passes the role's set instead.
+     * only built for these ids: the viewer's set on the personal customize page,
+     * the role's set in the role-default editor. A widget the viewer may not see
+     * shows only its name, because the role may see more than its editor.
      */
     allowedWidgetIds?: ReadonlySet<string>
     searchParams?: Record<string, string | string[] | undefined>
@@ -48,6 +51,19 @@ export async function loadDashboardEditCanvas(
   const nodes: Record<string, React.ReactNode> = {}
   for (const id of Object.keys(WIDGETS)) {
     if (!widgetAllowed(id)) continue
+    if (!canSeeWidget(ctx, id)) {
+      nodes[id] = (
+        <Card className="h-full p-4">
+          <p className="text-sm font-medium">
+            <GeneratedValue value={WIDGETS[id]!.label} />
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            <GeneratedValue value="No access." />
+          </p>
+        </Card>
+      )
+      continue
+    }
     if (isOperationalWidget(id)) {
       nodes[id] = await OperationalWidget({
         id,
@@ -72,7 +88,7 @@ export async function loadDashboardEditCanvas(
   const sysItems: CardItem[] = []
   const widgetKeyByCardId = new Map<string, string>()
   for (const [widgetKey, insightKey] of Object.entries(WIDGET_CARD_KEY)) {
-    if (!widgetAllowed(widgetKey)) continue
+    if (!widgetAllowed(widgetKey) || !canSeeWidget(ctx, widgetKey)) continue
     const card = systemCards.get(insightKey)
     if (!card) continue
     sysItems.push({ ...card, kind: 'question', config: null })
