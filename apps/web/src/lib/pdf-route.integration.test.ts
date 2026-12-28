@@ -13,7 +13,7 @@ vi.mock('@beaconhs/storage', () => ({
   deleteObject: async () => undefined,
 }))
 
-import { renderOnDemandPdfResponse } from './pdf-route'
+import { renderOnDemandPdfResponse, withRenderShare } from './pdf-route'
 
 if (!['localhost', '127.0.0.1'].includes(new URL(process.env.REDIS_URL ?? '').hostname)) {
   throw new Error('PDF limit tests require a localhost Redis')
@@ -67,4 +67,20 @@ it('stops one person who keeps asking for PDFs', async () => {
   for (let n = 0; n < 45; n += 1) statuses.push((await view(person)).status)
   expect(statuses).toContain(429)
   expect(queue.calls).toBeLessThanOrEqual(40)
+})
+
+it('counts a PDF rendered here against the same share', async () => {
+  const person = viewer()
+  const finish: (() => void)[] = []
+  const here = () =>
+    withRenderShare(
+      person,
+      () => new Promise((resolve) => finish.push(() => resolve(new Response()))),
+    )
+  const running = [here(), here()]
+  await vi.waitFor(() => expect(finish).toHaveLength(2))
+  expect((await view(person)).status).toBe(429)
+  expect((await here()).status).toBe(429)
+  finish.forEach((done) => done())
+  await Promise.all(running)
 })

@@ -2,7 +2,12 @@ import type { BhqlResult } from '@beaconhs/analytics'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ run: vi.fn(), card: vi.fn() }))
+const mocks = vi.hoisted(() => ({ run: vi.fn(), card: vi.fn(), takeSlot: vi.fn() }))
+vi.mock('@beaconhs/jobs/rate-limit', () => ({
+  consumeRateLimit: async () => ({ allowed: true }),
+  takeSlot: mocks.takeSlot,
+  freeSlot: async () => undefined,
+}))
 vi.mock('@/lib/auth', () => ({
   requireExportContext: async () => ({ tenantId: 't', userId: 'u', locale: 'en' }),
 }))
@@ -65,4 +70,14 @@ describe('card CSV export', () => {
     })
     expect(lines).toEqual(["Person,'+B", "'=A,'-cmd"])
   })
+})
+
+it('refuses a PDF before running the query or the model when the person holds every slot', async () => {
+  mocks.run.mockClear()
+  mocks.takeSlot.mockResolvedValue(null)
+  const response = await GET(new NextRequest('https://example.test/x?format=pdf'), {
+    params: Promise.resolve({ id }),
+  })
+  expect(response.status).toBe(429)
+  expect(mocks.run).not.toHaveBeenCalled()
 })
