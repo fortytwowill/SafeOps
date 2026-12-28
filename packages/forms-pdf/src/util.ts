@@ -147,23 +147,14 @@ type PdfResourceResponse = {
   body: Buffer
 }
 
-const OPTIMIZABLE_RASTER_TYPES = new Set([
-  'image/avif',
-  'image/gif',
-  'image/heic',
-  'image/heif',
-  'image/jpeg',
-  'image/png',
-  'image/tiff',
-  'image/webp',
-])
-
 export async function optimizePdfImageResource(
   body: Buffer,
   contentType: string,
 ): Promise<{ contentType: string; body: Buffer }> {
   const normalizedType = contentType.split(';', 1)[0]!.trim().toLowerCase()
-  if (!OPTIMIZABLE_RASTER_TYPES.has(normalizedType)) return { contentType, body }
+  if (normalizedType === 'image/svg+xml') return { contentType, body }
+  // Chromium decodes any other image by its bytes, so the declared type cannot
+  // exempt it: a 1 MB PNG can need gigabytes. What sharp cannot read is refused.
 
   const source = sharp(body, {
     animated: false,
@@ -207,6 +198,28 @@ export async function optimizePdfImageResource(
     throw new Error('PDF image could not be reduced to the safe render size')
   }
   return fallback
+}
+
+/** Chromium loads `data:` images without asking, so limit them in the document itself. */
+export async function limitEmbeddedImages(html: string): Promise<string> {
+  const parts: string[] = []
+  let offset = 0
+  for (const match of html.matchAll(/data:image\/(?!svg\+xml)[^"'\s<>)]+/gi)) {
+    let limited: string
+    try {
+      const body = Buffer.from(await (await fetch(match[0])).arrayBuffer())
+      const image = await optimizePdfImageResource(body, 'image/*')
+      if (image.body === body) continue
+      limited = `data:${image.contentType};base64,${image.body.toString('base64')}`
+    } catch (error) {
+      // One damaged logo must not fail a whole manual; the page shows a missing image.
+      console.warn('[pdf] an embedded image was left out:', error)
+      limited = 'data:,'
+    }
+    parts.push(html.slice(offset, match.index), limited)
+    offset = match.index + match[0].length
+  }
+  return parts.length > 0 ? parts.join('') + html.slice(offset) : html
 }
 
 async function readBoundedBody(response: Response): Promise<Buffer> {
@@ -472,7 +485,7 @@ export async function setPdfContent(
   if (Buffer.byteLength(html) > MAX_DOCUMENT_HTML_BYTES) {
     throw new Error('PDF HTML exceeds the 16 MiB render limit')
   }
-  const documentHtml = injectPdfBase(html, configuredAppOrigin())
+  const documentHtml = injectPdfBase(await limitEmbeddedImages(html), configuredAppOrigin())
   await page.setContent(documentHtml, { waitUntil: 'load', timeout: 30_000 })
   if (options.waitForFonts) await page.evaluateHandle('document.fonts.ready')
   const state = resourceStates.get(page)
