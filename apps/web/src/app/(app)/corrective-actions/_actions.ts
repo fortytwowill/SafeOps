@@ -24,6 +24,7 @@ import {
   correctiveActionSource,
   correctiveActions,
   formResponses,
+  formTemplates,
   orgUnits,
   tenantUsers,
   users as user,
@@ -38,7 +39,9 @@ import {
 import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
 import { assertCan, can } from '@beaconhs/tenant'
 import { assertRecordEmailAllowed, RecordEmailLimitError } from '@/lib/record-email-limit'
+import { templateAccessWhere } from '@/app/(app)/apps/_lib/access'
 import { requireRequestContext } from '@/lib/auth'
+import { getEffectiveRoleKeys } from '@/lib/effective-roles'
 import { actingUserEmailIdentity } from '@/lib/email-sender'
 import { appBaseUrl } from '@/lib/app-base-url'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
@@ -165,11 +168,30 @@ export async function createCorrectiveAction(formData: FormData): Promise<void> 
           throw new Error('The linked source record could not be found.')
       } else if (sourceEntityType === 'form_response') {
         const [response] = await tx
-          .select({ id: formResponses.id })
+          .select({
+            submittedBy: formResponses.submittedBy,
+            subjectPersonId: formResponses.subjectPersonId,
+            siteOrgUnitId: formResponses.siteOrgUnitId,
+          })
           .from(formResponses)
-          .where(eq(formResponses.id, sourceEntityId))
+          .innerJoin(formTemplates, eq(formTemplates.id, formResponses.templateId))
+          .where(
+            and(
+              eq(formResponses.id, sourceEntityId),
+              isNull(formResponses.deletedAt),
+              templateAccessWhere(ctx, await getEffectiveRoleKeys(ctx, tx), 'operate'),
+            ),
+          )
           .limit(1)
-        if (!response) throw new Error('The linked source record could not be found.')
+        const visible =
+          response &&
+          (await canSeeRecord(ctx, tx, {
+            prefix: 'forms.response',
+            ownerIds: [response.submittedBy],
+            personId: response.subjectPersonId,
+            siteId: response.siteOrgUnitId,
+          }))
+        if (!visible) throw new Error('The linked source record could not be found.')
       } else {
         throw new Error('The linked source record could not be found.')
       }
