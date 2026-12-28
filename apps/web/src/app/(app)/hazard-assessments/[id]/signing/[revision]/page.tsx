@@ -32,7 +32,12 @@ export default async function SignedVersion({
         <p className="text-sm text-slate-500">
           <GeneratedValue value="Read-only copy of the content reviewed for this signing version. It does not change the current assessment." />
         </p>
-        <SigningReview snapshot={data.round.snapshot} />
+        {data.hiddenApps > 0 ? (
+          <p role="note" className="text-sm text-amber-700 dark:text-amber-400">
+            <GeneratedValue value="Some attached plans are not shown because your role cannot open them." />
+          </p>
+        ) : null}
+        <SigningReview snapshot={data.snapshot} />
       </div>
     </PageContainer>
   )
