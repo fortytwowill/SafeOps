@@ -3,6 +3,7 @@ import { headers } from 'next/headers'
 import {
   beginAttempt,
   clearAttempts,
+  consumeRateLimit,
   isKeyRemembered,
   rememberKey,
   withdrawAttempt,
@@ -101,5 +102,32 @@ export async function endPublicPinWait(scope: PublicPinScope, tenantId: string) 
     await clearAttempts(tenantAttemptsKey(scope, tenantId))
   } catch (error) {
     console.error('Public PIN rate limit reset unavailable', error)
+  }
+}
+
+// The whole crew knows the PIN, so a right PIN must not mean unlimited records.
+// The workspace limit leaves room for a large site at shift change.
+const SCANS_PER_PERSON_PER_HOUR = 20
+const SCANS_PER_TENANT_PER_HOUR = 5_000
+
+/** Why this person cannot be signed in or out again now, or null when they can. */
+export async function refusePeopleKioskScan(
+  tenantId: string,
+  personId: string,
+): Promise<string | null> {
+  const key = `people-kiosk-scan:${tenantId.toLowerCase()}`
+  const windowSeconds = 60 * 60
+  try {
+    const person = await consumeRateLimit({
+      key: `${key}:${personId.toLowerCase()}`,
+      limit: SCANS_PER_PERSON_PER_HOUR,
+      windowSeconds,
+    })
+    if (!person.allowed) return 'This person was signed in or out many times. Try again later.'
+    const tenant = await consumeRateLimit({ key, limit: SCANS_PER_TENANT_PER_HOUR, windowSeconds })
+    return tenant.allowed ? null : 'The kiosk recorded too many scans. Try again later.'
+  } catch (error) {
+    console.error('Kiosk scan limit unavailable', error)
+    return 'Kiosk temporarily unavailable. Try again in a minute.'
   }
 }

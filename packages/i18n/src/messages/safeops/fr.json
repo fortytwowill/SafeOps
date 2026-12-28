@@ -10861,7 +10861,9 @@
     "m_104275b3abb694": "Certaines applications jointes à une évaluation peuvent être remplies sur un formulaire client ou papier.\n\n1. Sur la carte de l’application, choisissez **Utiliser un formulaire externe**. Inscrivez la référence JSA affichée sur le formulaire papier.\n2. Saisissez **Émis par**. Ajoutez des notes ou des photos du formulaire rempli au besoin.\n3. Choisissez **Terminer la saisie externe**. L’application est marquée comme terminée et l’évaluation ainsi que son PDF affichent la référence, l’émetteur et le nombre de photos.\n\nChoisissez **Remplir dans SafeOps** pour remplir l’application numériquement. Une évaluation copiée conserve le mode externe et l’émetteur, utilise la nouvelle référence JSA et ne copie pas les photos du formulaire papier. Si l’application exige une photo, n’accepte plus les formulaires externes ou si vous ne pouvez pas remplir d’applications, elle reste à remplir dans la copie.\n\nDans les nouveaux plans de protection contre les chutes, les vérifications des ancrages, de l’équipement et de la hiérarchie figurent sous **Accès et communication**. La section **Sauvetage** porte sur l’équipement de sauvetage et le plan de sauvetage.",
     "m_073faa7ca1dbc5": "Impossible d’enregistrer la carte.",
     "m_0663a983d16047": "Vous ne pouvez pas modifier une carte publiée.",
-    "m_08a108a75847b7": "Vous ne pouvez pas modifier un tableau de bord publié."
+    "m_08a108a75847b7": "Vous ne pouvez pas modifier un tableau de bord publié.",
+    "m_10c769ecffdf7c": "Cette personne a déjà pointé de nombreuses fois. Réessayez plus tard.",
+    "m_0995624d746fe8": "La borne a enregistré trop de passages. Réessayez plus tard."
   },
   "Languages": {
     "fr": "Français (Canada)",

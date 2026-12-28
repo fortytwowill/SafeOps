@@ -10861,7 +10861,9 @@
     "m_104275b3abb694": "Algunas aplicaciones adjuntas a la evaluación se pueden completar en un formulario del cliente o en papel.\n\n1. En la tarjeta de la aplicación, elija **Usar formulario externo**. Copie la referencia JSA mostrada en el formulario en papel.\n2. Escriba **Emitido por**. Si hace falta, añada notas o fotos del formulario completado.\n3. Elija **Completar captura externa**. La aplicación quedará completada y la evaluación y su PDF mostrarán la referencia, el emisor y el número de fotos.\n\nElija **Completar en SafeOps** para rellenar la aplicación digitalmente. Una evaluación copiada conserva el modo externo y el emisor, usa la nueva referencia JSA y no copia las fotos del formulario en papel. Si la aplicación exige una foto, ya no admite formularios externos o usted no puede completar aplicaciones, queda pendiente en la copia.\n\nEn los nuevos planes de protección contra caídas, las comprobaciones de anclajes, la inspección de equipos y la jerarquía aparecen en **Acceso y comunicación**. La sección **Rescate** cubre el equipo de rescate y el plan de rescate.",
     "m_073faa7ca1dbc5": "No se pudo guardar la tarjeta.",
     "m_0663a983d16047": "No puede cambiar una tarjeta publicada.",
-    "m_08a108a75847b7": "No puede cambiar un panel publicado."
+    "m_08a108a75847b7": "No puede cambiar un panel publicado.",
+    "m_10c769ecffdf7c": "Esta persona registró su entrada o salida muchas veces. Vuelva a intentarlo más tarde.",
+    "m_0995624d746fe8": "El quiosco registró demasiados pases. Vuelva a intentarlo más tarde."
   },
   "Languages": {
     "fr": "Francés (Canadá)",
