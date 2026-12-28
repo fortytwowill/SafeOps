@@ -17,6 +17,7 @@ import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm'
 import {
   insightCards,
   PERMISSION_CATALOGUE,
+  removedDefaultPermissions,
   roleAssignments,
   roleDashboardLayouts,
   roles,
@@ -702,7 +703,12 @@ export async function updateRolePermissions(formData: FormData): Promise<void> {
   const withinCeiling = await ctx.db((tx) => loadGrantCeiling(ctx, tx))
   if (!withinCeiling(added)) redirect(rolePath(id, GRANT_CEILING_ERROR))
 
-  await ctx.db((tx) => tx.update(roles).set({ permissions }).where(eq(roles.id, id)))
+  await ctx.db((tx) =>
+    tx
+      .update(roles)
+      .set({ permissions, removedPermissions: removedDefaultPermissions(before, permissions) })
+      .where(eq(roles.id, id)),
+  )
   await sanitiseSavedDashboardForRole(ctx, {
     id,
     key: before.key,

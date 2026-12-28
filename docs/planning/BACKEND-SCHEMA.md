@@ -99,15 +99,16 @@ Also has `created_at` and `updated_at`.
 
 A named set of permissions in one tenant.
 
-| Field         | Type    | Required | Default | Notes                   |
-| ------------- | ------- | -------- | ------- | ----------------------- |
-| `id`          | uuid    | yes      |         | primary key             |
-| `tenant_id`   | uuid    | yes      |         |                         |
-| `key`         | text    | yes      |         | unique per tenant       |
-| `name`        | text    | yes      |         |                         |
-| `description` | text    | no       |         |                         |
-| `is_built_in` | boolean | yes      | `false` |                         |
-| `permissions` | jsonb   | yes      | `[]`    | list of permission keys |
+| Field                 | Type    | Required | Default | Notes                                                             |
+| --------------------- | ------- | -------- | ------- | ----------------------------------------------------------------- |
+| `id`                  | uuid    | yes      |         | primary key                                                       |
+| `tenant_id`           | uuid    | yes      |         |                                                                   |
+| `key`                 | text    | yes      |         | unique per tenant                                                 |
+| `name`                | text    | yes      |         |                                                                   |
+| `description`         | text    | no       |         |                                                                   |
+| `is_built_in`         | boolean | yes      | `false` |                                                                   |
+| `permissions`         | jsonb   | yes      | `[]`    | list of permission keys                                           |
+| `removed_permissions` | jsonb   | yes      | `[]`    | default permissions an administrator removed from a built-in role |
 
 Also has `created_at` and `updated_at`.
 

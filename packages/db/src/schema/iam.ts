@@ -29,6 +29,9 @@ export const roles = pgTable(
     description: text('description'),
     isBuiltIn: boolean('is_built_in').default(false).notNull(),
     permissions: jsonb('permissions').$type<PermissionKey[]>().default([]).notNull(),
+    // Default permissions an administrator took away from a built-in role. A migration
+    // adds new defaults to built-in roles and must not give these back.
+    removedPermissions: jsonb('removed_permissions').$type<PermissionKey[]>().default([]).notNull(),
     ...timestamps,
   },
   (t) => ({
@@ -477,4 +480,14 @@ export const BUILTIN_ROLES: Record<
     description: 'Full administrative control of the tenant. Manages users, roles, settings.',
     permissions: PERMISSION_CATALOGUE as unknown as CataloguePermission[],
   },
+}
+
+/** The default permissions a built-in role lacks once an administrator saves `permissions`. */
+export function removedDefaultPermissions(
+  role: { key: string; isBuiltIn: boolean },
+  permissions: readonly PermissionKey[],
+): PermissionKey[] {
+  if (!role.isBuiltIn) return []
+  const defaults: readonly PermissionKey[] = BUILTIN_ROLES[role.key]?.permissions ?? []
+  return defaults.filter((permission) => !permissions.includes(permission))
 }

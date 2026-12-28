@@ -6,7 +6,8 @@ type RoleDatabase = Pick<ReturnType<typeof drizzle>, 'execute' | 'transaction'>
 
 /**
  * Bring every tenant's stored roles in line with the permission catalogue.
- * Built-in roles gain any permission their definition has gained; custom roles
+ * Built-in roles gain any permission their definition has gained, except those an
+ * administrator removed (`roles.removed_permissions`); custom roles
  * only lose keys that no longer exist, because what they may do is the
  * tenant's decision.
  */
@@ -54,7 +55,9 @@ export async function convergeRolePermissions(db: RoleDatabase) {
                 from (
                   select jsonb_array_elements_text("roles"."permissions") as "permission"
                   union
-                  select jsonb_array_elements_text(${baselineJson}::jsonb) as "permission"
+                  select baseline."permission"
+                  from jsonb_array_elements_text(${baselineJson}::jsonb) as baseline("permission")
+                  where not ("roles"."removed_permissions" ? baseline."permission")
                 ) as combined_permissions
               ) as deduped_permissions
             ),
@@ -65,6 +68,7 @@ export async function convergeRolePermissions(db: RoleDatabase) {
             select 1
             from jsonb_array_elements_text(${baselineJson}::jsonb) as baseline("permission")
             where not ("roles"."permissions" ? baseline."permission")
+              and not ("roles"."removed_permissions" ? baseline."permission")
           )
       `)
     }
