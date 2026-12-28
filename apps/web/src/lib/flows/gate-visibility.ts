@@ -33,7 +33,7 @@ export async function canSeeGateRecord(
       .where(and(eq(journalEntries.id, recordId), isNull(journalEntries.deletedAt), scope))
     return rows.length > 0
   }
-  const module =
+  const source =
     subjectKey === 'incidents'
       ? { table: incidents, prefix: 'incidents', owners: [incidents.reportedByTenantUserId] }
       : subjectKey === 'corrective-actions'
@@ -54,8 +54,8 @@ export async function canSeeGateRecord(
                 owners: [hazidAssessments.reportedByTenantUserId],
               }
             : null
-  if (!module) return true
-  const { table, prefix, owners } = module
+  if (!source) return true
+  const { table, prefix, owners } = source
   const scope = await moduleScopeWhere(ctx, tx, {
     prefix,
     ownerCols: owners,
