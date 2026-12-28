@@ -2,6 +2,7 @@ import { getGeneratedTranslations } from '@/i18n/generated.server'
 import { notFound, redirect } from 'next/navigation'
 import { can } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
+import { sanitizeFrom } from '@/lib/back-nav'
 import { lessonProseCss } from '../../../_editor/prose'
 import { loadCoursePresentation } from '../_lib/presentation'
 import { ClassPresentClient } from './_client'
@@ -13,13 +14,6 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const tGenerated = await getGeneratedTranslations()
   const { id } = await params
   return { title: tGenerated('m_0d68f1d78bb9cf', { value0: id.slice(0, 8) }) }
-}
-
-// Only internal app paths are honoured as a return target — never an absolute
-// or protocol-relative URL supplied by the caller.
-function safeBackHref(from: string | undefined, fallback: string): string {
-  if (from && from.startsWith('/') && !from.startsWith('//')) return from
-  return fallback
 }
 
 export default async function CoursePresentPage({
@@ -42,10 +36,8 @@ export default async function CoursePresentPage({
   const presentation = await ctx.db((tx) => loadCoursePresentation(tx, id))
   if (!presentation) notFound()
 
-  const backHref = safeBackHref(
-    typeof sp.from === 'string' ? sp.from : undefined,
-    `/training/courses/${id}`,
-  )
+  const backHref =
+    sanitizeFrom(typeof sp.from === 'string' ? sp.from : undefined) ?? `/training/courses/${id}`
 
   return (
     <>
