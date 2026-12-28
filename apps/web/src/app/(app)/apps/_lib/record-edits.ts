@@ -38,6 +38,7 @@ import {
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { answerFileError } from '@/lib/attachment-linking'
 import { recordAudit } from '@/lib/audit'
+import { answerReferenceErrors } from '@/lib/forms/answer-references'
 import { jsonEqual } from '@/lib/offline-drafts/model'
 import type { RecordSyncSuccess, SyncFailure } from '@/lib/offline-drafts/protocol'
 import type { RecordSaver } from '@/lib/record-sync/edits'
@@ -194,6 +195,14 @@ export const saveAppRecordEdits: RecordSaver = async (ctx, responseId, patches) 
 
         const fileError = await answerFileError(ctx, tx, row.id, newData)
         if (fileError) return { ok: false, error: fileError.message, reason: 'invalid' }
+        const [referenceError] = await answerReferenceErrors(
+          tx,
+          ctx.tenantId,
+          schema,
+          newData,
+          existing,
+        )
+        if (referenceError) return { ok: false, error: referenceError.message, reason: 'invalid' }
 
         // Recompute compliance from the merged payload. Hoist repeating-section
         // rows so section-aware score operators resolve (same as submit).
