@@ -136,6 +136,20 @@ it('downloads once for simultaneous readers, with no transaction open', async ()
   }
 })
 
+it('reads a PDF again after storage failed, but not after its content failed', async () => {
+  const id = await addPdf(1_000)
+  storage.getObject.mockRejectedValueOnce(new Error('storage is down'))
+  expect(await getDocumentText(ctx, id)).toMatchObject({ ok: true, doc: { source: 'empty' } })
+  storage.getObject.mockResolvedValueOnce(pdf(['Always wear a harness above two metres']))
+  expect(await getDocumentText(ctx, id)).toMatchObject({ ok: true, doc: { source: 'pdf' } })
+
+  const broken = await addPdf(1_000)
+  storage.getObject.mockReset().mockResolvedValue(Buffer.from('not a PDF'))
+  for (let read = 0; read < 2; read += 1)
+    expect(await getDocumentText(ctx, broken)).toMatchObject({ doc: { source: 'empty' } })
+  expect(storage.getObject).toHaveBeenCalledTimes(1)
+})
+
 it('stops at the page limit and says the text is incomplete', async () => {
   const id = await addPdf(1_000)
   storage.getObject.mockResolvedValue(
