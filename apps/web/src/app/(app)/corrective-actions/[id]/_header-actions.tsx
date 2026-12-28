@@ -34,7 +34,7 @@ export function CaHeaderActions({
   locked: boolean
   canClose: boolean
   pdfHref: string
-  emailHref: string
+  emailHref: string | null
   closeHref: string
   updateStatusAction: (formData: FormData) => Promise<void>
   reopenAction: (formData: FormData) => Promise<void>
@@ -79,13 +79,13 @@ export function CaHeaderActions({
     </DownloadLink>
   )
 
-  const emailLink = (
+  const emailLink = emailHref ? (
     <Link href={emailHref as any} scroll={false}>
       <Button variant="outline" type="button">
         <Mail size={14} /> <GeneratedText id="m_09dfca28fc95ba" />
       </Button>
     </Link>
-  )
+  ) : null
 
   const primary = locked ? (
     <form action={reopenAction}>

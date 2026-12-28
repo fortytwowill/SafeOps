@@ -3,6 +3,7 @@
 // and the description / action-taken text. Recipients are explicit, plus the
 // assigned user when they have an email address.
 
+import { assertRecordEmailAllowed } from '@/lib/record-email-limit'
 import { eq } from 'drizzle-orm'
 import {
   equipmentItems,
@@ -69,7 +70,7 @@ export async function sendWorkOrderEmail(
   // The queue delivers one private copy per address and has no Cc header.
   const to = [...primary, ...cc]
   if (to.length === 0) return null
-  if (to.length > 100) throw new Error('A work-order email may have at most 100 recipients')
+  await assertRecordEmailAllowed(ctx, to)
   const intlTag = INTL_LOCALE[ctx.defaultLocale]
   const t = createSystemTranslator(ctx.defaultLocale)
 

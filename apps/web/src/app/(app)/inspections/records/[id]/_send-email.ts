@@ -1,3 +1,4 @@
+import { assertRecordEmailAllowed } from '@/lib/record-email-limit'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import {
   inspectionRecordCriteria,
@@ -105,6 +106,7 @@ export async function sendInspectionEmail(
     </div>`
 
   const { enqueueEmail } = await import('@beaconhs/jobs')
+  await assertRecordEmailAllowed(ctx, recipients)
   await enqueueEmail({
     to: recipients,
     subject,

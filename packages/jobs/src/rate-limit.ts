@@ -37,16 +37,16 @@ function redisKey(key: string, windowSeconds: number, nowMs = Date.now()) {
 }
 
 const INCREMENT_WITH_EXPIRY = `
-local count = redis.call('INCR', KEYS[1])
-if count == 1 then
+local count = redis.call('INCRBY', KEYS[1], ARGV[2])
+if count == tonumber(ARGV[2]) then
   redis.call('EXPIRE', KEYS[1], ARGV[1])
 end
 return count
 `
 
-async function incrementCounter(key: string, windowSeconds: number): Promise<number> {
+async function incrementCounter(key: string, windowSeconds: number, cost: number): Promise<number> {
   const redis = await rateLimitClient()
-  const count = await redis.eval(INCREMENT_WITH_EXPIRY, 1, key, windowSeconds)
+  const count = await redis.eval(INCREMENT_WITH_EXPIRY, 1, key, windowSeconds, cost)
   return Number(count)
 }
 
@@ -61,6 +61,8 @@ export type RateLimitInput = {
   key: string
   limit: number
   windowSeconds: number
+  /** Units this request uses; one unless it does several things at once. */
+  cost?: number
 }
 
 function assertRateLimitWindow(input: Pick<RateLimitInput, 'key' | 'windowSeconds'>): void {
@@ -86,6 +88,9 @@ function assertRateLimitInput(input: RateLimitInput): void {
   if (!Number.isSafeInteger(input.limit) || input.limit < 1 || input.limit > 10_000_000) {
     throw new Error('Rate-limit limit must be a positive bounded integer.')
   }
+  if (input.cost !== undefined && (!Number.isSafeInteger(input.cost) || input.cost < 1)) {
+    throw new Error('Rate-limit cost must be a positive integer.')
+  }
 }
 
 /** Atomically consume one request from a fixed window. Unlike the failure
@@ -96,6 +101,7 @@ export async function consumeRateLimit(input: RateLimitInput): Promise<RateLimit
   const count = await incrementCounter(
     redisKey(input.key, input.windowSeconds, nowMs),
     input.windowSeconds,
+    input.cost ?? 1,
   )
   const currentBucket = windowBucket(input.windowSeconds, nowMs)
   return {
