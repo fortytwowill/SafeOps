@@ -17,6 +17,7 @@ import { PPTX_MIME_TYPE } from '@beaconhs/office/limits'
 import { can } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
+import { attachmentIsUsed } from '@/lib/attachment-use'
 import { recordAudit } from '@/lib/audit'
 import { PRODUCT_NAME } from '@/lib/brand'
 import {
@@ -30,7 +31,7 @@ import { tenantIsActive } from '@/lib/active-tenant'
 import { blankPptxBuffer } from '@/lib/pptx-blank'
 import { requireTrainingUuid } from '@/lib/training-mutation-validation'
 import { assertTrainingPptxAttachment } from '@/lib/training-pptx-policy'
-import { loadDeckMaster, parseDeckTarget } from './_lib'
+import { DECK_TABLE, loadDeckMaster, parseDeckTarget } from './_lib'
 
 type PptxSession =
   | { ok: true; actionUrl: string; accessToken: string; accessTokenTtl: number }
@@ -43,6 +44,7 @@ type PptxSession =
         | 'workspace_unavailable'
         | 'impersonation_blocked'
         | 'access_denied'
+        | 'shared_file'
     }
 
 /**
@@ -65,6 +67,11 @@ export async function getPptxEditorSession(
 
   const master = await loadDeckMaster(ctx.db, target, targetId)
   if (!master) return { ok: false, error: 'no_master' }
+  // Saving replaces the stored file, so it must belong to this deck alone.
+  const shared = await ctx.db((tx) =>
+    attachmentIsUsed(tx, master.attachment.id, { table: DECK_TABLE[target], id: targetId }),
+  )
+  if (shared) return { ok: false, error: 'shared_file' }
 
   const editUrl = await getCollaboraEditUrl()
   if (!editUrl) return { ok: false, error: 'not_configured' }

@@ -41,6 +41,7 @@ export type CollaboraSession =
         | 'workspace_unavailable'
         | 'impersonation_blocked'
         | 'access_denied'
+        | 'shared_file'
     }
 
 export type CollaboraHandle = {
@@ -418,6 +419,8 @@ export const CollaboraEmbed = forwardRef<
                   />
                 ) : session.error === 'access_denied' ? (
                   <GeneratedText id="m_138cb33820f2eb" />
+                ) : session.error === 'shared_file' ? (
+                  <GeneratedText id="m_1e8bc362b05867" />
                 ) : (
                   <GeneratedText id="m_15869b49360768" />
                 )
@@ -445,6 +448,8 @@ export const CollaboraEmbed = forwardRef<
                   />
                 ) : session.error === 'access_denied' ? (
                   <GeneratedText id="m_119df2fbc350ca" />
+                ) : session.error === 'shared_file' ? (
+                  <GeneratedText id="m_1fa500a2f58f9a" />
                 ) : (
                   <GeneratedText id="m_190fd0f0f79fa2" />
                 )

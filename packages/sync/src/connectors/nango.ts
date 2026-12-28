@@ -173,6 +173,7 @@ export const nangoConnector: Connector = {
     },
     {
       key: 'host',
+      secretDestination: true,
       label: 'Nango host',
       type: 'text',
       placeholder: 'https://api.nango.dev',

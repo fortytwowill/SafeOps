@@ -113,6 +113,7 @@ const PERMISSION_LABELS: Record<string, string> = {
   'ca.create': 'Create corrective actions',
   'ca.update': 'Edit corrective actions',
   'ca.verify': 'Verify corrective actions',
+  'ca.manage': 'Manage corrective actions',
 
   'compliance.read': 'View compliance hub',
   'compliance.manage': 'Manage obligations',

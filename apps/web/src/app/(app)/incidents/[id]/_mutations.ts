@@ -2,7 +2,8 @@
 // actions authorize the incident first; these enforce that the row belongs to it.
 
 import { randomUUID } from 'node:crypto'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
+import type { Database } from '@beaconhs/db'
 import {
   incidentContributingFactors,
   incidentEvents,
@@ -37,6 +38,38 @@ type ChildAudit<T extends ChildTable> = (before: T['$inferSelect']) => {
 const ownRow = (table: ChildTable, key: ChildKey) =>
   and(eq(table.id, key.id), eq(table.incidentId, key.incidentId))
 
+/** Hold the incident row for this transaction, and refuse it once it is closed. */
+export async function lockOpenIncident(tx: Database, incidentId: string): Promise<void> {
+  const [incident] = await tx
+    .select({ locked: incidents.locked })
+    .from(incidents)
+    .where(and(eq(incidents.id, incidentId), isNull(incidents.deletedAt)))
+    .limit(1)
+    .for('update')
+  if (!incident) throw new Error('Incident not found')
+  if (incident.locked) throw new Error('Incident is locked')
+}
+
+export async function insertIncidentChild<T extends ChildTable>(
+  ctx: RequestContext,
+  table: T,
+  incidentId: string,
+  values: Omit<T['$inferInsert'], 'tenantId' | 'incidentId'>,
+  audit: { action: 'create' | 'update'; summary: string; after?: Record<string, unknown> },
+): Promise<void> {
+  await ctx.db(async (tx) => {
+    await lockOpenIncident(tx, incidentId)
+    await tx
+      .insert(table as ChildTable)
+      .values({ ...values, tenantId: ctx.tenantId, incidentId } as T['$inferInsert'])
+    await recordAuditInTransaction(tx, ctx, {
+      entityType: 'incident',
+      entityId: incidentId,
+      ...audit,
+    })
+  })
+}
+
 /** False when the row is not on this incident; nothing is written then. */
 export async function updateIncidentChild<T extends ChildTable>(
   ctx: RequestContext,
@@ -46,6 +79,7 @@ export async function updateIncidentChild<T extends ChildTable>(
   audit: ChildAudit<T>,
 ): Promise<boolean> {
   return ctx.db(async (tx) => {
+    await lockOpenIncident(tx, key.incidentId)
     const [before] = await tx
       .select()
       .from(table as ChildTable)
@@ -75,6 +109,7 @@ export async function deleteIncidentChild<T extends ChildTable>(
   audit: ChildAudit<T>,
 ): Promise<boolean> {
   return ctx.db(async (tx) => {
+    await lockOpenIncident(tx, key.incidentId)
     const [before] = await tx
       .delete(table as ChildTable)
       .where(ownRow(table, key))

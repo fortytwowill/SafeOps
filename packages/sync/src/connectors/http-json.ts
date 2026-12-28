@@ -280,6 +280,7 @@ export const httpJsonConnector: Connector = {
   configFields: [
     {
       key: 'url',
+      secretDestination: true,
       label: 'Endpoint URL',
       type: 'text',
       required: true,

@@ -99,15 +99,16 @@ Also has `created_at` and `updated_at`.
 
 A named set of permissions in one tenant.
 
-| Field         | Type    | Required | Default | Notes                   |
-| ------------- | ------- | -------- | ------- | ----------------------- |
-| `id`          | uuid    | yes      |         | primary key             |
-| `tenant_id`   | uuid    | yes      |         |                         |
-| `key`         | text    | yes      |         | unique per tenant       |
-| `name`        | text    | yes      |         |                         |
-| `description` | text    | no       |         |                         |
-| `is_built_in` | boolean | yes      | `false` |                         |
-| `permissions` | jsonb   | yes      | `[]`    | list of permission keys |
+| Field                 | Type    | Required | Default | Notes                                                             |
+| --------------------- | ------- | -------- | ------- | ----------------------------------------------------------------- |
+| `id`                  | uuid    | yes      |         | primary key                                                       |
+| `tenant_id`           | uuid    | yes      |         |                                                                   |
+| `key`                 | text    | yes      |         | unique per tenant                                                 |
+| `name`                | text    | yes      |         |                                                                   |
+| `description`         | text    | no       |         |                                                                   |
+| `is_built_in`         | boolean | yes      | `false` |                                                                   |
+| `permissions`         | jsonb   | yes      | `[]`    | list of permission keys                                           |
+| `removed_permissions` | jsonb   | yes      | `[]`    | default permissions an administrator removed from a built-in role |
 
 Also has `created_at` and `updated_at`.
 
@@ -982,6 +983,7 @@ Notes:
 - A person can always see their own private details in `people`. Others need the right to manage people.
 - A worker finishes their own incident draft through `incidents.create`. After it is submitted, only `incidents.update` can change it.
 - Deleting any incident and changing incident setup need `incidents.manage`. A read tier never gives them.
+- Changing corrective-action automations and deciding their approval steps need `ca.manage`. `ca.update` only edits records.
 - An API key deletes an incident only with `incidents.manage`, and only one its read tier shows (`incidents.read.all` for the whole tenant).
 - The same read tier applies when an API key edits an incident, and in the API edit and delete handlers for corrective actions, inspections and equipment (`ca.read.all`, `inspections.read.all`, `equipment.read.all` for the whole tenant). The `/api/v1` record routes do not currently serve those three, so they answer 404 before the handlers run.
 - A stored file attached to a record opens only for people who may see that record (`apps/web/src/lib/attachment-access.ts`). One visible owner is enough. Profile photos, and files with no owning record such as an image in rich text, open for signed-in members of the tenant who have the link.

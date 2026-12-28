@@ -253,7 +253,10 @@ export async function addDocumentsToBookAction(
   const ctx = await requireRequestContext()
   assertCan(ctx, 'documents.manage')
   if (!isUuid(bookId)) throw new Error('Document book not found.')
-  const wanted = documentIds.filter((id, index) => id && documentIds.indexOf(id) === index)
+  if (!Array.isArray(documentIds) || documentIds.length > MAX_DOCUMENT_BOOK_ITEMS) {
+    throw new Error(`Document books may contain at most ${MAX_DOCUMENT_BOOK_ITEMS} entries.`)
+  }
+  const wanted = [...new Set(documentIds.filter(Boolean))]
   if (wanted.length === 0) throw new Error('Pick at least one document.')
   if (wanted.some((documentId) => !isUuid(documentId))) {
     throw new Error('Book or document not found.')

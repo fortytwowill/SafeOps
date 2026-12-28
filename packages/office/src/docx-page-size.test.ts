@@ -284,6 +284,32 @@ describe('reserveFirstPageBand', () => {
     expect(xml).toContain('w:line="1920" w:lineRule="exact"')
   })
 
+  it('does not expand replacement patterns found in the document', async () => {
+    const zip = new JSZip()
+    zip.file('[Content_Types].xml', '<Types/>')
+    const attribute = 'x="$\'$`$&amp;"'
+    const source = docXml(LETTER + HOUSE_MARGINS).replace('<w:body>', () => `<w:body ${attribute}>`)
+    zip.file('word/document.xml', source)
+    const xml = await bodyOf(
+      await reserveFirstPageBand(
+        await zip.generateAsync({ type: 'nodebuffer' }),
+        CONTROLLED_HEADER_BAND_PT,
+      ),
+    )
+    expect(xml).toContain(`<w:body ${attribute}><w:p>`)
+    expect(xml.match(/<w:sectPr>/g)).toHaveLength(1)
+
+    const table = (properties: string) => `<w:tbl>${properties}<w:tr/></w:tbl>`
+    for (const properties of [
+      `<w:tblPr ${attribute}/>`,
+      `<w:tblPr><w:tblStyle ${attribute}/></w:tblPr>`,
+    ]) {
+      const bordered = addTableBordersInDocumentXml(table(properties))
+      expect(bordered).toContain(attribute)
+      expect(bordered.match(/<w:tr\/>/g)).toHaveLength(1)
+    }
+  })
+
   it('puts the spacer first, so it is the first page it clears', async () => {
     const xml = await bodyOf(
       await reserveFirstPageBand(await makeDocx(LETTER + HOUSE_MARGINS), CONTROLLED_HEADER_BAND_PT),

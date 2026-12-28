@@ -31,7 +31,13 @@ import {
   tenants,
   users,
 } from '@beaconhs/db/schema'
-import { changeIncidentStatus, deleteIncidentChild, updateIncidentChild } from './_mutations'
+import {
+  changeIncidentStatus,
+  deleteIncidentChild,
+  insertIncidentChild,
+  updateIncidentChild,
+} from './_mutations'
+import { canDeleteIncident } from '../_delete-access'
 
 const url = process.env.DATABASE_URL,
   adminUrl = process.env.SUPERADMIN_DATABASE_URL
@@ -206,6 +212,48 @@ describe.each(children)('incident $name', (child) => {
     await expect(remove(child, id, authorized)).rejects.toThrow('audit write failed')
 
     expect(await readRow(child, id)).toEqual(before)
+  })
+})
+
+describe.each(children)('closed incident $name', (child) => {
+  it('refuses to add, change or remove a row until the incident is reopened', async () => {
+    const id = await addRow(child, authorized)
+    const before = await readRow(child, id)
+    const add = () =>
+      insertIncidentChild(ctx, child.table as AnyChild, authorized, child.row as object, {
+        action: 'update',
+        summary: 'Added',
+      })
+    await changeIncidentStatus(ctx, authorized, 'closed')
+
+    await expect(update(child, id, authorized)).rejects.toThrow('Incident is locked')
+    await expect(remove(child, id, authorized)).rejects.toThrow('Incident is locked')
+    await expect(add()).rejects.toThrow('Incident is locked')
+    expect(await readRow(child, id)).toEqual(before)
+    expect(await auditRows(authorized)).toHaveLength(1)
+
+    await changeIncidentStatus(ctx, authorized, 'reported')
+    expect(await remove(child, id, authorized)).toBe(true)
+    await add()
+    expect(await auditRows(authorized)).toHaveLength(4)
+  })
+})
+
+describe('incident delete access', () => {
+  const reporter = 'reporter-membership'
+  const member = {
+    ...ctx,
+    membership: { id: reporter } as RequestContext['membership'],
+    permissions: new Set(['incidents.delete.own']),
+  }
+  const manager = { ...ctx, isSuperAdmin: true }
+
+  it('lets nobody delete a closed incident', () => {
+    for (const caller of [member, manager]) {
+      const own = { reportedByTenantUserId: reporter }
+      expect(canDeleteIncident(caller, { ...own, locked: false })).toBe(true)
+      expect(canDeleteIncident(caller, { ...own, locked: true })).toBe(false)
+    }
   })
 })
 

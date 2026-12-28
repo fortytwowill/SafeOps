@@ -50,7 +50,7 @@ import {
 } from '@/lib/training-mutation-validation'
 import { sanitizeTrainingHtml } from '@/lib/training-rich-content'
 import { assertTrainingPptxAttachment } from '@/lib/training-pptx-policy'
-import { purgeDeckAssets } from '../../../pptx/_lib'
+import { assertDeckMayOwnFile, purgeDeckAssets } from '../../../pptx/_lib'
 import { DELIVERY_TYPES, type DeliveryType } from '../../../_lib/delivery'
 
 // The course page IS the builder now.
@@ -758,6 +758,7 @@ export async function importLessonPptx(lessonId: string, courseId: string, attac
   await ctx.db(async (tx) => {
     await requireActiveCourse(tx, courseId)
     await requireLinkablePptxAttachment(ctx, tx, attachmentId)
+    await assertDeckMayOwnFile(tx, 'lesson', lessonId, attachmentId)
     const [updated] = await tx
       .update(trainingLessons)
       .set({ sourceAttachmentId: attachmentId })

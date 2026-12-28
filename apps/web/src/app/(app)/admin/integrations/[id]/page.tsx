@@ -337,7 +337,7 @@ export default async function ConnectionPage({
                                   type="password"
                                   autoComplete="new-password"
                                   placeholder={tGeneratedValue(
-                                    sealed[s.key] ? tGenerated('m_180cbe39790e54') : '',
+                                    sealed[s.key] ? tGenerated('m_01fbbb8c0c79b1') : '',
                                   )}
                                 />
                                 <GeneratedValue

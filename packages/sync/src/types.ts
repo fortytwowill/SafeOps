@@ -161,6 +161,8 @@ export interface ConfigField {
   placeholder?: string
   help?: string
   required?: boolean
+  /** Decides which server receives the secrets, so changing it drops the stored ones. */
+  secretDestination?: true
 }
 
 export interface SecretField {

@@ -74,7 +74,7 @@ import {
   updateCourseSettings,
   updateModule,
 } from './studio/_actions'
-import { DELIVERY_OPTIONS, deliveryMeta } from '../../_lib/delivery'
+import { DELIVERY_OPTIONS, deliveryMeta, needsEvaluatorSignoff } from '../../_lib/delivery'
 import { startTrainingRecord } from '../../records/_actions'
 import { startClass } from '../../classes/_actions'
 import { SearchInput } from '@/components/search-input'
@@ -364,6 +364,11 @@ export function CourseWorkspace({
   // Non-content delivery types (online, external certificate) get a settings
   // surface instead of the builder — but content authored before the type was
   // switched stays reachable so it can be reviewed or removed.
+  // Without a practical there is nothing in the evaluation grid to sign.
+  const signedOffByStaff =
+    deliveryMeta(course.deliveryType).autoIssuesRecord &&
+    needsEvaluatorSignoff(course) &&
+    !allLessons.some((lesson) => lesson.kind === 'practical')
   const showBuilder = delivery.hasContent || tree.length > 0
   const activeTab: RailTab = railTab === 'build' && !showBuilder ? 'overview' : railTab
 
@@ -562,7 +567,7 @@ export function CourseWorkspace({
         <div className="flex items-center gap-2">
           <GeneratedValue
             value={
-              delivery.value === 'online' ? (
+              delivery.value === 'online' || signedOffByStaff ? (
                 <Link href={`/training/courses/${course.id}/completions`}>
                   <Button variant="outline" size="sm">
                     <UserCheck size={14} /> <GeneratedText id="m_1469891f4de5bc" />

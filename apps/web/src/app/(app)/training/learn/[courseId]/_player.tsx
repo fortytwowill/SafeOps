@@ -99,6 +99,7 @@ export function CoursePlayer({
   completed,
   certificateRecordId,
   issuesRecord,
+  needsSignoff,
 }: {
   modules: PlayerModule[]
   enrollmentId: string
@@ -107,6 +108,8 @@ export function CoursePlayer({
   certificateRecordId: string | null
   /** Whether finishing here issues the record, or the instructor issues it later. */
   issuesRecord: boolean
+  /** Whether an evaluator must sign a practical before the record is issued. */
+  needsSignoff: boolean
 }) {
   const intlTag = useIntlLocale()
   const tGeneratedValue = useGeneratedValueTranslations()
@@ -180,6 +183,11 @@ export function CoursePlayer({
             <GeneratedValue value={completedCount} /> <GeneratedText id="m_00e704d1194796" />{' '}
             <GeneratedValue value={all.length} /> <GeneratedText id="m_17d5faf31ddf87" />
           </p>
+          {needsSignoff && issuesRecord && !completed && all.length > 0 && percent === 100 ? (
+            <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+              <GeneratedText id="m_16246e75ef73b6" />
+            </p>
+          ) : null}
         </div>
 
         <nav className="space-y-3">

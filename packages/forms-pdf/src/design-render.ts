@@ -16,17 +16,24 @@ export async function renderDesignDocumentPdf(input: {
   return printDesignHtmlPdf(html, input.document.artboards[0])
 }
 
-/** Render each design artboard as a full-bleed PNG for physical-card bridges. */
+// A letter page at 300 DPI. Cards are far smaller, and an artboard may be 40 x 40 in.
+const MAX_CARD_PIXELS = 10_000_000
+
+/** Render the front and back artboards as full-bleed PNGs for physical-card bridges. */
 export async function renderDesignDocumentPngs(input: {
   document: DesignDocument
   data: DesignDocumentData
   dpi?: number
 }): Promise<Buffer[]> {
   const dpi = Math.max(72, Math.min(600, Math.round(input.dpi ?? input.document.dpi ?? 300)))
+  const faces = input.document.artboards.slice(0, 2)
+  if (faces.some((face) => face.width * dpi * face.height * dpi > MAX_CARD_PIXELS)) {
+    throw new Error('This design is too large to print as a card.')
+  }
   const b = await browser()
   const rendered: Buffer[] = []
 
-  for (const artboard of input.document.artboards) {
+  for (const artboard of faces) {
     const page = await newPdfPage(b)
     try {
       const width = Math.max(1, Math.ceil(artboard.width * 96))

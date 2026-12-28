@@ -134,8 +134,11 @@ function linksToEmbeds(xml: string, ids: ReadonlySet<string>): { xml: string; ch
     const withoutLink = tag.replace(link[0], '')
     const embedAttr = new RegExp(`\\s${prefix}:embed="[^"]*"`)
     return embedAttr.test(withoutLink)
-      ? withoutLink.replace(embedAttr, ` ${prefix}:embed="${link[2]}"`)
-      : withoutLink.replace(/^(<(?:[A-Za-z0-9]+:)?blip)\b/, `$1 ${prefix}:embed="${link[2]}"`)
+      ? withoutLink.replace(embedAttr, () => ` ${prefix}:embed="${link[2]}"`)
+      : withoutLink.replace(
+          /^<(?:[A-Za-z0-9]+:)?blip\b/,
+          (name) => `${name} ${prefix}:embed="${link[2]}"`,
+        )
   })
   return { xml: next, changed }
 }
@@ -231,7 +234,7 @@ async function fitPictureExtents(
       .replace(/(<wp:extent\b[^>]*\bcx=")\d+("[^>]*\bcy=")\d+"/, `$1${cx}$2${cy}"`)
       .replace(/(<a:ext\b[^>]*\bcx=")\d+("[^>]*\bcy=")\d+"/, `$1${cx}$2${cy}"`)
     if (fitted !== drawing) {
-      next = next.replace(drawing, fitted)
+      next = next.replace(drawing, () => fitted)
       changed++
     }
   }
