@@ -5,11 +5,12 @@
 // — called from the client builder inside a transition.
 
 import { revalidatePath } from 'next/cache'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { ppeCriteriaBankCriteria, ppeCriteriaBanks } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
-import { recordAudit } from '@/lib/audit'
+import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
+import { auditedPatch } from '@/lib/audit-patch'
 
 const SEVERITIES = ['low', 'medium', 'high', 'critical'] as const
 type Severity = (typeof SEVERITIES)[number]
@@ -125,29 +126,62 @@ export async function updateBankCriterion(input: {
   requiresPhoto?: boolean
 }) {
   const ctx = await manageCtx()
-  const patch: Record<string, unknown> = {}
-  if (input.question !== undefined) patch.question = input.question.trim() || 'Criterion'
-  if (input.description !== undefined) patch.description = input.description?.trim() || null
-  if (input.severity !== undefined) patch.severity = parseSeverity(input.severity)
-  if (input.requiresPhoto !== undefined) patch.requiresPhoto = input.requiresPhoto
-  if (Object.keys(patch).length > 0) {
-    await ctx.db((tx) =>
-      tx.update(ppeCriteriaBankCriteria).set(patch).where(eq(ppeCriteriaBankCriteria.id, input.id)),
-    )
-  }
+  await ctx.db(async (tx) => {
+    const [current] = await tx
+      .select()
+      .from(ppeCriteriaBankCriteria)
+      .where(
+        and(
+          eq(ppeCriteriaBankCriteria.id, input.id),
+          eq(ppeCriteriaBankCriteria.bankId, input.bankId),
+        ),
+      )
+      .limit(1)
+      .for('update')
+    if (!current) throw new Error('Criterion not found')
+    const patch: Record<string, unknown> = {}
+    if (input.question !== undefined) patch.question = input.question.trim() || 'Criterion'
+    if (input.description !== undefined) patch.description = input.description?.trim() || null
+    if (input.severity !== undefined) patch.severity = parseSeverity(input.severity)
+    if (input.requiresPhoto !== undefined) patch.requiresPhoto = input.requiresPhoto
+    const change = auditedPatch(current, patch)
+    if (!change) return
+    await tx
+      .update(ppeCriteriaBankCriteria)
+      .set(patch)
+      .where(eq(ppeCriteriaBankCriteria.id, current.id))
+    await recordAuditInTransaction(tx, ctx, {
+      entityType: 'ppe_criteria_bank',
+      entityId: input.bankId,
+      action: 'update',
+      summary: `Updated criterion: "${current.question.slice(0, 60)}"`,
+      metadata: { criterionId: current.id },
+      ...change,
+    })
+  })
   revalidateBank(input.bankId)
 }
 
 export async function deleteBankCriterion(input: { bankId: string; id: string }) {
   const ctx = await manageCtx()
-  await ctx.db((tx) =>
-    tx.delete(ppeCriteriaBankCriteria).where(eq(ppeCriteriaBankCriteria.id, input.id)),
-  )
-  await recordAudit(ctx, {
-    entityType: 'ppe_criteria_bank',
-    entityId: input.bankId,
-    action: 'update',
-    summary: 'Removed a criterion',
+  await ctx.db(async (tx) => {
+    const [removed] = await tx
+      .delete(ppeCriteriaBankCriteria)
+      .where(
+        and(
+          eq(ppeCriteriaBankCriteria.id, input.id),
+          eq(ppeCriteriaBankCriteria.bankId, input.bankId),
+        ),
+      )
+      .returning({ question: ppeCriteriaBankCriteria.question })
+    if (!removed) throw new Error('Criterion not found')
+    await recordAuditInTransaction(tx, ctx, {
+      entityType: 'ppe_criteria_bank',
+      entityId: input.bankId,
+      action: 'update',
+      summary: 'Removed a criterion',
+      before: removed,
+    })
   })
   revalidateBank(input.bankId)
 }
@@ -159,8 +193,20 @@ export async function reorderBankCriteria(input: { bankId: string; ids: string[]
       await tx
         .update(ppeCriteriaBankCriteria)
         .set({ sequence: i })
-        .where(eq(ppeCriteriaBankCriteria.id, input.ids[i]!))
+        .where(
+          and(
+            eq(ppeCriteriaBankCriteria.id, input.ids[i]!),
+            eq(ppeCriteriaBankCriteria.bankId, input.bankId),
+          ),
+        )
     }
+    await recordAuditInTransaction(tx, ctx, {
+      entityType: 'ppe_criteria_bank',
+      entityId: input.bankId,
+      action: 'update',
+      summary: 'Reordered criteria',
+      after: { criterionIds: input.ids },
+    })
   })
   revalidateBank(input.bankId)
 }
