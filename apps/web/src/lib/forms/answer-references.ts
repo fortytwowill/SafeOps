@@ -9,7 +9,8 @@ import { collectResponseEntityReferences } from './response-entity-references'
 /**
  * Checks the people and locations that answers name: a person must be active and
  * a location must be of the level its field asks for. Pass `before` for an edit,
- * so someone who left since does not block changes to the other answers.
+ * so someone who left since does not block changes to the other answers, even
+ * when removing a row above moves them to another row.
  */
 export async function answerReferenceErrors(
   tx: Database,
@@ -18,12 +19,10 @@ export async function answerReferenceErrors(
   data: Record<string, unknown>,
   before: Record<string, unknown> = {},
 ): Promise<ValidationError[]> {
-  const known = new Set(
-    collectResponseEntityReferences(schema, before).map((ref) => `${ref.fieldId}:${ref.id}`),
-  )
-  const refs = collectResponseEntityReferences(schema, data).filter(
-    (ref) => !known.has(`${ref.fieldId}:${ref.id}`),
-  )
+  const references = collectResponseEntityReferences
+  const keyOf = (ref: ReturnType<typeof references>[number]) => `${ref.level ?? ref.kind}:${ref.id}`
+  const known = new Set(references(schema, before).map(keyOf))
+  const refs = references(schema, data).filter((ref) => !known.has(keyOf(ref)))
   const idsOf = (kind: 'person' | 'org_unit') => [
     ...new Set(refs.filter((ref) => ref.kind === kind).map((ref) => ref.id)),
   ]
