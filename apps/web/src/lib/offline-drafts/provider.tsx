@@ -27,10 +27,10 @@ import {
   type ReactNode,
 } from 'react'
 import { useGeneratedTranslations } from '@/i18n/generated'
-import { confirmDialog } from '@/lib/confirm'
 import { toast } from '@/lib/toast'
 import { getDraftSyncEngine } from './engine'
 import { draftScopeKey, type DraftScope } from './model'
+import { discardDeviceDrafts } from './sign-out'
 
 const DRAIN_INTERVAL_MS = 30_000
 // Let a form on the page claim its own draft before the background queue runs.
@@ -130,18 +130,7 @@ export function OfflineDraftsProvider({
       engine.drain(scopeKey, { force: true }),
       new Promise((resolve) => setTimeout(resolve, SIGN_OUT_SYNC_WAIT_MS)),
     ])
-    const pending = await engine.pendingCountForUser(userId)
-    if (pending > 0) {
-      const confirmed = await confirmDialog({
-        title: tGenerated('m_11a2fd169e0cf3'),
-        message: tGenerated('m_1e550c8aff934b', { value0: pending }),
-        confirmLabel: tGenerated('m_0f08243456ca7a'),
-        tone: 'danger',
-      })
-      if (!confirmed) return false
-    }
-    await engine.purgeUser(userId)
-    return true
+    return discardDeviceDrafts(userId, tGenerated)
   }, [scopeKey, userId])
 
   const scope = useMemo(() => ({ tenantId, userId, actorUserId }), [actorUserId, tenantId, userId])

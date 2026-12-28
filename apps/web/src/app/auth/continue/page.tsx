@@ -65,7 +65,7 @@ export default async function AuthContinuePage({
               }
             />
             <div className="flex justify-center">
-              <SignOutButton />
+              <SignOutButton userId={access.userId} />
             </div>
           </CardContent>
         </Card>
