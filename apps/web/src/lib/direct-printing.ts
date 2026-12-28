@@ -124,6 +124,11 @@ function validPublicHttpsUrl(value: string): string {
   return url.toString()
 }
 
+/** Saved secrets belong to the server they were entered for. */
+function sameServer(previous: string | undefined, next: string): boolean {
+  return !!previous && !!next && new URL(previous).origin === new URL(next).origin
+}
+
 function providerSettings(
   printing: RawPrintingSettings,
   provider: DirectPrintProvider,
@@ -213,7 +218,10 @@ export async function saveTenantPrintingProvider(
     const settings = (tenant.settings as Record<string, unknown> | null) ?? {}
     const printing = printingFromSettings(settings)
     const providers = { ...(printing.providers ?? {}) }
-    const previous = providers[input.provider] ?? {}
+    const saved = providers[input.provider] ?? {}
+    const previous = sameServer(saved.url, url)
+      ? saved
+      : { ...saved, token: undefined, basicAuthPassword: undefined, loginPassword: undefined }
 
     if (input.provider === 'cardpresso-wps') {
       const prev = previous as RawCardPressoConfig
