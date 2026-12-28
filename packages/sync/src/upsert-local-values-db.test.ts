@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { test } from 'node:test'
+import { eq } from 'drizzle-orm'
+import { createClient, createSuperClient, withTenant, type Database } from '@beaconhs/db'
+import { equipmentItems, orgUnits, people, syncConnections, tenants } from '@beaconhs/db/schema'
+import { runSync } from './orchestrator'
+
+const skip = process.env.BEACON_TELEMETRY_DB_TEST !== '1'
+
+type Harness = {
+  sync: (entity: 'people' | 'equipment' | 'org_unit', csv: string) => Promise<void>
+  db: <T>(fn: (tx: Database) => Promise<T>) => Promise<T>
+}
+
+async function withConnection(
+  ownership: 'source_wins' | 'manual_wins',
+  run: (harness: Harness) => Promise<void>,
+) {
+  const app = createClient({ max: 2 })
+  const admin = createSuperClient({ max: 1 })
+  const tenantId = randomUUID()
+  const connectionId = randomUUID()
+  const db: Harness['db'] = (fn) => withTenant(app.db, tenantId, fn)
+  try {
+    await admin.db.insert(tenants).values({ id: tenantId, slug: tenantId, name: 'Local values' })
+    await db((tx) =>
+      tx
+        .insert(syncConnections)
+        .values({ id: connectionId, tenantId, connectorKey: 'csv', name: 'CSV' }),
+    )
+    await run({
+      db,
+      sync: async (entity, csv) => {
+        const config = { syncPolicy: { ownership }, entity, csv }
+        await db((tx) =>
+          tx.update(syncConnections).set({ config }).where(eq(syncConnections.id, connectionId)),
+        )
+        await runSync({ db: app.db, tenantId, connectionId, trigger: 'manual' })
+      },
+    })
+  } finally {
+    await admin.db.delete(tenants).where(eq(tenants.id, tenantId))
+    await Promise.all([app.sql.end(), admin.sql.end()])
+  }
+}
+
+test('a source without a status or level keeps the local one', { skip }, async () => {
+  await withConnection('source_wins', async ({ sync, db }) => {
+    const person = (phone: string) =>
+      sync('people', `employee_no,first_name,last_name,phone\nE1,Ada,Lovelace,${phone}`)
+    const item = (name: string) => sync('equipment', `asset_tag,name\nT1,${name}`)
+    const site = (name: string) => sync('org_unit', `code,name\nS1,${name}`)
+    const stored = () =>
+      db(async (tx) => {
+        const [p] = await tx.select().from(people)
+        const [e] = await tx.select().from(equipmentItems)
+        const [o] = await tx.select().from(orgUnits)
+        return [p?.status, p?.phone, e?.status, e?.name, o?.level, o?.name]
+      })
+
+    await person('1')
+    await item('Lift')
+    await site('North')
+    assert.deepEqual(await stored(), ['active', '1', 'in_service', 'Lift', 'site', 'North'])
+
+    await db(async (tx) => {
+      await tx.update(people).set({ status: 'terminated' })
+      await tx.update(equipmentItems).set({ status: 'out_of_service' })
+      await tx.update(orgUnits).set({ level: 'project' })
+    })
+    // The same source, then a changed one.
+    await person('1')
+    assert.equal((await stored())[0], 'terminated')
+    await person('2')
+    await item('Boom lift')
+    await site('North yard')
+    assert.deepEqual(await stored(), [
+      'terminated',
+      '2',
+      'out_of_service',
+      'Boom lift',
+      'project',
+      'North yard',
+    ])
+  })
+})

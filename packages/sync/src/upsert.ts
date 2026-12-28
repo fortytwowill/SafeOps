@@ -331,7 +331,8 @@ interface PersonFields {
   phone: string | null
   jobTitle: string | null
   hireDate: string | null
-  status: 'active' | 'inactive' | 'terminated'
+  /** Undefined when the source does not say; an existing record then keeps its own. */
+  status: 'active' | 'inactive' | 'terminated' | undefined
   departmentId: string | null
   tradeId: string | null
 }
@@ -458,6 +459,7 @@ function personScalarValuesMatch(
 ): boolean {
   if (!row) return false
   for (const key of PERSON_SYNC_SCALAR_KEYS) {
+    if (fields[key] === undefined) continue
     if (JSON.stringify(row[key]) !== JSON.stringify(fields[key])) return false
   }
   const currentMetadata =
@@ -837,6 +839,7 @@ function personAfter(
   return {
     id: before?.id,
     ...fields,
+    status: fields.status ?? before?.status,
     metadata: metadataMerge(before, metadata),
   }
 }
@@ -907,10 +910,11 @@ async function createPerson(
   tx: Database,
   ctx: UpsertCtx,
   externalId: string,
-  fields: PersonFields,
+  sourceFields: PersonFields,
   rowHash: string,
   metadata?: JsonRecord,
 ): Promise<UpsertResult> {
+  const fields = { ...sourceFields, status: sourceFields.status ?? 'active' }
   if (ctx.dryRun) {
     const after = { ...fields, metadata: metadata ?? {} }
     return { action: 'created', rowHash, before: null, after, diff: diff(null, after) }
@@ -1061,7 +1065,7 @@ async function upsertPerson(
     phone: data.phone ?? null,
     jobTitle: normalizedJobTitle,
     hireDate: data.hireDate ?? null,
-    status: data.status ?? 'active',
+    status: data.status,
     departmentId: await resolvePersonDepartment(tx, ctx, data.departmentName),
     tradeId: data.tradeName
       ? (ctx.lookups.tradeByName.get(
@@ -1503,6 +1507,7 @@ async function upsertOrgUnit(
     id?: string
     parentId: string | null
     code: string | null
+    level: OrgUnitFields['level']
   }): Promise<OrgUnitFields> => {
     const incoming = data.code ?? null
     const keep = existing?.code ?? null
@@ -1511,7 +1516,7 @@ async function upsertOrgUnit(
         ? await orgUnitCodeTakenByOther(tx, ctx, incoming, existing?.id)
         : false
     return {
-      level: data.level ?? 'site',
+      level: data.level ?? existing?.level ?? 'site',
       name: data.name,
       code: incomingTaken ? keep : (incoming ?? keep),
       parentId: resolvedParent ?? existing?.parentId ?? null,
@@ -1601,7 +1606,8 @@ interface EquipFields {
   name: string
   serialNumber: string | null
   description: string | null
-  status: 'in_service' | 'out_of_service' | 'in_repair' | 'lost' | 'retired'
+  /** Undefined when the source does not say; an existing record then keeps its own. */
+  status: 'in_service' | 'out_of_service' | 'in_repair' | 'lost' | 'retired' | undefined
   typeId: string | null
 }
 
@@ -1667,6 +1673,7 @@ function equipmentAfter(
   return {
     id: before?.id,
     ...fields,
+    status: fields.status ?? before?.status,
     metadata: metadataMerge(before, metadata),
   }
 }
@@ -1675,10 +1682,11 @@ async function createEquipment(
   tx: Database,
   ctx: UpsertCtx,
   externalId: string,
-  fields: EquipFields,
+  sourceFields: EquipFields,
   rowHash: string,
   metadata?: JsonRecord,
 ): Promise<UpsertResult> {
+  const fields = { ...sourceFields, status: sourceFields.status ?? 'in_service' }
   const after = { ...fields, metadata: metadata ?? {} }
   if (ctx.dryRun)
     return { action: 'created', rowHash, before: null, after, diff: diff(null, after) }
@@ -1793,7 +1801,7 @@ async function upsertEquipment(
     name: data.name || data.assetTag,
     serialNumber: data.serialNumber ?? null,
     description: data.description ?? null,
-    status: data.status ?? 'in_service',
+    status: data.status,
     typeId: data.typeName
       ? (ctx.lookups.equipTypeByName.get(data.typeName.toLowerCase()) ?? null)
       : null,
