@@ -25,6 +25,7 @@ export async function requireOpenTrainingEnrollment(
       status: trainingEnrollments.status,
       completionRequestedAt: trainingEnrollments.completionRequestedAt,
       deliveryType: trainingCourses.deliveryType,
+      requiresEvaluator: trainingCourses.requiresEvaluator,
     })
     .from(trainingEnrollments)
     .innerJoin(

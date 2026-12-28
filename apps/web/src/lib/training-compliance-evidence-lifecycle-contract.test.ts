@@ -128,7 +128,7 @@ describe('training compliance evidence lifecycle', () => {
     expect(enroll.match(/await recordAuditInTransaction\(tx, ctx/gu)).toHaveLength(2)
     expect(completion.match(/await materializeEvidenceTargetObligations\(tx/gu)).toHaveLength(2)
     expect(online).toContain('await recordAuditInTransaction(tx, ctx')
-    expect(onlineCompletionActions).toContain('await completeVerifiedOnlineEnrollment(tx')
+    expect(onlineCompletionActions).toContain('await completeReviewedEnrollment(tx')
     expect(onlineCompletionActions).toContain('await recordAuditInTransaction(tx, ctx')
     expect(lesson.match(/await recordAuditInTransaction\(tx, ctx/gu)).toHaveLength(2)
   })
