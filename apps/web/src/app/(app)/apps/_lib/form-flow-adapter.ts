@@ -52,6 +52,7 @@ import { materializeFormResponseEvidenceChange } from '@/lib/forms/form-response
 import { responsePayload } from './response-payload'
 import { clearResponseSignoff, isFinalResponseStatus } from './response-signoff'
 
+const MAX_MONITOR_MINUTES = 7 * 24 * 60
 const SEVERITY_ORDER: Record<string, number> = { low: 1, medium: 2, high: 3 }
 
 // Valid form_response.status values — guards the dynamic `change_status` action
@@ -541,19 +542,17 @@ export function createFormFlowAdapter(
       }
 
       if (action.action === 'start_monitored_session') {
-        const numField = (key: string | undefined, fallback: number): number => {
-          if (key) {
-            const v = Number(values[key])
-            if (Number.isFinite(v) && v > 0) return v
-          }
-          return fallback
+        // An answer sets the timer in whole minutes, up to a week. Anything else
+        // falls back to what the app's author chose.
+        const minutes = (key: string | undefined, min: number, fallback: number): number => {
+          const answer = key ? values[key] : undefined
+          if (answer === undefined || answer === null || answer === '') return fallback
+          const value = Math.round(Number(answer))
+          return value >= min && value <= MAX_MONITOR_MINUTES ? value : fallback
         }
-        const interval = numField(action.intervalFieldKey, action.intervalMinutes)
-        const grace =
-          action.graceFieldKey && Number.isFinite(Number(values[action.graceFieldKey]))
-            ? Math.max(0, Number(values[action.graceFieldKey]))
-            : action.graceMinutes
-        const duration = numField(action.durationFieldKey, action.durationMinutes ?? 0)
+        const interval = minutes(action.intervalFieldKey, 1, action.intervalMinutes)
+        const grace = minutes(action.graceFieldKey, 0, action.graceMinutes)
+        const duration = minutes(action.durationFieldKey, 1, action.durationMinutes ?? 0)
         const now = new Date()
         await ctx.db(async (tx) => {
           const mutable = await lockFormResponseForMutation(tx, ctx.tenantId, responseId)
