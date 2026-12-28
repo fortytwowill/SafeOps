@@ -720,6 +720,7 @@
     "m_10347c92189bb0": "Rating max must be an integer from 1 to 10",
     "m_103feebc92ef80": "Controls & PPE",
     "m_104241ba263f92": "Company logo URL",
+    "m_104275b3abb694": "Some attached assessment apps can be completed on a customer or paper form.\n\n1. On the assessment app card, choose **Use external form**. Copy the displayed JSA reference onto the paper form.\n2. Enter **Issued by**. Add notes or photos of the completed paper form if needed.\n3. Choose **Complete external capture**. The app is marked complete, and the assessment and its PDF show the reference, issuer, and photo count.\n\nChoose **Fill in BeaconHS** when you are completing the app digitally. A copied assessment keeps the external capture mode and issuer, uses the new JSA reference, and does not copy paper-form photos. If the app needs a photo, no longer allows external forms, or you cannot complete apps, the copy leaves that app to be completed again.\n\nNew Fall Protection Plans group anchorage, equipment inspection, and hierarchy checks under **Access & communication**. The **Rescue** section covers rescue equipment and the rescue plan.",
     "m_10429d3130f350": "An email address",
     "m_104ecea21610eb": "SMTP TLS mode must be a boolean.",
     "m_105a91b9a5f8fa": "Enter the Vonage API key before enabling SMS delivery.",
