@@ -1,13 +1,9 @@
 -- BeaconHS database provisioning (run as a PostgreSQL superuser).
 --
--- Usage:
---   psql "postgresql://postgres:***@localhost:5432/postgres" \
---     -v app_password='CHANGE_ME_APP' \
---     -v super_password='CHANGE_ME_SUPER' \
---     -v auth_password='CHANGE_ME_AUTH' \
---     -v migrator_password='CHANGE_ME_MIGRATOR' \
---     -v backup_password='CHANGE_ME_BACKUP' \
---     -f scripts/cluster/provision.sql
+-- Usage: set BEACONHS_{APP,SUPER,AUTH,MIGRATOR,BACKUP}_PASSWORD and the connection
+-- (PGHOST, PGUSER, PGPASSWORD) in the environment. Command arguments, `-v` included, show in
+-- the process list.
+--   psql -d postgres -f scripts/cluster/provision.sql
 --
 -- Role model:
 --   beaconhs_owner     NOLOGIN owner of database/schema/application objects
@@ -18,6 +14,11 @@
 --   beaconhs_backup    LOGIN; read-only logical backup with BYPASSRLS
 
 \set ON_ERROR_STOP on
+\getenv app_password BEACONHS_APP_PASSWORD
+\getenv super_password BEACONHS_SUPER_PASSWORD
+\getenv auth_password BEACONHS_AUTH_PASSWORD
+\getenv migrator_password BEACONHS_MIGRATOR_PASSWORD
+\getenv backup_password BEACONHS_BACKUP_PASSWORD
 
 SELECT 'CREATE ROLE beaconhs_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS'
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'beaconhs_owner')

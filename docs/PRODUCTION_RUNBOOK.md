@@ -30,13 +30,12 @@ Do not accept production traffic until all of these are true:
 Provision once as a PostgreSQL superuser:
 
 ```bash
-psql "$CLUSTER_ADMIN_DATABASE_URL" \
-  -v app_password="$APP_PASSWORD" \
-  -v super_password="$SUPERADMIN_PASSWORD" \
-  -v auth_password="$AUTH_PASSWORD" \
-  -v migrator_password="$MIGRATOR_PASSWORD" \
-  -v backup_password="$BACKUP_PASSWORD" \
-  -f scripts/cluster/provision.sql
+# Read each value without echo. Passwords given as psql arguments show in the process list.
+export PGHOST=<host> PGUSER=postgres
+for name in PGPASSWORD BEACONHS_{APP,SUPER,AUTH,MIGRATOR,BACKUP}_PASSWORD; do
+  read -rsp "$name: " "$name" && export "$name" && echo
+done
+psql -d postgres -f scripts/cluster/provision.sql
 ```
 
 The resulting roles are deliberately non-interchangeable:
