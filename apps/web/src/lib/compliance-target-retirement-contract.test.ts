@@ -107,6 +107,12 @@ describe('compliance target retirement contract', () => {
 
   it('locks a document before blocking unpublish for a live obligation', () => {
     const page = source('../app/(app)/documents/[id]/page.tsx')
+    const review = between(
+      page,
+      'async function recordReviewAction',
+      'async function sendEmailAction',
+    )
+    expectOwnerThenObligation(review)
     const unpublish = between(page, 'async function unpublish', 'async function recordReviewAction')
     expectOwnerThenObligation(unpublish)
     expect(unpublish).toContain("assertComplianceTargetCanRetire(tx, ctx.tenantId, 'document', id)")
