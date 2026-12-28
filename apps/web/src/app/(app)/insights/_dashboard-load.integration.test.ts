@@ -82,3 +82,29 @@ it('stops at 25 dashboards and frees a place when one is deleted', async () => {
   )
   expect((await createDashboard('Fits again')).ok).toBe(true)
 })
+
+it('runs a system card with a chosen filter only on sources the viewer may read', async () => {
+  const card = {
+    id: 'card',
+    name: 'Submissions today',
+    kind: 'question' as const,
+    query: Object.values(BUILTIN_QUERIES).find(
+      (b) => b.query.stages[0]?.source === 'app_responses',
+    )!.query,
+    vizType: 'scalar',
+    vizSettings: {},
+    config: null,
+    trustedSystemCard: true as const,
+  }
+  const filter = {
+    params: [{ key: 'status', label: 'Status', type: 'text' as const }],
+    paramMap: { status: [{ cardId: card.id, field: 'status' }] },
+  }
+  const [plain] = await loadDashboardCardRenders(ctx, [card], filter)
+  expect(plain).toMatchObject({ error: null, result: expect.anything() })
+  const [filtered] = await loadDashboardCardRenders(ctx, [card], {
+    ...filter,
+    paramValues: { status: 'submitted' },
+  })
+  expect(filtered).toMatchObject({ result: null, error: expect.stringContaining('source') })
+})
