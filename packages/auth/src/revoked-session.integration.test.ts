@@ -46,7 +46,6 @@ const post = (path: string, body: object, cookie = '') =>
     }),
   )
 
-// Both cookies a signed-in browser holds: the token and the cached session.
 async function signIn() {
   const response = await post('/sign-in/email', { email, password })
   const cookie = response.headers
@@ -54,11 +53,20 @@ async function signIn() {
     .map((value) => value.split(';')[0])
     .join('; ')
   expect(cookie).toContain('session_token=')
-  expect(cookie).toContain('session_data=')
   return cookie
 }
 
-describe('a revoked session with a cached cookie', () => {
+describe('a revoked session', () => {
+  it('stops answering at once, also from a browser that kept every cookie', async () => {
+    const copied = await signIn()
+    const read = () => getAuth().api.getSession({ headers: new Headers({ cookie: copied }) })
+    expect((await read())?.user.id).toBe(userId)
+
+    const owner = await signIn()
+    expect((await post('/revoke-other-sessions', {}, owner)).status).toBe(200)
+    expect(await read()).toBeNull()
+  })
+
   it('cannot change the account or be signed again', async () => {
     const copied = await signIn()
     expect((await post('/update-user', { name: 'Live' }, copied)).status).toBe(200)
