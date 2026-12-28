@@ -251,6 +251,7 @@ export const PERMISSION_CATALOGUE = [
   'ca.create',
   'ca.update',
   'ca.verify',
+  'ca.manage',
   // Compliance — the unified obligations hub + cross-module rollups (/compliance).
   // `read` = view the hub; `manage` = enable/disable/delete obligations + hub config;
   // `assign` = create obligations + edit audience/schedule (supersedes journals.assign).
@@ -448,6 +449,7 @@ export const BUILTIN_ROLES: Record<
       'ca.create',
       'ca.update',
       'ca.verify',
+      'ca.manage',
       'journals.read.all',
       'journals.create',
       'journals.submit',

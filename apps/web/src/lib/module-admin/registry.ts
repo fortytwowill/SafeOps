@@ -137,7 +137,7 @@ export const MODULE_ADMIN: ModuleAdmin[] = [
     href: '/corrective-actions',
     managePath: '/corrective-actions/manage',
     iconKey: 'list-checks',
-    permission: 'ca.update',
+    permission: 'ca.manage',
     tabs: [{ key: 'records', label: 'Corrective Actions', href: '/corrective-actions' }],
     sections: [
       {
