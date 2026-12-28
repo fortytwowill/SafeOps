@@ -175,7 +175,7 @@ export async function deliveriesForSubject(
         coalesce(l.delivered, false) AS delivered,
         l.automation_id IS NOT NULL AS has_log,
         coalesce(l.last_attempt_at, p.at) AS last_attempt_at,
-        coalesce(l.error, ti.last_error) AS error,
+        l.error AS error,
         coalesce(l.ref_count, 0) AS ref_count,
         l.warnings AS warnings
       FROM tenant_integrations ti
