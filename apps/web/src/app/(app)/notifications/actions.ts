@@ -78,6 +78,8 @@ const toItem = (n: typeof notifications.$inferSelect): InboxItem => ({
   read: !!n.readAt,
 })
 
+const MAX_SEARCH_LENGTH = 200
+
 /** Build the WHERE conditions for a given user + filter (excludes the cursor). */
 function filterConds(userId: string, filter?: InboxFilter): SQL[] {
   const conds: SQL[] = [eq(notifications.userId, userId)]
@@ -89,7 +91,7 @@ function filterConds(userId: string, filter?: InboxFilter): SQL[] {
   if (filter?.kind === 'critical') conds.push(eq(notifications.isCritical, true))
   if (filter?.kind === 'category' && filter.category)
     conds.push(eq(notifications.category, filter.category))
-  const q = filter?.q?.trim()
+  const q = filter?.q?.trim().slice(0, MAX_SEARCH_LENGTH)
   if (q) {
     const like = `%${q}%`
     conds.push(or(ilike(notifications.title, like), ilike(notifications.body, like)) as SQL)
