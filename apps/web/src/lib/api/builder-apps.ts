@@ -698,6 +698,13 @@ export async function updateBuilderAppResponse(
       row.response.data ?? {},
     )
     if (referenceErrors.length > 0) throw ApiError.invalid('Validation failed', referenceErrors)
+    if (
+      row.response.sourceEntityType === 'hazid_assessment' &&
+      hasOwn(body, 'siteOrgUnitId') &&
+      (body.siteOrgUnitId ?? null) !== row.response.siteOrgUnitId
+    ) {
+      throw ApiError.invalid('This response takes its site from its hazard assessment')
+    }
 
     const verdict = rescoreEditedResponse(row.schema, row.response, nextData)
     const patch: Partial<typeof formResponses.$inferInsert> = {

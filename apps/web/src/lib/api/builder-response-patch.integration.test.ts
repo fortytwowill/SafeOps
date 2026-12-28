@@ -8,6 +8,8 @@ import {
   formResponses,
   formTemplateVersions,
   formTemplates,
+  hazidAssessments,
+  orgUnits,
   people,
   tenants,
   tenantUsers,
@@ -38,7 +40,11 @@ const schema = {
     {
       id: 'main',
       title: { en: 'Main' },
-      fields: [{ id: 'note', type: 'text', label: { en: 'Note' } }],
+      fields: [
+        { id: 'note', type: 'text', label: { en: 'Note' } },
+        { id: 'lead', type: 'person_picker', label: { en: 'Lead' } },
+        { id: 'site', type: 'site_picker', label: { en: 'Site' } },
+      ],
     },
   ],
 } as unknown as FormSchemaV1
@@ -140,4 +146,47 @@ it('keeps the person who submitted the response, not the creator of the key', as
   const byApi = await addResponse()
   expect((await patch(byApi, { fields: {} }, EDITOR, keyCreator.userId)).status).toBe(200)
   expect(await submitters(byApi)).toEqual([])
+})
+
+it('accepts only people and locations that can be used, but keeps those already there', async () => {
+  const former = await addMember('former')
+  await admin.db.update(people).set({ status: 'terminated' }).where(eq(people.id, former.personId))
+  const [customer] = await admin.db
+    .insert(orgUnits)
+    .values({ tenantId, level: 'customer', name: 'Client' })
+    .returning()
+  const id = await addResponse()
+  for (const fields of [
+    { lead: randomUUID() },
+    { lead: former.personId },
+    { site: randomUUID() },
+    { site: customer!.id },
+  ]) {
+    const refused = await patch(id, { fields }, EDITOR)
+    expect(refused.status).toBe(400)
+    expect(refused.text).toContain('in this workspace')
+  }
+  const old = await addResponse({ data: { note: 'a', lead: former.personId } })
+  expect((await patch(old, { fields: { note: 'b' } }, EDITOR)).status).toBe(200)
+})
+
+it('keeps the site of a response that belongs to a hazard assessment', async () => {
+  const [first, second] = await admin.db
+    .insert(orgUnits)
+    .values([
+      { tenantId, level: 'site', name: 'One' },
+      { tenantId, level: 'site', name: 'Two' },
+    ])
+    .returning()
+  const [assessment] = await admin.db
+    .insert(hazidAssessments)
+    .values({ tenantId, reference: 'HA-1', occurredAt: new Date(), siteOrgUnitId: first!.id })
+    .returning()
+  const id = await addResponse({
+    siteOrgUnitId: first!.id,
+    sourceEntityType: 'hazid_assessment',
+    sourceEntityId: assessment!.id,
+  })
+  expect((await patch(id, { siteOrgUnitId: second!.id }, EDITOR)).status).toBe(400)
+  expect((await patch(id, { siteOrgUnitId: first!.id }, EDITOR)).status).toBe(200)
 })
