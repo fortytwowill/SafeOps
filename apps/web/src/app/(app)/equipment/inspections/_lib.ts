@@ -309,6 +309,11 @@ export async function finaliseEquipmentInspection(
   return ctx.db(async (tx): Promise<SubmitOutcome> => {
     const record = await lockVisibleEquipmentInspectionForMutation(tx, ctx, recordId)
 
+    // The date drives the next due date. The margin covers a device clock that runs ahead.
+    if (record.occurredAt.getTime() > Date.now() + 5 * 60_000) {
+      return { ok: false, error: 'The inspection date cannot be in the future.' }
+    }
+
     // The item lock serializes schedule advancement with schedule editing and
     // type/status changes, so the next due date uses one consistent snapshot.
     const [item] = record.equipmentItemId
