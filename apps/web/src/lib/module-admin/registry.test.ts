@@ -43,4 +43,15 @@ describe('module management permissions', () => {
   ])('built-in role %s manages incidents: %s', (role, expected) => {
     expect(canManageModule(context(BUILTIN_ROLES[role]!.permissions), 'incidents')).toBe(expected)
   })
+
+  it.each([
+    ['worker', false],
+    ['foreman', false],
+    ['safety_manager', true],
+    ['tenant_admin', true],
+  ])('built-in role %s manages corrective actions: %s', (role, expected) => {
+    expect(canManageModule(context(BUILTIN_ROLES[role]!.permissions), 'corrective-actions')).toBe(
+      expected,
+    )
+  })
 })
