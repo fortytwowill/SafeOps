@@ -81,3 +81,10 @@ it.each([true, false])('names only members of the workspace (addresses: %s)', as
   expect(html).toContain('Colleague Name')
   expect(html).not.toContain('Stranger Name')
 })
+
+it('keeps the answer of the mail server from people who may not see addresses', async () => {
+  expect(await list(true)).toContain(`550 no such user ${stranger.email}`)
+  const html = await list(false)
+  expect(html).not.toContain('@')
+  expect(html).toContain('Not delivered')
+})

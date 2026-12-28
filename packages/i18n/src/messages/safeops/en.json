@@ -1796,7 +1796,8 @@
     "m_1b88c511d6b727": "Your workspace has run many reports in the last hour. Try again later.",
     "m_10154129bfa746": "This assessment is no longer in use. Ask training staff which one to take instead.",
     "m_1749a02e5234d7": "The course of this assessment was deleted, so no record can be issued.",
-    "m_07eeea6925ac19": "Replace the response `data`, merge a partial `fields` object, or update response metadata. Revalidates the response and recomputes compliance. Requires permissions `{value0}` and `{value1}`."
+    "m_07eeea6925ac19": "Replace the response `data`, merge a partial `fields` object, or update response metadata. Revalidates the response and recomputes compliance. Requires permissions `{value0}` and `{value1}`.",
+    "m_1b77e1004700b7": "Not delivered"
   },
   "Languages": {
     "fr": "French (Canada)",

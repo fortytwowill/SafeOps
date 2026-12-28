@@ -133,6 +133,10 @@ export async function RecordEmails({
     }
   })
 
+  /** The mail server's answer often repeats the address it refused. */
+  const errorLabel = (message: string | null) =>
+    message && !canSeeAddresses ? t('Not delivered') : (message ?? undefined)
+
   function recipientLabel(address: string): string {
     const name = data.names.get(address.toLowerCase())
     if (canSeeAddresses) return name ? `${name} <${address}>` : address
@@ -234,9 +238,9 @@ export async function RecordEmails({
                     <td className="py-2">
                       <span
                         className="block max-w-md truncate text-xs text-red-600 dark:text-red-400"
-                        title={row.errorMessage ?? undefined}
+                        title={errorLabel(row.errorMessage)}
                       >
-                        <GeneratedValue value={row.errorMessage ?? ''} />
+                        <GeneratedValue value={errorLabel(row.errorMessage) ?? ''} />
                       </span>
                     </td>
                   </tr>
