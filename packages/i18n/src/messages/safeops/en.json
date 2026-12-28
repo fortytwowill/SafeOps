@@ -1783,7 +1783,8 @@
     "m_0663a983d16047": "You can’t change a published Card.",
     "m_08a108a75847b7": "You can’t change a published dashboard.",
     "m_10c769ecffdf7c": "This person was signed in or out many times. Try again later.",
-    "m_0995624d746fe8": "The kiosk recorded too many scans. Try again later."
+    "m_0995624d746fe8": "The kiosk recorded too many scans. Try again later.",
+    "m_01b12527628534": "Cleared the customer signature because the inspection changed after signing"
   },
   "Languages": {
     "fr": "French (Canada)",
