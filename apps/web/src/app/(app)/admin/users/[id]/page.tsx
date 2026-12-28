@@ -34,6 +34,7 @@ import { ActivityFeed } from '@/components/activity-feed'
 import { PageContainer } from '@/components/page-layout'
 import { TabNav, pickActiveTab } from '@/components/tab-nav'
 import { PERMISSION_GROUPS, permissionLabel } from '@/lib/permissions-meta'
+import { readPageMessage } from '@/lib/page-message'
 import { PersonSelectField } from '@/components/person-select-field'
 import { ScopePicker } from '../_components/scope-picker'
 import { ConfirmButton } from '@/components/confirm-button'
@@ -77,8 +78,8 @@ export default async function AdminUserDetailPage({
   if (!can(ctx, 'admin.users.manage')) redirect('/admin')
   const sp = await searchParams
   const active = pickActiveTab(sp, TABS, 'overview')
-  const error = typeof sp.error === 'string' ? sp.error : undefined
-  const notice = typeof sp.notice === 'string' ? sp.notice : undefined
+  const error = readPageMessage(sp.error)
+  const notice = readPageMessage(sp.notice)
 
   const data = await ctx.db(async (tx) => {
     const [member] = await tx

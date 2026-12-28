@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { Button, Card, CardContent, DetailHeader, Input, Label, Textarea } from '@beaconhs/ui'
 import { PageContainer } from '@/components/page-layout'
 import { requireModuleManage } from '@/lib/module-admin/guard'
+import { readPageMessage } from '@/lib/page-message'
 import { createTitle } from '../../_actions/titles'
 
 export async function generateMetadata() {
@@ -20,7 +21,7 @@ export default async function NewTitlePage({
   const tGenerated = await getGeneratedTranslations()
   await requireModuleManage('people')
   const sp = await searchParams
-  const errorMessage = typeof sp.error === 'string' ? sp.error : null
+  const errorMessage = readPageMessage(sp.error) ?? null
   return (
     <PageContainer>
       <div className="max-w-3xl space-y-5">

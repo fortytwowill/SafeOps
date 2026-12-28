@@ -10,6 +10,7 @@ import {
   isDirectPrintProvider,
   saveTenantPrintingProvider,
 } from '@/lib/direct-printing'
+import { pageMessageParam } from '@/lib/page-message'
 
 export async function savePrintingProvider(formData: FormData): Promise<void> {
   const ctx = await requireRequestContext()
@@ -37,7 +38,7 @@ export async function savePrintingProvider(formData: FormData): Promise<void> {
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Printer settings could not be saved.'
-    redirect(`/admin/printing?error=${encodeURIComponent(message)}#${provider}`)
+    redirect(`/admin/printing?error=${pageMessageParam(message)}#${provider}`)
   }
 
   await recordAudit(ctx, {
@@ -51,6 +52,6 @@ export async function savePrintingProvider(formData: FormData): Promise<void> {
   revalidatePath('/people')
   revalidatePath('/training')
   redirect(
-    `/admin/printing?notice=${encodeURIComponent(`${DIRECT_PRINT_PROVIDER_LABELS[provider]} saved.`)}#${provider}`,
+    `/admin/printing?notice=${pageMessageParam(`${DIRECT_PRINT_PROVIDER_LABELS[provider]} saved.`)}#${provider}`,
   )
 }

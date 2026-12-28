@@ -39,6 +39,7 @@ import { SearchInput } from '@/components/search-input'
 import { SortTh } from '@/components/sortable-th'
 import { TableToolbar } from '@/components/table-toolbar'
 import { parseListParams, pickString } from '@/lib/list-params'
+import { readPageMessage } from '@/lib/page-message'
 import { AddMembershipForm } from '../_components/add-membership-form'
 import {
   openMembershipInTenant,
@@ -78,8 +79,8 @@ export default async function PlatformUserDetailPage({
   const timeZone = requestContext?.timezone ?? 'UTC'
   const locale = requestContext?.locale ?? 'en'
   const sp = await searchParams
-  const error = typeof sp.error === 'string' ? sp.error : undefined
-  const notice = typeof sp.notice === 'string' ? sp.notice : undefined
+  const error = readPageMessage(sp.error)
+  const notice = readPageMessage(sp.notice)
   const statusParam = pickString(sp.membershipStatus)
   const membershipStatus =
     statusParam === 'active' || statusParam === 'invited' || statusParam === 'suspended'

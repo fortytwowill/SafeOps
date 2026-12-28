@@ -51,6 +51,7 @@ import { TableToolbar } from '@/components/table-toolbar'
 import { formatDate, formatDateTime } from '@/lib/datetime'
 import { parseListParams, pickString } from '@/lib/list-params'
 import { permissionGroupLabel } from '@/lib/permissions-meta'
+import { readPageMessage } from '@/lib/page-message'
 import { PermissionMatrix } from '../roles/_components/permission-matrix'
 import { createApiKey, dismissReveal, revokeApiKey } from './_actions'
 import { templateAccessWhere } from '@/app/(app)/apps/_lib/access'
@@ -218,7 +219,7 @@ export default async function ApiKeysPage({
     const cookie = secrets.get(key.id)!
     return { cookieName: cookie.name, secret: cookie.value, label: key.name }
   })
-  const error = typeof sp.error === 'string' ? sp.error : undefined
+  const error = readPageMessage(sp.error)
 
   const h = await headers()
   const host = h.get('host') ?? 'your-host'

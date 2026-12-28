@@ -15,6 +15,7 @@ import { FilterChips } from '@/components/filter-bar'
 import { Pagination } from '@/components/pagination'
 import { SearchInput } from '@/components/search-input'
 import { parseListParams, pickString } from '@/lib/list-params'
+import { readPageMessage } from '@/lib/page-message'
 import { loadScopeOptions } from '../users/_scope-data'
 import { BulkRoleAssignmentForm } from './_components/bulk-role-assignment-form'
 
@@ -46,8 +47,8 @@ export default async function AdminRolesPage({
   const { sort, dir } = listParams
   const typeParam = pickString(sp.type)
   const typeFilter = typeParam === 'built_in' || typeParam === 'custom' ? typeParam : undefined
-  const error = typeof sp.error === 'string' ? sp.error : undefined
-  const notice = typeof sp.notice === 'string' ? sp.notice : undefined
+  const error = readPageMessage(sp.error)
+  const notice = readPageMessage(sp.notice)
   const canBulkManageRoles = can(ctx, 'admin.users.manage')
 
   const data = await ctx.db(async (tx) => {

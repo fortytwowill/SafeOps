@@ -22,6 +22,7 @@ import { people, personGroupMemberships, personGroups } from '@beaconhs/db/schem
 import { PageContainer } from '@/components/page-layout'
 import { requireModuleManage } from '@/lib/module-admin/guard'
 import { isUuid } from '@/lib/list-params'
+import { readPageMessage } from '@/lib/page-message'
 import { MemberPicker } from '../../_components/member-picker'
 import { deleteGroup, setGroupMembership, updateGroup } from '../../_actions/groups'
 
@@ -44,7 +45,7 @@ export default async function GroupDetailPage({
   const { id } = await params
   if (!isUuid(id)) notFound()
   const sp = await searchParams
-  const errorMessage = typeof sp.error === 'string' ? sp.error : null
+  const errorMessage = readPageMessage(sp.error) ?? null
 
   const ctx = await requireModuleManage('people')
   const data = await ctx.db(async (tx) => {
