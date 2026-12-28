@@ -157,7 +157,7 @@ export class DraftSyncEngine {
   private readonly tabs: SignOutChannel | null
   /**
    * Users signed out on this device. A page of theirs that is still open keeps
-   * its work in memory only, until a save proves they are signed in again.
+   * its work in memory only, until they sign in again in this tab or a save works.
    */
   private readonly signedOut = new Set<string>()
 
@@ -856,6 +856,21 @@ export class DraftSyncEngine {
     }
     this.tabs?.postMessage(userId)
     await this.forgetOnDevice(userId)
+  }
+
+  /** Their pages opened after a sign-in: keep device copies again. */
+  signedIn(userId: string): void {
+    if (!this.signedOut.delete(userId)) return
+    for (const [key, entry] of this.entries) {
+      if (entry.meta.userId !== userId) continue
+      this.persistEntry(entry)
+      this.emit(key)
+    }
+  }
+
+  /** The session did not end, so whoever was signing out is still here. */
+  signOutFailed(): void {
+    for (const userId of [...this.signedOut]) this.signedIn(userId)
   }
 
   private async forgetOnDevice(userId: string): Promise<void> {
