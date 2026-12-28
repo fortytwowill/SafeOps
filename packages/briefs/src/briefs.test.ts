@@ -61,6 +61,13 @@ describe('windows', () => {
     expect(() => explicitBriefWindow('2026-10-10', '2026-10-01', TZ)).toThrow()
     expect(() => explicitBriefWindow('2026-01-01', '2026-12-31', TZ)).toThrow(/93 days/)
   })
+
+  it.each(['2026-02-30', '2026-13-01', '2026-00-10', '2026-04-31'])(
+    'refuses %s, which is not a calendar date',
+    (date) => {
+      expect(() => explicitBriefWindow(date, date, TZ)).toThrow('YYYY-MM-DD')
+    },
+  )
 })
 
 describe('schedules', () => {

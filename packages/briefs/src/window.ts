@@ -148,13 +148,18 @@ export function resolveBriefWindow(
   }
 }
 
+/** `Date.UTC` rolls 30 February over to March; Postgres refuses it. */
+function isCalendarDate(day: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && addDays(day, 0) === day
+}
+
 /** An explicit inclusive local-date range (studio preview, API). */
 export function explicitBriefWindow(
   firstDay: string,
   lastDay: string,
   timeZone: string,
 ): ResolvedBriefWindow {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(firstDay) || !/^\d{4}-\d{2}-\d{2}$/.test(lastDay)) {
+  if (!isCalendarDate(firstDay) || !isCalendarDate(lastDay)) {
     throw new Error('Window dates must be YYYY-MM-DD')
   }
   if (firstDay > lastDay) throw new Error('The window must start on or before its last day')
