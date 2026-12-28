@@ -66,7 +66,7 @@ export async function GET(
       generatedAt: run.finishedAt ?? run.createdAt,
       modelLabel: run.aiMeta?.model ?? null,
     })
-    response = await renderOnDemandPdfResponse({
+    response = await renderOnDemandPdfResponse(ctx, {
       kind: 'template_pdf',
       tenantId: ctx.tenantId,
       html,

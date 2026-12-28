@@ -39,7 +39,7 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   const headerVals = { ...values, page: '{{page}}', pages: '{{pages}}' }
-  const response = await renderOnDemandPdfResponse({
+  const response = await renderOnDemandPdfResponse(ctx, {
     kind: 'template_pdf',
     tenantId: ctx.tenantId,
     html: renderTemplate(tpl.compiledHtml, values, { escapeHtml: true }),
