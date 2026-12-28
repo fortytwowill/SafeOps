@@ -4,7 +4,7 @@
 // secret. Incremental sync is opt-in per mapping with cursorColumn; full pulls
 // remain the default and are idempotent via the crosswalk.
 
-import { connectDb, type DbConn, type DbKind } from '../db-drivers'
+import { connectDb, sqlText, type DbConn, type DbKind } from '../db-drivers'
 import type { CanonicalRecord, Connector, ConnectorRunContext, SyncEntityKey } from '../types'
 import {
   createRowRenderer,
@@ -75,11 +75,11 @@ function qpath(kind: DbKind, path: string): string {
     .join('.')
 }
 
-function literal(v: unknown): string {
+function literal(kind: DbKind, v: unknown): string {
   if (v == null) return 'NULL'
   if (typeof v === 'number' && Number.isFinite(v)) return String(v)
   if (typeof v === 'boolean') return v ? '1' : '0'
-  return `'${String(v).replace(/'/g, "''")}'`
+  return sqlText(kind, String(v))
 }
 
 function withCursorPredicate(
@@ -89,7 +89,7 @@ function withCursorPredicate(
   cursor: unknown,
 ): string {
   if (!m.cursorColumn?.trim() || cursor == null) return base
-  const pred = `${qpath(kind, m.cursorColumn.trim())} > ${literal(cursor)}`
+  const pred = `${qpath(kind, m.cursorColumn.trim())} > ${literal(kind, cursor)}`
   if (m.query && m.query.trim()) return `SELECT * FROM (${base}) AS beaconhs_src WHERE ${pred}`
   return `${base} ${base.toLowerCase().includes(' where ') ? 'AND' : 'WHERE'} ${pred}`
 }

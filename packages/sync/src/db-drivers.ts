@@ -152,6 +152,18 @@ function esc(s: string): string {
   return s.replace(/'/g, "''")
 }
 
+/** A text value as a literal that cannot end early, whatever the server's escape settings. */
+export function sqlText(kind: DbKind, text: string): string {
+  // MySQL also reads backslash as an escape unless NO_BACKSLASH_ESCAPES is set, so no quoted
+  // form is safe in both modes. A hex literal has nothing to escape in either.
+  if (kind === 'mysql' || kind === 'mariadb')
+    return `_utf8mb4 X'${Buffer.from(text, 'utf8').toString('hex')}'`
+  const quoted = `'${esc(text)}'`
+  // A plain literal reads backslash as an escape when standard_conforming_strings is off.
+  // The E form always does, so doubling works with either setting.
+  return kind === 'postgres' && text.includes('\\') ? `E${quoted.replace(/\\/g, '\\\\')}` : quoted
+}
+
 function str(v: unknown): string {
   return v == null ? '' : String(v)
 }
