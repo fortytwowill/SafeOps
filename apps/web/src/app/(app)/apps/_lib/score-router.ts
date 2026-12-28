@@ -101,12 +101,13 @@ function evaluateHardFailRules(
   const trigger = new Set<string>()
   for (const rule of rules) {
     for (const key of rule.fieldKeys) {
-      const candidates = [values[key]]
+      const candidates: unknown[] = [values[key]]
       for (const sectionRows of Object.values(rows)) {
         for (const row of sectionRows) candidates.push(row[key])
       }
 
-      for (const raw of candidates) {
+      // Each choice of a multi-select counts on its own.
+      for (const raw of candidates.flat()) {
         if (raw === undefined || raw === null) continue
         const s =
           typeof raw === 'string'
