@@ -232,8 +232,10 @@ export async function finalizeResponse(formData: FormData) {
   if (validationErrors.length > 0) {
     redirect(`/apps/responses/${responseId}?finalizeError=${validationErrors.length}`)
   }
+  // A reopened record keeps the people and locations it was submitted with.
+  const before = rec.submittedAt ? (rec.data ?? {}) : {}
   const referenceErrors = await ctx.db((tx) =>
-    answerReferenceErrors(tx, ctx.tenantId, rec.schema, data),
+    answerReferenceErrors(tx, ctx.tenantId, rec.schema, data, before),
   )
   if (referenceErrors.length > 0) {
     redirect(`/apps/responses/${responseId}?finalizeError=${referenceErrors.length}`)
