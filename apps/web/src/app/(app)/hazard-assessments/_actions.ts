@@ -79,6 +79,7 @@ import {
   lockWritableAssessment,
   updateAssessmentHazardRow,
   type AssessmentHazardUpdate,
+  availableAssessmentTypes,
   type HazidCtx,
 } from './_assessment-rules'
 import { copyAssessmentInTransaction } from './_copy-assessment'
@@ -217,12 +218,9 @@ async function createAssessment(formData: FormData): Promise<{ id: string }> {
 
     // Optionally seed from the assessment-type defaults.
     if (assessmentTypeId) {
-      const [type] = await tx
-        .select()
-        .from(hazidAssessmentTypes)
-        .where(eq(hazidAssessmentTypes.id, assessmentTypeId))
-        .limit(1)
-      if (type) {
+      const [type] = await availableAssessmentTypes(ctx, tx, assessmentTypeId)
+      if (!type) throw new Error('Choose an available assessment type')
+      else {
         // Default PPE
         if (type.hasPPE) {
           const typePPE = await tx

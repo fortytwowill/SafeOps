@@ -114,6 +114,7 @@ import {
   updatePhoto,
   updateTask,
 } from '../_actions'
+import { availableAssessmentTypes } from '../_assessment-rules'
 import { ExternalCapture } from '../_external-capture'
 import {
   AddHazardDrawerBody,
@@ -375,12 +376,11 @@ export default async function HazidAssessmentDetailPage({
         ),
       )
       .orderBy(asc(orgUnits.name))
-    const typeOptions = await tx
-      .select({ id: hazidAssessmentTypes.id, name: hazidAssessmentTypes.name })
-      .from(hazidAssessmentTypes)
-      .where(isNull(hazidAssessmentTypes.deletedAt))
-      .orderBy(asc(hazidAssessmentTypes.name))
-
+    const typeOptions = await availableAssessmentTypes(ctx, tx)
+    // Keep showing the current type when this person could not choose it.
+    if (row.type && !typeOptions.some((type) => type.id === row.type!.id)) {
+      typeOptions.push(row.type)
+    }
     const hazardLibrary = wantHazardLibrary
       ? await tx
           .select({ id: hazidHazards.id, name: hazidHazards.name, typeName: hazidHazardTypes.name })
