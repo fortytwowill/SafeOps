@@ -10878,7 +10878,8 @@
     "m_10154129bfa746": "Esta evaluación ya no se usa. Pregunte al personal de capacitación cuál debe hacer en su lugar.",
     "m_1749a02e5234d7": "El curso de esta evaluación se eliminó, por lo que no se puede emitir ningún registro.",
     "m_0eaecaf44a1bb1": "Finalice este registro antes de aprobarlo",
-    "m_07eeea6925ac19": "Reemplaza los datos `data` de la respuesta, combina un objeto `fields` parcial o actualiza los metadatos de la respuesta. Vuelve a validar la respuesta y recalcula el cumplimiento. Requiere los permisos `{value0}` y `{value1}`."
+    "m_07eeea6925ac19": "Reemplaza los datos `data` de la respuesta, combina un objeto `fields` parcial o actualiza los metadatos de la respuesta. Vuelve a validar la respuesta y recalcula el cumplimiento. Requiere los permisos `{value0}` y `{value1}`.",
+    "m_07478d351202c4": "Demasiados intentos de inicio de sesión. Espere unos minutos o inicie sesión con un enlace enviado por correo electrónico."
   },
   "Languages": {
     "fr": "Francés (Canadá)",

@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { createHash } from 'node:crypto'
 import { configuredSecret } from '@beaconhs/crypto'
 import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from 'better-auth/api'
@@ -290,13 +291,18 @@ function createAuth() {
           const session = await getSessionFromCtx(ctx)
           if (session) await countPasswordGuess(session.user.id)
         }
+        if (ctx.path === '/sign-in/email') await countSignInAttempt(ctx.body?.email, ctx.request)
       }),
       after: async (rawCtx) => {
         const ctx = rawCtx as unknown as {
           path?: string
           query?: { callbackURL?: unknown }
-          body?: { revokeOtherSessions?: unknown }
+          body?: { revokeOtherSessions?: unknown; email?: unknown }
           context: { newSession?: { user: { id: string } } | null; returned?: unknown }
+        }
+        if (ctx.path === '/sign-in/email') {
+          if (ctx.context.newSession) await withdrawSignInAttempt(ctx.body?.email)
+          return {}
         }
         if (ctx.path === '/change-password') {
           const { returned } = ctx.context
@@ -387,6 +393,47 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;')
+}
+
+/** A person can still sign in by email link while strangers keep their account waiting. */
+const SIGN_IN_BACKOFF = {
+  freeAttempts: 10,
+  baseSeconds: 30,
+  maxSeconds: 15 * 60,
+  memorySeconds: 60 * 60,
+}
+
+function signInAttemptKey(email: unknown): string {
+  const account = String(email).trim().toLowerCase()
+  return `sign-in:${createHash('sha256').update(account).digest('hex')}`
+}
+
+/**
+ * Better Auth limits sign-in per address only, so guesses from many addresses
+ * need this limit per account. It counts before the password check, and also for
+ * unknown emails, so the answer does not tell who has an account. Without Redis
+ * people can still sign in, under the limit per address.
+ */
+async function countSignInAttempt(email: unknown, request?: Request): Promise<void> {
+  const { beginAttempt } = await import('@beaconhs/jobs/rate-limit')
+  try {
+    const { allowed } = await beginAttempt(signInAttemptKey(email), SIGN_IN_BACKOFF)
+    if (allowed) return
+  } catch (error) {
+    console.error('[auth] sign-in attempt limit unavailable', error)
+    return
+  }
+  const t = createSystemTranslator(localeFromRequest(request))
+  throw new APIError('TOO_MANY_REQUESTS', {
+    message: t('Too many sign-in attempts. Wait a few minutes, or sign in with an email link.'),
+  })
+}
+
+async function withdrawSignInAttempt(email: unknown): Promise<void> {
+  const { withdrawAttempt } = await import('@beaconhs/jobs/rate-limit')
+  await withdrawAttempt(signInAttemptKey(email)).catch((error: unknown) =>
+    console.error('[auth] sign-in attempt could not be withdrawn', error),
+  )
 }
 
 const PUBLIC_RESET_EMAILS_PER_HOUR = 5
