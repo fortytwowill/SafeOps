@@ -4,6 +4,7 @@
 // download route too. (We don't attach the PDF inline — the
 // email queue keeps payloads small.)
 
+import { assertRecordEmailAllowed } from '@/lib/record-email-limit'
 import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm'
 import { documentCategories, documentVersions, documents } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
@@ -68,7 +69,7 @@ export async function sendDocumentEmail(
   )
   const to = [...primary, ...cc]
   if (to.length === 0) throw new Error('Enter at least one valid recipient')
-  if (to.length > 100) throw new Error('A document email may have at most 100 recipients')
+  await assertRecordEmailAllowed(ctx, to)
 
   const t = createSystemTranslator(ctx.defaultLocale)
   const appUrl = appBaseUrl()

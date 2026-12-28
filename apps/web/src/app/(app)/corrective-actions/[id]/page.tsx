@@ -377,7 +377,7 @@ export default async function CorrectiveActionPage({
                 locked={locked}
                 canClose={!(ca.verificationRequired && !ca.verifiedAt)}
                 pdfHref={`${basePath}/pdf`}
-                emailHref={drawerHref('send-email')}
+                emailHref={can(ctx, 'ca.update') ? drawerHref('send-email') : null}
                 closeHref={drawerHref('close')}
                 updateStatusAction={updateStatus}
                 reopenAction={reopenAction}
@@ -740,7 +740,7 @@ export default async function CorrectiveActionPage({
         </UrlDrawer>
 
         <UrlDrawer
-          open={drawer === 'send-email'}
+          open={drawer === 'send-email' && can(ctx, 'ca.update')}
           closeHref={basePath}
           title={tGenerated('m_10aedcfd4e3a24', { value0: ca.reference })}
           description={tGenerated('m_0547e4210ef4ca')}
