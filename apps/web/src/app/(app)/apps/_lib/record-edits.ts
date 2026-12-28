@@ -44,7 +44,7 @@ import type { RecordSyncSuccess, SyncFailure } from '@/lib/offline-drafts/protoc
 import type { RecordSaver } from '@/lib/record-sync/edits'
 import { canEditResponsePayload } from '@/app/(app)/apps/_lib/access'
 import { canFillResponse } from '@/app/(app)/apps/_lib/draft-persistence'
-import { computeFormScore } from '@/app/(app)/apps/_lib/score-router'
+import { rescoreEditedResponse } from '@/app/(app)/apps/_lib/score-router'
 import {
   CLOSED_RESPONSE_ERROR,
   clearSignaturesOfChangedAnswers,
@@ -70,6 +70,7 @@ export const saveAppRecordEdits: RecordSaver = async (ctx, responseId, patches) 
             submittedBy: formResponses.submittedBy,
             data: formResponses.data,
             draftData: formResponses.draftData,
+            complianceStatus: formResponses.complianceStatus,
             schema: formTemplateVersions.schema,
           })
           .from(formResponses)
@@ -204,15 +205,7 @@ export const saveAppRecordEdits: RecordSaver = async (ctx, responseId, patches) 
         )
         if (referenceError) return { ok: false, error: referenceError.message, reason: 'invalid' }
 
-        // Recompute compliance from the merged payload. Hoist repeating-section
-        // rows so section-aware score operators resolve (same as submit).
-        const rows: Record<string, Array<Record<string, unknown>>> = {}
-        for (const sec of schema.sections) {
-          if (!sec.repeating) continue
-          const v = newData[sec.id]
-          rows[sec.id] = Array.isArray(v) ? (v as Array<Record<string, unknown>>) : []
-        }
-        const verdict = computeFormScore(schema, newData, rows)
+        const verdict = rescoreEditedResponse(schema, row, newData)
 
         const ownerUnchanged =
           row.submittedBy === null

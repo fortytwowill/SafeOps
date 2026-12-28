@@ -369,3 +369,12 @@ it('accepts only active people and locations of the right level in an edit or on
   await expect(finalizeResponse(form)).rejects.toThrow('NEXT_REDIRECT')
   expect((await response()).status).toBe('draft')
 })
+
+it('keeps the non-compliant flag of a flow when an answer is edited', async () => {
+  await admin.db
+    .update(formResponses)
+    .set({ complianceStatus: 'non_compliant' })
+    .where(eq(formResponses.id, responseId))
+  expect(await edit('corrected typo', 'signed text')).toMatchObject({ ok: true })
+  expect((await response()).complianceStatus).toBe('non_compliant')
+})
