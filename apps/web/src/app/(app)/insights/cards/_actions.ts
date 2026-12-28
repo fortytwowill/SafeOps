@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 import {
   parseBhqlQuery,
   resultShapeOf,
@@ -11,12 +11,15 @@ import {
   type VizKey,
 } from '@beaconhs/analytics'
 import { runBhql } from '@beaconhs/analytics/server'
+import type { Database } from '@beaconhs/db'
 import { insightCards, type BhqlQuery, type InsightCardConfig } from '@beaconhs/db/schema'
+import type { RequestContext } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { getTenantAiConfig } from '@/lib/ai-config'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { resolveAnalyticsAccess, runAuthorizedBhql } from '@/lib/analytics-access'
 import { canCreateInsights, canPublishInsights } from '../_access'
+import { canUseInsight, getInsightRoleKeys } from '../_visibility'
 import { generateBhqlFromPrompt } from './_lib/ai-card'
 import { isUuid } from '@/lib/list-params'
 import {
@@ -31,6 +34,47 @@ type Err = { ok: false; error: string }
 
 function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : 'Something went wrong.'
+}
+
+function metricIds(query: BhqlQuery): string[] {
+  return query.stages.flatMap((stage) => (stage.metricRefs ?? []).map((ref) => ref.metricId))
+}
+
+/**
+ * Validate a query that this person wrote. It may use only the metrics they are
+ * offered, and those the `stored` version of the card already uses: running a
+ * query shows what its metrics count.
+ */
+async function parseAuthoredQuery(
+  ctx: RequestContext,
+  tx: Database,
+  input: unknown,
+  stored?: BhqlQuery,
+) {
+  const { entityMap } = await resolveAnalyticsAccess(ctx, tx, { authoring: true })
+  const query = parseBhqlQuery(input, entityMap)
+  const kept = new Set(stored ? metricIds(stored) : [])
+  const added = [...new Set(metricIds(query))].filter((id) => !kept.has(id))
+  if (added.length > 0) {
+    const metrics = await tx
+      .select({
+        createdBy: insightCards.createdBy,
+        status: insightCards.status,
+        allowedRoles: insightCards.allowedRoles,
+      })
+      .from(insightCards)
+      .where(
+        and(
+          inArray(insightCards.id, added),
+          eq(insightCards.kind, 'metric'),
+          isNull(insightCards.deletedAt),
+        ),
+      )
+    const roleKeys = await getInsightRoleKeys(ctx, tx)
+    if (metrics.filter((metric) => canUseInsight(ctx, metric, roleKeys)).length < added.length)
+      throw new Error('A referenced metric was not found.')
+  }
+  return { query, entityMap }
 }
 
 function columnsForSuggest(result: BhqlResult): ResultColumn[] {
@@ -51,9 +95,8 @@ export async function previewCard(payload: {
   if (!payload || typeof payload !== 'object') return { ok: false, error: 'Invalid query.' }
   try {
     const result = await ctx.db(async (tx) => {
-      const access = await resolveAnalyticsAccess(ctx, tx, { authoring: true })
-      const query = parseBhqlQuery(payload.query, access.entityMap)
-      return runBhql(tx, query, { maxRows: 1000, entityMap: access.entityMap })
+      const { query, entityMap } = await parseAuthoredQuery(ctx, tx, payload.query)
+      return runBhql(tx, query, { maxRows: 1000, entityMap })
     })
     const cols = columnsForSuggest(result)
     const suggestedViz = suggestViz(
@@ -134,8 +177,7 @@ export async function createCard(input: {
   if (!parsedDescription.ok) return parsedDescription
   try {
     const row = await ctx.db(async (tx) => {
-      const access = await resolveAnalyticsAccess(ctx, tx, { authoring: true })
-      const query = parseBhqlQuery(input.query, access.entityMap)
+      const { query } = await parseAuthoredQuery(ctx, tx, input.query)
       const [created] = await tx
         .insert(insightCards)
         .values({
@@ -211,15 +253,14 @@ export async function updateCard(input: {
   try {
     const updated = await ctx.db(async (tx) => {
       const [card] = await tx
-        .select({ createdBy: insightCards.createdBy })
+        .select({ createdBy: insightCards.createdBy, query: insightCards.query })
         .from(insightCards)
         .where(and(eq(insightCards.id, input.id), isNull(insightCards.deletedAt)))
         .limit(1)
         .for('update')
       if (!card || (!ctx.isSuperAdmin && card.createdBy !== ctx.userId)) return false
 
-      const access = await resolveAnalyticsAccess(ctx, tx, { authoring: true })
-      const query = parseBhqlQuery(input.query, access.entityMap)
+      const { query } = await parseAuthoredQuery(ctx, tx, input.query, card.query)
       const name = parsedName.value
       const [row] = await tx
         .update(insightCards)
