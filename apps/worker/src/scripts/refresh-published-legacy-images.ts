@@ -13,13 +13,14 @@
 // version have the SAME reader-visible wording, the published version's DOCX
 // snapshot is replaced in place by the master (same version, same key, bumped
 // attachment stamp) and re-rendered. Acknowledgements stay attached to that
-// version. A document whose master holds unpublished wording changes is left
-// alone and reported, because swapping it in would publish those edits.
+// version. A document whose master was saved again after the images went in,
+// or holds unpublished wording changes, is left alone and reported, because
+// swapping it in would publish those edits.
 //
 // Without --apply it changes nothing. Idempotent: a refreshed version's
 // snapshot is byte-identical to its master and is skipped.
 
-import { and, desc, eq, isNotNull, isNull, like } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, isNull, like, max } from 'drizzle-orm'
 import { db, withSuperAdmin, withTenant } from '@beaconhs/db'
 import { attachments, auditLog, documents, documentVersions } from '@beaconhs/db/schema'
 import { getObject, putObject } from '@beaconhs/storage'
@@ -29,25 +30,31 @@ import { renderDocumentVersion } from '../workers/document-render'
 
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
-async function repairedDocumentIds(): Promise<string[]> {
+// The repair stamps the file and writes its audit entry in one transaction.
+const SAME_WRITE_MS = 60_000
+
+async function repairedDocuments(): Promise<{ documentId: string; repairedAt: Date }[]> {
   const rows = await withSuperAdmin(db, (tx) =>
     tx
-      .selectDistinct({ entityId: auditLog.entityId })
+      .select({ documentId: auditLog.entityId, repairedAt: max(auditLog.occurredAt) })
       .from(auditLog)
       .where(
         and(
           eq(auditLog.entityType, 'document'),
           like(auditLog.summary, 'Embedded % legacy linked image(s) into % (working master)'),
         ),
-      ),
+      )
+      .groupBy(auditLog.entityId),
   )
-  return rows.flatMap((row) => (row.entityId ? [row.entityId] : []))
+  return rows.flatMap(({ documentId, repairedAt }) =>
+    documentId && repairedAt ? [{ documentId, repairedAt }] : [],
+  )
 }
 
 async function attachmentKey(id: string) {
   const [row] = await withSuperAdmin(db, (tx) =>
     tx
-      .select({ id: attachments.id, r2Key: attachments.r2Key, sizeBytes: attachments.sizeBytes })
+      .select({ id: attachments.id, r2Key: attachments.r2Key, updatedAt: attachments.updatedAt })
       .from(attachments)
       .where(eq(attachments.id, id))
       .limit(1),
@@ -57,15 +64,15 @@ async function attachmentKey(id: string) {
 
 async function main() {
   const apply = process.argv.includes('--apply')
-  const ids = await repairedDocumentIds()
-  console.log(`${ids.length} document(s) had legacy images restored in their working master`)
+  const repaired = await repairedDocuments()
+  console.log(`${repaired.length} document(s) had legacy images restored in their working master`)
 
   let refreshed = 0
   let unchanged = 0
   let skipped = 0
   let failed = 0
 
-  for (const documentId of ids) {
+  for (const { documentId, repairedAt } of repaired) {
     let label = documentId
     try {
       const [doc] = await withSuperAdmin(db, (tx) =>
@@ -109,6 +116,14 @@ async function main() {
       const master = await attachmentKey(doc.sourceAttachmentId)
       const snapshot = await attachmentKey(version.docxAttachmentId)
       if (!master || !snapshot) throw new Error('missing attachment record')
+
+      if (master.updatedAt.getTime() > repairedAt.getTime() + SAME_WRITE_MS) {
+        console.log(
+          `  skip ${label} v${version.version}: the working master was saved again after the images were restored`,
+        )
+        skipped++
+        continue
+      }
 
       const masterBytes = await getObject({ key: master.r2Key })
       const snapshotBytes = await getObject({ key: snapshot.r2Key })
