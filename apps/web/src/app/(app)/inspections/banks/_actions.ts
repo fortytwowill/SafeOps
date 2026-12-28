@@ -9,6 +9,7 @@ import { eq, sql } from 'drizzle-orm'
 import { inspectionBankCriteria, inspectionBanks } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
+import { requireUuidArrayInput } from '@/lib/mutation-input'
 import { recordAudit } from '@/lib/audit'
 import { parseInspectionResponseConfig } from '@/lib/inspection-response-config'
 
@@ -170,6 +171,7 @@ export async function deleteBankCriterion(input: { bankId: string; id: string })
 
 export async function reorderBankCriteria(input: { bankId: string; ids: string[] }) {
   const ctx = await manageCtx()
+  requireUuidArrayInput(input.ids, 'Order', { min: 0, max: 500 })
   await ctx.db(async (tx) => {
     for (let i = 0; i < input.ids.length; i++) {
       await tx

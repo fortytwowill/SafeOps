@@ -19,6 +19,7 @@ import {
 } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
+import { requireUuidArrayInput } from '@/lib/mutation-input'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { deletePpeTypeInTransaction } from '@/lib/ppe-type-deletion'
 
@@ -178,6 +179,7 @@ export async function deleteTypeGroup(input: { typeId: string; id: string }) {
 
 export async function reorderTypeGroups(input: { typeId: string; kind: string; ids: string[] }) {
   const ctx = await manageCtx()
+  requireUuidArrayInput(input.ids, 'Order', { min: 0, max: 500 })
   await ctx.db(async (tx) => {
     for (let i = 0; i < input.ids.length; i++) {
       await tx
@@ -321,6 +323,7 @@ export async function reorderTypeCriteria(input: {
   ids: string[]
 }) {
   const ctx = await manageCtx()
+  requireUuidArrayInput(input.ids, 'Order', { min: 0, max: 500 })
   await ctx.db(async (tx) => {
     for (let i = 0; i < input.ids.length; i++) {
       await tx
