@@ -18,7 +18,10 @@ export function moduleManagementNavigation(ctx: Ctx) {
   return MODULE_ADMIN.map((module) => ({
     ...module,
     sections: module.sections.filter(
-      (section) => ctx.isSuperAdmin || can(ctx, section.permission ?? module.permission),
+      (section) =>
+        ctx.isSuperAdmin ||
+        (can(ctx, section.permission ?? module.permission) &&
+          (!section.alsoPermission || can(ctx, section.alsoPermission))),
     ),
   })).filter((module) => module.sections.length > 0)
 }
