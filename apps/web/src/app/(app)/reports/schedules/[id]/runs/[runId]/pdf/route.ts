@@ -12,6 +12,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { storedPdfArtifactResponse } from '@/lib/pdf-route'
 import { isUuid } from '@/lib/list-params'
+import { reportRunVisibleWhere } from '@/lib/report-run-access'
 import { isRouterPrefetch } from '@/lib/router-prefetch'
 
 export const dynamic = 'force-dynamic'
@@ -38,7 +39,13 @@ export async function GET(
       .select({ run: reportRuns, attachment: attachments })
       .from(reportRuns)
       .leftJoin(attachments, eq(attachments.id, reportRuns.pdfAttachmentId))
-      .where(and(eq(reportRuns.id, runId), eq(reportRuns.scheduleId, id)))
+      .where(
+        and(
+          eq(reportRuns.id, runId),
+          eq(reportRuns.scheduleId, id),
+          await reportRunVisibleWhere(ctx, tx),
+        ),
+      )
       .limit(1)
     return row ?? null
   })

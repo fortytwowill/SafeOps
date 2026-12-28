@@ -127,6 +127,49 @@ async function version(documentId: string, values: Partial<typeof documentVersio
       .returning(),
   ).id
 }
+/** A stored report PDF, produced for `theirs` from one data source. */
+async function reportRun(id: string, entity: string, recipientUserIds: string[] = []) {
+  const definitionId = only(
+    await db
+      .insert(reportDefinitions)
+      .values({
+        tenantId,
+        slug: randomUUID(),
+        name: 'Report',
+        category: 'custom',
+        query: {},
+        layout: {},
+      } as unknown as typeof reportDefinitions.$inferInsert)
+      .returning(),
+  ).id
+  const scheduleId = only(
+    await db
+      .insert(reportSchedules)
+      .values({
+        tenantId,
+        definitionId,
+        name: 'Weekly',
+        cadence: 'daily',
+        hour: 6,
+        minute: 0,
+        runAsTenantUserId: theirs.member,
+      } as typeof reportSchedules.$inferInsert)
+      .returning(),
+  ).id
+  await db.insert(reportRuns).values({
+    tenantId,
+    scheduleId,
+    scheduledFor: published,
+    trigger: 'manual',
+    requestSnapshot: {
+      definition: { query: { entity } },
+      recipientUserIds,
+      runAsTenantUserId: theirs.member,
+    },
+    pdfAttachmentId: id,
+  } as unknown as typeof reportRuns.$inferInsert)
+}
+
 async function acknowledgment(signatureAttachmentId: string, inSession: boolean) {
   const documentId = await document()
   const versionId = await version(documentId, {})
@@ -582,43 +625,17 @@ const CASES: Record<string, Case> = {
     allowed: [],
   },
   'report run PDF': {
-    attach: async (id) => {
-      const definitionId = only(
-        await db
-          .insert(reportDefinitions)
-          .values({
-            tenantId,
-            slug: randomUUID(),
-            name: 'Report',
-            category: 'custom',
-            query: {},
-            layout: {},
-          } as unknown as typeof reportDefinitions.$inferInsert)
-          .returning(),
-      ).id
-      const scheduleId = only(
-        await db
-          .insert(reportSchedules)
-          .values({
-            tenantId,
-            definitionId,
-            name: 'Weekly',
-            cadence: 'daily',
-            hour: 6,
-            minute: 0,
-            runAsTenantUserId: theirs.member,
-          } as typeof reportSchedules.$inferInsert)
-          .returning(),
-      ).id
-      await db.insert(reportRuns).values({
-        tenantId,
-        scheduleId,
-        scheduledFor: published,
-        trigger: 'manual',
-        requestSnapshot: {},
-        pdfAttachmentId: id,
-      } as unknown as typeof reportRuns.$inferInsert)
-    },
+    attach: (id) => reportRun(id, 'incidents'),
+    refused: [nobodySpecial],
+    allowed: [[mine, ['reports.read', 'incidents.read.all']]],
+  },
+  'report run PDF of an app the reader cannot open': {
+    attach: (id) => reportRun(id, `form_responses:${randomUUID()}`),
+    refused: [nobodySpecial, [mine, ['reports.read']], [theirs]],
+    allowed: [[theirs, ['reports.read']]],
+  },
+  'report run PDF sent to the reader': {
+    attach: (id) => reportRun(id, `form_responses:${randomUUID()}`, [mine.user]),
     refused: [nobodySpecial],
     allowed: [[mine, ['reports.read']]],
   },

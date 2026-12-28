@@ -44,6 +44,7 @@ import { canReadBriefs } from '@/lib/briefs/access'
 import { canFacilitateDocumentSignoff } from '@/lib/document-signoff-permission'
 import { isUuid } from '@/lib/list-params'
 import { canManageModule } from '@/lib/module-admin/guard'
+import { reportRunVisibleWhere } from '@/lib/report-run-access'
 import { ppeInspectionScopeWhere, ppeItemScopeWhere } from '@/lib/ppe-visibility'
 
 /** A row for one owner; `undefined` is the scope helpers' "no extra filter". */
@@ -232,6 +233,16 @@ function ppeOwners(ctx: RequestContext, tx: Database, attachmentId: string) {
   ] as const
 }
 
+/** The rule needs the report catalogue, so it is worked out only for a report's own file. */
+async function reportRunScope(ctx: RequestContext, tx: Database, attachmentId: string) {
+  const [run] = await tx
+    .select({ id: reportRuns.id })
+    .from(reportRuns)
+    .where(eq(reportRuns.pdfAttachmentId, attachmentId))
+    .limit(1)
+  return run ? reportRunVisibleWhere(ctx, tx) : false
+}
+
 /** One row per owner found, saying whether the caller may see it. */
 export async function scopedOwners(ctx: RequestContext, tx: Database, attachmentId: string) {
   const journalAuthor = await getAuthorPersonId(ctx, tx)
@@ -251,7 +262,7 @@ export async function scopedOwners(ctx: RequestContext, tx: Database, attachment
       .where(eq(hazidHazards.photoAttachmentId, attachmentId)),
     // /reports/schedules/[id]/runs/[runId]
     tx
-      .select(visible(can(ctx, 'reports.read')))
+      .select(visible(await reportRunScope(ctx, tx, attachmentId)))
       .from(reportRuns)
       .where(eq(reportRuns.pdfAttachmentId, attachmentId)),
     // /reports/briefs/[id]/runs/[runId]
