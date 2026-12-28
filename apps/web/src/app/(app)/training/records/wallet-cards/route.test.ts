@@ -72,4 +72,27 @@ describe('bulk training wallet cards', () => {
     expect(response.status).toBe(400)
     expect(mocks.render).not.toHaveBeenCalled()
   })
+
+  it('stops reading a body that is too large', async () => {
+    let sent = 0
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += 1
+        if (sent > 64) controller.close()
+        else controller.enqueue(new TextEncoder().encode(' '.repeat(16 * 1024)))
+      },
+    })
+    const { POST } = await import('./route')
+    const response = await POST(
+      new NextRequest('https://example.test/training/records/wallet-cards', {
+        method: 'POST',
+        body,
+        duplex: 'half',
+      } as ConstructorParameters<typeof NextRequest>[1]),
+    )
+
+    expect(response.status).toBe(400)
+    expect(sent).toBeLessThan(10)
+    expect(mocks.parseIds).not.toHaveBeenCalled()
+  })
 })

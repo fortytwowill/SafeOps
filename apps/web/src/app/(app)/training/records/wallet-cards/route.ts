@@ -3,6 +3,7 @@ import { can } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { parseBulkActionIds } from '@/lib/bulk-actions'
+import { readBoundedJsonBody } from '@/lib/request-body'
 import { trainingCertificateForRecord } from '@/lib/training-credential-access'
 import { renderTrainingWalletCardBatchPdf } from '@/lib/training-credential-pdf'
 
@@ -19,7 +20,7 @@ export async function POST(request: NextRequest): Promise<Response> {
 
   let payload: unknown
   try {
-    payload = await request.json()
+    payload = await readBoundedJsonBody(request, { maxBytes: 32 * 1024, timeoutMs: 5000 })
   } catch {
     return NextResponse.json({ error: 'The record selection is invalid.' }, { status: 400 })
   }
