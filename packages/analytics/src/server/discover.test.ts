@@ -38,4 +38,18 @@ describe('analytics relationship discovery', () => {
     expect(keys).not.toContain('api_keys')
     expect(keys).not.toContain('api_idempotency_keys')
   })
+
+  it('does not expose private messages, access rules, integration settings or AI output', () => {
+    const keys = discoverEntities().map((entity) => entity.key)
+
+    for (const key of [
+      'sms_log',
+      'brief_runs',
+      'user_permission_overrides',
+      'tenant_integrations',
+      'sync_record_changes',
+      'person_files',
+    ])
+      expect(keys).not.toContain(key)
+  })
 })

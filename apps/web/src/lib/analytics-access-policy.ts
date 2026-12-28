@@ -1,5 +1,6 @@
 import type { AnalyticsEntity } from '@beaconhs/analytics'
 import {
+  can,
   canAccessTemplate,
   type RequestContext,
   type TemplateAccessDescriptor,
@@ -30,6 +31,49 @@ export function removeRawBuilderEntities(entities: readonly AnalyticsEntity[]): 
   )
   const keys = new Set(safe.map((entity) => entity.key))
   return safe.map((entity) => ({
+    ...entity,
+    relations: entity.relations?.filter((relation) => keys.has(relation.target)),
+  }))
+}
+
+/**
+ * Who may build a query on a table: the permission that shows every record of its
+ * module. Row security limits a query to the tenant only, so a site or own-records
+ * reader would otherwise see everyone's. `null`: any member can open these pages.
+ * A table that matches nothing is refused.
+ */
+const AUTHOR_PERMISSION: readonly (readonly [tables: RegExp, permission: string | null])[] = [
+  [/^(incident|report_incident_)/, 'incidents.read.all'],
+  [/^(corrective_actions$|ca_)/, 'ca.read.all'],
+  [/^journal_/, 'journals.read.all'],
+  [/^hazid_/, 'hazid.read.all'],
+  [/^inspection_/, 'inspections.read.all'],
+  [/^(form_responses$|report_monitored_sessions$)/, 'forms.response.read.all'],
+  [/^document/, 'documents.manage'],
+  [/^(equipment_|truck_|vehicle_|report_equipment_|report_vehicle_)/, 'equipment.read.all'],
+  [/^ppe_/, 'ppe.read.all'],
+  [/^(training_|report_training_|report_skill_)/, 'training.read.all'],
+  [/^compliance_/, 'compliance.read'],
+  [/^safe_distance_/, 'tools.safe-distance.use'],
+  [/^(person_work_days|job_title_task_acknowledgments)$/, 'admin.org.manage'],
+  [
+    /^(people|person_|org_units$|departments$|crews$|trades$|customer_contacts$|job_title_tasks$)/,
+    null,
+  ],
+]
+
+/** The part of the catalogue the caller may build cards and reports on. Running a card
+ * or report that someone else published does not go through this. */
+export function authorableEntities(
+  ctx: RequestContext,
+  entities: readonly AnalyticsEntity[],
+): AnalyticsEntity[] {
+  const allowed = entities.filter((entity) => {
+    const rule = AUTHOR_PERMISSION.find(([tables]) => tables.test(entity.table))
+    return !!rule && (rule[1] === null || ctx.isSuperAdmin || can(ctx, rule[1]))
+  })
+  const keys = new Set(allowed.map((entity) => entity.key))
+  return allowed.map((entity) => ({
     ...entity,
     relations: entity.relations?.filter((relation) => keys.has(relation.target)),
   }))

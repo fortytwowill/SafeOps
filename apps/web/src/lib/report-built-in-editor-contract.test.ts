@@ -103,9 +103,9 @@ describe('unified AppKit report contract', () => {
   })
 
   it('uses the same authorized source inventory as Insights, including scoped Builder apps', () => {
-    expect(reportCatalog).toContain('resolveAnalyticsAccess(ctx, tx)')
+    expect(reportCatalog).toContain('resolveAnalyticsAccess(ctx, tx, opts)')
     expect(reportCatalog).toContain('loadBeaconReportCatalog(tx, access.entities)')
-    expect(editor).toContain('loadAuthorizedReportCatalog(ctx)')
+    expect(editor).toContain('loadAuthorizedReportCatalog(ctx, { authoring: true })')
     expect(runPage).toContain('loadAuthorizedReportCatalog(ctx)')
     expect(reportRun).toContain('loadAuthorizedReportCatalogInTransaction(ctx, tx)')
     expect(editor).not.toContain('loadBeaconReportCatalog')

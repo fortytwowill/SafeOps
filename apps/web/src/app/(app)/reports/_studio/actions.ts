@@ -31,7 +31,7 @@ export async function previewReportDefinition(
   assertCan(ctx, 'reports.builder')
   assertCustomReportDefinition(definition)
   return ctx.db(async (tx) => {
-    const catalog = await loadAuthorizedReportCatalogInTransaction(ctx, tx)
+    const catalog = await loadAuthorizedReportCatalogInTransaction(ctx, tx, { authoring: true })
     validateDefinition(definition, ctx.tenantId!, catalog)
     return runBeaconReport(tx, ctx.tenantId!, definition.query, catalog, {
       maxRows: 500,
@@ -53,7 +53,7 @@ export async function saveReportDefinition(
     const name = definition.name.trim() || t('Untitled report')
 
     await ctx.db(async (tx) => {
-      const catalog = await loadAuthorizedReportCatalogInTransaction(ctx, tx)
+      const catalog = await loadAuthorizedReportCatalogInTransaction(ctx, tx, { authoring: true })
       validateDefinition(definition, ctx.tenantId!, catalog)
       const entity = reportEntity(catalog, definition.query.entity)
       if (!entity) throw new Error('Choose an available report source.')
