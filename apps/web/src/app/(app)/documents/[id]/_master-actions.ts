@@ -21,7 +21,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { buildEditorUrl, getCollaboraEditUrl } from '@/lib/collabora'
-import { mintWopiToken } from '@/lib/wopi'
+import { mintSessionWopiToken } from '@/lib/wopi-access'
 import { tenantIsActive } from '@/lib/active-tenant'
 import { blankDocxBuffer } from '@/lib/docx-blank'
 import { isUuid } from '@/lib/list-params'
@@ -98,7 +98,7 @@ export async function getDocumentWriterSession(
   const editUrl = await getCollaboraEditUrl('text')
   if (!editUrl) return { ok: false, error: 'not_configured' }
 
-  const { token, exp } = mintWopiToken({
+  const { token, exp } = await mintSessionWopiToken({
     attachmentId,
     tenantId: ctx.tenantId,
     userId: ctx.userId,

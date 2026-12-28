@@ -1,11 +1,14 @@
 import 'server-only'
 
-import { and, eq, isNotNull, isNull } from 'drizzle-orm'
+import { headers } from 'next/headers'
+import { and, eq, gt, isNotNull, isNull } from 'drizzle-orm'
+import { getAuth } from '@beaconhs/auth'
 import { db, withSuperAdmin, type Database } from '@beaconhs/db'
 import {
   documentVersions,
   documents,
   people,
+  sessions,
   trainingContentItems,
   trainingEnrollments,
   trainingLessons,
@@ -13,12 +16,28 @@ import {
   users,
 } from '@beaconhs/db/schema'
 import { canPublishDocument } from './document-authoring-policy'
-import { evaluateWopiPrincipal, type WopiGrant } from './wopi'
+import { evaluateWopiPrincipal, mintWopiToken, type WopiGrant } from './wopi'
 import { resolveMembershipPerms } from './impersonation'
 
-/** Re-evaluate the token's human principal so suspension/removal/RBAC changes revoke it. */
+/** Mint a token that ends when the caller signs out or their session is revoked. */
+export async function mintSessionWopiToken(grant: Omit<WopiGrant, 'exp' | 'sessionId'>) {
+  const session = await getAuth().api.getSession({ headers: await headers() })
+  if (!session) throw new Error('Sign in again to open the editor.')
+  return mintWopiToken({ ...grant, sessionId: session.session.id })
+}
+
+/**
+ * Re-evaluate the token's human principal so sign-out and suspension/removal/RBAC
+ * changes revoke it.
+ */
 export async function wopiPrincipalIsAuthorized(grant: WopiGrant): Promise<boolean> {
   return withSuperAdmin(db, async (tx) => {
+    const [session] = await tx
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(and(eq(sessions.id, grant.sessionId), gt(sessions.expiresAt, new Date())))
+      .limit(1)
+    if (!session) return false
     const [user] = await tx
       .select({ isSuperAdmin: users.isSuperAdmin })
       .from(users)

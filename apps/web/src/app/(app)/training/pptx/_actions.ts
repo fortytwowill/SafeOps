@@ -26,7 +26,8 @@ import {
   getCollaboraEditUrl,
   getCollaboraViewUrl,
 } from '@/lib/collabora'
-import { mintWopiToken, type WopiDeckTarget } from '@/lib/wopi'
+import type { WopiDeckTarget } from '@/lib/wopi'
+import { mintSessionWopiToken } from '@/lib/wopi-access'
 import { tenantIsActive } from '@/lib/active-tenant'
 import { blankPptxBuffer } from '@/lib/pptx-blank'
 import { requireTrainingUuid } from '@/lib/training-mutation-validation'
@@ -76,7 +77,7 @@ export async function getPptxEditorSession(
   const editUrl = await getCollaboraEditUrl()
   if (!editUrl) return { ok: false, error: 'not_configured' }
 
-  const { token, exp } = mintWopiToken({
+  const { token, exp } = await mintSessionWopiToken({
     attachmentId: master.attachment.id,
     tenantId: ctx.tenantId,
     userId: ctx.userId,
@@ -115,7 +116,7 @@ async function createPlaybackSession(input: {
   if (!master) return { ok: false, error: 'no_master' }
   const viewUrl = await getCollaboraViewUrl()
   if (!viewUrl) return { ok: false, error: 'not_configured' }
-  const { token, exp } = mintWopiToken({
+  const { token, exp } = await mintSessionWopiToken({
     attachmentId: master.attachment.id,
     tenantId: ctx.tenantId,
     userId: ctx.userId,
