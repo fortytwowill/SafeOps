@@ -85,11 +85,17 @@ const OVERLAY: Record<string, Overlay> = {
     label: 'People',
     category: 'People & org',
     primary: true,
-    // Private on the person page and of no use in a chart. `metadata` also holds the
+    // Hidden on the person page from anyone who does not manage people. `metadata` also holds the
     // whole source row that an HR import read, mapped or not.
     hide: [
       'metadata',
       'notes',
+      'date_of_birth',
+      'hire_date',
+      'termination_date',
+      'external_employee_id',
+      'badge_token',
+      'badge_token_hash',
       'emergency_contact_name',
       'emergency_contact_phone',
       'signature_attachment_id',

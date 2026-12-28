@@ -44,7 +44,18 @@ describe('analytics relationship discovery', () => {
     const keys = people.columns.map((column) => column.key)
 
     expect(keys).toContain('status')
-    for (const hidden of ['metadata', 'notes', 'emergency_contact_name', 'emergency_contact_phone'])
+    for (const hidden of [
+      'metadata',
+      'notes',
+      'date_of_birth',
+      'hire_date',
+      'termination_date',
+      'external_employee_id',
+      'badge_token',
+      'badge_token_hash',
+      'emergency_contact_name',
+      'emergency_contact_phone',
+    ])
       expect(keys, hidden).not.toContain(hidden)
     expect(people.relations?.map(({ via }) => via)).not.toContain('signature_attachment_id')
   })
