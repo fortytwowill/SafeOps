@@ -7,34 +7,52 @@
 
 import { revalidatePath } from 'next/cache'
 import { eq } from 'drizzle-orm'
+import { z } from 'zod'
 import { assertCan } from '@beaconhs/tenant'
 import { tenantNavConfigs, type TenantNavConfig } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
+import { isUuid } from '@/lib/list-params'
 import { recordAudit } from '@/lib/audit'
 import { loadNavConfig } from '@/lib/nav/resolve'
 import { stampKnownModules } from '@/lib/nav/registry'
 
-// Lightweight runtime validation — the client is trusted-ish (admin only) but
-// we still reject malformed payloads so a bad save can't brick the sidebar.
-function isValidConfig(config: unknown): config is TenantNavConfig {
-  if (!config || typeof config !== 'object') return false
-  const c = config as TenantNavConfig
-  if (c.version !== 1 || !Array.isArray(c.groups)) return false
-  for (const g of c.groups) {
-    if (!g || typeof g.id !== 'string' || typeof g.label !== 'string' || !Array.isArray(g.items)) {
-      return false
-    }
-    for (const item of g.items) {
-      if (!item || typeof item !== 'object') return false
-      if (item.kind === 'module' && typeof item.moduleKey === 'string') continue
-      if (item.kind === 'form' && typeof item.templateId === 'string') continue
-      if (item.kind === 'link' && typeof item.href === 'string' && typeof item.label === 'string')
-        continue
-      return false
-    }
-  }
-  return true
+// The sidebar renders these values for every user in the tenant, so only known
+// fields of the right type are stored: a bad save must not break every page.
+const presentation = {
+  iconKey: z.string().max(48).optional(),
+  hidden: z.boolean().optional(),
 }
+const NavConfigSchema: z.ZodType<TenantNavConfig> = z.object({
+  version: z.literal(1),
+  groups: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      items: z.array(
+        z.discriminatedUnion('kind', [
+          z.object({
+            kind: z.literal('module'),
+            moduleKey: z.string(),
+            label: z.string().optional(),
+            ...presentation,
+          }),
+          z.object({
+            kind: z.literal('form'),
+            templateId: z.string().refine(isUuid),
+            label: z.string().optional(),
+            ...presentation,
+          }),
+          z.object({
+            kind: z.literal('link'),
+            href: z.string().refine((href) => URL.canParse(href, 'https://app.invalid')),
+            label: z.string(),
+            ...presentation,
+          }),
+        ]),
+      ),
+    }),
+  ),
+})
 
 export async function saveNavConfig(
   config: TenantNavConfig,
@@ -42,12 +60,13 @@ export async function saveNavConfig(
   const ctx = await requireRequestContext()
   assertCan(ctx, 'admin.nav.manage')
 
-  if (!isValidConfig(config)) return { ok: false, error: 'Invalid navigation layout.' }
+  const parsed = NavConfigSchema.safeParse(config)
+  if (!parsed.success) return { ok: false, error: 'Invalid navigation layout.' }
 
   // Stamp the currently-shipped module keys so the resolver can tell a
   // deliberately deleted module (known, stays deleted) from one shipped after
   // this save (unknown, auto-appended). Server-side so the client can't skew it.
-  const stamped = stampKnownModules(config)
+  const stamped = stampKnownModules(parsed.data)
   await ctx.db((tx) =>
     tx
       .insert(tenantNavConfigs)
@@ -98,7 +117,7 @@ export async function pinFormToSidebar(
 ): Promise<{ ok: boolean; alreadyPinned?: boolean; error?: string }> {
   const ctx = await requireRequestContext()
   assertCan(ctx, 'admin.nav.manage')
-  if (!templateId) return { ok: false, error: 'Missing template.' }
+  if (!isUuid(templateId)) return { ok: false, error: 'Missing template.' }
 
   let alreadyPinned = false
   await ctx.db(async (tx) => {
@@ -144,7 +163,7 @@ export async function unpinFormFromSidebar(
 ): Promise<{ ok: boolean; error?: string }> {
   const ctx = await requireRequestContext()
   assertCan(ctx, 'admin.nav.manage')
-  if (!templateId) return { ok: false, error: 'Missing template.' }
+  if (!isUuid(templateId)) return { ok: false, error: 'Missing template.' }
 
   await ctx.db(async (tx) => {
     const config = await loadNavConfig(tx)
