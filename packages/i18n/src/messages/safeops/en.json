@@ -1788,7 +1788,9 @@
     "m_1e0587ea2dce27": "This report is already running. Wait for it to finish.",
     "m_1b88c511d6b727": "Your workspace has run many reports in the last hour. Try again later.",
     "m_10154129bfa746": "This assessment is no longer in use. Ask training staff which one to take instead.",
-    "m_1749a02e5234d7": "The course of this assessment was deleted, so no record can be issued."
+    "m_1749a02e5234d7": "The course of this assessment was deleted, so no record can be issued.",
+    "m_01b12527628534": "Cleared the customer signature because the inspection changed after signing",
+    "m_07b348dbe40c6a": "The issue could not be filed."
   },
   "Languages": {
     "fr": "French (Canada)",

@@ -369,12 +369,20 @@ it('accepts only active people and locations of the right level in an edit or on
 
   await admin.db
     .update(formResponses)
-    .set({ status: 'draft' })
+    .set({ status: 'draft', submittedAt: null })
     .where(eq(formResponses.id, responseId))
   const form = new FormData()
   form.set('responseId', responseId)
   await expect(finalizeResponse(form)).rejects.toThrow('NEXT_REDIRECT')
   expect((await response()).status).toBe('draft')
+
+  // Submitted before that person left, then reopened: it can be finalized again.
+  await admin.db
+    .update(formResponses)
+    .set({ submittedAt: new Date() })
+    .where(eq(formResponses.id, responseId))
+  await finalizeResponse(form)
+  expect((await response()).status).toBe('submitted')
 })
 
 it('keeps the non-compliant flag of a flow when an answer is edited', async () => {

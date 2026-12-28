@@ -1,5 +1,6 @@
 import { signOut } from '@beaconhs/auth/client'
 import { clearNavHistory } from '@/components/nav-history'
+import { getDraftSyncEngine } from './offline-drafts/engine'
 
 /**
  * End the session, and stop push on this device first: notifications for the
@@ -17,6 +18,11 @@ export async function signOutOfDevice(): Promise<void> {
     // Push trouble must not keep someone signed in.
     console.warn('[pwa] push unsubscribe at sign-out failed:', error)
   }
-  await signOut()
+  try {
+    await signOut()
+  } catch (error) {
+    getDraftSyncEngine().signOutFailed()
+    throw error
+  }
   clearNavHistory()
 }
