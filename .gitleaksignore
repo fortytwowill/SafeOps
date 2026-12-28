@@ -6,3 +6,6 @@
 
 # Invented scan token in a test that checks tokens are redacted, not a credential.
 2297e3faf09fc8638e00cb16fcb358b00dd621c0:packages/appkit-feedback/src/redact.test.ts:generic-api-key:65
+
+# Invented link token in a test that checks tokens are removed from error reports, not a credential.
+5f42e0d42c1f28a437f39b105ad51169114a2017:packages/safeops-brand/src/monitoring.test.ts:generic-api-key:4
