@@ -93,26 +93,58 @@ it('counts and groups only live rows inside the source scope', async () => {
   })
 })
 
-it('does not show a deleted record through a relation', async () => {
+it('shows only the name of a deleted record through a relation', async () => {
   await inRollback(async (tx, tenantId) => {
     const [gone, live] = [randomUUID(), randomUUID()]
+    const phone = '555-0100'
     await tx.insert(people).values([
-      { id: gone, tenantId, firstName: 'Gone', lastName: 'M', deletedAt: new Date() },
-      { id: live, tenantId, firstName: 'Live', lastName: 'M' },
+      { id: gone, tenantId, firstName: 'Gone', lastName: 'M', phone, deletedAt: new Date() },
+      { id: live, tenantId, firstName: 'Live', lastName: 'M', phone },
     ])
     await tx.insert(people).values([
       { tenantId, firstName: 'A', lastName: tenantId, managerPersonId: gone },
       { tenantId, firstName: 'B', lastName: tenantId, managerPersonId: live },
     ])
+    const map = scoped('people', 'last_name', [tenantId])
+    const name = 'manager_person_id.first_name'
     expect(
-      await rows(tx, scoped('people', 'last_name', [tenantId]), {
+      await rows(tx, map, {
         source: 'people',
-        columns: ['first_name', 'manager_person_id.first_name'],
+        columns: ['first_name', name, 'manager_person_id.phone'],
         orderBy: [{ ref: 'first_name', direction: 'asc' }],
       }),
     ).toEqual([
-      { first_name: 'A', 'manager_person_id.first_name': null },
-      { first_name: 'B', 'manager_person_id.first_name': 'Live' },
+      { first_name: 'A', [name]: 'Gone', 'manager_person_id.phone': null },
+      { first_name: 'B', [name]: 'Live', 'manager_person_id.phone': phone },
     ])
+    // Live records of a person or place that was archived keep their own group.
+    const count = [{ fn: 'count', alias: 'n' }]
+    const groups = { aggregations: count, orderBy: [{ ref: 'm', direction: 'asc' }] }
+    const expected = [
+      { m: 'Gone', n: 1 },
+      { m: 'Live', n: 1 },
+    ]
+    expect(
+      await rows(tx, map, {
+        source: 'people',
+        breakouts: [{ field: name, alias: 'm' }],
+        ...groups,
+      }),
+    ).toEqual(expected)
+    expect(
+      await rows(tx, map, {
+        source: 'people',
+        spine: { dimensions: [{ alias: 'p', source: 'people' }] },
+        breakouts: [{ field: `p.${name}`, alias: 'm' }],
+        ...groups,
+      }),
+    ).toEqual(expected)
+    expect(
+      await rows(tx, map, {
+        source: 'people',
+        aggregations: count,
+        filter: { combinator: 'and', rules: [{ field: name, op: 'eq', value: 'Gone' }] },
+      }),
+    ).toEqual([{ n: 1 }])
   })
 })

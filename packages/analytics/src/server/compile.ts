@@ -88,6 +88,17 @@ type CompileCtx = {
   scope?: SQL | null
 }
 
+/**
+ * Names stay readable after a place, person or course is archived: the live
+ * records that point at it keep their group. Its other fields do not.
+ */
+const NAME_COLUMNS = new Set(['name', 'code', 'first_name', 'last_name'])
+
+/** A joined name and a joined field read different rows, so each has its own joins. */
+function joinPrefix(ref: string): 'n' | 'j' {
+  return NAME_COLUMNS.has(ref.slice(ref.lastIndexOf('.') + 1)) ? 'n' : 'j'
+}
+
 function hasDeletedAt(entity: ReportEntity): boolean {
   return entityColumn(entity, 'deleted_at') !== null
 }
@@ -145,6 +156,7 @@ function colSqlOf(ctx: CompileCtx, ref: string): SQL | null {
   // until the final segment names a column on the last related entity.
   let curEntity: AnalyticsEntity = ctx.aEntity
   let curAlias = ctx.entity.table
+  const prefix = joinPrefix(ref)
   let pathKey = ''
   for (let i = 0; i < segs.length - 1; i++) {
     const via = segs[i]!
@@ -155,17 +167,17 @@ function colSqlOf(ctx: CompileCtx, ref: string): SQL | null {
     const localCol = entityColumnSql(curEntity, via)
     if (!localCol) return null
     pathKey = pathKey ? `${pathKey}.${via}` : via
-    const alias = `j_${pathKey.replace(/\./g, '__')}`
-    const join = ctx.joins.get(pathKey) ?? {
+    const alias = `${prefix}_${pathKey.replace(/\./g, '__')}`
+    const join = ctx.joins.get(alias) ?? {
       table: target.table,
       alias,
       leftAlias: curAlias,
       localCol,
       foreignCol: rel.foreignColumn,
-      liveOnly: hasDeletedAt(target),
+      liveOnly: prefix === 'j' && hasDeletedAt(target),
     }
     if (i === segs.length - 2 && segs[i + 1] === 'deleted_at') join.liveOnly = false
-    ctx.joins.set(pathKey, join)
+    ctx.joins.set(alias, join)
     curEntity = target
     curAlias = alias
   }
@@ -1016,6 +1028,7 @@ function compileSpine(
     }
     let curEntity: AnalyticsEntity = src.aEntity
     let curAlias = segs[0]!
+    const prefix = joinPrefix(ref)
     let pathKey = segs[0]!
     for (let i = 1; i < segs.length - 1; i++) {
       const via = segs[i]!
@@ -1026,17 +1039,17 @@ function compileSpine(
       const localCol = entityColumnSql(curEntity, via)
       if (!localCol) return null
       pathKey = `${pathKey}.${via}`
-      const alias = `j_${pathKey.replace(/\./g, '__')}`
-      const join = joins.get(pathKey) ?? {
+      const alias = `${prefix}_${pathKey.replace(/\./g, '__')}`
+      const join = joins.get(alias) ?? {
         table: target.table,
         alias,
         leftAlias: curAlias,
         localCol,
         foreignCol: rel.foreignColumn,
-        liveOnly: hasDeletedAt(target),
+        liveOnly: prefix === 'j' && hasDeletedAt(target),
       }
       if (i === segs.length - 2 && segs[i + 1] === 'deleted_at') join.liveOnly = false
-      joins.set(pathKey, join)
+      joins.set(alias, join)
       curEntity = target
       curAlias = alias
     }
