@@ -66,6 +66,14 @@ test('an unquoted token becomes one JSON value', async () => {
   assert.deepEqual(JSON.parse(sent[1]!.body), { rows: items, text: JSON.stringify(items) })
 })
 
+test('an unquoted token without a value becomes null', async () => {
+  await deliver({}, '{"hours":{{hours}},"crew":{{crew}},"note":"{{note}}","name":{{name}}}', {
+    hours: null,
+    name: '',
+  })
+  assert.deepEqual(JSON.parse(sent[0]!.body), { hours: null, crew: null, note: '', name: '' })
+})
+
 test('a record value stays one field of a form body', async () => {
   await deliver({ contentType: 'application/x-www-form-urlencoded' }, 'name={{name}}&role=user', {
     name: 'x&role=admin',
