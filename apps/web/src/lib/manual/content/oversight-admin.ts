@@ -894,7 +894,7 @@ An invitation cannot reactivate a suspended member or a suspended workspace. Eac
 ## Limits on giving access
 
 - You cannot change your own roles, permissions, or person record. Ask another administrator.
-- You can give only roles, permissions, and API keys whose permissions you have yourself. A **Tenant Admin** can give any of them.
+- You can give only roles, permissions, and API keys whose permissions you have yourself, and only a data scope within your own. The same limit applies when you reactivate a member or use **View as user**. A **Tenant Admin** has no such limit.
 - You can always remove access.
 
 ## Change tenant access

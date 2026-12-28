@@ -336,7 +336,7 @@ export async function bulkUpdateRoleAssignments(formData: FormData): Promise<voi
       .where(eq(roles.id, roleId))
       .limit(1)
     if (!role) return { changed: 0, skipped: 0, changedIds: [] as string[], roleName: null }
-    if (operation !== 'remove' && !(await loadGrantCeiling(ctx, tx))(role.permissions)) {
+    if (operation !== 'remove' && !(await loadGrantCeiling(ctx, tx))(role.permissions, [scope])) {
       return { refused: true as const }
     }
     const roleName = role.name
@@ -510,7 +510,8 @@ export async function addRoleMembers(formData: FormData): Promise<void> {
       .where(eq(roles.id, roleId))
       .limit(1)
     if (!role) return null
-    if (!(await loadGrantCeiling(ctx, tx))(role.permissions)) return { refused: true as const }
+    if (!(await loadGrantCeiling(ctx, tx))(role.permissions, [scope]))
+      return { refused: true as const }
 
     const selected = await tx
       .select({
@@ -588,7 +589,8 @@ export async function updateRoleMemberScope(formData: FormData): Promise<void> {
       .for('update', { of: [roleAssignments, tenantUsers, roles] })
     if (!row) return null
     if (row.userId === ctx.userId || (!ctx.isSuperAdmin && row.isSuperAdmin)) return null
-    if (!(await loadGrantCeiling(ctx, tx))(row.rolePermissions)) return { refused: true as const }
+    if (!(await loadGrantCeiling(ctx, tx))(row.rolePermissions, [scope]))
+      return { refused: true as const }
     const changedIds = await upsertRoleAssignments(tx, [
       {
         tenantId: ctx.tenantId,
