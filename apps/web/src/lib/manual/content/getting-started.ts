@@ -286,7 +286,7 @@ On iPhone and iPad, push only works after you install BeaconHS to your home scre
 ## Tips
 
 - Push must be enabled on each device separately. Turn it on for both your phone and tablet if you use both.
-- Tap **Turn off on this device** any time to stop push on that device.`,
+- Tap **Turn off on this device** any time to stop push on that device. Signing out also stops push on that device; turn it on again after you sign back in.`,
   },
   {
     slug: 'account',

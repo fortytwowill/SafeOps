@@ -12,7 +12,7 @@ import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { Bell, ChevronDown, Code2, LogOut, Settings, ShieldCheck, UserRound } from 'lucide-react'
 import { Popover } from '@beaconhs/ui'
-import { signOut } from '@beaconhs/auth/client'
+import { signOutOfDevice } from '@/lib/sign-out'
 import { ThemeToggle } from './theme-toggle'
 import { formatAppVersion } from '@/lib/format-app-version'
 import { useOfflineDraftsContext } from '@/lib/offline-drafts/provider'
@@ -157,7 +157,7 @@ export function AccountMenu({
               // Sync (or, with consent, delete) unsynced form drafts on this
               // device before the next person picks it up.
               if (offlineDrafts && !(await offlineDrafts.prepareSignOut())) return
-              await signOut()
+              await signOutOfDevice()
               router.replace('/login')
             })
           }
