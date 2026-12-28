@@ -112,3 +112,12 @@ it('keeps the choices of a dashboard filter for viewers who may not build on its
   expect(await keys()).not.toContain(source)
   expect(await keys({ authoring: false })).toContain(source)
 })
+
+it('refuses a card whose display settings its viewers cannot render', async () => {
+  as('insights.create', 'incidents.read.all')
+  const card = { name: 'Broken', query, vizType: 'table' }
+  expect(await createCard({ ...card, vizSettings: { conditionalFormats: 'x' } })).toEqual({
+    ok: false,
+    error: 'Invalid Card.',
+  })
+})
