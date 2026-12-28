@@ -4,7 +4,7 @@
 // assigned user when they have an email address.
 
 import { assertRecordEmailAllowed } from '@/lib/record-email-limit'
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import {
   equipmentItems,
   equipmentWorkOrders,
@@ -43,7 +43,7 @@ export async function sendWorkOrderEmail(
       .leftJoin(tenantUsers, eq(tenantUsers.id, equipmentWorkOrders.assignedToTenantUserId))
       .leftJoin(user, eq(user.id, tenantUsers.userId))
       .leftJoin(people, eq(people.id, equipmentWorkOrders.reportedByPersonId))
-      .where(eq(equipmentWorkOrders.id, workOrderId))
+      .where(and(eq(equipmentWorkOrders.id, workOrderId), isNull(equipmentWorkOrders.deletedAt)))
       .limit(1)
     if (!row) return null
 
