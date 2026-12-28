@@ -7,6 +7,7 @@ import {
   documents,
   people,
   trainingContentItems,
+  trainingCourses,
   trainingEnrollments,
   trainingLessons,
   tenantUsers,
@@ -128,6 +129,10 @@ export async function wopiGrantCanAccessFile(tx: Database, grant: WopiGrant): Pr
     })
     .from(trainingEnrollments)
     .innerJoin(people, eq(people.id, trainingEnrollments.personId))
+    .innerJoin(
+      trainingCourses,
+      and(eq(trainingCourses.id, trainingEnrollments.courseId), isNull(trainingCourses.deletedAt)),
+    )
     .innerJoin(
       trainingLessons,
       and(
