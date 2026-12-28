@@ -1,4 +1,5 @@
 import 'server-only'
+import { createHash } from 'node:crypto'
 
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { activePeopleWhere, activeTenantUsersWhere, type Database } from '@beaconhs/db'
@@ -171,25 +172,11 @@ export async function setHazidAppsLocked(
       )
 }
 
-export async function freezeHazidSigning(
+async function loadSigningSnapshot(
   ctx: SigningContext,
   tx: Database,
   assessment: typeof hazidAssessments.$inferSelect,
-) {
-  if (assessment.signingFrozenAt) return
-  const now = new Date()
-  await tx
-    .update(hazidAssessmentSignatures)
-    .set({
-      signerName: sql`coalesce(${hazidAssessmentSignatures.externalName}, (select concat_ws(' ', ${people.firstName}, ${people.lastName}) from ${people} where ${people.tenantId} = ${hazidAssessmentSignatures.tenantId} and ${people.id} = ${hazidAssessmentSignatures.personId}))`,
-    })
-    .where(
-      and(
-        eq(hazidAssessmentSignatures.assessmentId, assessment.id),
-        eq(hazidAssessmentSignatures.revision, assessment.signingRevision),
-        isNull(hazidAssessmentSignatures.signerName),
-      ),
-    )
+): Promise<HazidSigningSnapshot> {
   const transactionCtx: SigningContext = { ...ctx, db: (run) => run(tx) }
   const values = await createHazidFlowAdapter(transactionCtx, assessment.id, true).loadValues()
   // Crew slots can change without changing the reviewed job content.
@@ -224,6 +211,7 @@ export async function freezeHazidSigning(
     .select({ id: people.id, firstName: people.firstName, lastName: people.lastName })
     .from(people)
     .where(eq(people.tenantId, ctx.tenantId))
+    .orderBy(asc(people.id))
   const apps: HazidSigningSnapshot['apps'] = []
   for (const app of linked) {
     const appValues = responsePayload(
@@ -243,7 +231,39 @@ export async function freezeHazidSigning(
       people: directory.filter((p) => selected.includes(p.id)),
     })
   }
-  const snapshot: HazidSigningSnapshot = JSON.parse(JSON.stringify({ values, apps }))
+  return JSON.parse(JSON.stringify({ values, apps }))
+}
+
+/** Changes whenever the content a reviewer or signer reads changes. */
+export async function hazidContentVersion(
+  ctx: SigningContext,
+  tx: Database,
+  assessment: typeof hazidAssessments.$inferSelect,
+): Promise<string> {
+  const content = JSON.stringify(await loadSigningSnapshot(ctx, tx, assessment))
+  return `${assessment.signingRevision}:${createHash('sha256').update(content).digest('hex')}`
+}
+
+export async function freezeHazidSigning(
+  ctx: SigningContext,
+  tx: Database,
+  assessment: typeof hazidAssessments.$inferSelect,
+) {
+  if (assessment.signingFrozenAt) return
+  const now = new Date()
+  await tx
+    .update(hazidAssessmentSignatures)
+    .set({
+      signerName: sql`coalesce(${hazidAssessmentSignatures.externalName}, (select concat_ws(' ', ${people.firstName}, ${people.lastName}) from ${people} where ${people.tenantId} = ${hazidAssessmentSignatures.tenantId} and ${people.id} = ${hazidAssessmentSignatures.personId}))`,
+    })
+    .where(
+      and(
+        eq(hazidAssessmentSignatures.assessmentId, assessment.id),
+        eq(hazidAssessmentSignatures.revision, assessment.signingRevision),
+        isNull(hazidAssessmentSignatures.signerName),
+      ),
+    )
+  const snapshot = await loadSigningSnapshot(ctx, tx, assessment)
   await tx.insert(hazidSigningRounds).values({
     tenantId: ctx.tenantId,
     assessmentId: assessment.id,

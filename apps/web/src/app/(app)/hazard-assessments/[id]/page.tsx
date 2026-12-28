@@ -144,6 +144,8 @@ import {
 } from '@/components/live-field'
 import { datetimeLocalValue, formatDateTime } from '@/lib/datetime'
 import { SigningRoster } from '../_signing-roster'
+import { hazidContentVersion } from '@/lib/hazid-signing'
+import type { HazidCtx } from '../_assessment-rules'
 import { loadHazidSigningRoster } from '@/lib/hazid-signing-roster'
 import { HazidPhotoUploader } from '../_photo-uploader'
 import { RiskScoreBadge } from '../_risk'
@@ -480,6 +482,10 @@ export default async function HazidAssessmentDetailPage({
     canManageModule(ctx, 'hazid') ||
     canDeleteOwnRecord(ctx, 'hazid.delete.own', a.reportedByTenantUserId)
   const canReview = can(ctx, 'hazid.review')
+  const reviewVersion =
+    canReview && drawerKey === 'safety-review'
+      ? await ctx.db((tx) => hazidContentVersion(ctx as HazidCtx, tx, a))
+      : undefined
 
   // Inline app fill: when `?app=<typeAppId>` is present we render the embedded
   // Builder app full-screen over the assessment (no navigating away). Reuses
@@ -1893,6 +1899,7 @@ export default async function HazidAssessmentDetailPage({
             />
             <OnlineActionForm purpose="finish" action={reviewAssessment} className="space-y-3">
               <input type="hidden" name="id" value={id} />
+              <input type="hidden" name="version" value={reviewVersion} />
               <Textarea
                 name="note"
                 rows={3}
