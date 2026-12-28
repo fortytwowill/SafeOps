@@ -1,10 +1,10 @@
 // Shared enrollment-completion math — used by the learner's markLessonComplete
-// AND the evaluator's practical sign-off. Recomputes progress % from the
+// AND the evaluator's sign-off. Recomputes progress % from the
 // course's live lesson list; when every required lesson is complete it writes
 // the training_records row (expiry from course.validForMonths), mints the
 // certificate (+ verify token), and flips the enrollment to completed.
 
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, exists, isNull, notExists, sql, type SQL } from 'drizzle-orm'
 import type { Database } from '@beaconhs/db'
 import {
   trainingCourses,
@@ -93,6 +93,8 @@ async function issueCourseRecordAndComplete(
       ...(currentLessonId ? { currentLessonId } : {}),
       ...(completionReview
         ? {
+            // A sign-off course has no learner request; a review needs a date for one.
+            completionRequestedAt: sql`coalesce(${trainingEnrollments.completionRequestedAt}, now())`,
             completionReviewedAt: completionReview.reviewedAt,
             completionReviewedByTenantUserId: completionReview.reviewerTenantUserId,
             completionReviewNote: completionReview.note,
@@ -118,10 +120,65 @@ async function issueCourseRecordAndComplete(
   return { recordId: rec.id, certificateId: cert.id }
 }
 
-// Staff-verified completion for an `online` course. The calling action verifies
-// the training permission, provider-completion request, and course delivery
-// type before this shared record/certificate transaction runs.
-export async function completeVerifiedOnlineEnrollment(
+/**
+ * How training staff finish the course from its completions screen: `online`
+ * checks the provider, `signoff` stands in for the evaluation grid when the
+ * course has no practical lesson to sign. Null when neither applies.
+ */
+export async function staffCompletionKind(
+  tx: Database,
+  course: Pick<typeof trainingCourses.$inferSelect, 'id' | 'deliveryType' | 'requiresEvaluator'>,
+): Promise<'online' | 'signoff' | null> {
+  if (course.deliveryType === 'online') return 'online'
+  if (!deliveryMeta(course.deliveryType).autoIssuesRecord || !needsEvaluatorSignoff(course)) {
+    return null
+  }
+  const [practical] = await tx
+    .select({ id: trainingLessons.id })
+    .from(trainingLessons)
+    .where(
+      and(
+        eq(trainingLessons.courseId, course.id),
+        eq(trainingLessons.kind, 'practical'),
+        isNull(trainingLessons.deletedAt),
+      ),
+    )
+    .limit(1)
+  return practical ? null : 'signoff'
+}
+
+/** Over `training_enrollments`: every required lesson is done, and there is one. */
+export function requiredLessonsDoneWhere(tx: Database): SQL {
+  const required = and(
+    eq(trainingLessons.courseId, trainingEnrollments.courseId),
+    eq(trainingLessons.isRequired, true),
+    isNull(trainingLessons.deletedAt),
+  )
+  const done = tx
+    .select({ id: trainingLessonProgress.id })
+    .from(trainingLessonProgress)
+    .where(
+      and(
+        eq(trainingLessonProgress.enrollmentId, trainingEnrollments.id),
+        eq(trainingLessonProgress.lessonId, trainingLessons.id),
+        eq(trainingLessonProgress.status, 'completed'),
+      ),
+    )
+  return and(
+    exists(tx.select({ id: trainingLessons.id }).from(trainingLessons).where(required)),
+    notExists(
+      tx
+        .select({ id: trainingLessons.id })
+        .from(trainingLessons)
+        .where(and(required, notExists(done))),
+    ),
+  )!
+}
+
+// Staff completion from the completions screen. The calling action verifies the
+// training permission, the completion kind, and that the learner has finished
+// before this shared record/certificate transaction runs.
+export async function completeReviewedEnrollment(
   tx: Database,
   args: {
     tenantId: string
@@ -130,6 +187,7 @@ export async function completeVerifiedOnlineEnrollment(
     personId: string
     reviewerTenantUserId: string
     reviewNote: string | null
+    instructor: string
     timeZone: string
   },
 ): Promise<CompletionResult> {
@@ -158,7 +216,7 @@ export async function completeVerifiedOnlineEnrollment(
     enrollmentId: args.enrollmentId,
     courseId: args.courseId,
     personId: args.personId,
-    instructor: 'Online course',
+    instructor: args.instructor,
     timeZone: args.timeZone,
     completionReview: {
       reviewedAt: new Date(),

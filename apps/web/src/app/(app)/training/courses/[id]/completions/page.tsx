@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { and, asc, count, desc, eq, ilike, isNotNull, isNull, or } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import {
   Badge,
   Button,
@@ -25,14 +25,15 @@ import { TableToolbar } from '@/components/table-toolbar'
 import { ConfirmButton } from '@/components/confirm-button'
 import { formatDateTime } from '@/lib/datetime'
 import { isUuid, parseListParams } from '@/lib/list-params'
-import { completeOnlineCourseEnrollment } from './_actions'
+import { requiredLessonsDoneWhere, staffCompletionKind } from '../../../learn/_lib/completion'
+import { completeCourseEnrollment } from './_actions'
 import { GeneratedText } from '@/i18n/generated'
 import { getGeneratedTranslations } from '@/i18n/generated.server'
 
 export const dynamic = 'force-dynamic'
 const SORTS = ['requested', 'person'] as const
 
-export default async function OnlineCourseCompletionsPage({
+export default async function CourseCompletionsPage({
   params,
   searchParams,
 }: {
@@ -61,14 +62,16 @@ export default async function OnlineCourseCompletionsPage({
       .from(trainingCourses)
       .where(eq(trainingCourses.id, id))
       .limit(1)
-    if (!course || course.deliveryType !== 'online') return null
+    const kind = course && (await staffCompletionKind(tx, course))
+    if (!kind) return null
+    const ready =
+      kind === 'online'
+        ? isNotNull(trainingEnrollments.completionRequestedAt)
+        : requiredLessonsDoneWhere(tx)
     const base = and(eq(trainingEnrollments.courseId, id), isNull(trainingEnrollments.deletedAt))
     const statusWhere =
       status === 'pending'
-        ? and(
-            isNotNull(trainingEnrollments.completionRequestedAt),
-            isNull(trainingEnrollments.completedAt),
-          )
+        ? and(ready, isNull(trainingEnrollments.completedAt))
         : status === 'completed'
           ? isNotNull(trainingEnrollments.completedAt)
           : undefined
@@ -87,7 +90,11 @@ export default async function OnlineCourseCompletionsPage({
         .innerJoin(people, eq(people.id, trainingEnrollments.personId))
         .where(where),
       tx
-        .select({ enrollment: trainingEnrollments, person: people })
+        .select({
+          enrollment: trainingEnrollments,
+          person: people,
+          ready: sql<boolean>`${ready}`,
+        })
         .from(trainingEnrollments)
         .innerJoin(people, eq(people.id, trainingEnrollments.personId))
         .where(where)
@@ -104,7 +111,7 @@ export default async function OnlineCourseCompletionsPage({
         .limit(list.perPage)
         .offset((list.page - 1) * list.perPage),
     ])
-    return { course, rows, total: Number(totalRow?.c ?? 0) }
+    return { course, signoff: kind === 'signoff', rows, total: Number(totalRow?.c ?? 0) }
   })
   if (!data) notFound()
 
@@ -113,14 +120,14 @@ export default async function OnlineCourseCompletionsPage({
       header={
         <DetailHeader
           back={{ href: `/training/courses/${id}`, label: 'Back to course' }}
-          title={tGenerated('m_0f5beb1d90d669')}
+          title={tGenerated(data.signoff ? 'm_1d0acccef092f7' : 'm_0f5beb1d90d669')}
           subtitle={data.course.name}
         />
       }
     >
       <div className="space-y-4">
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          <GeneratedText id="m_042c245325930a" />
+          <GeneratedText id={data.signoff ? 'm_08b1538d0b4730' : 'm_042c245325930a'} />
         </p>
         <TableToolbar>
           <SearchInput placeholder={tGenerated('m_177e2342690354')} />
@@ -142,7 +149,7 @@ export default async function OnlineCourseCompletionsPage({
           <EmptyState
             icon={<Clock3 size={24} />}
             title={tGenerated('m_159a479a62273e')}
-            description={tGenerated('m_0aba53bce928e4')}
+            description={tGenerated(data.signoff ? 'm_034b4b590d68cc' : 'm_0aba53bce928e4')}
           />
         ) : (
           <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
@@ -164,9 +171,9 @@ export default async function OnlineCourseCompletionsPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.rows.map(({ enrollment, person }) => {
+                {data.rows.map(({ enrollment, person, ready }) => {
                   const completed = enrollment.status === 'completed'
-                  const action = completeOnlineCourseEnrollment.bind(null, id, enrollment.id)
+                  const action = completeCourseEnrollment.bind(null, id, enrollment.id)
                   return (
                     <TableRow key={enrollment.id}>
                       <TableCell>
@@ -191,7 +198,7 @@ export default async function OnlineCourseCompletionsPage({
                           <Badge variant="success">
                             <CheckCircle2 size={11} /> <GeneratedText id="m_0ba7a5e1b2fa32" />
                           </Badge>
-                        ) : enrollment.completionRequestedAt ? (
+                        ) : ready ? (
                           <Badge variant="warning">
                             <GeneratedText id="m_1524abecc62483" />
                           </Badge>
@@ -213,15 +220,22 @@ export default async function OnlineCourseCompletionsPage({
                           ) : (
                             <GeneratedText id="m_0ba7a5e1b2fa32" />
                           )
-                        ) : enrollment.completionRequestedAt ? (
+                        ) : ready ? (
                           <form action={action} className="flex min-w-72 items-center gap-2">
                             <Input
                               name="note"
                               maxLength={2000}
                               placeholder={tGenerated('m_1ffd98aa741e0b')}
                             />
-                            <ConfirmButton size="sm" message={tGenerated('m_135bf4dafb7a14')}>
-                              <GeneratedText id="m_01e70d6bbee256" />
+                            <ConfirmButton
+                              size="sm"
+                              message={tGenerated(
+                                data.signoff ? 'm_06d705733fdc49' : 'm_135bf4dafb7a14',
+                              )}
+                            >
+                              <GeneratedText
+                                id={data.signoff ? 'm_079957cac06d78' : 'm_01e70d6bbee256'}
+                              />
                             </ConfirmButton>
                           </form>
                         ) : (
