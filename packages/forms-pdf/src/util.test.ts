@@ -4,6 +4,7 @@ import { MAX_SECURE_FETCH_RESPONSE_BYTES } from '@beaconhs/sync/egress'
 import {
   chromiumExecutableCandidates,
   injectPdfBase,
+  limitEmbeddedImages,
   optimizePdfImageResource,
   PDF_RESOURCE_LIMITS,
   pdfResourceDecision,
@@ -181,6 +182,30 @@ it('refuses an image it cannot measure and leaves SVG alone', async () => {
   expect(await optimizePdfImageResource(svg, 'image/svg+xml; charset=utf-8')).toMatchObject({
     body: svg,
   })
+})
+
+it('limits images embedded in the document too', async () => {
+  const image = (width: number) =>
+    sharp({ create: { width, height: 10, channels: 3, background: '#123456' } })
+      .png()
+      .toBuffer()
+  const large = await image(4_000)
+  const small = `data:image/png;base64,${(await image(20)).toString('base64')}`
+  const svg = 'data:image/svg+xml,%3Csvg/%3E'
+  const percent = [...large].map((byte) => `%${byte.toString(16).padStart(2, '0')}`).join('')
+  const html = await limitEmbeddedImages(
+    `<img src="data:image/png;base64,${large.toString('base64')}">` +
+      `<img src="DATA:image/x-any,${percent}"><img src="${small}"><img src="${svg}">`,
+  )
+  expect(html).toContain(small)
+  expect(html).toContain(svg)
+  const widths = []
+  for (const [url] of html.matchAll(/data:image\/(?!svg)[^"]+/gi))
+    widths.push((await sharp(Buffer.from(url.split(',')[1]!, 'base64')).metadata()).width)
+  expect(widths).toEqual([2_048, 2_048, 20])
+  expect(await limitEmbeddedImages('<img src="data:image/png;base64,AAAA">')).toBe(
+    '<img src="data:,">',
+  )
 })
 
 it('never asks the egress proxy for more than it will allow', () => {
