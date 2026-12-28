@@ -45,7 +45,10 @@ import {
 } from '@/app/(app)/apps/_lib/participants'
 import { answerFileError } from '@/lib/attachment-linking'
 import { recordAudit } from '@/lib/audit'
-import { submitFormResponseLifecycle } from '@/lib/forms/form-response-lifecycle'
+import {
+  responseReferenceErrors,
+  submitFormResponseLifecycle,
+} from '@/lib/forms/form-response-lifecycle'
 import { materializeFormResponseEvidenceChange } from '@/lib/forms/form-response-evidence'
 import {
   archiveFormResponseInTransaction,
@@ -702,6 +705,21 @@ export async function updateBuilderAppResponse(
 
     const fileError = await answerFileError(ctx, tx, id, nextData)
     if (fileError) throw ApiError.invalid('Validation failed', [fileError])
+    const referenceErrors = await responseReferenceErrors(
+      tx,
+      ctx.tenantId,
+      row.schema,
+      nextData,
+      row.response.data ?? {},
+    )
+    if (referenceErrors.length > 0) throw ApiError.invalid('Validation failed', referenceErrors)
+    if (
+      row.response.sourceEntityType === 'hazid_assessment' &&
+      hasOwn(body, 'siteOrgUnitId') &&
+      (body.siteOrgUnitId ?? null) !== row.response.siteOrgUnitId
+    ) {
+      throw ApiError.invalid('This response takes its site from its hazard assessment')
+    }
 
     const verdict = computeFormScore(row.schema, nextData, repeatingRows(row.schema, nextData))
     const patch: Partial<typeof formResponses.$inferInsert> = {

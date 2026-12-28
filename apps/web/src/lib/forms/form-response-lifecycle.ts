@@ -1,4 +1,4 @@
-import { activePeopleWhere } from '@beaconhs/db'
+import { activePeopleWhere, type Database } from '@beaconhs/db'
 import 'server-only'
 
 import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
@@ -15,6 +15,7 @@ import {
   extractScores,
   normalizeFormResponseData,
   validateResponse,
+  type FormSchemaV1,
   type FormWorkflowStep,
   type ValidationError,
 } from '@beaconhs/forms-core'
@@ -87,6 +88,71 @@ export function finalizeLock(
   if (!locking.autoLockOnFinalize && locking.trigger !== 'on_finalize') return {}
   if (tabs?.review !== false && hasApprovalSteps(pendingSteps)) return {}
   return { locked: true, lockedAt: new Date(), lockedByTenantUserId: ctx.membership?.id ?? null }
+}
+
+/**
+ * People and locations chosen in the answers must be usable in this workspace.
+ * Pass the `before` answers of an update: what they already held may stay.
+ */
+export async function responseReferenceErrors(
+  tx: Database,
+  tenantId: string,
+  schema: FormSchemaV1,
+  data: Record<string, unknown>,
+  before: Record<string, unknown> = {},
+): Promise<ValidationError[]> {
+  type Reference = ReturnType<typeof collectResponseEntityReferences>[number]
+  const keyOf = (ref: Reference) => `${ref.level ?? ref.kind}:${ref.id}`
+  const known = new Set(collectResponseEntityReferences(schema, before).map(keyOf))
+  const entityRefs = collectResponseEntityReferences(schema, data).filter(
+    (ref) => !known.has(keyOf(ref)),
+  )
+  const personIds = [...new Set(entityRefs.filter((ref) => ref.kind === 'person').map((r) => r.id))]
+  const orgUnitIds = [
+    ...new Set(entityRefs.filter((ref) => ref.kind === 'org_unit').map((r) => r.id)),
+  ]
+  if (personIds.length + orgUnitIds.length > 5_000) {
+    return [{ fieldId: '', message: 'Response contains too many entity references' }]
+  }
+  const [validPeople, validOrgUnits] = await Promise.all([
+    personIds.length
+      ? tx
+          .select({ id: people.id })
+          .from(people)
+          .where(
+            and(eq(people.tenantId, tenantId), inArray(people.id, personIds), activePeopleWhere()),
+          )
+      : Promise.resolve([]),
+    orgUnitIds.length
+      ? tx
+          .select({ id: orgUnits.id, level: orgUnits.level })
+          .from(orgUnits)
+          .where(
+            and(
+              eq(orgUnits.tenantId, tenantId),
+              inArray(orgUnits.id, orgUnitIds),
+              isNull(orgUnits.deletedAt),
+            ),
+          )
+      : Promise.resolve([]),
+  ])
+  const peopleFound = new Set(validPeople.map((row) => row.id))
+  const orgUnitsFound = new Map(validOrgUnits.map((row) => [row.id, row.level]))
+  const referenceErrors: ValidationError[] = []
+  for (const ref of entityRefs) {
+    if (
+      ref.kind === 'person' ? !peopleFound.has(ref.id) : orgUnitsFound.get(ref.id) !== ref.level
+    ) {
+      referenceErrors.push({
+        fieldId: ref.fieldId,
+        message:
+          ref.kind === 'person'
+            ? 'Selected person is not active in this workspace'
+            : `Selected ${ref.level} is not available in this workspace`,
+      })
+    }
+  }
+  return referenceErrors
 }
 
 /**
@@ -275,61 +341,7 @@ export async function submitFormResponseLifecycle(
     const fileError = await answerFileError(ctx, tx, existing?.id ?? null, data)
     if (fileError) return { ok: false as const, errors: [fileError] }
 
-    const entityRefs = collectResponseEntityReferences(version.schema, data)
-    const personIds = [
-      ...new Set(entityRefs.filter((ref) => ref.kind === 'person').map((r) => r.id)),
-    ]
-    const orgUnitIds = [
-      ...new Set(entityRefs.filter((ref) => ref.kind === 'org_unit').map((r) => r.id)),
-    ]
-    if (personIds.length + orgUnitIds.length > 5_000) {
-      return {
-        ok: false as const,
-        errors: [{ fieldId: '', message: 'Response contains too many entity references' }],
-      }
-    }
-    const [validPeople, validOrgUnits] = await Promise.all([
-      personIds.length
-        ? tx
-            .select({ id: people.id })
-            .from(people)
-            .where(
-              and(
-                eq(people.tenantId, ctx.tenantId),
-                inArray(people.id, personIds),
-                activePeopleWhere(),
-              ),
-            )
-        : Promise.resolve([]),
-      orgUnitIds.length
-        ? tx
-            .select({ id: orgUnits.id, level: orgUnits.level })
-            .from(orgUnits)
-            .where(
-              and(
-                eq(orgUnits.tenantId, ctx.tenantId),
-                inArray(orgUnits.id, orgUnitIds),
-                isNull(orgUnits.deletedAt),
-              ),
-            )
-        : Promise.resolve([]),
-    ])
-    const peopleFound = new Set(validPeople.map((row) => row.id))
-    const orgUnitsFound = new Map(validOrgUnits.map((row) => [row.id, row.level]))
-    const referenceErrors: ValidationError[] = []
-    for (const ref of entityRefs) {
-      if (
-        ref.kind === 'person' ? !peopleFound.has(ref.id) : orgUnitsFound.get(ref.id) !== ref.level
-      ) {
-        referenceErrors.push({
-          fieldId: ref.fieldId,
-          message:
-            ref.kind === 'person'
-              ? 'Selected person is not active in this workspace'
-              : `Selected ${ref.level} is not available in this workspace`,
-        })
-      }
-    }
+    const referenceErrors = await responseReferenceErrors(tx, ctx.tenantId, version.schema, data)
     if (referenceErrors.length > 0) {
       return { ok: false as const, errors: referenceErrors }
     }
