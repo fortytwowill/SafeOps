@@ -15,6 +15,7 @@ import {
   headObject,
   MULTIPART_UPLOAD_PART_SIZE_BYTES,
   multipartPartCount,
+  multipartPartSize,
   newAttachmentKey,
   newPendingUploadKey,
   presignMultipartPart,
@@ -209,6 +210,7 @@ export async function requestUpload(input: z.infer<typeof requestSchema>): Promi
               key: stagingKey,
               uploadId: multipartUploadId,
               partNumber,
+              sizeBytes: multipartPartSize(parsed.data.sizeBytes, partNumber),
               expiresInSeconds: 3600,
             }),
           )
@@ -225,6 +227,7 @@ export async function requestUpload(input: z.infer<typeof requestSchema>): Promi
       const putUrl = await presignPut({
         key: stagingKey,
         contentType: parsed.data.contentType,
+        sizeBytes: parsed.data.sizeBytes,
         uploadToken,
         expiresInSeconds: 300,
       })
@@ -355,7 +358,7 @@ export async function finalizeUpload(input: z.infer<typeof finalizeSchema>): Pro
 
       let image: Awaited<ReturnType<typeof optimizeUploadedImage>> | null = null
       if (reservation.kind === 'image') {
-        const imageBody = await getObject({ key: reservation.stagingKey })
+        const imageBody = await getObject({ key: reservation.stagingKey, ifMatch: staged.etag })
         if (imageBody.length !== reservation.sizeBytes) {
           throw new Error('Uploaded image size changed during finalization')
         }
