@@ -10,7 +10,8 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm'
+import type { Database } from '@beaconhs/db'
 import { can, type RequestContext } from '@beaconhs/tenant'
 import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
 import {
@@ -274,6 +275,33 @@ export async function requestOnlineCourseCompletion(enrollmentId: string) {
   revalidatePath('/my/training')
 }
 
+/**
+ * A learner is in one lesson at a time: opening one stops the clock of the
+ * others and keeps the time they already have. The enrollment row is locked by
+ * the caller, so two lessons cannot be opened at once.
+ */
+async function pauseOtherLessons(
+  tx: Database,
+  enrollmentId: string,
+  lessonId: string,
+  now: Date,
+): Promise<void> {
+  await tx
+    .update(trainingLessonProgress)
+    .set({
+      startedAt: null,
+      timeSpentSeconds: sql`${trainingLessonProgress.timeSpentSeconds} + greatest(0, floor(extract(epoch from ${now.toISOString()}::timestamptz - ${trainingLessonProgress.startedAt})))::int`,
+    })
+    .where(
+      and(
+        eq(trainingLessonProgress.enrollmentId, enrollmentId),
+        ne(trainingLessonProgress.lessonId, lessonId),
+        ne(trainingLessonProgress.status, 'completed'),
+        isNotNull(trainingLessonProgress.startedAt),
+      ),
+    )
+}
+
 // Stamp a server-authoritative start time when a learner opens a lesson. The
 // minimum-time completion rule uses this persisted timestamp; browser clocks
 // and caller-supplied elapsed values are never trusted.
@@ -317,11 +345,12 @@ export async function startLesson(enrollmentId: string, lessonId: string) {
     if (existing && existing.personId !== personId) {
       throw new Error('Lesson progress does not belong to this learner.')
     }
+    const now = new Date()
+    await pauseOtherLessons(tx, enrollmentId, lessonId, now)
     if (existing?.status === 'completed' || existing?.startedAt) {
       return { id: existing.id, courseId: enrollment.courseId, changed: false }
     }
 
-    const now = new Date()
     if (existing) {
       const [updated] = await tx
         .update(trainingLessonProgress)
@@ -329,7 +358,12 @@ export async function startLesson(enrollmentId: string, lessonId: string) {
         .where(eq(trainingLessonProgress.id, existing.id))
         .returning({ id: trainingLessonProgress.id })
       if (!updated) throw new Error('Could not start the lesson.')
-      return { id: updated.id, courseId: enrollment.courseId, changed: true }
+      // Coming back to a paused lesson is not a new start.
+      return {
+        id: updated.id,
+        courseId: enrollment.courseId,
+        changed: existing.status !== 'in_progress',
+      }
     }
     const [created] = await tx
       .insert(trainingLessonProgress)
@@ -424,16 +458,18 @@ export async function markLessonComplete(enrollmentId: string, lessonId: string)
     }
 
     const now = new Date()
-    const elapsedSeconds = existing?.startedAt
-      ? Math.max(0, Math.floor((now.getTime() - existing.startedAt.getTime()) / 1_000))
-      : 0
+    const elapsedSeconds =
+      (existing?.timeSpentSeconds ?? 0) +
+      (existing?.startedAt
+        ? Math.max(0, Math.floor((now.getTime() - existing.startedAt.getTime()) / 1_000))
+        : 0)
     if (lesson.completionRule === 'min_time') {
       if (!lesson.minTimeSeconds || lesson.minTimeSeconds < 1) {
         throw new Error('This lesson has an invalid minimum-time configuration.')
       }
       const remaining = minimumTimeRemainingSeconds(
         existing?.startedAt ?? null,
-        lesson.minTimeSeconds,
+        lesson.minTimeSeconds - (existing?.timeSpentSeconds ?? 0),
         now,
       )
       if (remaining > 0) {
@@ -450,7 +486,7 @@ export async function markLessonComplete(enrollmentId: string, lessonId: string)
         .set({
           status: 'completed',
           completedAt: now,
-          timeSpentSeconds: Math.max(existing.timeSpentSeconds ?? 0, elapsedSeconds),
+          timeSpentSeconds: elapsedSeconds,
         })
         .where(eq(trainingLessonProgress.id, existing.id))
         .returning({ id: trainingLessonProgress.id })
@@ -570,6 +606,7 @@ export async function startLessonQuiz(
         selfStarted: true,
       })
 
+      await pauseOtherLessons(tx, enrollmentId, lessonId, new Date())
       if (existing) {
         const [updated] = await tx
           .update(trainingLessonProgress)
