@@ -114,6 +114,7 @@ jobs:
         run: |
           bun test scripts/cluster/prepare-tenant-plugins.test.mjs
           scripts/cluster/dokploy-curl.test.sh
+          scripts/cluster/restore-verify.test.sh
           scripts/ci/require-current-main.test.sh
           scripts/ci/workflow-repository-immutability.test.sh
       - name: Apply the production migration path
