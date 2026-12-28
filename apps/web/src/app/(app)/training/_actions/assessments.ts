@@ -412,69 +412,82 @@ export async function submitAssessmentAttempt(attemptId: string): Promise<Attemp
 }
 
 /** Complete a pending free-text review and finalize the graded result. */
-export async function reviewAssessmentAttempt(attemptId: string, formData: FormData) {
+export async function reviewAssessmentAttempt(
+  attemptId: string,
+  formData: FormData,
+): Promise<AttemptSubmitResult> {
   const ctx = await requireRequestContext()
   if (!ctx.tenantId) throw new Error('No active tenant')
   if (!canProctorAssessments(ctx)) throw new Error('You cannot review assessment answers')
 
-  await ctx.db(async (tx) => {
-    const [attempt] = await tx
-      .select()
-      .from(trainingAssessments)
-      .where(and(eq(trainingAssessments.id, attemptId), isNull(trainingAssessments.deletedAt)))
-      .for('update')
-      .limit(1)
-    if (!attempt) throw new Error('Attempt not found')
-    if (attempt.status !== 'in_progress' || attempt.reviewStatus !== 'pending' || !attempt.graded) {
-      throw new Error('This assessment is not awaiting review')
-    }
-
-    const results = await tx
-      .select()
-      .from(trainingAssessmentResults)
-      .where(eq(trainingAssessmentResults.assessmentId, attemptId))
-
-    let pointsAwarded = 0
-    let pointsPossible = 0
-    for (const result of results) {
-      const maximum = result.pointsPossible ?? 1
-      pointsPossible += maximum
-      if (result.kindSnapshot !== 'text') {
-        pointsAwarded += result.pointsAwarded
-        continue
+  try {
+    await ctx.db(async (tx) => {
+      const [attempt] = await tx
+        .select()
+        .from(trainingAssessments)
+        .where(and(eq(trainingAssessments.id, attemptId), isNull(trainingAssessments.deletedAt)))
+        .for('update')
+        .limit(1)
+      if (!attempt) throw new Error('Attempt not found')
+      if (
+        attempt.status !== 'in_progress' ||
+        attempt.reviewStatus !== 'pending' ||
+        !attempt.graded
+      ) {
+        throw new Error('This assessment is not awaiting review')
       }
 
-      const awarded =
-        result.answer === null
-          ? 0
-          : parseManualReviewPoints(formData.get(`points_${result.id}`), maximum)
-      const reviewNotes =
-        result.answer === null
-          ? null
-          : parseManualReviewNotes(formData.get(`reviewNotes_${result.id}`))
-      pointsAwarded += awarded
-      await tx
-        .update(trainingAssessmentResults)
-        .set({
-          pointsAwarded: awarded,
-          correct: awarded === maximum,
-          reviewNotes,
-        })
-        .where(eq(trainingAssessmentResults.id, result.id))
-    }
+      const results = await tx
+        .select()
+        .from(trainingAssessmentResults)
+        .where(eq(trainingAssessmentResults.assessmentId, attemptId))
 
-    const score = pointsPossible > 0 ? Math.round((pointsAwarded / pointsPossible) * 100) : 0
-    return finalizeAssessmentAttempt(tx, ctx, attempt, {
-      score,
-      pointsAwarded,
-      pointsPossible,
-      passed: score >= attempt.passingScore,
-      reviewStatus: 'completed',
+      let pointsAwarded = 0
+      let pointsPossible = 0
+      for (const result of results) {
+        const maximum = result.pointsPossible ?? 1
+        pointsPossible += maximum
+        if (result.kindSnapshot !== 'text') {
+          pointsAwarded += result.pointsAwarded
+          continue
+        }
+
+        const awarded =
+          result.answer === null
+            ? 0
+            : parseManualReviewPoints(formData.get(`points_${result.id}`), maximum)
+        const reviewNotes =
+          result.answer === null
+            ? null
+            : parseManualReviewNotes(formData.get(`reviewNotes_${result.id}`))
+        pointsAwarded += awarded
+        await tx
+          .update(trainingAssessmentResults)
+          .set({
+            pointsAwarded: awarded,
+            correct: awarded === maximum,
+            reviewNotes,
+          })
+          .where(eq(trainingAssessmentResults.id, result.id))
+      }
+
+      const score = pointsPossible > 0 ? Math.round((pointsAwarded / pointsPossible) * 100) : 0
+      return finalizeAssessmentAttempt(tx, ctx, attempt, {
+        score,
+        pointsAwarded,
+        pointsPossible,
+        passed: score >= attempt.passingScore,
+        reviewStatus: 'completed',
+      })
     })
-  })
+  } catch (error) {
+    if (error instanceof AttemptSubmitError) return { ok: false, error: error.message }
+    throw error
+  }
   revalidatePath(`/training/assessments/${attemptId}`)
   revalidatePath('/training/assessments')
   revalidatePath('/training')
+  return { ok: true }
 }
 
 export async function changeAssessmentLifecycle(

@@ -10,7 +10,6 @@ import { and, asc, eq } from 'drizzle-orm'
 import { Award, Check, FileText, RotateCcw, Trash2, X } from 'lucide-react'
 import {
   Badge,
-  Button,
   Card,
   CardContent,
   CardHeader,
@@ -40,11 +39,12 @@ import {
   RecordSyncBanner,
   RecordSyncStatus,
 } from '@/lib/offline-drafts/offline-record'
-import { changeAssessmentLifecycle, reviewAssessmentAttempt } from '../../_actions/assessments'
+import { changeAssessmentLifecycle } from '../../_actions/assessments'
 import { ConfirmButton } from '@/components/confirm-button'
 import { showsQuestionResults } from '../../_lib/assessment-attempt-policy'
 import { draftAnswerWire, type QuestionKind } from '../../_lib/grading'
 import { AssessmentAnswerInput } from './_answer-input'
+import { ReviewForm } from './_review-form'
 import { SubmitAttemptButton } from './_submit-attempt-button'
 
 export const dynamic = 'force-dynamic'
@@ -132,7 +132,6 @@ export default async function AssessmentAttemptDetailPage({
   // gets a read-only sheet instead of controls that would be rejected on POST.
   const canAct = isAnswering && (isMine || isProctor)
   const showResults = showsQuestionResults(attempt.passed, isProctor)
-  const reviewAction = reviewAssessmentAttempt.bind(null, attempt.id)
   const canManage = isProctor && !creditedLesson
   const canCancel =
     !isDeleted &&
@@ -553,7 +552,7 @@ export default async function AssessmentAttemptDetailPage({
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <form action={reviewAction} className="space-y-5">
+                    <ReviewForm attemptId={attempt.id}>
                       <p className="text-sm text-slate-600 dark:text-slate-300">
                         <GeneratedValue value="Award whole-number points for each submitted free-text answer. The final score and pass or fail result are calculated when you complete the review." />
                       </p>
@@ -604,12 +603,7 @@ export default async function AssessmentAttemptDetailPage({
                             </div>
                           ))}
                       />
-                      <div className="flex justify-end">
-                        <Button type="submit">
-                          <GeneratedValue value="Complete review" />
-                        </Button>
-                      </div>
-                    </form>
+                    </ReviewForm>
                   </CardContent>
                 </Card>
               ) : null

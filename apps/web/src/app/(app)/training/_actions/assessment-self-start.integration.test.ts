@@ -17,7 +17,11 @@ import {
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
 import { markLessonComplete, startLesson, startLessonQuiz } from '../learn/_actions'
-import { startAssessmentAttempt, submitAssessmentAttempt } from './assessments'
+import {
+  reviewAssessmentAttempt,
+  startAssessmentAttempt,
+  submitAssessmentAttempt,
+} from './assessments'
 
 vi.mock('server-only', () => ({}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
@@ -265,4 +269,33 @@ it('issues no record for a deleted course', async () => {
   } finally {
     await setDeleted(null)
   }
+})
+
+it('tells a reviewer that the course was deleted while the attempt waited', async () => {
+  const [attempt] = await admin.db
+    .insert(trainingAssessments)
+    .values({
+      tenantId,
+      typeId: plainTypeId,
+      personId,
+      courseId,
+      passingScore: 0,
+      graded: true,
+      status: 'in_progress',
+      reviewStatus: 'pending',
+    })
+    .returning()
+  const setDeleted = (deletedAt: Date | null) =>
+    admin.db.update(trainingCourses).set({ deletedAt }).where(eq(trainingCourses.id, courseId))
+  ctx = proctor
+  await setDeleted(new Date())
+  try {
+    expect(await reviewAssessmentAttempt(attempt!.id, new FormData())).toEqual({
+      ok: false,
+      error: expect.stringContaining('was deleted'),
+    })
+  } finally {
+    await setDeleted(null)
+  }
+  expect(await reviewAssessmentAttempt(attempt!.id, new FormData())).toEqual({ ok: true })
 })
