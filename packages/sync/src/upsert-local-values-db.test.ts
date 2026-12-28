@@ -1,14 +1,27 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
+// @ts-expect-error This package compiles without Bun's types; `bun test` provides the module.
+import { mock } from 'bun:test'
 import { eq } from 'drizzle-orm'
 import { createClient, createSuperClient, withTenant, type Database } from '@beaconhs/db'
-import { equipmentItems, orgUnits, people, syncConnections, tenants } from '@beaconhs/db/schema'
+import {
+  customerContacts,
+  equipmentItems,
+  orgUnits,
+  people,
+  syncConnections,
+  syncRuns,
+  tenants,
+} from '@beaconhs/db/schema'
 import { runSync } from './orchestrator'
+import * as registry from './registry'
+import type { Connector } from './types'
 
 const skip = process.env.BEACON_TELEMETRY_DB_TEST !== '1'
 
 type Harness = {
+  tenantId: string
   sync: (entity: 'people' | 'equipment' | 'org_unit', csv: string) => Promise<void>
   db: <T>(fn: (tx: Database) => Promise<T>) => Promise<T>
 }
@@ -30,6 +43,7 @@ async function withConnection(
         .values({ id: connectionId, tenantId, connectorKey: 'csv', name: 'CSV' }),
     )
     await run({
+      tenantId,
       db,
       sync: async (entity, csv) => {
         const config = { syncPolicy: { ownership }, entity, csv }
@@ -151,3 +165,92 @@ test('manual_wins applies later source changes that undo no local edit', { skip 
     assert.deepEqual(await stored(), ['Lift 4', 'Green', 'out_of_service', 'North 4', 'project'])
   })
 })
+
+test('manual_wins links a record made here only when nothing in it changes', { skip }, async () => {
+  await withConnection('manual_wins', async ({ sync, db, tenantId }) => {
+    const stored = () =>
+      db(async (tx) => {
+        const items = await tx.select().from(equipmentItems)
+        const units = await tx.select().from(orgUnits)
+        return [...items, ...units].map((r) => [r.name, r.deletedAt !== null]).sort()
+      })
+    await db(async (tx) => {
+      await tx
+        .insert(equipmentItems)
+        .values({ tenantId, assetTag: 'T1', name: 'Lift', qrToken: 'q' })
+      await tx.insert(orgUnits).values([
+        { tenantId, level: 'site', code: 'S1', name: 'North' },
+        { tenantId, level: 'site', code: 'S2', name: 'Closed', deletedAt: new Date() },
+      ])
+    })
+    const local = await stored()
+    await sync('equipment', 'asset_tag,name\nT1,Source lift')
+    await sync('org_unit', 'code,name\nS1,Source north\nS2,Closed')
+    assert.deepEqual(await stored(), local)
+
+    // Equal values are linked, so the next source change applies.
+    await sync('equipment', 'asset_tag,name\nT1,Lift')
+    await sync('org_unit', 'code,name\nS1,North')
+    await sync('equipment', 'asset_tag,name\nT1,Lift 2')
+    await sync('org_unit', 'code,name\nS1,North 2')
+    assert.deepEqual(await stored(), [
+      ['Closed', true],
+      ['Lift 2', false],
+      ['North 2', false],
+    ])
+  })
+})
+
+test('manual_wins keeps a local parent over a move refused earlier', { skip }, async () => {
+  await withConnection('manual_wins', async ({ sync, db, tenantId }) => {
+    const locations = (rows: string) => sync('org_unit', `code,name,parent\n${rows}`)
+    await locations('R,R,\nA,A,R\nB,B,A')
+    await locations('A,A,B')
+    const [chosen] = await db((tx) =>
+      tx.insert(orgUnits).values({ tenantId, level: 'site', name: 'Chosen' }).returning(),
+    )
+    await db((tx) =>
+      tx.update(orgUnits).set({ parentId: chosen!.id }).where(eq(orgUnits.code, 'A')),
+    )
+    await locations('B,B,R')
+    const [unit] = await db((tx) => tx.select().from(orgUnits).where(eq(orgUnits.code, 'A')))
+    assert.equal(unit!.parentId, chosen!.id)
+    const runs = await db((tx) => tx.select().from(syncRuns).orderBy(syncRuns.startedAt))
+    assert.equal(runs.at(-1)!.status, 'partial')
+  })
+})
+
+// Of the real connectors only CRMs send contacts; this one takes the phone from its config.
+const { getConnector } = registry
+mock.module('./registry', () => ({
+  ...registry,
+  getConnector: (key: string) =>
+    key === 'contact-test'
+      ? ({
+          key,
+          pull: async ({ config }) => [
+            { entity: 'org_unit', externalId: 'S1', data: { name: 'North' } },
+            {
+              entity: 'contact',
+              externalId: 'C1',
+              data: { customerExternalId: 'S1', name: 'Ada', phone: String(config.csv) },
+            },
+          ],
+        } as Connector)
+      : getConnector(key),
+}))
+
+for (const ownership of ['source_wins', 'manual_wins'] as const) {
+  test(`a contact edited here follows the ownership policy (${ownership})`, { skip }, async () => {
+    await withConnection(ownership, async ({ db, sync }) => {
+      await db((tx) => tx.update(syncConnections).set({ connectorKey: 'contact-test' }))
+      const phone = () => db(async (tx) => (await tx.select().from(customerContacts))[0]?.phone)
+      await sync('org_unit', '1')
+      await sync('org_unit', '2')
+      assert.equal(await phone(), '2')
+      await db((tx) => tx.update(customerContacts).set({ phone: 'local' }))
+      await sync('org_unit', '3')
+      assert.equal(await phone(), ownership === 'manual_wins' ? 'local' : '3')
+    })
+  })
+}

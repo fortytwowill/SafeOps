@@ -431,7 +431,7 @@ export async function runSync(args: RunSyncArgs): Promise<RunSyncResult> {
   // A refused parent can become valid once other records have moved, in this run or a later one.
   if (!dryRun) {
     try {
-      await withTenant(db, tenantId, async (tx) => {
+      const moves = await withTenant(db, tenantId, async (tx) => {
         const applied = await applyRefusedParents(tx, {
           tenantId,
           connectionId,
@@ -443,7 +443,11 @@ export async function runSync(args: RunSyncArgs): Promise<RunSyncResult> {
         for (const result of applied) {
           await recordChange(tx, { entity: 'org_unit', externalId: result.externalId }, result)
         }
+        return applied
       })
+      for (const move of moves) {
+        if (move.action === 'conflict') actionStat(stats, 'org_unit', 'conflict')
+      }
     } catch (e) {
       log('error', `Retrying refused location moves failed: ${errMsg(e)}`)
     }

@@ -482,6 +482,35 @@ async function isLinkedRowConflict(
   )
 }
 
+/**
+ * A record found by its natural key was made here, not by this source. Under manual_wins
+ * it may be linked only if that changes nothing in it.
+ */
+function adoptionConflict(
+  ctx: UpsertCtx,
+  row: { id: string },
+  fields: object,
+  after: JsonRecord,
+  rowHash: string,
+): UpsertResult | null {
+  if (ctx.ownershipMode !== 'manual_wins') return null
+  const before = snap(row)
+  const changes = diff(before, after) ?? {}
+  const overwritten = Object.entries({ ...fields, metadata: after.metadata }).some(
+    ([key, value]) => value !== undefined && key in changes,
+  )
+  if (!overwritten) return null
+  return {
+    action: 'conflict',
+    canonicalId: row.id,
+    rowHash,
+    before,
+    after,
+    diff: changes,
+    message: 'Natural-key match contains manually maintained values that differ from the source.',
+  }
+}
+
 function personScalarValuesMatch(
   row: Awaited<ReturnType<typeof selectPerson>>,
   fields: PersonFields,
@@ -1391,6 +1420,7 @@ export async function applyRefusedParents(tx: Database, ctx: UpsertCtx): Promise
       externalId: syncCrosswalk.externalId,
       canonicalId: syncCrosswalk.canonicalId,
       rowHash: syncCrosswalk.rowHash,
+      lastSyncedAt: syncCrosswalk.lastSyncedAt,
     })
     .from(syncCrosswalk)
     .where(
@@ -1417,9 +1447,24 @@ export async function applyRefusedParents(tx: Database, ctx: UpsertCtx): Promise
           names.push(unit.name)
           continue
         }
-        await tx.update(orgUnits).set({ parentId }).where(eq(orgUnits.id, unit.id))
         const before = snap(unit)
         const after = { ...before, parentId }
+        if (
+          await isLinkedRowConflict(tx, ctx, 'org_unit', link.externalId, unit, { parentId }, link)
+        ) {
+          applied.push({
+            action: 'conflict',
+            externalId: link.externalId,
+            canonicalId: unit.id,
+            rowHash,
+            before,
+            after,
+            diff: diff(before, after),
+            message: conflictMessage(),
+          })
+          continue
+        }
+        await tx.update(orgUnits).set({ parentId }).where(eq(orgUnits.id, unit.id))
         applied.push({
           action: 'updated',
           externalId: link.externalId,
@@ -1609,7 +1654,8 @@ async function upsertOrgUnit(
         const synthetic = {
           id: '',
           canonicalId: match.id,
-          lastSyncedAt: match.updatedAt,
+          // Never synced, so under manual_wins the local deletion stands.
+          lastSyncedAt: new Date(0),
         }
         const restored = await restoreOrgUnitOrConflict(
           tx,
@@ -1622,7 +1668,11 @@ async function upsertOrgUnit(
         )
         if (restored) return restored
       }
-      return updateOrgUnit(tx, ctx, externalId, match, matchedFields, rowHash, metadata)
+      const after = { ...orgUnitAfter(matchedFields, snap(match), metadata), id: match.id }
+      return (
+        adoptionConflict(ctx, match, matchedFields, after, rowHash) ??
+        updateOrgUnit(tx, ctx, externalId, match, matchedFields, rowHash, metadata)
+      )
     }
   }
 
@@ -1881,7 +1931,13 @@ async function upsertEquipment(
   }
 
   const match = await findEquipmentByAssetTag(tx, ctx, fields.assetTag)
-  if (match) return updateEquipment(tx, ctx, externalId, match, fields, rowHash, metadata)
+  if (match) {
+    const after = { ...equipmentAfter(fields, snap(match), metadata), id: match.id }
+    return (
+      adoptionConflict(ctx, match, fields, after, rowHash) ??
+      updateEquipment(tx, ctx, externalId, match, fields, rowHash, metadata)
+    )
+  }
 
   return createEquipment(tx, ctx, externalId, fields, rowHash, metadata)
 }
@@ -1998,6 +2054,17 @@ async function upsertContact(
     }
     const before = snap(beforeRow)
     const after = { id: beforeRow.id, ...fields }
+    if (await isLinkedRowConflict(tx, ctx, 'contact', externalId, beforeRow, fields, link)) {
+      return {
+        action: 'conflict',
+        canonicalId: beforeRow.id,
+        rowHash,
+        before,
+        after,
+        diff: diff(before, after),
+        message: conflictMessage(),
+      }
+    }
     if (!ctx.dryRun) {
       await tx.update(customerContacts).set(fields).where(eq(customerContacts.id, beforeRow.id))
       await touchCrosswalk(tx, ctx, link.id, rowHash)
