@@ -41,7 +41,8 @@ function filenameWithExtension(filename: string, extension: 'jpg' | 'webp'): str
  *
  * Animated GIFs are validated and retained because flattening them would
  * silently change their meaning. Static camera formats are auto-oriented,
- * stripped of bulky metadata, resized, and encoded into a browser-safe format.
+ * stripped of metadata, resized, and encoded into a browser-safe format. A small
+ * photo keeps its format and is rewritten only to remove its metadata.
  */
 export async function optimizeUploadedImage(input: {
   body: Buffer
@@ -78,7 +79,31 @@ export async function optimizeUploadedImage(input: {
     contentType === 'image/heic' ||
     contentType === 'image/heif'
 
-  if (!needsOptimization) {
+  // Camera metadata can hold where the photo was taken. An animation keeps its file.
+  const hasPrivateMetadata = !!(metadata.exif || metadata.xmp || metadata.iptc)
+  if (!needsOptimization && hasPrivateMetadata && (metadata.pages ?? 1) === 1) {
+    const upright = source.clone().autoOrient()
+    const { data, info } = await (
+      contentType === 'image/png'
+        ? upright.png()
+        : contentType === 'image/webp'
+          ? upright.webp({ quality: 90 })
+          : contentType === 'image/avif'
+            ? upright.avif({ quality: 70 })
+            : upright.jpeg({ quality: 90 })
+    ).toBuffer({ resolveWithObject: true })
+    if (data.length <= UPLOADED_IMAGE_POLICY.targetBytes) {
+      return {
+        body: data,
+        contentType,
+        filename: input.filename,
+        sizeBytes: data.length,
+        width: info.width,
+        height: info.height,
+        optimized: true,
+      }
+    }
+  } else if (!needsOptimization) {
     return {
       body: input.body,
       contentType,
