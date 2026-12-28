@@ -563,6 +563,7 @@ export const REPORT_ENTITIES: ReportEntity[] = [
       SELECT
         response.id,
         response.tenant_id,
+        response.template_id,
         CASE
           WHEN person.id IS NULL THEN NULL
           ELSE person.last_name || ', ' || person.first_name
@@ -598,6 +599,7 @@ export const REPORT_ENTITIES: ReportEntity[] = [
       { key: 'subject_person_id', label: 'Employee', kind: 'text' },
       { key: 'site_org_unit_id', label: 'Location', kind: 'text' },
       { key: 'app_name', label: 'App', kind: 'text' },
+      { key: 'template_id', label: 'App ID', kind: 'uuid', hidden: true },
       { key: 'monitor_status', label: 'Status', kind: 'enum' },
       { key: 'checkin_interval_minutes', label: 'Check-in interval', kind: 'number' },
       { key: 'grace_period_minutes', label: 'Grace period', kind: 'number' },
@@ -683,6 +685,7 @@ export function mergeAuthorizedReportSources(
       category: source.category,
       description: source.description ?? authored.description,
       relations: source.relations,
+      baseFilter: source.baseFilter,
     }
   })
 }
