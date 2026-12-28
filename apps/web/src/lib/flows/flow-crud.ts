@@ -20,6 +20,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { canManageModule } from '@/lib/module-admin/guard'
 import { moduleAdminByKey } from '@/lib/module-admin/registry'
 import { recordAuditInTransaction } from '@/lib/audit'
+import { canLinkAttachments } from '@/lib/attachment-linking'
 import { isUuid } from '@/lib/list-params'
 import { parseFlowName } from './flow-name-policy'
 import { parseFlowGraph, parseFlowSubject, type FlowSubjectRef } from './flow-policy'
@@ -152,6 +153,23 @@ async function validateCreateResponseTargets(
   return null
 }
 
+/** A flow emails its spreadsheet templates to anyone it names, so its author must be able to open them. */
+async function spreadsheetTemplateError(
+  ctx: RequestContext,
+  graph: AutomationGraph,
+): Promise<string | null> {
+  const ids = graph.nodes.flatMap((node) =>
+    node.data.kind === 'action' && node.data.action.action === 'send_email'
+      ? (node.data.action.spreadsheetAttachments ?? []).map((file) => file.templateAttachmentId)
+      : [],
+  )
+  if (ids.length === 0) return null
+  const allowed = ids.every(isUuid) && (await ctx.db((tx) => canLinkAttachments(ctx, tx, ids)))
+  return allowed
+    ? null
+    : 'A spreadsheet template in this flow no longer exists or you cannot open it. Choose another one.'
+}
+
 async function validateGraphForSubject(
   ctx: RequestContext,
   subject: FlowSubjectRef,
@@ -189,6 +207,8 @@ async function validateGraphForSubject(
     const targetError = await validateCreateResponseTargets(ctx, parsed.graph)
     if (targetError) return { ok: false, error: targetError }
   }
+  const templateError = await spreadsheetTemplateError(ctx, parsed.graph)
+  if (templateError) return { ok: false, error: templateError }
   return parsed
 }
 
