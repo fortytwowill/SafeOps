@@ -12,6 +12,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
 import { canAccessResponseTemplate } from '@/app/(app)/apps/_lib/access'
+import { canSeeGateRecord } from './gate-visibility'
 import { buildFlowAdapter, canManageSubjectGates } from './registry'
 
 export async function resolveFlowGate(args: {
@@ -47,9 +48,16 @@ export async function resolveFlowGate(args: {
   }
 
   const me = ctx.membership?.id ?? null
-  const canManage = canManageSubjectGates(ctx, gate.subjectType, gate.subjectKey)
-  if (!((me && gate.assigneeTenantUserId === me) || canManage)) {
-    return { ok: false, error: 'You are not the approver for this gate' }
+  if (!me || gate.assigneeTenantUserId !== me) {
+    if (!canManageSubjectGates(ctx, gate.subjectType, gate.subjectKey)) {
+      return { ok: false, error: 'You are not the approver for this gate' }
+    }
+    if (
+      gate.subjectType === 'module' &&
+      !(await ctx.db((tx) => canSeeGateRecord(ctx, tx, gate.subjectKey, gate.subjectId)))
+    ) {
+      return { ok: false, error: 'Approval not found' }
+    }
   }
 
   // Atomic transition: only a still-pending gate flips, so two concurrent
