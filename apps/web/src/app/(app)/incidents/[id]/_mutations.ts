@@ -143,7 +143,7 @@ export async function changeIncidentStatus(
         severity: incidents.severity,
       })
       .from(incidents)
-      .where(eq(incidents.id, id))
+      .where(and(eq(incidents.id, id), isNull(incidents.deletedAt)))
       .limit(1)
       .for('update')
     if (!row || row.status === status) return false

@@ -146,7 +146,7 @@ async function assertCanSeeIncident(
         isDraft: incidents.isDraft,
       })
       .from(incidents)
-      .where(eq(incidents.id, incidentId))
+      .where(and(eq(incidents.id, incidentId), isNull(incidents.deletedAt)))
       .limit(1)
     if (!found) return null
     const visible = await canSeeRecord(ctx, tx, {
@@ -477,7 +477,11 @@ async function copyIncident(formData: FormData) {
   if (!sourceId) return
   const titleOverride = String(formData.get('title') ?? '').trim()
   const src = await ctx.db(async (tx) => {
-    const [row] = await tx.select().from(incidents).where(eq(incidents.id, sourceId)).limit(1)
+    const [row] = await tx
+      .select()
+      .from(incidents)
+      .where(and(eq(incidents.id, sourceId), isNull(incidents.deletedAt)))
+      .limit(1)
     if (!row) return null
     // Re-scope the source record: a self/site-tier user must be able to see the
     // incident they are cloning from.
