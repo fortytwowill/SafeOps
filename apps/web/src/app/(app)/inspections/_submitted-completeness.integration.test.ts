@@ -112,7 +112,7 @@ async function submitted(type: { requiresForeman?: boolean; requiresCustomerSign
     inspectionRecordSaver(ctx, record!.id, [
       { fieldId: criterionFieldId(row!.id, 'answer'), value: 'n_a', base: 'pass' },
     ])
-  return { record: record!, now, changeAnswer }
+  return { record: record!, rowId: row!.id, now, changeAnswer }
 }
 
 it('returns a submitted inspection to in progress when its required foreman is removed', async () => {
@@ -152,6 +152,33 @@ it('drops the customer signature when an answer changes after signing', async ()
   await optional.changeAnswer()
   expect(await optional.now()).toMatchObject({
     customerSignatureAttachmentId: null,
+    status: 'submitted',
+  })
+})
+
+it('keeps the customer signature when only the follow-up of a finding changes', async () => {
+  const { record, rowId, now } = await submitted({ requiresCustomerSignature: true })
+  await admin.db
+    .update(inspectionRecordCriteria)
+    .set({
+      answer: 'fail',
+      severity: 'low',
+      nonComplianceDescription: 'Loose',
+      actionTaken: 'Fixed',
+    })
+    .where(eq(inspectionRecordCriteria.id, rowId))
+  const none = { assignedToPersonId: '', assignedDueDate: '' }
+  const saved = await inspectionRecordSaver(ctx, record.id, [
+    {
+      fieldId: criterionFieldId(rowId, 'assignment'),
+      value: { assignedToPersonId: foreman, assignedDueDate: '2030-01-01' },
+      base: none,
+    },
+    { fieldId: criterionFieldId(rowId, 'correctedOn'), value: '2026-01-01', base: '' },
+  ])
+  expect(saved).toMatchObject({ rejected: [] })
+  expect(await now()).toMatchObject({
+    customerSignatureAttachmentId: record.customerSignatureAttachmentId,
     status: 'submitted',
   })
 })
