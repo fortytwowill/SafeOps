@@ -79,6 +79,7 @@ import {
   lockInspectionCriterionForMutation,
   lockVisibleInspectionRecordForMutation,
   markInspectionInProgressIfDraft,
+  clearCustomerSignatureInTx,
   reconcileSubmittedInspectionInTx,
   syncInspectionCorrectiveActionsOnSubmitInTx,
   validateInspectionPhotoAttachmentIdsInTx,
@@ -153,7 +154,10 @@ async function withLockedCriterionMutation(
     const criterion = await lockInspectionCriterionForMutation(tx, ctx.tenantId, recordId, rowId)
     if (!criterion) throw new Error('Inspection criterion not found')
     const changed = await mutate(tx, record, criterion)
-    if (changed) await reconcileSubmittedInspectionInTx(tx, ctx, record)
+    if (changed) {
+      await clearCustomerSignatureInTx(tx, ctx, record)
+      await reconcileSubmittedInspectionInTx(tx, ctx, record)
+    }
     return changed
   })
 }
@@ -530,6 +534,8 @@ async function passAll(formData: FormData) {
       throw new Error('Inspection criteria changed before they could all be marked pass')
     }
     await markInspectionInProgressIfDraft(tx, ctx, record)
+    await clearCustomerSignatureInTx(tx, ctx, record)
+    await reconcileSubmittedInspectionInTx(tx, ctx, record)
     await recordAuditInTransaction(tx, ctx, {
       entityType: 'inspection_record',
       entityId: recordId,
@@ -578,6 +584,8 @@ async function markSectionNa(formData: FormData) {
       .returning({ id: inspectionRecordCriteria.id })
     if (updated.length === 0) return 0
     await markInspectionInProgressIfDraft(tx, ctx, record)
+    await clearCustomerSignatureInTx(tx, ctx, record)
+    await reconcileSubmittedInspectionInTx(tx, ctx, record)
     await recordAuditInTransaction(tx, ctx, {
       entityType: 'inspection_record',
       entityId: recordId,
@@ -643,6 +651,10 @@ async function saveCustomerSignature(formData: FormData) {
         .returning({ id: attachments.id })
       if (!retired) throw new Error('The previous customer signature could not be retired')
     }
+    await reconcileSubmittedInspectionInTx(tx, ctx, {
+      ...current,
+      customerSignatureAttachmentId: attachmentId,
+    })
     await recordAuditInTransaction(tx, ctx, {
       entityType: 'inspection_record',
       entityId: recordId,

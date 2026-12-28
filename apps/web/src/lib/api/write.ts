@@ -69,6 +69,7 @@ import {
   lockVisibleInspectionRecord,
   materialiseCriteriaForRecordInTx,
   nextInspectionReferenceInTx,
+  reconcileSubmittedInspectionInTx,
   syncInspectionCorrectiveActionsOnSubmitInTx,
 } from '@/app/(app)/inspections/_lib'
 import { nextReference } from '@/lib/reference'
@@ -1180,6 +1181,12 @@ async function updateInspection(
         siteOrgUnitId: updated.siteOrgUnitId,
       },
     })
+    if (
+      hasOwn(effectivePatch, 'foremanPersonIds') &&
+      (await reconcileSubmittedInspectionInTx(tx, ctx, updated))
+    ) {
+      updated.status = 'in_progress'
+    }
     return { before, updated, changed: true }
   })
 
