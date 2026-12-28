@@ -22,6 +22,11 @@ const presentation = {
   iconKey: z.string().max(48).optional(),
   hidden: z.boolean().optional(),
 }
+// Everyone in the tenant can click these, so a link must not run script.
+const LINK_PROTOCOLS = ['http:', 'https:', 'mailto:', 'tel:']
+const isNavLink = (href: string) =>
+  URL.canParse(href, 'https://app.invalid') &&
+  LINK_PROTOCOLS.includes(new URL(href, 'https://app.invalid').protocol)
 const NavConfigSchema: z.ZodType<TenantNavConfig> = z.object({
   version: z.literal(1),
   groups: z.array(
@@ -44,7 +49,7 @@ const NavConfigSchema: z.ZodType<TenantNavConfig> = z.object({
           }),
           z.object({
             kind: z.literal('link'),
-            href: z.string().refine((href) => URL.canParse(href, 'https://app.invalid')),
+            href: z.string().refine(isNavLink),
             label: z.string(),
             ...presentation,
           }),
