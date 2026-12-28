@@ -1,6 +1,7 @@
 import { and, eq, isNotNull, isNull } from 'drizzle-orm'
 import type { Database } from '@beaconhs/db'
 import {
+  aiConversationShares,
   apiKeys,
   people,
   roleAssignments,
@@ -27,7 +28,7 @@ export async function removeTenantMembership(tx: Database, tenantId: string, mem
     .returning({ id: tenantUsers.id, userId: tenantUsers.userId })
   if (!removed) return null
   await releasePersonLink(tx, tenantId, removed.userId)
-  await clearMembershipGrants(tx, tenantId, membershipId)
+  await clearMembershipGrants(tx, tenantId, membershipId, removed.userId)
   const revoked = await tx
     .update(apiKeys)
     .set({ revokedAt: new Date(), updatedAt: new Date() })
@@ -50,7 +51,12 @@ async function releasePersonLink(tx: Database, tenantId: string, userId: string)
     .returning({ id: people.id })
 }
 
-async function clearMembershipGrants(tx: Database, tenantId: string, membershipId: string) {
+async function clearMembershipGrants(
+  tx: Database,
+  tenantId: string,
+  membershipId: string,
+  userId: string,
+) {
   await tx
     .delete(roleAssignments)
     .where(
@@ -62,6 +68,14 @@ async function clearMembershipGrants(tx: Database, tenantId: string, membershipI
       and(
         eq(userPermissionOverrides.tenantId, tenantId),
         eq(userPermissionOverrides.tenantUserId, membershipId),
+      ),
+    )
+  await tx
+    .delete(aiConversationShares)
+    .where(
+      and(
+        eq(aiConversationShares.tenantId, tenantId),
+        eq(aiConversationShares.targetUserId, userId),
       ),
     )
 }
@@ -86,7 +100,7 @@ export async function restoreRemovedMembership(
     .for('update')
   if (!existing?.removedAt) return null
   await releasePersonLink(tx, input.tenantId, input.userId)
-  await clearMembershipGrants(tx, input.tenantId, existing.id)
+  await clearMembershipGrants(tx, input.tenantId, existing.id, input.userId)
   const invitedAt = new Date(
     Math.max(input.invitedAt.getTime(), (existing.invitedAt?.getTime() ?? 0) + 1),
   )

@@ -12,9 +12,16 @@ vi.mock('@beaconhs/jobs/rate-limit', () => ({
 
 import { eq } from 'drizzle-orm'
 import { createClient, withTenant } from '@beaconhs/db'
-import { apiKeys, tenants, tenantUsers, users } from '@beaconhs/db/schema'
+import {
+  aiConversations,
+  aiConversationShares,
+  apiKeys,
+  tenants,
+  tenantUsers,
+  users,
+} from '@beaconhs/db/schema'
 import { authenticateApiKey } from './api/auth'
-import { removeTenantMembership } from './tenant-membership-lifecycle'
+import { removeTenantMembership, restoreRemovedMembership } from './tenant-membership-lifecycle'
 
 const url = process.env.DATABASE_URL
 const adminUrl = process.env.SUPERADMIN_DATABASE_URL
@@ -90,4 +97,45 @@ it('stops the API keys a removed member created, and only those', async () => {
 
   await expect(signIn(theirs)).rejects.toThrow('API key has been revoked')
   expect((await signIn(shared)).key.name).toBe('Shared')
+})
+
+it('ends the conversation shares of a removed member, also after a new invitation', async () => {
+  const ctx = as('admin.users.manage')
+  const memberUser = randomUUID(),
+    memberId = randomUUID()
+  await admin.db
+    .insert(users)
+    .values({ id: memberUser, name: 'M', email: `${memberUser}@example.com` })
+  await admin.db.insert(tenantUsers).values({ id: memberId, tenantId, userId: memberUser })
+  const [conversation] = await admin.db
+    .insert(aiConversations)
+    .values({ tenantId, userId, scope: 'assistant', title: 'Shared' })
+    .returning()
+  await admin.db.insert(aiConversationShares).values({
+    tenantId,
+    conversationId: conversation!.id,
+    targetType: 'user',
+    targetUserId: memberUser,
+  })
+  await ctx.db((tx) => removeTenantMembership(tx, tenantId, memberId))
+  const restored = await ctx.db((tx) =>
+    restoreRemovedMembership(tx, {
+      tenantId,
+      userId: memberUser,
+      displayName: 'M',
+      invitedBy: userId,
+      invitedAt: new Date(),
+      status: 'active',
+    }),
+  )
+  expect(restored?.id).toBe(memberId)
+  expect(
+    await admin.db
+      .select()
+      .from(aiConversationShares)
+      .where(eq(aiConversationShares.targetUserId, memberUser)),
+  ).toEqual([])
+  await admin.db.delete(aiConversations).where(eq(aiConversations.tenantId, tenantId))
+  await admin.db.delete(tenantUsers).where(eq(tenantUsers.id, memberId))
+  await admin.db.delete(users).where(eq(users.id, memberUser))
 })
