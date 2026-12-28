@@ -12,6 +12,7 @@ import {
 import { assertCan } from '@beaconhs/tenant'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { equipmentScopeWhere } from '../../../../lib/equipment-scope'
 import { requireRequestContext } from '../../../../lib/auth'
 import { recordAuditInTransaction } from '../../../../lib/audit'
 import {
@@ -35,7 +36,7 @@ export async function transferLocation(formData: FormData) {
   const note = optionalTextInput(formData.get('note'), 'Transfer note', 2_000)
 
   await ctx.db(async (tx) => {
-    const [item] = await lockEquipmentCustodyRows(tx, [id])
+    const [item] = await lockEquipmentCustodyRows(tx, [id], await equipmentScopeWhere(ctx, tx))
     if (!item || item.deletedAt) throw new Error('Equipment item not found')
     if (siteOrgUnitId && siteOrgUnitId !== item.currentSiteOrgUnitId) {
       const [site] = await tx

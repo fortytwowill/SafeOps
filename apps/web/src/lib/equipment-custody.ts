@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import type { Database } from '@beaconhs/db'
 import {
   equipmentCheckouts,
@@ -54,6 +54,7 @@ export function isEquipmentAvailableForCheckout(state: EquipmentAvailabilityStat
 export async function lockEquipmentCustodyRows(
   tx: Database,
   itemIds: readonly string[],
+  scope?: SQL,
 ): Promise<LockedEquipmentCustodyRow[]> {
   if (itemIds.length === 0) return []
   return tx
@@ -69,7 +70,7 @@ export async function lockEquipmentCustodyRows(
       isCheckedOut: equipmentIsCheckedOutSql,
     })
     .from(equipmentItems)
-    .where(inArray(equipmentItems.id, [...itemIds]))
+    .where(and(inArray(equipmentItems.id, [...itemIds]), scope))
     .orderBy(asc(equipmentItems.id))
     .for('update')
 }

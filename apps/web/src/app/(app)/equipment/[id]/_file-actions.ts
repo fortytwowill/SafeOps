@@ -8,6 +8,7 @@ import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { attachmentIsUsed } from '@/lib/attachment-use'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { requireRequestContext } from '@/lib/auth'
+import { equipmentScopeWhere } from '@/lib/equipment-scope'
 import { EQUIPMENT_FILE_KINDS, mergeEquipmentFileMetadata } from '@/lib/equipment/mutation-input'
 import {
   optionalTextInput,
@@ -52,7 +53,13 @@ export async function attachEquipmentFile(input: {
       const [item] = await tx
         .select({ id: equipmentItems.id })
         .from(equipmentItems)
-        .where(and(eq(equipmentItems.id, parsed.itemId), isNull(equipmentItems.deletedAt)))
+        .where(
+          and(
+            eq(equipmentItems.id, parsed.itemId),
+            isNull(equipmentItems.deletedAt),
+            await equipmentScopeWhere(ctx, tx),
+          ),
+        )
         .limit(1)
         .for('update')
       if (!item) throw new Error('Equipment item was not found.')
@@ -110,6 +117,12 @@ export async function deleteEquipmentFile(formData: FormData) {
   const attachmentId = requireUuidInput(formData.get('attachmentId'), 'Attachment')
 
   await ctx.db(async (tx) => {
+    const [item] = await tx
+      .select({ id: equipmentItems.id })
+      .from(equipmentItems)
+      .where(and(eq(equipmentItems.id, itemId), await equipmentScopeWhere(ctx, tx)))
+      .limit(1)
+    if (!item) throw new Error('Equipment item was not found.')
     const [row] = await tx
       .select()
       .from(attachments)
