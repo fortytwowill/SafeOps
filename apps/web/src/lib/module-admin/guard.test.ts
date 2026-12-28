@@ -45,6 +45,15 @@ describe('management navigation permission boundaries', () => {
     await expect(redirectToModuleManagement('training')).rejects.toThrow('/training/classes/flows')
   })
 
+  it('opens journal automations for someone who assigns journals but cannot read them all', async () => {
+    vi.mocked(requireRequestContext).mockResolvedValue(context(['journals.assign']))
+    await expect(redirectToModuleManagement('journals')).rejects.toThrow('/journals/flows')
+    vi.mocked(requireRequestContext).mockResolvedValue(
+      context(['journals.assign', 'journals.read.all']),
+    )
+    await expect(redirectToModuleManagement('journals')).rejects.toThrow('/journals/tags')
+  })
+
   it('returns operational viewers to the module instead of exposing configuration', async () => {
     vi.mocked(requireRequestContext).mockResolvedValue(context(['equipment.read.all']))
     await expect(redirectToModuleManagement('equipment')).rejects.toThrow('/equipment')
