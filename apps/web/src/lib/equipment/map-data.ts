@@ -12,6 +12,26 @@ import { isUuid } from '@/lib/list-params'
 import { formatDateTime } from '@/lib/datetime'
 import { TELEMETRY_HEALTH_LABELS, telemetryHealthSql } from './telemetry'
 
+type Asset = typeof assets.$inferSelect
+
+/**
+ * The tracker as its linked equipment may show it. A position from before the
+ * link belongs to whatever the tracker was on then, like in the GPS history.
+ */
+export function trackerSinceLinked(asset: Asset): Asset {
+  if (!asset.boundAt || !asset.locationObservedAt || asset.locationObservedAt >= asset.boundAt)
+    return asset
+  return {
+    ...asset,
+    latitude: null,
+    longitude: null,
+    locationObservedAt: null,
+    speedKph: null,
+    engineOn: null,
+    address: null,
+  }
+}
+
 /** Shared tenant/scoped, paginated tracker query for the map and dashboard. */
 export async function loadEquipmentMap(
   ctx: RequestContext,
@@ -25,6 +45,7 @@ export async function loadEquipmentMap(
       siteCol: equipmentItems.currentSiteOrgUnitId,
       personCol: equipmentItems.currentHolderPersonId,
     })
+    const sinceLinked = sql`${assets.locationObservedAt} >= ${assets.boundAt}`
     const visible = and(
       isNull(equipmentItems.deletedAt),
       isNull(syncConnections.deletedAt),
@@ -38,7 +59,7 @@ export async function loadEquipmentMap(
             ilike(equipmentItems.assetTag, `%${params.q}%`),
             ilike(equipmentItems.name, `%${params.q}%`),
             ilike(assets.name, `%${params.q}%`),
-            ilike(assets.address, `%${params.q}%`),
+            and(sinceLinked, ilike(assets.address, `%${params.q}%`)),
             ilike(orgUnits.name, `%${params.q}%`),
           )
         : undefined,
@@ -46,9 +67,9 @@ export async function loadEquipmentMap(
         ? eq(telemetryHealthSql, health as keyof typeof TELEMETRY_HEALTH_LABELS)
         : undefined,
       motion === 'moving'
-        ? sql`${assets.speedKph} > 0`
+        ? and(sinceLinked, sql`${assets.speedKph} > 0`)
         : motion === 'stationary'
-          ? eq(assets.speedKph, 0)
+          ? and(sinceLinked, eq(assets.speedKph, 0))
           : undefined,
       source && isUuid(source) ? eq(syncConnections.id, source) : undefined,
     )
@@ -87,7 +108,11 @@ export async function loadEquipmentMap(
       .innerJoin(syncConnections, eq(syncConnections.id, assets.connectionId))
       .where(visible)
       .orderBy(asc(syncConnections.name))
-    return { rows, sources, total: Number(total?.count ?? 0) }
+    return {
+      rows: rows.map((row) => ({ ...row, asset: trackerSinceLinked(row.asset) })),
+      sources,
+      total: Number(total?.count ?? 0),
+    }
   })
 }
 

@@ -451,7 +451,7 @@ export async function runSync(args: RunSyncArgs): Promise<RunSyncResult> {
   // A refused parent can become valid once other records have moved, in this run or a later one.
   if (!dryRun) {
     try {
-      await write(async (tx) => {
+      const moves = await write(async (tx) => {
         const applied = await applyRefusedParents(tx, {
           tenantId,
           connectionId,

@@ -13,6 +13,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { mergeHref, parsePrefixedListParams, pickString } from '@/lib/list-params'
 import { formatDateTime } from '@/lib/datetime'
+import { trackerSinceLinked } from '@/lib/equipment/map-data'
 import { TELEMETRY_HEALTH_LABELS, telemetryHealthSql } from '@/lib/equipment/telemetry'
 import { EquipmentTelemetryMap, type EquipmentMapPoint } from './equipment-telemetry-map'
 import { SearchInput } from './search-input'
@@ -95,7 +96,9 @@ export async function EquipmentTelemetryPanel({
     return { ...row, history, total: Number(total?.count ?? 0) }
   })
   if (!data) return null
-  const { asset, health } = data
+  // An administrator checks the tracker itself; a member sees the equipment it is on.
+  const asset = trackerId ? data.asset : trackerSinceLinked(data.asset)
+  const { health } = data
   const points: EquipmentMapPoint[] = []
   if (asset.latitude !== null && asset.longitude !== null && asset.locationObservedAt) {
     const latestPoint = {
