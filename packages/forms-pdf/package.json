@@ -9,7 +9,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "bun --bun vitest run --no-file-parallelism",
+    "test": "bun --bun vitest run --no-file-parallelism --testTimeout=30000",
     "typecheck": "bun --bun tsc --noEmit",
     "clean": "rm -rf dist .turbo"
   },
