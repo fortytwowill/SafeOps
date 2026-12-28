@@ -5,11 +5,12 @@
 // client builder inside a transition.
 
 import { revalidatePath } from 'next/cache'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { inspectionBankCriteria, inspectionBanks } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
-import { recordAudit } from '@/lib/audit'
+import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
+import { auditedPatch } from '@/lib/audit-patch'
 import { parseInspectionResponseConfig } from '@/lib/inspection-response-config'
 
 async function manageCtx() {
@@ -123,18 +124,21 @@ export async function updateBankCriterion(input: {
 }) {
   const ctx = await manageCtx()
   await ctx.db(async (tx) => {
+    const [current] = await tx
+      .select()
+      .from(inspectionBankCriteria)
+      .where(
+        and(
+          eq(inspectionBankCriteria.id, input.id),
+          eq(inspectionBankCriteria.bankId, input.bankId),
+        ),
+      )
+      .limit(1)
+      .for('update')
+    if (!current) throw new Error('Criterion not found')
     const patch: Record<string, unknown> = {}
     if (input.text !== undefined) patch.text = input.text.trim() || 'Criterion'
     if (input.responseType !== undefined || input.choiceOptions !== undefined) {
-      const [current] = await tx
-        .select({
-          responseType: inspectionBankCriteria.responseType,
-          choiceOptions: inspectionBankCriteria.choiceOptions,
-        })
-        .from(inspectionBankCriteria)
-        .where(eq(inspectionBankCriteria.id, input.id))
-        .limit(1)
-      if (!current) throw new Error('Criterion not found')
       const response = parseInspectionResponseConfig(
         input.responseType ?? current.responseType,
         input.choiceOptions ?? current.choiceOptions,
@@ -144,26 +148,44 @@ export async function updateBankCriterion(input: {
     }
     if (input.requiresPhoto !== undefined) patch.requiresPhoto = input.requiresPhoto
     if (input.requiresComment !== undefined) patch.requiresComment = input.requiresComment
-    if (Object.keys(patch).length > 0) {
-      await tx
-        .update(inspectionBankCriteria)
-        .set(patch)
-        .where(eq(inspectionBankCriteria.id, input.id))
-    }
+    const change = auditedPatch(current, patch)
+    if (!change) return
+    await tx
+      .update(inspectionBankCriteria)
+      .set(patch)
+      .where(eq(inspectionBankCriteria.id, current.id))
+    await recordAuditInTransaction(tx, ctx, {
+      entityType: 'inspection_bank',
+      entityId: input.bankId,
+      action: 'update',
+      summary: `Updated criterion: "${current.text.slice(0, 60)}"`,
+      metadata: { criterionId: current.id },
+      ...change,
+    })
   })
   revalidateBank(input.bankId)
 }
 
 export async function deleteBankCriterion(input: { bankId: string; id: string }) {
   const ctx = await manageCtx()
-  await ctx.db((tx) =>
-    tx.delete(inspectionBankCriteria).where(eq(inspectionBankCriteria.id, input.id)),
-  )
-  await recordAudit(ctx, {
-    entityType: 'inspection_bank',
-    entityId: input.bankId,
-    action: 'update',
-    summary: 'Removed a criterion',
+  await ctx.db(async (tx) => {
+    const [removed] = await tx
+      .delete(inspectionBankCriteria)
+      .where(
+        and(
+          eq(inspectionBankCriteria.id, input.id),
+          eq(inspectionBankCriteria.bankId, input.bankId),
+        ),
+      )
+      .returning({ text: inspectionBankCriteria.text })
+    if (!removed) throw new Error('Criterion not found')
+    await recordAuditInTransaction(tx, ctx, {
+      entityType: 'inspection_bank',
+      entityId: input.bankId,
+      action: 'update',
+      summary: 'Removed a criterion',
+      before: removed,
+    })
   })
   revalidateBank(input.bankId)
 }
@@ -175,8 +197,20 @@ export async function reorderBankCriteria(input: { bankId: string; ids: string[]
       await tx
         .update(inspectionBankCriteria)
         .set({ sequence: i })
-        .where(eq(inspectionBankCriteria.id, input.ids[i]!))
+        .where(
+          and(
+            eq(inspectionBankCriteria.id, input.ids[i]!),
+            eq(inspectionBankCriteria.bankId, input.bankId),
+          ),
+        )
     }
+    await recordAuditInTransaction(tx, ctx, {
+      entityType: 'inspection_bank',
+      entityId: input.bankId,
+      action: 'update',
+      summary: 'Reordered criteria',
+      after: { criterionIds: input.ids },
+    })
   })
   revalidateBank(input.bankId)
 }
