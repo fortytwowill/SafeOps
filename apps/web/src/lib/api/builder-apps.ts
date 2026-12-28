@@ -38,7 +38,7 @@ import type { RequestContext } from '@beaconhs/tenant'
 import { DEFAULT_LOCALE, localizeText, type AppLocale } from '@beaconhs/i18n'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { clearSignaturesOfChangedAnswers } from '@/app/(app)/apps/_lib/response-signoff'
-import { computeFormScore } from '@/app/(app)/apps/_lib/score-router'
+import { rescoreEditedResponse } from '@/app/(app)/apps/_lib/score-router'
 import { repopulateParticipants } from '@/app/(app)/apps/_lib/participants'
 import { answerFileError } from '@/lib/attachment-linking'
 import { recordAudit } from '@/lib/audit'
@@ -250,19 +250,6 @@ function assertKnownDataKeys(schema: FormSchemaV1, data: Record<string, unknown>
       `Unknown response field${unknown.length === 1 ? '' : 's'}: ${unknown.join(', ')}`,
     )
   }
-}
-
-function repeatingRows(
-  schema: FormSchemaV1,
-  data: Record<string, unknown>,
-): Record<string, Array<Record<string, unknown>>> {
-  const rows: Record<string, Array<Record<string, unknown>>> = {}
-  for (const section of schema.sections) {
-    if (!section.repeating) continue
-    const value = data[section.id]
-    rows[section.id] = Array.isArray(value) ? (value as Array<Record<string, unknown>>) : []
-  }
-  return rows
 }
 
 function appSummary(
@@ -700,7 +687,7 @@ export async function updateBuilderAppResponse(
     const fileError = await answerFileError(ctx, tx, id, nextData)
     if (fileError) throw ApiError.invalid('Validation failed', [fileError])
 
-    const verdict = computeFormScore(row.schema, nextData, repeatingRows(row.schema, nextData))
+    const verdict = rescoreEditedResponse(row.schema, row.response, nextData)
     const patch: Partial<typeof formResponses.$inferInsert> = {
       data: nextData,
       complianceScore: String(verdict.score),

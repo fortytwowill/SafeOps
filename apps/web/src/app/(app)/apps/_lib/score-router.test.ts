@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FormSchemaV1 } from '@beaconhs/forms-core'
-import { computeFormScore } from './score-router'
+import { computeFormScore, rescoreEditedResponse } from './score-router'
 
 function schemaWith(
   sections: FormSchemaV1['sections'],
@@ -106,5 +106,22 @@ describe('computeFormScore', () => {
       failedFieldKeys: [],
       status: 'pending_review',
     })
+  })
+})
+
+describe('rescoreEditedResponse', () => {
+  const schema = schemaWith([
+    { id: 'main', fields: [{ id: 'guard', type: 'pass_fail_na', label: { en: 'Guard' } }] },
+  ])
+  const after = (complianceStatus: string, stored: string, edited: string) =>
+    rescoreEditedResponse(schema, { data: { guard: stored }, complianceStatus }, { guard: edited })
+      .status
+
+  it('keeps a flag that a Flow set on answers that pass', () => {
+    expect(after('non_compliant', 'pass', 'na')).toBe('non_compliant')
+  })
+  it('clears a failure that the answers caused and an edit corrected', () => {
+    expect(after('non_compliant', 'fail', 'pass')).toBe('compliant')
+    expect(after('compliant', 'pass', 'fail')).toBe('non_compliant')
   })
 })

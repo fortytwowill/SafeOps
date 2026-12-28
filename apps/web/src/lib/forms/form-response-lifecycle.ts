@@ -27,7 +27,11 @@ import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { canEditResponsePayload } from '@/app/(app)/apps/_lib/access-policy'
 import { responsePayload } from '@/app/(app)/apps/_lib/response-payload'
 import { clearSignaturesOfChangedAnswers } from '@/app/(app)/apps/_lib/response-signoff'
-import { computeFormScore, type ComputeFormScoreResult } from '@/app/(app)/apps/_lib/score-router'
+import {
+  computeFormScore,
+  repeatingRows,
+  type ComputeFormScoreResult,
+} from '@/app/(app)/apps/_lib/score-router'
 import { repopulateParticipants } from '@/app/(app)/apps/_lib/participants'
 import { answerFileError } from '@/lib/attachment-linking'
 import { recordAudit } from '@/lib/audit'
@@ -53,19 +57,6 @@ type SubmitFormResponseLifecycleResult =
       submittedAt: Date
     }
   | { ok: false; errors: ValidationError[] }
-
-function repeatingRows(
-  schema: typeof formTemplateVersions.$inferSelect.schema,
-  data: Record<string, unknown>,
-): Record<string, Array<Record<string, unknown>>> {
-  const rows: Record<string, Array<Record<string, unknown>>> = {}
-  for (const sec of schema.sections) {
-    if (!sec.repeating) continue
-    const value = data[sec.id]
-    rows[sec.id] = Array.isArray(value) ? (value as Array<Record<string, unknown>>) : []
-  }
-  return rows
-}
 
 /**
  * The lock columns for a record that just became final, when its app locks records by

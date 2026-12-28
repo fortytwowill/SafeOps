@@ -321,3 +321,12 @@ it('keeps a signature that never covered the section being filled in', async () 
   await fill('note', 'rewritten', 'signed text')
   expect(await signedSteps()).toEqual([])
 })
+
+it('keeps the non-compliant flag of a flow when an answer is edited', async () => {
+  await admin.db
+    .update(formResponses)
+    .set({ complianceStatus: 'non_compliant' })
+    .where(eq(formResponses.id, responseId))
+  expect(await edit('corrected typo', 'signed text')).toMatchObject({ ok: true })
+  expect((await response()).complianceStatus).toBe('non_compliant')
+})

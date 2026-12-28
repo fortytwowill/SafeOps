@@ -193,3 +193,38 @@ export function severityFromScore(score: number): 'low' | 'medium' | 'high' | 'c
   if (score >= 40) return 'high'
   return 'critical'
 }
+
+/** The rows of each repeating section, as the score formula reads them. */
+export function repeatingRows(
+  schema: FormSchemaV1,
+  data: Record<string, unknown>,
+): Record<string, Array<Record<string, unknown>>> {
+  return Object.fromEntries(
+    schema.sections
+      .filter((section) => section.repeating)
+      .map((section) => {
+        const value = data[section.id]
+        return [section.id, Array.isArray(value) ? value : []]
+      }),
+  )
+}
+
+/**
+ * The verdict after an edit. A Flow can flag a record that its answers alone do
+ * not fail, and an edit does not run Flows again, so that flag stays. To clear
+ * it, reopen and finalize the record: that starts from the answers and runs them.
+ */
+export function rescoreEditedResponse(
+  schema: FormSchemaV1,
+  before: { data: Record<string, unknown> | null; complianceStatus: string | null },
+  data: Record<string, unknown>,
+): ComputeFormScoreResult {
+  const verdict = computeFormScore(schema, data, repeatingRows(schema, data))
+  if (before.complianceStatus !== 'non_compliant' || verdict.status === 'non_compliant') {
+    return verdict
+  }
+  const stored = before.data ?? {}
+  const failedByAnswers =
+    computeFormScore(schema, stored, repeatingRows(schema, stored)).status === 'non_compliant'
+  return failedByAnswers ? verdict : { ...verdict, status: 'non_compliant' }
+}
