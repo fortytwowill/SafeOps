@@ -47,6 +47,7 @@ import { ExpressionField, exprLabel } from './expression-field.client'
 import { VizRenderer } from '../../_viz/viz-renderer.client'
 import { VizIcon } from '../../_viz/viz-icon'
 import { createCard, generateCard, previewCard, updateCard } from '../_actions'
+import { AI_CARD_PROMPT_MAX_LENGTH } from '../_lib/card-display'
 import {
   INSIGHT_CARD_DESCRIPTION_MAX_LENGTH,
   INSIGHT_CARD_NAME_MAX_LENGTH,
@@ -904,6 +905,7 @@ export function CardStudio({
                         <div className="mt-2 space-y-2">
                           <textarea
                             value={analysisPrompt}
+                            maxLength={AI_CARD_PROMPT_MAX_LENGTH}
                             onChange={(e) => setAnalysisPrompt(e.target.value)}
                             rows={3}
                             placeholder={tGenerated('m_11703db1d01de8')}

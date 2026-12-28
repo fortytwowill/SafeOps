@@ -18,6 +18,7 @@ import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { resolveAnalyticsAccess, runAuthorizedBhql } from '@/lib/analytics-access'
 import { canCreateInsights, canPublishInsights } from '../_access'
 import { generateBhqlFromPrompt } from './_lib/ai-card'
+import { parseCardDisplay } from './_lib/card-display'
 import { isUuid } from '@/lib/list-params'
 import {
   INSIGHT_CARD_DESCRIPTION_MAX_LENGTH,
@@ -132,6 +133,8 @@ export async function createCard(input: {
     maxLength: INSIGHT_CARD_DESCRIPTION_MAX_LENGTH,
   })
   if (!parsedDescription.ok) return parsedDescription
+  const display = parseCardDisplay(input)
+  if (!display) return { ok: false, error: 'Invalid Card.' }
   try {
     const row = await ctx.db(async (tx) => {
       const access = await resolveAnalyticsAccess(ctx, tx, { authoring: true })
@@ -143,11 +146,11 @@ export async function createCard(input: {
           createdBy: ctx.userId,
           name: parsedName.value,
           description: parsedDescription.value,
-          kind: input.kind ?? 'question',
+          kind: display.kind,
           query,
-          vizType: input.vizType,
-          vizSettings: input.vizSettings ?? {},
-          config: input.config ?? null,
+          vizType: display.vizType,
+          vizSettings: display.vizSettings,
+          config: display.config,
         })
         .returning({ id: insightCards.id })
       if (!created) throw new Error('Could not create the Card.')
@@ -208,6 +211,8 @@ export async function updateCard(input: {
     maxLength: INSIGHT_CARD_DESCRIPTION_MAX_LENGTH,
   })
   if (!parsedDescription.ok) return parsedDescription
+  const display = parseCardDisplay(input)
+  if (!display) return { ok: false, error: 'Invalid Card.' }
   try {
     const updated = await ctx.db(async (tx) => {
       const [card] = await tx
@@ -226,11 +231,11 @@ export async function updateCard(input: {
         .set({
           name,
           description: parsedDescription.value,
-          kind: input.kind ?? 'question',
+          kind: display.kind,
           query,
-          vizType: input.vizType,
-          vizSettings: input.vizSettings ?? {},
-          config: input.config ?? null,
+          vizType: display.vizType,
+          vizSettings: display.vizSettings,
+          config: display.config,
         })
         .where(and(eq(insightCards.id, input.id), isNull(insightCards.deletedAt)))
         .returning({ id: insightCards.id })
