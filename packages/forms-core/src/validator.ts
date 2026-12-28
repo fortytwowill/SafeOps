@@ -1,4 +1,10 @@
-import { evaluateLogicRule, type EvalContext, type FieldValueMap, type RowMap } from './evaluator'
+import {
+  evaluateLogicRule,
+  MAX_LONG_TEXT_LENGTH,
+  type EvalContext,
+  type FieldValueMap,
+  type RowMap,
+} from './evaluator'
 import { storesResponseValue } from './field-types'
 import { isApplicationAttachmentUrl } from './sanitize'
 import {
@@ -28,7 +34,6 @@ const MAX_TABLE_ROWS = 500
 const MAX_SELECTIONS = 100
 const MAX_ATTACHMENTS = 50
 const MAX_SHORT_TEXT_LENGTH = 10_000
-const MAX_LONG_TEXT_LENGTH = 100_000
 const MAX_RICH_TEXT_HTML_LENGTH = 500_000
 // Parsing cost grows much faster than length for unclosed markup, so tags are
 // bounded before any parse. Editor output is far below both limits.
