@@ -4,10 +4,24 @@
 // of one email per alert. The notify worker holds non-critical emails back when
 // digest mode is on, so this is where they actually go out.
 
-import { and, asc, count, eq, gt, gte, inArray, isNull, lte, notInArray, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  lte,
+  notExists,
+  notInArray,
+  sql,
+} from 'drizzle-orm'
 import { createHash } from 'node:crypto'
 import { activeTenantsWhere, db, withSuperAdmin, withTenant } from '@beaconhs/db'
 import {
+  notificationPreferences,
   notifications,
   tenantNotificationPolicy,
   tenantNotificationSettings,
@@ -50,15 +64,19 @@ export async function scanDigests(scheduledFor: Date = new Date()): Promise<Dige
       if (!pol || pol.digestMode === 'off' || pol.digestHourUtc !== hour) return
       if (pol.digestMode === 'weekly' && !isMonday) return
       const settings = await tx
-        .select({ category: tenantNotificationSettings.category })
+        .select({
+          category: tenantNotificationSettings.category,
+          enabled: tenantNotificationSettings.enabled,
+          channels: tenantNotificationSettings.channels,
+        })
         .from(tenantNotificationSettings)
-        .where(
-          and(
-            eq(tenantNotificationSettings.tenantId, t.id),
-            eq(tenantNotificationSettings.enabled, false),
-          ),
+        .where(eq(tenantNotificationSettings.tenantId, t.id))
+      // The same rules as an immediate email; see the notify worker.
+      const disabledCategories = settings
+        .filter(
+          (row) => !row.enabled || (row.channels.length > 0 && !row.channels.includes('email')),
         )
-      const disabledCategories = settings.map((row) => row.category)
+        .map((row) => row.category)
       if (!pol.remindersEnabled) disabledCategories.push('compliance')
       const categoryFilter = and(
         disabledCategories.length
@@ -67,6 +85,20 @@ export async function scanDigests(scheduledFor: Date = new Date()): Promise<Dige
         pol.equipmentRemindersEnabled === false
           ? notInArray(notifications.type, ['equipment.maintenance_due', 'equipment.reminder_due'])
           : undefined,
+        notExists(
+          tx
+            .select({ one: sql`1` })
+            .from(notificationPreferences)
+            .where(
+              and(
+                eq(notificationPreferences.tenantId, notifications.tenantId),
+                eq(notificationPreferences.userId, notifications.userId),
+                eq(notificationPreferences.category, notifications.category),
+                eq(notificationPreferences.channel, 'email'),
+                eq(notificationPreferences.enabled, false),
+              ),
+            ),
+        ),
       )
       result.tenants += 1
 

@@ -85,11 +85,15 @@ afterAll(async () => {
   await Promise.all(state.pools.map((pool) => pool.end()))
 })
 
-it('sends a member one email with the unread notifications of the day', async () => {
+it('leaves out categories that a member or the tenant keeps out of email', async () => {
   await scanDigests(now)
   const mails = state.jobs.filter((job) =>
     JSON.stringify(job.data).includes(`${userId}@example.com`),
   )
   expect(mails).toHaveLength(1)
-  expect((mails[0]!.data as { text: string }).text).toContain('About journal')
+  const { text } = mails[0]!.data as { text: string }
+  expect(text).toContain('About journal')
+  expect(text).toContain('About training')
+  expect(text).not.toContain('About incident')
+  expect(text).not.toContain('About document')
 })
