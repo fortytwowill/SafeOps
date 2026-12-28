@@ -426,3 +426,18 @@ it('lets a lock role lock and unlock only records it may see', async () => {
     auth.context = own
   }
 })
+
+it('does not let a sign-off close a record that was never submitted', async () => {
+  const set = (values: Partial<typeof formResponses.$inferInsert>) =>
+    admin.db.update(formResponses).set(values).where(eq(formResponses.id, responseId))
+  await set({ status: 'in_progress', submittedAt: null, currentStep: null })
+  const refused = { ok: false, error: 'Finalize this record before signing it off' }
+  expect(await advance()).toEqual(refused)
+  expect(await rejectWorkflowStep({ responseId, currentStepKey: 'approve', reason: 'no' })).toEqual(
+    refused,
+  )
+  expect((await response()).status).toBe('in_progress')
+  // A flow can move a record to review without a submit.
+  await set({ status: 'in_review' })
+  expect(await advance()).toMatchObject({ ok: true, closed: true })
+})
