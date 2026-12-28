@@ -16,6 +16,7 @@ import type { BhqlResult } from '@beaconhs/analytics'
 import { runBhql } from '@beaconhs/analytics/server'
 import { resolveAnalyticsAccess, systemCardEntityMap } from '@/lib/analytics-access'
 import { cachedCardResult, withCardSlot } from './_card-cache'
+import { cardErrorMessage } from './_error'
 import { applyParams } from './_params'
 import { canSeePublishedInsight, getInsightRoleKeys } from './_visibility'
 import { DEFAULT_INSIGHT_LAYOUT } from './_widgets'
@@ -105,7 +106,7 @@ export async function loadDashboardCardRenders(
         return {
           ...base,
           result: null,
-          error: e instanceof Error ? e.message : 'Could not run this card.',
+          error: cardErrorMessage(e),
         }
       }
     }),

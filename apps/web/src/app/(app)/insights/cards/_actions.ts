@@ -17,6 +17,7 @@ import { getTenantAiConfig } from '@/lib/ai-config'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { resolveAnalyticsAccess, runAuthorizedBhql } from '@/lib/analytics-access'
 import { canCreateInsights, canPublishInsights } from '../_access'
+import { cardErrorMessage } from '../_error'
 import { generateBhqlFromPrompt } from './_lib/ai-card'
 import { isUuid } from '@/lib/list-params'
 import {
@@ -28,10 +29,6 @@ import {
 
 type Ok<T = {}> = { ok: true } & T
 type Err = { ok: false; error: string }
-
-function errMsg(e: unknown): string {
-  return e instanceof Error ? e.message : 'Something went wrong.'
-}
 
 function columnsForSuggest(result: BhqlResult): ResultColumn[] {
   return result.shape === 'flat'
@@ -63,7 +60,7 @@ export async function previewCard(payload: {
     )
     return { ok: true, result, suggestedViz }
   } catch (e) {
-    return { ok: false, error: errMsg(e) }
+    return { ok: false, error: cardErrorMessage(e) }
   }
 }
 
@@ -162,7 +159,7 @@ export async function createCard(input: {
     revalidatePath('/insights')
     return { ok: true, id: row.id }
   } catch (e) {
-    return { ok: false, error: errMsg(e) }
+    return { ok: false, error: cardErrorMessage(e, 'Could not create the Card.') }
   }
 }
 
@@ -245,7 +242,7 @@ export async function updateCard(input: {
     })
     if (!updated) return { ok: false, error: 'Card not found.' }
   } catch (e) {
-    return { ok: false, error: errMsg(e) }
+    return { ok: false, error: cardErrorMessage(e, 'Could not save the Card.') }
   }
   revalidatePath('/insights')
   return { ok: true }

@@ -10,6 +10,7 @@ import { getTenantAiConfig } from '@/lib/ai-config'
 import { recordAudit } from '@/lib/audit'
 import { runAuthorizedBhql } from '@/lib/analytics-access'
 import { canViewInsights } from './_access'
+import { cardErrorMessage } from './_error'
 import { loadCard } from './cards/_data'
 import { isUuid } from '@/lib/list-params'
 
@@ -39,7 +40,7 @@ export async function runInsightAiCard(cardId: string): Promise<InsightAiResult>
   try {
     result = await runAuthorizedBhql(ctx, card.query, { maxRows: 5_000 })
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'Could not run the card dataset.' }
+    return { ok: false, error: cardErrorMessage(e, 'Could not run the card dataset.') }
   }
   if (result.shape !== 'flat') {
     return {
