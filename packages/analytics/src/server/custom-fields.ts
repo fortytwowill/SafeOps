@@ -62,5 +62,24 @@ export async function discoverEntitiesWithScopedApps(
   const appEntities = apps
     .map((a) => scopedFormAppEntity(a.id, a.name))
     .filter((e): e is AnalyticsEntity => e != null)
-  return [...base, ...appEntities]
+  return [...restrictToApps(base, apps), ...appEntities]
+}
+
+/** Monitored sessions of every app share one source, so it is limited to the same apps. */
+function restrictToApps(
+  entities: readonly AnalyticsEntity[],
+  apps: readonly { id: string }[],
+): AnalyticsEntity[] {
+  if (apps.length === 0) return entities.filter((entity) => entity.key !== 'monitored_sessions')
+  return entities.map((entity) =>
+    entity.key === 'monitored_sessions'
+      ? {
+          ...entity,
+          baseFilter: {
+            combinator: 'and',
+            rules: [{ field: 'template_id', op: 'in', value: apps.map((app) => app.id) }],
+          },
+        }
+      : entity,
+  )
 }
