@@ -65,7 +65,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const tGenerated = await getGeneratedTranslations()
   const { id } = await params
   const ctx = await requireRequestContext()
-  const brief = isUuid(id) ? await loadBrief(ctx, id) : null
+  const brief = isUuid(id) && canReadBriefs(ctx) ? await loadBrief(ctx, id) : null
   return { title: brief?.name ?? tGenerated('m_13b7eb67d8d34a') }
 }
 

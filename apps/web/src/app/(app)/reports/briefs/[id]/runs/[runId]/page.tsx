@@ -66,7 +66,9 @@ export default async function BriefRunPage({
   const meta = run.aiMeta
   const numberFormat = new Intl.NumberFormat(intlTag)
   const base = `/reports/briefs/${id}/runs/${runId}`
-  const askPrompt = `Read brief run ${run.id} ("${run.briefName}", ${run.windowLabel}) and help me act on it.`
+  // Sent as the reader's own words, so the name someone else typed stays out of it. The
+  // assistant reads the name with the run.
+  const askPrompt = `Read brief run ${run.id} (${run.windowLabel}) and help me act on it.`
   const inProgress = run.status === 'queued' || run.status === 'running'
 
   return (
