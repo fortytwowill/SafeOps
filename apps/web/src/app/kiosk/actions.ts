@@ -12,7 +12,11 @@ import {
   type Database,
 } from '@beaconhs/db'
 import { resolveActiveTenant } from '@/lib/active-tenant'
-import { acceptPublicPin, guardPublicPinRateLimit } from '@/lib/public-pin-rate-limit'
+import {
+  acceptPublicPin,
+  guardPublicPinRateLimit,
+  refusePeopleKioskScan,
+} from '@/lib/public-pin-rate-limit'
 import { isUuid } from '@/lib/list-params'
 import {
   boundPickerOptions,
@@ -258,6 +262,8 @@ export async function recordKioskScan(
           .limit(1)
         if (!crew) return { error: 'Selected crew is not valid for this tenant' } as const
       }
+      const refused = await refusePeopleKioskScan(input.tenantId, input.personId)
+      if (refused) return { error: refused } as const
       const [row] = await tx
         .insert(kioskScans)
         .values({
