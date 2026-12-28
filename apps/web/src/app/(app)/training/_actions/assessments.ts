@@ -21,6 +21,7 @@ import {
   materializeEvidenceTargetsObligations,
   type ComplianceEvidenceTarget,
 } from '@beaconhs/compliance'
+import { attestationBlock } from '@/lib/attestation'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAuditInTransaction } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
@@ -265,6 +266,8 @@ type AttemptSubmitResult = { ok: true } | { ok: false; error: string }
 export async function submitAssessmentAttempt(attemptId: string): Promise<AttemptSubmitResult> {
   const ctx = await requireRequestContext()
   if (!ctx.tenantId) throw new Error('No active tenant')
+  const blocked = attestationBlock(ctx)
+  if (blocked) return { ok: false, error: blocked }
   const tenantId: string = ctx.tenantId
   const myPersonId = await resolveMyPersonId(ctx)
 

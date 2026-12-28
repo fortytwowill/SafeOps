@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { attachments } from '@beaconhs/db/schema'
 import { deleteObject, getObject, headObject, newAttachmentKey, putObject } from '@beaconhs/storage'
 import type { RequestContext } from '@beaconhs/tenant'
+import { assertOwnAttestation } from '@/lib/attestation'
 
 const MAX_SIGNATURE_BYTES = 10 * 1024 * 1024
 const DATA_URL_RE = /^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/]*={0,2})$/s
@@ -63,6 +64,7 @@ export async function withStoredSignatureAttachment<T>(
 ): Promise<T> {
   const normalized = (value ?? '').trim()
   if (!normalized) return ctx.db((tx) => write(tx, null))
+  assertOwnAttestation(ctx)
 
   const decoded = decodeSignatureDataUrl(normalized)
   const filename = `signature.${decoded.extension}`

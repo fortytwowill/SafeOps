@@ -29,6 +29,7 @@ import {
   SIGNING_REQUEST_DAYS,
   type SigningContext,
 } from '@/lib/hazid-signing'
+import { attestationBlock } from '@/lib/attestation'
 import { HazidSigningError } from '@/lib/hazid-signing-result'
 import { isUuid } from '@/lib/list-params'
 
@@ -260,6 +261,8 @@ async function captureSignature(
   own: boolean,
 ) {
   const ctx = await signingContext()
+  const blocked = attestationBlock(ctx)
+  if (blocked) throw new HazidSigningError(blocked)
   if (!own) assertCanUpdateSomeRecords(ctx, 'hazid')
   if (
     !isUuid(signatureId) ||

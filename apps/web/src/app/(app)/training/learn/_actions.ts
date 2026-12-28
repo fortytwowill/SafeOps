@@ -21,6 +21,7 @@ import {
   trainingLessonProgress,
   trainingLessons,
 } from '@beaconhs/db/schema'
+import { assertOwnAttestation } from '@/lib/attestation'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import {
@@ -221,6 +222,7 @@ export async function enrollInCourse(courseId: string, personIdArg?: string) {
 export async function requestOnlineCourseCompletion(enrollmentId: string) {
   const ctx = await requireRequestContext()
   if (!ctx.tenantId) throw new Error('No active tenant')
+  assertOwnAttestation(ctx)
   const personId = await resolvePersonId(ctx)
   enrollmentId = requireTrainingUuid(enrollmentId, 'Enrollment')
 
@@ -358,6 +360,7 @@ export async function startLesson(enrollmentId: string, lessonId: string) {
 export async function markLessonComplete(enrollmentId: string, lessonId: string) {
   const ctx = await requireRequestContext()
   if (!ctx.tenantId) throw new Error('No active tenant')
+  assertOwnAttestation(ctx)
   const tenantId = ctx.tenantId
   const personId = await resolvePersonId(ctx)
   enrollmentId = requireTrainingUuid(enrollmentId, 'Enrollment')
