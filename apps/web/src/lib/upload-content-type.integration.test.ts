@@ -46,6 +46,7 @@ import { eq } from 'drizzle-orm'
 import { createClient, withTenant } from '@beaconhs/db'
 import {
   attachments,
+  attachmentUploadReservations,
   storageObjectDeletionOutbox,
   tenants,
   tenantUsers,
@@ -59,7 +60,7 @@ for (const value of [url, adminUrl]) {
   if (!value || !['localhost', '127.0.0.1', '::1', '[::1]'].includes(new URL(value).hostname))
     throw new Error('This test requires an isolated localhost database')
 }
-const app = createClient({ url, max: 2 })
+const app = createClient({ url, max: 8 })
 const admin = createClient({ url: adminUrl, max: 2 })
 const tenantId = randomUUID()
 const userId = randomUUID()
@@ -134,4 +135,13 @@ it('stores and serves only the type that was checked', async () => {
     contentType: 'application/pdf',
     contentDisposition: 'inline',
   })
+})
+
+it('keeps the pending upload limit when many requests arrive together', async () => {
+  as()
+  await admin.db
+    .delete(attachmentUploadReservations)
+    .where(eq(attachmentUploadReservations.tenantId, tenantId))
+  const results = await Promise.all(Array.from({ length: 40 }, () => request('application/pdf')))
+  expect(results.filter((result) => result.ok)).toHaveLength(25)
 })
