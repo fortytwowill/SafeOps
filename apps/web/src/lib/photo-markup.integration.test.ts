@@ -100,16 +100,14 @@ beforeAll(async () => {
   await admin.db
     .insert(correctiveActions)
     .values({ id: caId, tenantId, reference: 'CA-1', title: 'Fix' })
-  await admin.db
-    .insert(equipmentInspectionRecords)
-    .values({
-      id: recordId,
-      tenantId,
-      reference: 'EQI-1',
-      occurredAt: now,
-      isRental: true,
-      equipmentNameSnapshot: 'Lift',
-    })
+  await admin.db.insert(equipmentInspectionRecords).values({
+    id: recordId,
+    tenantId,
+    reference: 'EQI-1',
+    occurredAt: now,
+    isRental: true,
+    equipmentNameSnapshot: 'Lift',
+  })
   await admin.db
     .insert(hazidAssessments)
     .values({ id: assessmentId, tenantId, reference: 'HAZ-1', occurredAt: now })
