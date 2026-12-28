@@ -10866,7 +10866,9 @@
     "m_08a108a75847b7": "Vous ne pouvez pas modifier un tableau de bord publié.",
     "m_10c769ecffdf7c": "Cette personne a déjà pointé de nombreuses fois. Réessayez plus tard.",
     "m_0995624d746fe8": "La borne a enregistré trop de passages. Réessayez plus tard.",
-    "m_1eb893e93b05f1": "Trop de notifications de test. Réessayez dans une minute."
+    "m_1eb893e93b05f1": "Trop de notifications de test. Réessayez dans une minute.",
+    "m_1e0587ea2dce27": "Ce rapport est déjà en cours d’exécution. Attendez qu’il soit terminé.",
+    "m_1b88c511d6b727": "Votre espace de travail a exécuté de nombreux rapports au cours de la dernière heure. Réessayez plus tard."
   },
   "Languages": {
     "fr": "Français (Canada)",
