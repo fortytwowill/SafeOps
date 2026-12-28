@@ -88,3 +88,22 @@ it('delivers one record at a time, so two jobs cannot both send it', async () =>
   await run(automationId, subjectId, 'A')
   expect(secureFetch).toHaveBeenCalledTimes(2)
 })
+
+it('does not replace a newer snapshot with a late retry of an older one', async () => {
+  const older = { occurredAt: '2026-12-01T10:00:00.000Z' }
+  const newer = { occurredAt: '2026-12-01T10:05:00.000Z' }
+  secureFetch.mockImplementation(async () => new Response('ok'))
+  const automationId = await automation({ wholeEvent: true })
+  const subjectId = randomUUID()
+  await run(automationId, subjectId, 'new', newer)
+  await run(automationId, subjectId, 'old', older)
+  expect(secureFetch).toHaveBeenCalledTimes(1)
+  await run(automationId, subjectId, 'new', newer) // sent again by an administrator
+  expect(secureFetch).toHaveBeenCalledTimes(2)
+
+  // Separate messages are not snapshots; a late one still counts.
+  const messages = await automation({})
+  await run(messages, subjectId, 'new', newer)
+  await run(messages, subjectId, 'old', older)
+  expect(secureFetch).toHaveBeenCalledTimes(4)
+})

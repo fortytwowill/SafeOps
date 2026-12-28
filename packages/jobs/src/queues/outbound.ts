@@ -17,6 +17,8 @@ export type OutboundEvent = {
   tenantId: string
   subjectId: string
   items: Array<Record<string, string | number | boolean | null>>
+  /** ISO time of the source event, so that an old retry cannot undo a newer delivery. */
+  occurredAt?: string
 }
 export type OutboundDispatchJob = {
   tenantId: string

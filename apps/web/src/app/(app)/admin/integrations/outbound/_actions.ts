@@ -289,7 +289,7 @@ export async function resendOutboundDelivery(formData: FormData): Promise<void> 
 
   const event = await ctx.db(async (tx) => {
     const [row] = await tx
-      .select({ payload: domainEventOutbox.payload })
+      .select({ payload: domainEventOutbox.payload, createdAt: domainEventOutbox.createdAt })
       .from(domainEventOutbox)
       .where(
         and(
@@ -300,7 +300,8 @@ export async function resendOutboundDelivery(formData: FormData): Promise<void> 
       )
       .orderBy(desc(domainEventOutbox.createdAt))
       .limit(1)
-    return row?.payload.integration ?? null
+    const integration = row?.payload.integration
+    return integration ? { ...integration, occurredAt: row.createdAt.toISOString() } : null
   })
   if (!event) return
 
