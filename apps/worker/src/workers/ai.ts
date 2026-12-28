@@ -37,6 +37,7 @@ import { renderHtmlDocumentPdf } from '@beaconhs/forms-pdf'
 import { deleteObject, newAttachmentKey, putObject, resolveTenantLogoUrl } from '@beaconhs/storage'
 import { appBaseUrl } from '../lib/app-base-url'
 import { resolveRunAsContext } from '../lib/run-as-context'
+import { finishRunIfDelivered, syncRunDeliveries } from '../lib/run-deliveries'
 
 const MAX_EMAIL_ATTACHMENT_BYTES = 10 * 1024 * 1024
 
@@ -274,23 +275,14 @@ async function runBrief(tenantId: string, runId: string): Promise<void> {
     throw new Error(`A brief can be delivered to at most ${BRIEF_LIMITS.recipients} recipients`)
   }
 
+  const deliveries = await withTenant(db, tenantId, (tx) =>
+    syncRunDeliveries(tx, 'brief', {
+      tenantId,
+      runId: run.id,
+      emails: recipients.map((r) => r.email),
+    }),
+  )
   if (recipients.length > 0) {
-    await withTenant(db, tenantId, (tx) =>
-      tx
-        .insert(briefRunDeliveries)
-        .values(recipients.map((r) => ({ tenantId, runId: run.id, recipientEmail: r.email })))
-        .onConflictDoNothing({
-          target: [briefRunDeliveries.runId, briefRunDeliveries.recipientEmail],
-        }),
-    )
-    const deliveries = await withTenant(db, tenantId, (tx) =>
-      tx
-        .select()
-        .from(briefRunDeliveries)
-        .where(
-          and(eq(briefRunDeliveries.runId, run.id), eq(briefRunDeliveries.tenantId, tenantId)),
-        ),
-    )
     const subject =
       delivery.subject?.trim() ||
       `${run.briefName} — ${run.windowLabel}${loaded.departmentName ? ` · ${loaded.departmentName}` : ''}`
@@ -347,12 +339,8 @@ async function runBrief(tenantId: string, runId: string): Promise<void> {
   }
 
   await withSuperAdmin(db, async (tx) => {
-    if (recipients.length === 0) {
-      await tx
-        .update(briefRuns)
-        .set({ status: 'succeeded', finishedAt: new Date() })
-        .where(and(eq(briefRuns.id, run.id), eq(briefRuns.tenantId, tenantId)))
-    }
+    // A run with nothing left to send finishes here, not in the email worker.
+    await finishRunIfDelivered(tx, 'brief', run.id)
     if (run.scheduleId) {
       await tx
         .update(briefSchedules)
