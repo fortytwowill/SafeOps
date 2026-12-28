@@ -15,11 +15,17 @@ import {
   type AutomationGraph,
 } from '@beaconhs/forms-core'
 import { can, type RequestContext } from '@beaconhs/tenant'
-import { formAutomations, formTemplateVersions, formTemplates } from '@beaconhs/db/schema'
+import {
+  attachments,
+  formAutomations,
+  formTemplateVersions,
+  formTemplates,
+} from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { canManageModule } from '@/lib/module-admin/guard'
 import { moduleAdminByKey } from '@/lib/module-admin/registry'
 import { recordAuditInTransaction } from '@/lib/audit'
+import { canOpenAttachment } from '@/lib/attachment-access'
 import { canLinkAttachments } from '@/lib/attachment-linking'
 import { isUuid } from '@/lib/list-params'
 import { parseFlowName } from './flow-name-policy'
@@ -153,16 +159,22 @@ async function validateCreateResponseTargets(
   return null
 }
 
-/** A flow emails its spreadsheet templates to anyone it names, so its author must be able to open them. */
-async function spreadsheetTemplateError(
-  ctx: RequestContext,
-  graph: AutomationGraph,
-): Promise<string | null> {
-  const ids = graph.nodes.flatMap((node) =>
+function spreadsheetTemplateIds(graph: AutomationGraph): string[] {
+  return graph.nodes.flatMap((node) =>
     node.data.kind === 'action' && node.data.action.action === 'send_email'
       ? (node.data.action.spreadsheetAttachments ?? []).map((file) => file.templateAttachmentId)
       : [],
   )
+}
+
+/** A flow emails its spreadsheet templates to anyone it names, so its author must be able to open them. */
+async function spreadsheetTemplateError(
+  ctx: RequestContext,
+  graph: AutomationGraph,
+  stored: AutomationGraph | null,
+): Promise<string | null> {
+  const known = new Set(stored ? spreadsheetTemplateIds(stored) : [])
+  const ids = spreadsheetTemplateIds(graph).filter((id) => !known.has(id))
   if (ids.length === 0) return null
   const allowed = ids.every(isUuid) && (await ctx.db((tx) => canLinkAttachments(ctx, tx, ids)))
   return allowed
@@ -175,6 +187,8 @@ async function validateGraphForSubject(
   subject: FlowSubjectRef,
   value: unknown,
   publishedOnly: boolean,
+  /** The saved graph, when its spreadsheet templates may stay without a new check. */
+  stored: AutomationGraph | null = null,
 ): Promise<{ ok: true; graph: AutomationGraph } | { ok: false; error: string }> {
   const parsed = parseFlowGraph(value)
   if (!parsed.ok) return parsed
@@ -207,7 +221,7 @@ async function validateGraphForSubject(
     const targetError = await validateCreateResponseTargets(ctx, parsed.graph)
     if (targetError) return { ok: false, error: targetError }
   }
-  const templateError = await spreadsheetTemplateError(ctx, parsed.graph)
+  const templateError = await spreadsheetTemplateError(ctx, parsed.graph, stored)
   if (templateError) return { ok: false, error: templateError }
   return parsed
 }
@@ -259,6 +273,38 @@ export async function createFlow(
   return { ok: true, id: row.id }
 }
 
+// shortcut: only the newest 200 workbooks are offered, because each one needs an access
+// check; add a search box if a tenant keeps more.
+const MAX_TEMPLATE_CHOICES = 200
+
+/** The workbooks the caller may put in a flow of this subject. */
+export async function listSpreadsheetTemplates(
+  subjectRef: FlowSubjectRef,
+): Promise<{ id: string; name: string }[]> {
+  const ctx = await requireRequestContext()
+  const subject = parseFlowSubject(subjectRef)
+  if (!subject || !authorizeSubject(ctx, subject)) return []
+  return ctx.db(async (tx) => {
+    const files = await tx
+      .select({ id: attachments.id, name: attachments.filename })
+      .from(attachments)
+      .where(
+        and(
+          eq(attachments.kind, 'document'),
+          eq(
+            attachments.contentType,
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          ),
+        ),
+      )
+      .orderBy(desc(attachments.createdAt))
+      .limit(MAX_TEMPLATE_CHOICES)
+    const open: typeof files = []
+    for (const file of files) if (await canOpenAttachment(ctx, tx, file.id)) open.push(file)
+    return open.sort((a, b) => a.name.localeCompare(b.name))
+  })
+}
+
 export async function saveFlow(
   flowId: string,
   graph: unknown,
@@ -268,7 +314,7 @@ export async function saveFlow(
   if (!subject) return { ok: false, error: 'Flow not found' }
   if (!authorizeSubject(ctx, subject)) return { ok: false, error: 'Not authorized' }
 
-  const parsed = await validateGraphForSubject(ctx, subject, graph, subject.enabled)
+  const parsed = await validateGraphForSubject(ctx, subject, graph, subject.enabled, subject.graph)
   if (!parsed.ok) return parsed
   const webhookValidation = await validateFlowWebhookConfiguration(parsed.graph)
   if (!webhookValidation.ok) return { ok: false, error: webhookValidation.error }

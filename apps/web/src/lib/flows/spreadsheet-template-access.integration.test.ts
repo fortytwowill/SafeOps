@@ -19,8 +19,7 @@ import {
   users,
 } from '@beaconhs/db/schema'
 import { emptyAutomationGraph, type AutomationGraph } from '@beaconhs/forms-core'
-import { saveFlow, setFlowEnabled } from './flow-crud'
-import { loadRecipientOptions } from './recipient-options'
+import { listSpreadsheetTemplates, saveFlow, setFlowEnabled } from './flow-crud'
 
 const url = process.env.DATABASE_URL
 const adminUrl = process.env.SUPERADMIN_DATABASE_URL
@@ -138,9 +137,11 @@ afterAll(async () => {
 })
 
 it('offers and saves only spreadsheet templates the flow author can open', async () => {
-  const author = as('journals.assign')
-  const offered = await loadRecipientOptions(author)
-  expect(offered.spreadsheetTemplates.map((file) => file.id)).toEqual([openId])
+  const journals = { type: 'module', key: 'journals' } as const
+  as()
+  expect(await listSpreadsheetTemplates(journals)).toEqual([])
+  as('journals.assign')
+  expect((await listSpreadsheetTemplates(journals)).map((file) => file.id)).toEqual([openId])
 
   expect(await saveFlow(flowId, graph(openId))).toEqual({ ok: true })
   const refused = { ok: false, error: expect.stringMatching(/spreadsheet template/) }
@@ -149,6 +150,8 @@ it('offers and saves only spreadsheet templates the flow author can open', async
 
   as('journals.assign', 'incidents.read.all')
   expect(await saveFlow(flowId, graph(hiddenId))).toEqual({ ok: true })
+  // Another manager who cannot open that file can still change the rest of the flow.
   as('journals.assign')
+  expect(await saveFlow(flowId, graph(hiddenId))).toEqual({ ok: true })
   expect(await setFlowEnabled(flowId, true)).toEqual(refused)
 })
