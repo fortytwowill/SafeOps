@@ -13,6 +13,7 @@ import {
   GetBucketLifecycleConfigurationCommand,
   HeadObjectCommand,
   HeadBucketCommand,
+  ListMultipartUploadsCommand,
   ListPartsCommand,
   PutBucketLifecycleConfigurationCommand,
   PutObjectCommand,
@@ -294,6 +295,16 @@ export async function abortMultipartUpload(args: { key: string; uploadId: string
       UploadId: args.uploadId,
     }),
   )
+}
+
+/** Drop the stored parts of every unfinished upload to this key; deleting the key keeps them. */
+export async function abortMultipartUploads(args: { key: string }): Promise<void> {
+  const { Uploads } = await client.send(
+    new ListMultipartUploadsCommand({ Bucket: bucket, Prefix: args.key }),
+  )
+  for (const { Key, UploadId } of Uploads ?? []) {
+    if (Key === args.key && UploadId) await abortMultipartUpload({ key: Key, uploadId: UploadId })
+  }
 }
 
 /**
