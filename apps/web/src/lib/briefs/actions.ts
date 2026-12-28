@@ -64,6 +64,14 @@ function memberId(ctx: RequestContext): string {
   return id
 }
 
+/**
+ * A schedule reads with the access of the member who last decided what it sends or
+ * when, so nobody can use it to read with someone else's wider access.
+ */
+function runAsActor(ctx: RequestContext) {
+  return { runAsTenantUserId: memberId(ctx), runAsRoleId: ctx.activeRoleId ?? null }
+}
+
 /** Every source the editor adds must be one they can read themselves. */
 function assertSourcesReadable(ctx: RequestContext, spec: BriefSpec) {
   for (const config of spec.sources) {
@@ -166,6 +174,12 @@ export async function saveBrief(input: {
           updatedAt: new Date(),
         })
         .where(eq(briefs.id, input.id))
+      if (changed) {
+        await tx
+          .update(briefSchedules)
+          .set({ ...runAsActor(ctx), updatedAt: new Date() })
+          .where(eq(briefSchedules.briefId, input.id))
+      }
       return { specVersion, changed }
     })
     await recordAudit(ctx, {
@@ -329,7 +343,6 @@ export async function saveBriefSchedule(
 ): Promise<Result<{ id: string }>> {
   try {
     const ctx = await managerContext()
-    const owner = memberId(ctx)
     if (!isUuid(input.briefId)) throw new Error('Brief not found')
     if (input.id && !isUuid(input.id)) throw new Error('Schedule not found')
     validateCadence(input)
@@ -402,8 +415,7 @@ export async function saveBriefSchedule(
         recipientGroupIds: groupIds,
         recipientEmails: emails as string[],
         emailSubject: input.emailSubject.trim() || null,
-        runAsTenantUserId: owner,
-        runAsRoleId: ctx.activeRoleId ?? null,
+        ...runAsActor(ctx),
         active: input.active,
         nextRunAt,
         updatedAt: new Date(),
@@ -464,7 +476,12 @@ export async function setBriefScheduleActive(input: {
       const nextRunAt = input.active ? nextBriefRunAt(schedule) : null
       await tx
         .update(briefSchedules)
-        .set({ active: input.active, nextRunAt, updatedAt: new Date() })
+        .set({
+          active: input.active,
+          nextRunAt,
+          ...(input.active ? runAsActor(ctx) : {}),
+          updatedAt: new Date(),
+        })
         .where(eq(briefSchedules.id, input.id))
       return schedule.briefId
     })
@@ -554,8 +571,7 @@ export async function runBriefScheduleNow(input: {
         windowEnd: window.end,
         windowLabel: window.label,
         timezone: window.timezone,
-        runAsTenantUserId: schedule.runAsTenantUserId,
-        runAsRoleId: schedule.runAsRoleId,
+        ...runAsActor(ctx),
         requestedByTenantUserId: requester,
       }
       let values: Array<typeof base & { departmentId: string | null; delivery: BriefRunDelivery }>
