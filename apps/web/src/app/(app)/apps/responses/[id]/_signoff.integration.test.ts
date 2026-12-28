@@ -10,6 +10,27 @@ vi.mock('@/lib/audit', () => ({
   recordAudit: audit.record,
   recordAuditInTransaction: audit.inTransaction,
 }))
+vi.mock('@/lib/signature-storage', () => ({
+  withStoredSignatureAttachment: (
+    ctx: RequestContext,
+    _ink: string,
+    write: (tx: unknown, attachmentId: string) => Promise<void>,
+  ) =>
+    ctx.db(async (tx) => {
+      const [stored] = await tx
+        .insert(attachments)
+        .values({
+          tenantId: ctx.tenantId,
+          kind: 'signature',
+          r2Key: `t/${ctx.tenantId}/${randomUUID()}.png`,
+          filename: 'signature.png',
+          contentType: 'image/png',
+          sizeBytes: 1,
+        })
+        .returning()
+      await write(tx, stored!.id)
+    }),
+}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 import { and, eq } from 'drizzle-orm'
@@ -124,6 +145,8 @@ beforeEach(async () => {
   })
 })
 afterAll(async () => {
+  await admin.db.delete(formResponses).where(eq(formResponses.tenantId, tenantId))
+  await admin.db.delete(attachments).where(eq(attachments.tenantId, tenantId))
   await admin.db
     .delete(storageObjectDeletionOutbox)
     .where(eq(storageObjectDeletionOutbox.tenantId, tenantId))
@@ -440,4 +463,27 @@ it('does not let a sign-off close a record that was never submitted', async () =
   // A flow can move a record to review without a submit.
   await set({ status: 'in_review' })
   expect(await advance()).toMatchObject({ ok: true, closed: true })
+})
+
+it('records the person of the account that signs, whatever the request says', async () => {
+  const [own, colleague] = await admin.db
+    .insert(people)
+    .values([
+      { tenantId, firstName: 'Own', lastName: 'Person' },
+      { tenantId, firstName: 'Col', lastName: 'League' },
+    ])
+    .returning()
+  auth.context = { ...auth.context!, personId: own!.id }
+  const signed = await signWorkflowStep({
+    responseId,
+    stepKey: 'approve',
+    signatureDataUrl: 'data:image/png;base64,AA==',
+    personId: colleague!.id,
+  } as never)
+  expect(signed).toEqual({ ok: true })
+  const [step] = await admin.db
+    .select()
+    .from(formResponseSteps)
+    .where(eq(formResponseSteps.responseId, responseId))
+  expect(step).toMatchObject({ signedByPersonId: own!.id, signedByTenantUserId: user.member })
 })
