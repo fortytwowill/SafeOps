@@ -1,13 +1,20 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const calls = vi.hoisted(() => [] as string[])
-vi.mock('@beaconhs/auth/client', () => ({ signOut: async () => void calls.push('signOut') }))
+const session = vi.hoisted(() => ({ signOut: async () => {} }))
+vi.mock('@beaconhs/auth/client', () => ({ signOut: () => session.signOut() }))
+vi.mock('./offline-drafts/engine', () => ({
+  getDraftSyncEngine: () => ({ signOutFailed: () => void calls.push('keep drafts') }),
+}))
 import { signOutOfDevice } from './sign-out'
 
 function device(getRegistration?: () => Promise<unknown>) {
   vi.stubGlobal('navigator', getRegistration ? { serviceWorker: { getRegistration } } : {})
 }
-beforeEach(() => void calls.splice(0))
+beforeEach(() => {
+  calls.length = 0
+  session.signOut = async () => void calls.push('signOut')
+})
 afterEach(() => vi.unstubAllGlobals())
 
 it('unsubscribes the device before ending the session', async () => {
@@ -28,4 +35,11 @@ it('still signs out without push support, a worker, a subscription, or when push
   device(async () => Promise.reject(new Error('blocked')))
   await signOutOfDevice()
   expect(calls).toEqual(['signOut', 'signOut', 'signOut', 'signOut'])
+})
+
+it('keeps drafts on the device again when the session could not be ended', async () => {
+  device()
+  session.signOut = async () => Promise.reject(new Error('Failed to fetch'))
+  await expect(signOutOfDevice()).rejects.toThrow('Failed to fetch')
+  expect(calls).toEqual(['keep drafts'])
 })
