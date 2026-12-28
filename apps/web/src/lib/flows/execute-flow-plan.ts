@@ -34,6 +34,8 @@ import type { RequestContext } from '@beaconhs/tenant'
 import { resolveGroupEmails, resolveGroupUserIds } from '@beaconhs/events'
 import { resolveObligationAudience } from '@beaconhs/compliance'
 import { secureFetch } from '@beaconhs/sync/egress'
+import { MAX_TYPED_RECIPIENTS, typedRecipientsAllowed } from '@beaconhs/jobs/rate-limit'
+import { isValidEmailAddress } from '@beaconhs/email-render/delivery-input'
 import { interpolate, renderEmail, type RenderableEmail } from '@beaconhs/email-render'
 import {
   loadTenantPdfTemplate,
@@ -43,6 +45,7 @@ import {
 import { loadTenantEmailTemplate } from '@/lib/email-templates'
 import { appBaseUrl } from '@/lib/app-base-url'
 import { recordAudit } from '@/lib/audit'
+import { isUuid } from '@/lib/list-params'
 import { buildSubjectPdfJob } from './pdf-document'
 import { recordFlowGate } from './gate-store'
 import type { FlowActorRef, FlowSubjectAdapter } from './types'
@@ -148,6 +151,7 @@ export async function executeFlowPlan(
   )
 
   const verifyTenantUser = async (id: string): Promise<string | null> => {
+    if (!isUuid(id)) return null
     const [r] = await ctx.db((tx) =>
       tx
         .select({ id: tenantUsers.id })
@@ -219,6 +223,7 @@ export async function executeFlowPlan(
   const personIdentity = async (
     personOrTenantUserId: string,
   ): Promise<{ personId: string; departmentId: string | null; userId: string | null } | null> => {
+    if (!isUuid(personOrTenantUserId)) return null
     const [direct] = await ctx.db((tx) =>
       tx
         .select({ id: people.id, departmentId: people.departmentId, userId: people.userId })
@@ -337,6 +342,7 @@ export async function executeFlowPlan(
 
   const resolveEmails = async (targets: EmailTarget[]): Promise<string[]> => {
     const out = new Map<string, string>()
+    const typed = new Set<string>()
     const add = (e: string | null | undefined) => {
       const v = e?.trim()
       if (v && v.includes('@') && !out.has(v.toLowerCase())) out.set(v.toLowerCase(), v)
@@ -352,10 +358,13 @@ export async function executeFlowPlan(
       } else if (t.type === 'field') {
         // Fields may carry one id, a delimited roster, or an array. A
         // supervisor account need not have a linked People record.
-        for (const id of fieldIds(t.field)) {
-          if (id.includes('@')) {
-            add(id)
-          } else {
+        // Anything else a person typed there is skipped, so it cannot stop the email.
+        const ids = fieldIds(t.field)
+        for (const id of ids.filter(isValidEmailAddress).slice(0, MAX_TYPED_RECIPIENTS)) {
+          typed.add(id)
+        }
+        for (const id of ids) {
+          if (isUuid(id)) {
             const identity = await personIdentity(id)
             if (identity) add(await personEmail(identity.personId))
             else if (await verifyTenantUser(id)) add(await personEmail(id))
@@ -396,7 +405,7 @@ export async function executeFlowPlan(
           add(await personEmail(member.personId))
         }
       } else if (t.type === 'org_unit_contact') {
-        const orgUnitIds = fieldIds(t.orgUnitField)
+        const orgUnitIds = fieldIds(t.orgUnitField).filter(isUuid)
         if (orgUnitIds.length > 0) {
           const [contact] = await ctx.db((tx) =>
             tx
@@ -418,6 +427,19 @@ export async function executeFlowPlan(
           if (t.recipient.type === 'person') add(await personEmail(t.recipient.personId))
           else for (const part of t.recipient.email.split(/[,;\s]+/)) add(part)
         }
+      }
+    }
+    if (typed.size > 0) {
+      const { userId } = await getRecordedSubmitter()
+      if (await typedRecipientsAllowed(ctx.tenantId, userId, typed.size)) typed.forEach(add)
+      else {
+        await recordAudit(ctx, {
+          entityType: adapter.auditEntityType,
+          entityId: adapter.subjectId,
+          action: 'update',
+          summary: `Flow email left out ${typed.size} typed address(es): too many in one hour`,
+          metadata: { flowId },
+        })
       }
     }
     return Array.from(out.values())

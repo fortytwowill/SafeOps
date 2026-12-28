@@ -20,6 +20,7 @@ import {
   type EnqueueEmailData,
   type NotifyJobData,
 } from '@beaconhs/jobs'
+import { MAX_TYPED_RECIPIENTS, typedRecipientsAllowed } from '@beaconhs/jobs/rate-limit'
 import { tenantDefaultLocale } from '@beaconhs/tenant/recipient-locale'
 import { renderEmail } from '@beaconhs/email-render'
 import {
@@ -58,10 +59,6 @@ export async function roleUserIds(tx: Database, tenantId: string, roleKey: strin
     )
 }
 
-// A field value is typed by the person filling in the record. Unbounded, it could
-// push a message over the enqueue limit and silence the configured recipients.
-const MAX_FIELD_RECIPIENTS = 50
-
 export async function resolveEmails(
   tx: Database,
   tenantId: string,
@@ -70,15 +67,16 @@ export async function resolveEmails(
   values: Record<string, unknown>,
 ): Promise<string[]> {
   const out = new Set<string>()
+  const typed = new Set<string>()
   let invalid = 0
   // A literal or field value may hold a comma/semicolon/space-separated list.
-  const add = (value: string, max = Infinity) => {
+  const add = (value: string, max = Infinity, into = out) => {
     let taken = 0
     for (const address of value.split(/[,;\s]+/)) {
       if (!isValidEmailAddress(address)) {
         if (address) invalid += 1
       } else if (taken < max) {
-        out.add(address)
+        into.add(address)
         taken += 1
       } else {
         console.warn(`[flow_email] tenant ${tenantId}: field recipients cut to ${max}`)
@@ -95,7 +93,17 @@ export async function resolveEmails(
       for (const u of await roleUserIds(tx, tenantId, t.role)) if (u.email) add(u.email)
     } else if (t.type === 'field') {
       const v = values[t.field]
-      if (typeof v === 'string') add(v, MAX_FIELD_RECIPIENTS)
+      // The person filling in the record types this. Unbounded, it could push a
+      // message over the enqueue limit and silence the configured recipients.
+      if (typeof v === 'string') add(v, MAX_TYPED_RECIPIENTS, typed)
+    }
+  }
+  for (const address of out) typed.delete(address)
+  if (typed.size > 0) {
+    if (await typedRecipientsAllowed(tenantId, submitterEmail, typed.size)) {
+      for (const address of typed) out.add(address)
+    } else {
+      console.warn(`[flow_email] tenant ${tenantId}: typed recipients left out, hourly limit`)
     }
   }
   if (invalid > 0) {

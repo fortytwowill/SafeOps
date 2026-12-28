@@ -34,7 +34,7 @@ const managerId = randomUUID()
 const incidentId = randomUUID()
 const ctx: RequestContext = {
   tenantId,
-  userId: 'test',
+  userId,
   membership: null,
   personId: null,
   isSuperAdmin: true,
@@ -83,6 +83,7 @@ beforeAll(async () => {
 })
 beforeEach(async () => {
   jobs.email.mockClear()
+  values = {}
   await ctx.db(async (tx) => {
     await tx.update(tenantUsers).set({ status: 'active' }).where(eq(tenantUsers.id, membershipId))
     await tx.update(people).set({ deletedAt: null, status: 'active' })
@@ -98,6 +99,7 @@ afterAll(async () => {
   }
 })
 
+let values: Record<string, unknown> = {}
 async function recipients(...to: EmailTarget[]): Promise<string[]> {
   jobs.email.mockClear()
   const action: ActionData = {
@@ -109,7 +111,7 @@ async function recipients(...to: EmailTarget[]): Promise<string[]> {
   }
   await executeFlowPlan(ctx, createIncidentFlowAdapter(ctx, incidentId), {
     flowId: randomUUID(),
-    values: {},
+    values,
     plan: { actions: [action], actionNodes: [{ nodeId: 'email', action }], gates: [] },
   })
   const [call] = jobs.email.mock.calls as unknown as [{ to: string[] }][]
@@ -155,4 +157,27 @@ it('checks the membership also when the person has their own address', async () 
   expect(await recipients(person)).toEqual(['sam@home.example'])
   await setStatus('suspended')
   expect(await recipients(person)).toEqual([])
+})
+
+it('emails the valid addresses and people of a record field, and skips other text', async () => {
+  values = { contacts: `n/a a@, ok@example.com ${managerId} call me @ noon` }
+  expect(await recipients({ type: 'field', field: 'contacts' })).toEqual([
+    'manager@example.com',
+    'ok@example.com',
+  ])
+})
+
+it('limits the addresses one submitter types, per email and per hour', async () => {
+  const flood = (prefix: string) =>
+    Array.from({ length: 200 }, (_, i) => `${prefix}${i}@example.com`).join(';')
+  const field: EmailTarget = { type: 'field', field: 'contacts' }
+  values = { contacts: flood('a') }
+  expect(await recipients(field)).toHaveLength(50)
+  values = { contacts: flood('b') }
+  await recipients(field)
+  // The budget is spent: configured recipients still get the email.
+  values = { contacts: flood('c') }
+  expect(await recipients(field, { type: 'person', personId: managerId })).toEqual([
+    'manager@example.com',
+  ])
 })

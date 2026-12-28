@@ -245,6 +245,27 @@ describe('monitored session overdue scan', () => {
     expect(to).toHaveLength(51)
   })
 
+  it('stops emailing typed addresses once the hourly budget of the submitter is spent', async () => {
+    const field: AutomationAction = {
+      action: 'send_email',
+      to: [
+        { type: 'field', field: 'cc' },
+        { type: 'literal', email: 'lead@example.test' },
+      ],
+      subject: 'Overdue',
+      bodyTemplate: 'Check in',
+    }
+    const first = Array.from({ length: 50 }, (_, i) => `q${i}@example.test`).join(',')
+    const s = await session([[field]], { cc: first })
+    await addCopies(s.responseId, {}, 3)
+
+    await scan()
+
+    const to = sent(s.tenantId).map((d) => d.to)
+    expect(to.filter((address) => address === 'lead@example.test')).toHaveLength(4)
+    expect(to.filter((address) => address === 'q0@example.test')).toHaveLength(2)
+  })
+
   it('sends the default alert when record content makes the email impossible to render', async () => {
     const huge = await session(
       [

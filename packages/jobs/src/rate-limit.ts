@@ -113,6 +113,29 @@ export async function consumeRateLimit(input: RateLimitInput): Promise<RateLimit
   }
 }
 
+/** Addresses one field value of a record may add to a flow email. */
+export const MAX_TYPED_RECIPIENTS = 50
+const TYPED_RECIPIENTS_PER_HOUR = 100
+
+/**
+ * Ask before a flow emails addresses the person filling in a record typed. The
+ * mail leaves from the organisation's own address with that person's text, so
+ * all their records share one budget of such addresses per hour.
+ */
+export async function typedRecipientsAllowed(
+  tenantId: string,
+  submitter: string | null,
+  count: number,
+): Promise<boolean> {
+  const rate = await consumeRateLimit({
+    key: `flow-typed-recipients:${tenantId}:${submitter ?? 'unknown'}`,
+    limit: TYPED_RECIPIENTS_PER_HOUR,
+    windowSeconds: 3600,
+    cost: count,
+  })
+  return rate.allowed
+}
+
 const TAKE_SLOT = `
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])
 if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[2]) then return 0 end
