@@ -5,8 +5,9 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { ClipboardCheck } from 'lucide-react'
 import { Button, Card, CardContent, DetailHeader } from '@beaconhs/ui'
 import { inspectionTypes } from '@beaconhs/db/schema'
+import { assertCan } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
-import { pickString } from '@/lib/list-params'
+import { isUuid, pickString } from '@/lib/list-params'
 import { PageContainer } from '@/components/page-layout'
 import { startInspection } from '../_actions'
 
@@ -32,9 +33,10 @@ export default async function NewInspectionConfirmPage({
   const tGenerated = await getGeneratedTranslations()
   const sp = await searchParams
   const typeId = pickString(sp.typeId)
-  if (!typeId) redirect('/inspections/records?drawer=new')
+  if (!typeId || !isUuid(typeId)) redirect('/inspections/records?drawer=new')
 
   const ctx = await requireRequestContext()
+  assertCan(ctx, 'inspections.create')
   const [type] = await ctx.db((tx) =>
     tx
       .select({
@@ -43,7 +45,14 @@ export default async function NewInspectionConfirmPage({
         description: inspectionTypes.description,
       })
       .from(inspectionTypes)
-      .where(and(eq(inspectionTypes.id, typeId), isNull(inspectionTypes.deletedAt)))
+      .where(
+        and(
+          eq(inspectionTypes.tenantId, ctx.tenantId),
+          eq(inspectionTypes.id, typeId),
+          eq(inspectionTypes.isPublished, true),
+          isNull(inspectionTypes.deletedAt),
+        ),
+      )
       .limit(1),
   )
   if (!type) redirect('/inspections/records?drawer=new')
