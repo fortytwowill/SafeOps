@@ -38,4 +38,14 @@ describe('analytics relationship discovery', () => {
     expect(keys).not.toContain('api_keys')
     expect(keys).not.toContain('api_idempotency_keys')
   })
+
+  it('keeps private person details and imported source rows out of the catalogue', () => {
+    const people = discoverEntityMap().people!
+    const keys = people.columns.map((column) => column.key)
+
+    expect(keys).toContain('status')
+    for (const hidden of ['metadata', 'notes', 'emergency_contact_name', 'emergency_contact_phone'])
+      expect(keys, hidden).not.toContain(hidden)
+    expect(people.relations?.map(({ via }) => via)).not.toContain('signature_attachment_id')
+  })
 })

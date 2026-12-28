@@ -81,7 +81,20 @@ const OVERLAY: Record<string, Overlay> = {
     category: 'Corrective actions',
     primary: true,
   },
-  people: { label: 'People', category: 'People & org', primary: true },
+  people: {
+    label: 'People',
+    category: 'People & org',
+    primary: true,
+    // Private on the person page and of no use in a chart. `metadata` also holds the
+    // whole source row that an HR import read, mapped or not.
+    hide: [
+      'metadata',
+      'notes',
+      'emergency_contact_name',
+      'emergency_contact_phone',
+      'signature_attachment_id',
+    ],
+  },
   journal_entries: { label: 'Journals', category: 'Journals', primary: true },
   training_records: { label: 'Training records', category: 'Training', primary: true },
   inspection_records: { label: 'Inspections', category: 'Inspections', primary: true },
