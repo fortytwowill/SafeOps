@@ -42,13 +42,14 @@ const JSON_STRING_OR_TOKEN = /"(?:[^"\\]|\\[^])*"|\{\{\s*[\w.]+\s*\}\}/g
 
 /**
  * Resolve a JSON template. Inside a string a value stays text. On its own it is one
- * JSON value: a number, a list or table answer (stored as JSON text), else a string.
+ * JSON value: a number, a list or table answer (stored as JSON text), null when the
+ * record has no value, else a string.
  */
 export function resolveJson(tpl: string, item: Item): string {
   return tpl.replace(JSON_STRING_OR_TOKEN, (part) =>
     part.startsWith('"')
       ? resolveText(part, item, (text) => JSON.stringify(text).slice(1, -1))
-      : resolveText(part, item, (text) => (isJson(text) ? text : JSON.stringify(text))),
+      : resolveText(part, item, (text) => (isJson(text) ? text : JSON.stringify(text))) || 'null',
   )
 }
 
