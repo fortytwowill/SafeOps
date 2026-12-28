@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createIntegrationEmailBodyRenderer } from './destinations/email'
+import { createIntegrationEmailBodyRenderer, recipients } from './destinations/email'
 import { httpDestination } from './destinations/http'
 import { sqlDestination } from './destinations/sql'
 import { summarizePriorDelivery } from './dispatch'
@@ -111,4 +111,18 @@ test('SQL destination requires an identity column before it can connect or inser
   })
   assert.equal(result.ok, false)
   assert.match(result.error ?? '', /identity column is required/)
+})
+
+test('a record value adds at most one email recipient', () => {
+  const item = {
+    owner: 'a@example.com',
+    note: 'x@evil.test, y@evil.test;z@evil.test',
+    name: 'Al B',
+  }
+  assert.deepEqual(recipients('safety@example.com; {{owner}}, {{ note }} {{name}}', item), [
+    'safety@example.com',
+    'a@example.com',
+  ])
+  assert.deepEqual(recipients('{{user}}@example.com', { user: 'x@evil.test,me' }), [])
+  assert.deepEqual(recipients('{{user}}@example.com', { user: 'sam' }), ['sam@example.com'])
 })

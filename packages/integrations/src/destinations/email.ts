@@ -21,11 +21,11 @@ import type {
   Item,
 } from '../types'
 
-function recipients(raw: string, item: Item): string[] {
-  return renderTemplate(raw, item, { allowRawValues: false })
-    .split(/[,;\s]+/)
-    .map((s) => s.trim())
-    .filter((s) => s.includes('@'))
+/** Split the authored list before the tokens are filled, so one record value is one address at most. */
+export function recipients(raw: string, item: Item): string[] {
+  return (raw.match(/(?:\{\{[^{}]*\}\}|[^,;\s])+/g) ?? [])
+    .map((entry) => renderTemplate(entry, item, { allowRawValues: false }).trim())
+    .filter((address) => /^[^\s,;@<>]+@[^\s,;@<>]+$/.test(address))
 }
 
 /** Compile once, then escape every event value before it enters safe authored markup. */
