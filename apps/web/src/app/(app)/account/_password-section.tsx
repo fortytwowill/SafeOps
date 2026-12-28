@@ -19,6 +19,13 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
         <p className="text-sm text-slate-600 dark:text-slate-300">
           <GeneratedText id="m_069f90c4d821de" />
         </p>
+        {linkState?.error ? (
+          <Alert variant="destructive">
+            <AlertDescription>
+              <GeneratedValue value={linkState.error} />
+            </AlertDescription>
+          </Alert>
+        ) : null}
         <GeneratedValue
           value={
             linkState?.ok ? (
@@ -153,6 +160,13 @@ function ChangePasswordForm({
           ) : null
         }
       />
+      {linkState?.error ? (
+        <Alert variant="destructive">
+          <AlertDescription>
+            <GeneratedValue value={linkState.error} />
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <GeneratedValue
         value={
           linkState?.ok ? (
