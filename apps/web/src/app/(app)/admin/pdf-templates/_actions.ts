@@ -218,7 +218,9 @@ export async function loadPdfPreviewData(
       .from(tenants)
       .where(eq(tenants.id, ctx.tenantId!))
       .limit(1)
+    // The sample may be a draft, so it follows the book editor's permission.
     const sampleBook = await ctx.db(async (tx) => {
+      if (!can(ctx, 'documents.manage')) return null
       const [book] = await tx
         .select()
         .from(documentBooks)
