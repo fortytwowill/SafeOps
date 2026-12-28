@@ -814,3 +814,27 @@ describe('rich text re-created formatting elements', () => {
     expect(validateFieldValue(rich, `<ul>${item.repeat(300)}</ul>`, 'submit')).toBeNull()
   })
 })
+
+describe('unclosed formatting in rich text', () => {
+  const rich = field('notes', 'rich_text')
+  const unclosed = (blocks: number) =>
+    `<p>${'<b><i><u><s><em><strong>'.repeat(6)}</p>${'<div>x</div>'.repeat(blocks)}`
+
+  it('refuses an answer that re-creates formatting without attributes in every block', () => {
+    expect(validateFieldValue(rich, unclosed(2_400), 'draft')).toBe('Text is too long')
+    const closed = '<p><b><i><u>x</u></i></b></p>'.repeat(600)
+    expect(validateFieldValue(rich, closed, 'submit')).toBeNull()
+  })
+
+  it('shares one budget across repeating rows', () => {
+    const schema = {
+      schemaVersion: 1,
+      title: { en: 'Rows' },
+      sections: [{ id: 'items', repeating: true, fields: [rich] }],
+    } as unknown as FormSchemaV1
+    const values = { items: Array.from({ length: 4 }, () => ({ notes: unclosed(300) })) }
+    expect(validateResponse(schema, values, 'draft').map((e) => e.fieldId)).toEqual([
+      'items.3.notes',
+    ])
+  })
+})

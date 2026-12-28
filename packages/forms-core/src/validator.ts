@@ -52,6 +52,10 @@ const MAX_RESPONSE_RICH_TEXT_TAGS = 10_000
 const MAX_TAG_ATTRIBUTES = 50
 const MAX_RICH_TEXT_ATTRIBUTES = 5_000
 const MAX_RESPONSE_RICH_TEXT_ATTRIBUTES = 10_000
+// Tags, attributes, and the formatting elements every later block re-creates when
+// they are left unclosed. The editor closes its marks, so it stays below this.
+const MAX_RICH_TEXT_WORK = 20_000
+const MAX_RESPONSE_RICH_TEXT_WORK = 40_000
 const HTML_TAG = /<\/?[a-z]/gi
 const MARKUP_START = /<(?:!--|[!?]|\/(?![a-z])|(\/?)([a-z][^\t\n\f\r />]*))/gi
 const TAG_PART =
@@ -86,17 +90,19 @@ function readMarkup(html: string, match: RegExpExecArray): { end: number; attrib
 }
 
 /**
- * Count a rich-text answer's attributes without parsing it, or return null when
- * one tag, the nesting or the open formatting attributes are past their limit.
+ * Count a rich-text answer's attributes and the parser's work without parsing it, or
+ * return null when one tag, the nesting or the open formatting attributes are past their limit.
  * Open elements are an upper bound: every opening tag counts, even one inside a
  * comment or attribute; a closing tag only counts outside them and when it
  * matches the innermost open element.
  */
-function scanMarkup(html: string): number | null {
+function scanMarkup(html: string): { attributes: number; work: number } | null {
   const open: { name: string; formatting: number }[] = []
   let openFormatting = 0
+  let openFormattingTags = 0
   let ignoreClosesBefore = 0
   let attributes = 0
+  let work = 0
   for (const match of html.matchAll(MARKUP_START)) {
     const outside = match.index >= ignoreClosesBefore
     let tagAttributes = 0
@@ -105,15 +111,24 @@ function scanMarkup(html: string): number | null {
       if (markup.attributes > MAX_TAG_ATTRIBUTES) return null
       tagAttributes = markup.attributes
       attributes += tagAttributes
+      work += 1 + tagAttributes
       ignoreClosesBefore = markup.end
     }
     // A-Z only, as the parser does: toLowerCase() also turns the Kelvin sign into k.
     const name = match[2]?.replace(/[A-Z]+/g, (letters) => letters.toLowerCase())
     if (name === undefined) continue
     if (match[1]) {
-      if (outside && open.at(-1)?.name === name) openFormatting -= open.pop()!.formatting
-    } else if (!VOID_TAGS.has(name)) {
-      const formatting = FORMATTING_TAGS.has(name) ? tagAttributes : 0
+      if (outside && open.at(-1)?.name === name) {
+        openFormatting -= open.pop()!.formatting
+        if (FORMATTING_TAGS.has(name)) openFormattingTags -= 1
+      }
+      continue
+    }
+    work += openFormattingTags + openFormatting
+    if (!VOID_TAGS.has(name)) {
+      const isFormatting = FORMATTING_TAGS.has(name)
+      const formatting = isFormatting ? tagAttributes : 0
+      if (isFormatting) openFormattingTags += 1
       openFormatting += formatting
       if (
         open.push({ name, formatting }) > MAX_RICH_TEXT_DEPTH ||
@@ -123,7 +138,7 @@ function scanMarkup(html: string): number | null {
       }
     }
   }
-  return attributes
+  return { attributes, work }
 }
 
 function countTags(html: string): number {
@@ -131,13 +146,15 @@ function countTags(html: string): number {
 }
 
 /** What parsing this answer costs, or null when it is too costly to parse. */
-function richTextCost(html: string): { tags: number; attributes: number } | null {
+function richTextCost(html: string): { tags: number; attributes: number; work: number } | null {
   if (html.length > MAX_RICH_TEXT_HTML_LENGTH || UNSUPPORTED_TAG.test(html)) return null
   const tags = countTags(html)
   if (tags > MAX_RICH_TEXT_TAGS) return null
-  const attributes = scanMarkup(html)
-  if (attributes === null || attributes > MAX_RICH_TEXT_ATTRIBUTES) return null
-  return isMarkupTooCostly(html) ? null : { tags, attributes }
+  const cost = scanMarkup(html)
+  if (!cost || cost.attributes > MAX_RICH_TEXT_ATTRIBUTES || cost.work > MAX_RICH_TEXT_WORK) {
+    return null
+  }
+  return isMarkupTooCostly(html) ? null : { tags, ...cost }
 }
 const MAX_NUMERIC_ABS = 1_000_000_000
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -236,14 +253,17 @@ export function validateResponse(
 
   let richTextTags = 0
   let richTextAttributes = 0
+  let richTextWork = 0
   const validateAnswer = (field: FormField, value: unknown, fieldStage: 'draft' | 'submit') => {
     if (field.type === 'rich_text' && typeof value === 'string') {
       const cost = richTextCost(value)
       richTextTags += cost?.tags ?? 0
       richTextAttributes += cost?.attributes ?? 0
+      richTextWork += cost?.work ?? 0
       if (
         richTextTags > MAX_RESPONSE_RICH_TEXT_TAGS ||
-        richTextAttributes > MAX_RESPONSE_RICH_TEXT_ATTRIBUTES
+        richTextAttributes > MAX_RESPONSE_RICH_TEXT_ATTRIBUTES ||
+        richTextWork > MAX_RESPONSE_RICH_TEXT_WORK
       ) {
         return field.validation?.message ?? t('Text is too long')
       }
