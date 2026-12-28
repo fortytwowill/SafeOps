@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
-import type { AddressInfo, Server, Socket } from 'node:net'
+import { EventEmitter, once } from 'node:events'
+import {
+  createServer as createTcpServer,
+  type AddressInfo,
+  type Server,
+  type Socket,
+} from 'node:net'
 import test, { after } from 'node:test'
 // @ts-expect-error This package compiles without Bun's types; `bun test` provides the module.
 import { mock } from 'bun:test'
@@ -158,6 +163,36 @@ test('PostgreSQL results are cut off at the row and byte limits', { skip: !testD
     /128 MB/,
   )
   await wide.close()
+})
+
+test('PostgreSQL drops the connection when a query times out', { timeout: 4000 }, async (t) => {
+  const disconnected: Promise<unknown>[] = []
+  // Accepts the login, then never answers a query.
+  const server = createTcpServer((socket) => {
+    disconnected.push(once(socket, 'close'))
+    socket.on('error', () => {})
+    socket.once('data', () => {
+      socket.write(Buffer.from([0x52, 0, 0, 0, 8, 0, 0, 0, 0, 0x5a, 0, 0, 0, 5, 0x49]))
+      socket.resume()
+    })
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  // The driver's 120 s limit, shortened for the query that never answers.
+  const setTimer = globalThis.setTimeout
+  globalThis.setTimeout = ((fn: () => void, ms?: number) =>
+    setTimer(fn, ms === 120_000 ? 200 : ms)) as typeof setTimeout
+  t.after(() => {
+    globalThis.setTimeout = setTimer
+    server.close()
+  })
+
+  const conn = await open('postgres', (server.address() as AddressInfo).port)
+  await assert.rejects(conn.query('select 1'), /timed out/)
+  assert.equal(disconnected.length, 1)
+  await Promise.all(disconnected)
+  // The pull waits on close(), so it must not wait for the server.
+  await conn.close()
 })
 
 async function withMysql(run: (conn: Awaited<ReturnType<typeof open>>) => Promise<void>) {
