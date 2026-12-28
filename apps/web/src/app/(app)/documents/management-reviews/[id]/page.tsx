@@ -27,6 +27,7 @@ import {
 } from '@beaconhs/db/schema'
 import { can } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
+import { readableCorrectiveActions } from '@/lib/corrective-action-scope'
 import { DetailGrid } from '@/components/detail-grid'
 import { Section } from '@/components/section'
 import { TabNav, pickActiveTab } from '@/components/tab-nav'
@@ -115,7 +116,12 @@ export default async function ManagementReviewDetailPage({
               status: correctiveActions.status,
             })
             .from(correctiveActions)
-            .where(inArray(correctiveActions.id, review.actionItemsCreated))
+            .where(
+              and(
+                inArray(correctiveActions.id, review.actionItemsCreated),
+                await readableCorrectiveActions(ctx, tx),
+              ),
+            )
         : []
     const participantMembers =
       review.participants.length > 0

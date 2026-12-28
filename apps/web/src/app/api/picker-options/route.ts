@@ -82,6 +82,7 @@ import {
 } from '../../../lib/picker-options'
 import { isUuid } from '../../../lib/list-params'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
+import { readableCorrectiveActions } from '@/lib/corrective-action-scope'
 import { templateAccessWhere } from '../../(app)/apps/_lib/access'
 import { vehicleDriverScopeWhere } from '../../(app)/equipment/vehicle-log/_access-policy'
 import { resolveVehicleEquipmentWhere } from '../../(app)/equipment/vehicle-log/_equipment-policy'
@@ -1871,7 +1872,7 @@ async function loadOptions(
           title: correctiveActions.title,
         })
         .from(correctiveActions)
-        .where(and(isNull(correctiveActions.deletedAt), match))
+        .where(and(await readableCorrectiveActions(ctx, tx), match))
         .orderBy(
           ...(input.selected ? [desc(sql`${correctiveActions.id} = ${input.selected}`)] : []),
           asc(correctiveActions.reference),

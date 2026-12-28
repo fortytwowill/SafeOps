@@ -15,6 +15,7 @@ import {
   users,
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
+import { readableCorrectiveActions } from '@/lib/corrective-action-scope'
 import { buildRecordSummaryPdfJob } from '../pdf-summary'
 import { fmtDate, titleize } from '../format'
 import type { FlowSubjectAdapter } from '../types'
@@ -22,6 +23,8 @@ import type { FlowSubjectAdapter } from '../types'
 export function createDocumentFlowAdapter(
   ctx: RequestContext,
   reviewId: string,
+  /** A person reads the values, so list only the actions that person may see. */
+  forViewer = false,
 ): FlowSubjectAdapter {
   return {
     subjectType: 'module',
@@ -102,7 +105,7 @@ export function createDocumentFlowAdapter(
             .where(eq(documentManagementReviewDocuments.managementReviewId, reviewId)),
         ),
         caIds.length
-          ? ctx.db((tx) =>
+          ? ctx.db(async (tx) =>
               tx
                 .select({
                   reference: correctiveActions.reference,
@@ -111,7 +114,12 @@ export function createDocumentFlowAdapter(
                   dueOn: correctiveActions.dueOn,
                 })
                 .from(correctiveActions)
-                .where(inArray(correctiveActions.id, caIds)),
+                .where(
+                  and(
+                    inArray(correctiveActions.id, caIds),
+                    forViewer ? await readableCorrectiveActions(ctx, tx) : undefined,
+                  ),
+                ),
             )
           : Promise.resolve(
               [] as { reference: string; title: string; status: string; dueOn: string | null }[],
