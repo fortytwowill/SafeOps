@@ -79,7 +79,7 @@ function templatePdfResponse(
   tpl: PdfTemplateRenderConfig,
   args: { values: Record<string, unknown>; entityType: string; entityId: string; filename: string },
 ): Promise<Response> {
-  return renderOnDemandPdfResponse({
+  return renderOnDemandPdfResponse(ctx, {
     kind: 'template_pdf',
     tenantId: ctx.tenantId,
     ...buildTemplatePdfPart(tpl, args.values),
@@ -107,7 +107,7 @@ export async function renderModulePdfResponse(
   const adapter = buildFlowAdapter(ctx, 'module', args.moduleKey, args.recordId, true)
   if (!adapter) {
     return args.fallback
-      ? renderOnDemandPdfResponse(args.fallback)
+      ? renderOnDemandPdfResponse(ctx, args.fallback)
       : Response.json({ error: 'Unknown module' }, { status: 400 })
   }
 
@@ -115,12 +115,13 @@ export async function renderModulePdfResponse(
 
   try {
     const values = { ...(await adapter.loadValues()), ...args.values }
-    if (!tpl && args.fallback) return renderOnDemandPdfResponse(args.fallback)
+    if (!tpl && args.fallback) return renderOnDemandPdfResponse(ctx, args.fallback)
     const ref =
       typeof values.reference === 'string' && values.reference
         ? values.reference
         : args.recordId.slice(0, 8)
     return renderOnDemandPdfResponse(
+      ctx,
       await buildSubjectPdfJob(adapter, values, {
         tenantId: ctx.tenantId,
         template: tpl,
@@ -176,6 +177,7 @@ export async function renderFormResponsePdfResponse(
   }
 
   return renderOnDemandPdfResponse(
+    ctx,
     buildRecordSummaryPdfJob({
       tenantId: ctx.tenantId,
       subjectId: responseId,

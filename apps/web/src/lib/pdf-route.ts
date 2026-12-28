@@ -4,7 +4,9 @@ import {
   type OnDemandPdfJobData,
   type RenderedPdfArtifact,
 } from '@beaconhs/jobs'
+import { consumeRateLimit, freeSlot, takeSlot } from '@beaconhs/jobs/rate-limit'
 import { deleteObject, getObject } from '@beaconhs/storage'
+import type { RequestContext } from '@beaconhs/tenant'
 
 function safePdfFilename(filename: string | null | undefined): string {
   const safe = (filename || 'download.pdf').replace(/["\r\n]/g, '_')
@@ -40,10 +42,49 @@ export async function storedPdfArtifactResponse(
   return pdfBufferResponse(pdf, artifact.filename)
 }
 
-export async function renderOnDemandPdfResponse(data: OnDemandPdfJobData): Promise<Response> {
+// Every tenant's PDFs share the worker's three render slots, so one person may
+// hold two of them and has a budget per minute.
+const RENDERS_PER_MINUTE = 20
+const RENDERS_AT_ONCE = 2
+const RENDER_TIMEOUT_MS = 90_000
+
+function tooManyRenders(retryAfterSeconds: number): Response {
+  return NextResponse.json(
+    { error: 'Too many PDFs at once. Wait for the others to finish, then try again.' },
+    { status: 429, headers: { 'Retry-After': String(Math.max(1, retryAfterSeconds)) } },
+  )
+}
+
+/** Render a PDF for the signed-in viewer, within that person's share of the queue. */
+export async function renderOnDemandPdfResponse(
+  viewer: Pick<RequestContext, 'tenantId' | 'userId' | 'impersonation'>,
+  data: OnDemandPdfJobData,
+): Promise<Response> {
+  const key = `pdf-view:${viewer.tenantId}:${viewer.impersonation?.actor.userId ?? viewer.userId}`
+  let slot: string | null
+  try {
+    const rate = await consumeRateLimit({ key, limit: RENDERS_PER_MINUTE, windowSeconds: 60 })
+    if (!rate.allowed) {
+      return tooManyRenders(Math.ceil((rate.resetAt.getTime() - Date.now()) / 1000))
+    }
+    slot = await takeSlot(key, { slots: RENDERS_AT_ONCE, seconds: RENDER_TIMEOUT_MS / 1000 + 30 })
+  } catch (error) {
+    console.error('[pdf] render limiter unavailable', error)
+    return NextResponse.json({ error: 'PDF rendering is unavailable' }, { status: 503 })
+  }
+  if (!slot) return tooManyRenders(5)
+  try {
+    return await renderAndReadPdf(data)
+  } finally {
+    // An unreleased slot frees itself when its time is up.
+    await freeSlot(key, slot).catch(() => undefined)
+  }
+}
+
+async function renderAndReadPdf(data: OnDemandPdfJobData): Promise<Response> {
   let artifact: RenderedPdfArtifact
   try {
-    artifact = await renderPdfOnDemand(data, { timeoutMs: 90_000 })
+    artifact = await renderPdfOnDemand(data, { timeoutMs: RENDER_TIMEOUT_MS })
   } catch (error) {
     console.error('[pdf] on-demand render failed', error)
     return NextResponse.json({ error: errorMessage(error) }, { status: errorStatus(error) })

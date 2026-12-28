@@ -1073,17 +1073,26 @@ function compileSpine(
   }
   if (selects.length === 0) throw new Error('Query selects no columns')
 
-  // WHERE — each dimension's filter resolves against its OWN entity/alias.
-  const whereConds: SQL[] = []
-  for (const d of spine.dimensions) {
-    if (!d.filter) continue
-    const dEntity = sources.get(d.alias)!.entity
-    const sub = compileRuleGroup(dEntity, d.filter, (ref) => {
-      const col = entityColumnSql(dEntity, ref)
-      return col ? sql.raw(`"${d.alias}"."${col}"`) : null
+  // A source's own scope (one Builder app) applies in every position it is read from.
+  const sourceConds = (
+    entity: AnalyticsEntity,
+    alias: string,
+    filter: ReportRuleGroup | null | undefined,
+  ): SQL[] =>
+    [entity.baseFilter, filter].flatMap((group) => {
+      const cond = group
+        ? compileRuleGroup(entity, group, (ref) => {
+            const col = entityColumnSql(entity, ref)
+            return col ? sql.raw(`"${alias}"."${col}"`) : null
+          })
+        : null
+      return cond ? [sql.join([sql.raw('('), cond, sql.raw(')')], sql.raw(''))] : []
     })
-    if (sub) whereConds.push(sub)
-  }
+
+  // WHERE — each dimension's filter resolves against its OWN entity/alias.
+  const whereConds = spine.dimensions.flatMap((d) =>
+    sourceConds(sources.get(d.alias)!.aEntity, d.alias, d.filter),
+  )
   const whereSql = whereConds.length
     ? sql.join([sql.raw('WHERE '), sql.join(whereConds, sql.raw(' AND '))], sql.raw(''))
     : null
@@ -1108,13 +1117,10 @@ function compileSpine(
       if (!outer) throw new Error(`Unknown spine ref "${o.equals}"`)
       return sql.join([sql.raw(`"${innerAlias}"."${factCol}" = `), outer], sql.raw(''))
     })
-    const fWhere = f.filter
-      ? compileRuleGroup(fEntity, f.filter, (ref) => {
-          const col = entityColumnSql(fEntity, ref)
-          return col ? sql.raw(`"${innerAlias}"."${col}"`) : null
-        })
-      : null
-    const innerConds = fWhere ? [...onParts, fWhere] : onParts
+    const innerConds = [
+      ...onParts,
+      ...sourceConds(sources.get(f.alias)!.aEntity, innerAlias, f.filter),
+    ]
     let orderLimit: SQL | null = null
     if (f.latestBy?.length) {
       const ob = f.latestBy.map((o) => {

@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@beaconhs/compliance": "workspace:*",
+    "@beaconhs/crypto": "workspace:*",
     "@beaconhs/db": "workspace:*",
     "@beaconhs/emails": "workspace:*",
     "@beaconhs/i18n": "workspace:*",

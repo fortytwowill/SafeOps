@@ -48,7 +48,7 @@ export async function GET(
     return Response.json({ error: 'Book not found' }, { status: 404 })
   }
 
-  const res = await renderOnDemandPdfResponse({
+  const res = await renderOnDemandPdfResponse(ctx, {
     kind: 'document_book',
     tenantId: ctx.tenantId,
     bookId: id,

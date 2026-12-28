@@ -913,7 +913,7 @@ The roles are created in `scripts/cluster/provision.sql`.
 - A person signs in with a password or a magic link. Rules and time limits are in [the technical requirements](TRD.md).
 - `getRequestContext` in `apps/web/src/lib/auth.ts` finds the session, the active tenant, the membership, the permissions and the scopes for each request.
 - The active tenant and role are remembered in cookies and checked again on the server.
-- Removing a member sets the membership to `suspended`, clears roles and overrides, and unlinks the person. Their records stay.
+- Removing a member sets the membership to `suspended`, clears roles and overrides, and unlinks the person. It also revokes the API keys that member created. Their records stay.
 - Kiosks have no login. They use the tenant slug and a PIN. A new PIN has 6 to 12 digits; a PIN of 4 or 5 digits set earlier keeps working.
 - API calls use a key from `api_keys`, with its own permissions.
 

@@ -68,6 +68,36 @@ async function nangoFetch(
   return res
 }
 
+/**
+ * Read the connection, and refuse one another tenant authorised. The platform key can read
+ * every connection in the shared Nango project, and connection IDs are typed in by tenants.
+ */
+async function checkConnection(
+  ctx: ConnectorRunContext,
+  connectionId: string,
+  integrationId: string,
+): Promise<void> {
+  const res = await nangoFetch(
+    ctx,
+    `/connections/${encodeURIComponent(connectionId)}?provider_config_key=${encodeURIComponent(
+      integrationId,
+    )}`,
+  )
+  if (ctx.secrets.secretKey) return
+  // startConnect names the tenant as end user. Nango also stores that as a tag, which
+  // replaces the deprecated end_user field.
+  const connection = (await res.json()) as {
+    end_user?: { id?: string } | null
+    tags?: { end_user_id?: string } | null
+  }
+  const owner = connection.tags?.end_user_id ?? connection.end_user?.id
+  if (owner !== ctx.tenantId) {
+    throw new Error(
+      'This Nango connection was not authorized by this organization. Connect the source again, or enter your own Nango secret key.',
+    )
+  }
+}
+
 function pick(rec: Record<string, unknown>, keys: string[]): string | null {
   for (const k of keys) {
     const v = rec[k]
@@ -193,12 +223,7 @@ export const nangoConnector: Connector = {
     if (!cfg.connectionId || !cfg.integrationId)
       return { ok: false, message: 'Not connected yet — authorise a source first.' }
     try {
-      await nangoFetch(
-        ctx,
-        `/connection/${encodeURIComponent(cfg.connectionId)}?provider_config_key=${encodeURIComponent(
-          cfg.integrationId,
-        )}`,
-      )
+      await checkConnection(ctx, cfg.connectionId, cfg.integrationId)
       return { ok: true, message: 'Connection is live.' }
     } catch (e) {
       return { ok: false, message: e instanceof Error ? e.message : String(e) }
@@ -230,6 +255,7 @@ export const nangoConnector: Connector = {
       ['people', 'org_unit', 'equipment'].includes(entity),
     )
     if (entities.length === 0) throw new Error('No Nango models are configured for sync.')
+    if (!ctx.secrets.secretKey) await checkConnection(ctx, connectionId, integrationId)
     const out: CanonicalRecord[] = []
     let truncated = false
     for (const entity of entities) {

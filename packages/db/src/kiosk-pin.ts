@@ -6,6 +6,7 @@ import {
   timingSafeEqual,
   type ScryptOptions,
 } from 'node:crypto'
+import { configuredSecret } from '@beaconhs/crypto'
 
 const FORMAT = 'bhs_pin_scrypt_v1'
 const KEY_LENGTH = 32
@@ -20,7 +21,7 @@ const SCRYPT_OPTIONS = { N: 16384, r: 8, p: 1 } as const
 let pepperKey: Buffer | null = null
 function getPepperKey(): Buffer {
   if (pepperKey) return pepperKey
-  const source = process.env.DATA_ENCRYPTION_KEY || process.env.BETTER_AUTH_SECRET
+  const source = configuredSecret('DATA_ENCRYPTION_KEY') || configuredSecret('BETTER_AUTH_SECRET')
   if (!source && process.env.NODE_ENV !== 'test') {
     throw new Error(
       'DATA_ENCRYPTION_KEY or BETTER_AUTH_SECRET must be set: kiosk PIN hashing derives its pepper from it.',

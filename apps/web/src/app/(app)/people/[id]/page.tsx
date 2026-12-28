@@ -67,11 +67,6 @@ import {
   tenantUsers,
   tenants,
   trades,
-  trainingCourses,
-  trainingRecords,
-  trainingSkillAssignments,
-  trainingSkillAuthorities,
-  trainingSkillTypes,
   users,
 } from '@beaconhs/db/schema'
 import { can } from '@beaconhs/tenant'
@@ -118,6 +113,7 @@ import { orderIdsByName } from '../_lib/assignment-order'
 import { deletePersonFile } from '../_actions/files'
 import { PersonFilesDrawers } from './_files-drawers'
 import { canSeePersonPpe } from '@/lib/ppe-visibility'
+import { canSeePersonTraining, loadPersonTraining } from '../_lib/person-training'
 import { canAccessPersonPrivateDetails } from '../_lib/person-access'
 import { DeletePersonButton } from './_delete-person-button'
 
@@ -180,10 +176,12 @@ export default async function PersonDetailPage({
   const canEdit = canManageModule(ctx, 'people')
   const canReadPrivate = canAccessPersonPrivateDetails(ctx, id)
   const canReadPpe = canSeePersonPpe(ctx, id)
+  const canReadTraining = canSeePersonTraining(ctx, id)
   const visibleTabs = TABS.filter(
     (tab) =>
       (canReadPrivate || !['documents', 'incidents', 'activity'].includes(tab)) &&
-      (canReadPpe || tab !== 'ppe'),
+      (canReadPpe || tab !== 'ppe') &&
+      (canReadTraining || !['compliance', 'training', 'skills'].includes(tab)),
   )
   const active: Tab = pickActiveTab(sp, visibleTabs, 'overview')
   const data = await ctx.db(async (tx) => {
@@ -246,8 +244,7 @@ export default async function PersonDetailPage({
     ])
 
     const [
-      training,
-      skills,
+      { training, skills },
       incidentInvolvement,
       injuryRows,
       ppeAssigned,
@@ -265,34 +262,7 @@ export default async function PersonDetailPage({
       managerOptions,
       syncOrigin,
     ] = await Promise.all([
-      tx
-        .select({ record: trainingRecords, course: trainingCourses })
-        .from(trainingRecords)
-        .innerJoin(trainingCourses, eq(trainingCourses.id, trainingRecords.courseId))
-        .where(and(eq(trainingRecords.personId, id), isNull(trainingRecords.deletedAt)))
-        .orderBy(desc(trainingRecords.completedOn)),
-      tx
-        .select({
-          assignment: trainingSkillAssignments,
-          skillType: trainingSkillTypes,
-          authority: trainingSkillAuthorities,
-        })
-        .from(trainingSkillAssignments)
-        .innerJoin(
-          trainingSkillTypes,
-          eq(trainingSkillTypes.id, trainingSkillAssignments.skillTypeId),
-        )
-        .leftJoin(
-          trainingSkillAuthorities,
-          eq(trainingSkillAuthorities.id, trainingSkillTypes.authorityId),
-        )
-        .where(
-          and(
-            eq(trainingSkillAssignments.personId, id),
-            isNull(trainingSkillAssignments.deletedAt),
-          ),
-        )
-        .orderBy(desc(trainingSkillAssignments.grantedOn)),
+      loadPersonTraining(ctx, tx, id),
       canReadPrivate
         ? tx
             .select({ link: incidentPeople, incident: incidents })

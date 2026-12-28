@@ -61,4 +61,20 @@ describe('reshapePivot', () => {
       { values: ['WHMIS', null], labels: ['WHMIS', '(none)'] },
     ])
   })
+
+  it('refuses a pivot whose rows and columns multiply past the cell limit', () => {
+    const wide = (people: number, courses: number): FlatResult => ({
+      shape: 'flat',
+      columns: [dimension('person'), dimension('course'), measure],
+      rows: Array.from({ length: Math.max(people, courses) }, (_, i) => ({
+        person: `p${i % people}`,
+        course: `c${i % courses}`,
+        status: 'valid',
+      })),
+      rowCount: Math.max(people, courses),
+      truncated: false,
+    })
+    expect(reshapePivot(wide(2_000, 500), pivot).cells).toHaveLength(2_000)
+    expect(() => reshapePivot(wide(2_001, 500), pivot)).toThrow('too large')
+  })
 })

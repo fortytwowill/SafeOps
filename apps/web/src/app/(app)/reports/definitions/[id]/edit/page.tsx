@@ -19,7 +19,7 @@ export default async function EditReportPage({ params }: { params: Promise<{ id:
   const [{ result }, branding, catalog] = await Promise.all([
     runReportForViewer(ctx, definition),
     loadTenantBranding(ctx),
-    loadAuthorizedReportCatalog(ctx),
+    loadAuthorizedReportCatalog(ctx, { authoring: true }),
   ])
   return (
     <PageContainer className="flex min-h-full flex-col gap-3">

@@ -28,6 +28,8 @@ bun install
 
 # 3. Configure env
 cp .env.example .env
+#    Then set BETTER_AUTH_SECRET and ATTACHMENT_CAPABILITY_SECRET in .env, each to its
+#    own `openssl rand -base64 32` value
 # (the local defaults work against the compose services below)
 
 # 4. Bring up local infra
@@ -51,8 +53,9 @@ Then open:
 compliance scans, digests, and scheduled reports) in Redis before starting the
 web app and worker in watch mode. `bun run db:migrate` and `bun run db:seed` also load
 the root `.env`. Shell-exported variables take precedence. `BETTER_AUTH_SECRET`
-and `ATTACHMENT_CAPABILITY_SECRET` must be set; an older `.env` without them
-needs the lines from `.env.example`.
+and `ATTACHMENT_CAPABILITY_SECRET` must be set, each to its own
+`openssl rand -base64 32` value; `.env.example` leaves them empty. A deployed
+instance refuses to use a `change-me…` value from an older `.env.example`.
 
 > Postgres is on **5433** and Redis on **6380** so they don't collide with
 > common local services. `.env.example` already uses those ports. Maintainers

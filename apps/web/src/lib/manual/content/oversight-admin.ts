@@ -80,7 +80,7 @@ Open [People](/people) from the sidebar.
 3. Use the **Status** filter to switch between **Active**, **Inactive**, **Terminated**, or **All**. The list shows active people by default.
 4. Click a person to open their page. Tabs like **Overview**, **Compliance**, **Transcript**, and **PPE** show their directory and safety details.
 
-Other employees cannot see your **Documents & files**, **Incidents**, **Employment**, **Notes**, emergency contacts, date of birth, custom fields, or **Activity** on your profile. Private document and incident totals are also hidden. You and People managers can see those sections on your own profile. Private file links require that same access.
+Other employees cannot see your **Documents & files**, **Incidents**, **Employment**, **Notes**, emergency contacts, date of birth, custom fields, or **Activity** on your profile. Only you and people who work with training records see your **Compliance**, **Transcript**, and **Skills**. Private document and incident totals are also hidden. You and People managers can see those sections on your own profile. Private file links require that same access.
 
 ## Add a person
 
@@ -502,7 +502,7 @@ Only active employees appear. Renewed skill tickets replace older tickets in the
 
 ## Save a card as PDF
 
-You need data-export permission to download card data.
+You need data-export permission to download card data. Cards you build, and reports, can only use the records of modules you may see for the whole organisation; a card shared with you shows an error if it uses others. Built-in cards show organisation-wide figures to everyone with Insights.
 
 1. Open the [Library](/insights/library).
 2. Click the PDF icon on a card, or open the card and click **PDF**.
