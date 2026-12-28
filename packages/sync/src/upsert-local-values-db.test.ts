@@ -115,3 +115,39 @@ test('manual_wins keeps a local edit made before an unchanged sync', { skip }, a
     assert.deepEqual(await stored(), ['Lift 2', 'Blue', 'North 2', 50])
   })
 })
+
+test('manual_wins applies later source changes that undo no local edit', { skip }, async () => {
+  await withConnection('manual_wins', async ({ sync, db }) => {
+    const item = (name: string, serial: string) =>
+      sync('equipment', `asset_tag,name,serial_number\nT1,${name},${serial}`)
+    const site = (name: string) => sync('org_unit', `code,name\nS1,${name}`)
+    const stored = () =>
+      db(async (tx) => {
+        const [e] = await tx.select().from(equipmentItems)
+        const [o] = await tx.select().from(orgUnits)
+        return [e?.name, e?.serialNumber, e?.status, o?.name, o?.level]
+      })
+    await item('Lift', 'Red')
+    await site('North')
+
+    // The source has no status or level, so the local ones are never at risk.
+    await db(async (tx) => {
+      await tx.update(equipmentItems).set({ status: 'out_of_service' })
+      await tx.update(orgUnits).set({ level: 'project' })
+    })
+    await item('Lift 2', 'Red')
+    await site('North 2')
+    assert.deepEqual(await stored(), ['Lift 2', 'Red', 'out_of_service', 'North 2', 'project'])
+
+    // The source catches up with a local edit, then changes again.
+    await db(async (tx) => {
+      await tx.update(equipmentItems).set({ serialNumber: 'Blue' })
+      await tx.update(orgUnits).set({ name: 'North 3' })
+    })
+    await item('Lift 3', 'Blue')
+    await site('North 3')
+    await item('Lift 4', 'Green')
+    await site('North 4')
+    assert.deepEqual(await stored(), ['Lift 4', 'Green', 'out_of_service', 'North 4', 'project'])
+  })
+})

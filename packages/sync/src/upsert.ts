@@ -471,10 +471,14 @@ async function isLinkedRowConflict(
   const previous = await selectPreviousSnapshot(tx, ctx, entity, externalId)
   if (!previous) return isManualConflict(ctx, row, link)
   const current = snap(row)
-  return Object.keys(fields).some(
-    (key) =>
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+  // Only a value this sync would overwrite: not one the source leaves out or already agrees with.
+  return Object.entries(fields).some(
+    ([key, incoming]) =>
+      incoming !== undefined &&
       key in previous &&
-      JSON.stringify(current?.[key] ?? null) !== JSON.stringify(previous[key] ?? null),
+      !same(current?.[key], incoming) &&
+      !same(current?.[key], previous[key]),
   )
 }
 
