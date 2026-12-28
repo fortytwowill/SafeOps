@@ -1,13 +1,13 @@
 'use server'
 
-import { activePeopleWhere } from '@beaconhs/db'
+import { activePeopleWhere, type Database } from '@beaconhs/db'
 
 // Server actions for equipment maintenance scheduling: per-unit inspection
 // schedules (recurring cadences) and ad-hoc reminders. Shared by the asset
 // detail page (Inspections tab) and the maintenance cockpit.
 
 import { revalidatePath } from 'next/cache'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNull, type SQL } from 'drizzle-orm'
 import {
   equipmentInspectionSchedules,
   equipmentInspectionTypes,
@@ -19,7 +19,8 @@ import {
 import { assertCan } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
-import { canSeeRecord, moduleScopeWhere } from '@beaconhs/tenant/visibility'
+import { canSeeRecord } from '@beaconhs/tenant/visibility'
+import { equipmentScopeWhere } from '@/lib/equipment-scope'
 import {
   addIntervalToDate,
   formatInterval,
@@ -54,6 +55,10 @@ function parseValueUnit(
   return unit && value ? { value, unit } : null
 }
 
+function itemIds(tx: Database, scope: SQL | undefined) {
+  return tx.select({ id: equipmentItems.id }).from(equipmentItems).where(scope)
+}
+
 // --- inspection schedules ----------------------------------------------------
 
 export async function saveEquipmentSchedule(input: {
@@ -84,7 +89,13 @@ export async function saveEquipmentSchedule(input: {
     const [item] = await tx
       .select({ id: equipmentItems.id, name: equipmentItems.name, typeId: equipmentItems.typeId })
       .from(equipmentItems)
-      .where(and(eq(equipmentItems.id, input.equipmentItemId), isNull(equipmentItems.deletedAt)))
+      .where(
+        and(
+          eq(equipmentItems.id, input.equipmentItemId),
+          isNull(equipmentItems.deletedAt),
+          await equipmentScopeWhere(ctx, tx),
+        ),
+      )
       .limit(1)
       .for('update')
     if (!item) return null
@@ -191,7 +202,13 @@ export async function deleteEquipmentSchedule(input: {
     const [item] = await tx
       .select({ id: equipmentItems.id, typeId: equipmentItems.typeId })
       .from(equipmentItems)
-      .where(and(eq(equipmentItems.id, input.equipmentItemId), isNull(equipmentItems.deletedAt)))
+      .where(
+        and(
+          eq(equipmentItems.id, input.equipmentItemId),
+          isNull(equipmentItems.deletedAt),
+          await equipmentScopeWhere(ctx, tx),
+        ),
+      )
       .limit(1)
       .for('update')
     if (!item) return false
@@ -265,11 +282,7 @@ export async function saveEquipmentReminder(input: {
   const repeat = parseValueUnit(input.repeatIntervalValue, input.repeatIntervalUnit)
 
   const saved = await ctx.db(async (tx) => {
-    const scope = await moduleScopeWhere(ctx, tx, {
-      prefix: 'equipment',
-      siteCol: equipmentItems.currentSiteOrgUnitId,
-      personCol: equipmentItems.currentHolderPersonId,
-    })
+    const scope = await equipmentScopeWhere(ctx, tx)
     const [item] = await tx
       .select({ id: equipmentItems.id, status: equipmentItems.status })
       .from(equipmentItems)
@@ -353,7 +366,16 @@ export async function completeEquipmentReminder(formData: FormData) {
     const [reminder] = await tx
       .select()
       .from(equipmentReminders)
-      .where(and(eq(equipmentReminders.id, id), isNull(equipmentReminders.completedAt)))
+      .where(
+        and(
+          eq(equipmentReminders.id, id),
+          isNull(equipmentReminders.completedAt),
+          inArray(
+            equipmentReminders.equipmentItemId,
+            itemIds(tx, await equipmentScopeWhere(ctx, tx)),
+          ),
+        ),
+      )
       .limit(1)
     if (!reminder) return null
     await tx
@@ -413,6 +435,10 @@ export async function deleteEquipmentReminder(input: {
         and(
           eq(equipmentReminders.id, input.id),
           eq(equipmentReminders.equipmentItemId, input.equipmentItemId),
+          inArray(
+            equipmentReminders.equipmentItemId,
+            itemIds(tx, await equipmentScopeWhere(ctx, tx)),
+          ),
         ),
       )
       .returning({ id: equipmentReminders.id, title: equipmentReminders.title })

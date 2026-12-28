@@ -31,6 +31,7 @@ import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { optionalTextInput, optionalUuidInput, requireEnumInput } from '@/lib/mutation-input'
 import { csvRow } from '@/lib/csv'
+import { equipmentScopeWhere } from '@/lib/equipment-scope'
 import { csvColumns } from '@/lib/export-columns'
 import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { validateTenantImageAttachmentIdsInTx } from '@/lib/attachment-validation'
@@ -80,7 +81,7 @@ export async function bulkTransferEquipmentToSite(args: {
       .limit(1)
     if (!s) return { ok: false as const, error: 'Location not found.' }
 
-    const rows = await lockEquipmentCustodyRows(tx, ids)
+    const rows = await lockEquipmentCustodyRows(tx, ids, await equipmentScopeWhere(ctx, tx))
     const editableRows = rows.filter(({ deletedAt }) => deletedAt === null)
     const editable = editableRows.map(({ id }) => id)
     const skipped = ids.length - editable.length
@@ -187,7 +188,7 @@ export async function bulkAssignEquipmentToHolder(args: {
       .limit(1)
     if (!p) return { ok: false as const, error: 'Active holder not found.' }
 
-    const rows = await lockEquipmentCustodyRows(tx, ids)
+    const rows = await lockEquipmentCustodyRows(tx, ids, await equipmentScopeWhere(ctx, tx))
     const editableRows = rows.filter(({ deletedAt }) => deletedAt === null)
     const editable = editableRows.map(({ id }) => id)
     const skipped = ids.length - editable.length
@@ -296,7 +297,7 @@ export async function bulkSetEquipmentStatus(args: {
   const batchId = newBulkActionBatchId()
 
   const result = await ctx.db(async (tx) => {
-    const rows = await lockEquipmentCustodyRows(tx, ids)
+    const rows = await lockEquipmentCustodyRows(tx, ids, await equipmentScopeWhere(ctx, tx))
     const editableRows = rows.filter((r) => r.deletedAt === null)
     const editable = editableRows.map((r) => r.id)
     const skipped = ids.length - editable.length
@@ -478,7 +479,13 @@ export async function setEquipmentPhoto(
         deletedAt: equipmentItems.deletedAt,
       })
       .from(equipmentItems)
-      .where(and(eq(equipmentItems.tenantId, ctx.tenantId), eq(equipmentItems.id, itemId)))
+      .where(
+        and(
+          eq(equipmentItems.tenantId, ctx.tenantId),
+          eq(equipmentItems.id, itemId),
+          await equipmentScopeWhere(ctx, tx),
+        ),
+      )
       .limit(1)
       .for('update')
     if (!item || item.deletedAt) throw new Error('Equipment item not found')

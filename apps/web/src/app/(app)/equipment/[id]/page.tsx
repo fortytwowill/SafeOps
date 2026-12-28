@@ -156,6 +156,7 @@ import {
   type ScheduleEditing,
 } from '../_maintenance-drawers'
 import { createEquipmentWorkOrder } from '../work-orders/_lib'
+import { equipmentScopeWhere } from '@/lib/equipment-scope'
 import { equipmentIsCheckedOutSql, refreshEquipmentAvailability } from '@/lib/equipment-custody'
 
 export const dynamic = 'force-dynamic'
@@ -210,7 +211,13 @@ async function reportMissing(formData: FormData) {
     const [item] = await tx
       .select({ id: equipmentItems.id, isMissing: equipmentItems.isMissing })
       .from(equipmentItems)
-      .where(and(eq(equipmentItems.id, id), isNull(equipmentItems.deletedAt)))
+      .where(
+        and(
+          eq(equipmentItems.id, id),
+          isNull(equipmentItems.deletedAt),
+          await equipmentScopeWhere(ctx, tx),
+        ),
+      )
       .limit(1)
       .for('update')
     if (!item) throw new Error('Equipment item was not found.')
@@ -262,7 +269,13 @@ async function reportFound(formData: FormData) {
     const [item] = await tx
       .select({ id: equipmentItems.id, isMissing: equipmentItems.isMissing })
       .from(equipmentItems)
-      .where(and(eq(equipmentItems.id, id), isNull(equipmentItems.deletedAt)))
+      .where(
+        and(
+          eq(equipmentItems.id, id),
+          isNull(equipmentItems.deletedAt),
+          await equipmentScopeWhere(ctx, tx),
+        ),
+      )
       .limit(1)
       .for('update')
     if (!item) throw new Error('Equipment item was not found.')
