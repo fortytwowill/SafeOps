@@ -34,6 +34,9 @@ export const EMAIL_RENDER_LIMITS = {
   astNodes: 20_000,
   nestingDepth: 32,
   loopIterations: 10_000,
+  // Work that need not reach the output: nodes visited, and value characters converted.
+  renderSteps: 500_000,
+  convertedChars: 8_000_000,
   expressionChars: 256,
   hiddenHtmlDepth: 32,
 } as const
@@ -125,6 +128,16 @@ export function plainValue(v: unknown): string {
   return s.includes('<') || s.includes('&') ? htmlToPlainText(s) : s
 }
 
+/** Stringify a merge value and charge its length to the render, whatever it reduces to. */
+function countedValue(v: unknown, budget: { convertedChars: number }): string {
+  const s = v == null ? '' : String(v)
+  budget.convertedChars += s.length
+  if (budget.convertedChars > EMAIL_RENDER_LIMITS.convertedChars) {
+    throw new Error(`Email merge values exceeded ${EMAIL_RENDER_LIMITS.convertedChars} characters.`)
+  }
+  return s
+}
+
 // --- {{token}} interpolation (scalar only; inline path uses this) -----------
 
 /**
@@ -143,6 +156,7 @@ export function interpolate(
   const out = new BoundedStringBuilder(EMAIL_RENDER_LIMITS.renderOutputChars, 'Rendered output')
   let cursor = 0
   let tokenCount = 0
+  const budget = { convertedChars: 0 }
 
   while (cursor < tpl.length) {
     const start = tpl.indexOf('{{', cursor)
@@ -172,7 +186,7 @@ export function interpolate(
     if (triple || inner.length > EMAIL_RENDER_LIMITS.expressionChars) {
       out.append(original)
     } else if (/^[a-zA-Z0-9_-]+$/.test(inner)) {
-      const value = plainValue(values[inner])
+      const value = plainValue(countedValue(values[inner], budget))
       out.append(opts?.escapeHtml ? escapeHtml(value) : value)
     } else {
       out.append(original)
@@ -398,12 +412,18 @@ function isTruthy(v: unknown): boolean {
 type RenderState = {
   out: BoundedStringBuilder
   loopIterations: number
+  steps: number
+  convertedChars: number
   escape: boolean
   allowRawValues: boolean
 }
 
 function renderNodes(nodes: TplNode[], stack: Frame[], state: RenderState): void {
   for (const n of nodes) {
+    state.steps += 1
+    if (state.steps > EMAIL_RENDER_LIMITS.renderSteps) {
+      throw new Error(`Email template exceeded ${EMAIL_RENDER_LIMITS.renderSteps} render steps.`)
+    }
     if (n.t === 'text') {
       state.out.append(n.v)
     } else if (n.t === 'var') {
@@ -411,7 +431,8 @@ function renderNodes(nodes: TplNode[], stack: Frame[], state: RenderState): void
       // {{{raw}}} passes trusted HTML through untouched; plain {{tokens}} are
       // data — reduce HTML-bearing values to text, then escape when required.
       const raw = n.raw && state.allowRawValues
-      const value = raw ? (v == null ? '' : String(v)) : plainValue(v)
+      const source = countedValue(v, state)
+      const value = raw ? source : plainValue(source)
       if (raw) assertLength(value, EMAIL_RENDER_LIMITS.mergeValueChars, 'Raw email merge value')
       state.out.append(state.escape && !raw ? escapeHtml(value) : value)
     } else if (n.t === 'each') {
@@ -470,6 +491,8 @@ export function renderTemplate(
   const renderState: RenderState = {
     out: new BoundedStringBuilder(EMAIL_RENDER_LIMITS.renderOutputChars, 'Rendered output'),
     loopIterations: 0,
+    steps: 0,
+    convertedChars: 0,
     escape: opts?.escapeHtml ?? false,
     allowRawValues: opts?.allowRawValues ?? true,
   }
