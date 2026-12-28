@@ -1,6 +1,6 @@
 'use server'
 
-import { activePeopleWhere } from '@beaconhs/db'
+import { activePeopleWhere, safeDbErrorMessage } from '@beaconhs/db'
 
 // Acknowledgments are legal evidence tied to one immutable published version.
 // Every path below resolves and validates the document/version/person/session
@@ -102,10 +102,7 @@ function signatureInput(value: unknown, required: boolean): string | null {
 }
 
 function actionError(error: unknown, fallback: string): Err {
-  return {
-    ok: false,
-    error: error instanceof Error && error.message ? error.message : fallback,
-  }
+  return { ok: false, error: safeDbErrorMessage(error, fallback) }
 }
 
 async function lockPublishedDocument(tx: TenantTx, tenantId: string, documentId: string) {
