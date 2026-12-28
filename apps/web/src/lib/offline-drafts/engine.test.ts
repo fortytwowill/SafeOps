@@ -359,6 +359,30 @@ describe('draft sync engine — whole-draft snapshots', () => {
     expect(await store.get(meta().key)).not.toBeNull()
   })
 
+  it('keeps device copies again once the person signed in again in the same tab', async () => {
+    const store: DraftStore = { ...createMemoryDraftStore(), kind: 'device' }
+    const engine = new DraftSyncEngine({
+      store: Promise.resolve(store),
+      transport: {
+        save: async () => ({ kind: 'retry', offline: true, error: 'Offline' }),
+        beacon: vi.fn(),
+      },
+      random: () => 0.5,
+      acquireLock: async () => ({ release() {} }),
+    })
+    await engine.ready()
+    await engine.purgeUser('user-1')
+    // A form opens before the page reports who signed in.
+    engine.open(meta(), snapshotWork(), owned)
+    engine.recordSnapshot(meta().key, snapshot('typed offline'))
+    await settle()
+    expect(await store.get(meta().key)).toBeNull()
+    engine.signedIn('user-1')
+    await settle()
+    expect(await store.get(meta().key)).not.toBeNull()
+    expect(engine.getState(meta().key)).toMatchObject({ storage: 'device' })
+  })
+
   it('reports memory-only storage when the device store is unavailable', async () => {
     const { engine } = setup()
     await engine.ready()
