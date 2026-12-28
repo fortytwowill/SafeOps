@@ -223,12 +223,10 @@ describe('generic form-response parent-lock contract', () => {
   })
 
   it('keyset-pages overdue sessions so skipped locked parents cannot starve later rows', () => {
-    expect(scheduledWorker).toContain(
-      'let cursor: { nextCheckinDueAt: Date; id: string } | null = null',
-    )
+    expect(scheduledWorker).toContain('let cursor = sessionScanCursor')
     expect(scheduledWorker).toContain('gt(formResponses.nextCheckinDueAt, cursor.nextCheckinDueAt)')
     expect(scheduledWorker).toContain('gt(formResponses.id, cursor.id)')
-    expect(scheduledWorker).toContain('cursor = page.nextCursor')
+    expect(scheduledWorker).toContain('cursor = { nextCheckinDueAt: s.nextCheckinDueAt, id: s.id }')
   })
 
   it('replaces durable response PDFs without overwriting the committed object first', () => {
