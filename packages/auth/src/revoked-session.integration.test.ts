@@ -87,6 +87,12 @@ describe('a revoked session with a cached cookie', () => {
   })
 })
 
+it('refuses an account name longer than 200 characters', async () => {
+  const cookie = await signIn()
+  expect((await post('/update-user', { name: 'N'.repeat(200) }, cookie)).status).toBe(200)
+  expect((await post('/update-user', { name: 'N'.repeat(201) }, cookie)).status).toBe(400)
+})
+
 describe('push subscriptions', () => {
   const tenantId = randomUUID()
   const subscribe = () =>
