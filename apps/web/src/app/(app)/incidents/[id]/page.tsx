@@ -54,7 +54,13 @@ import {
   people,
 } from '@beaconhs/db/schema'
 import { LostTimeAddForm } from './_lost-time-form'
-import { changeIncidentStatus, deleteIncidentChild, updateIncidentChild } from './_mutations'
+import {
+  changeIncidentStatus,
+  deleteIncidentChild,
+  insertIncidentChild,
+  lockOpenIncident,
+  updateIncidentChild,
+} from './_mutations'
 import {
   EventDrawer,
   FactorDrawer,
@@ -80,7 +86,7 @@ import { datetimeLocalValue, formatDate, formatDateTime, parseDatetimeLocal } fr
 import { nextReference } from '@/lib/reference'
 import { assertCan, can, ForbiddenError, getRegulatoryTerminology } from '@beaconhs/tenant'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
-import { recentActivityForEntity, recordAuditInTransaction, recordAudit } from '@/lib/audit'
+import { recentActivityForEntity, recordAuditInTransaction } from '@/lib/audit'
 import { recordIncidentCreated, recordIncidentSubmitted } from '@/lib/incident-events'
 import { parseIncidentInjuryInput } from '@/lib/incident-injury-input'
 import {
@@ -576,21 +582,13 @@ async function saveIncidentPerson(input: PersonInput): Promise<{ ok: boolean; er
     )
     if (!updated) return { ok: false, error: 'Person not found.' }
   } else {
-    await ctx.db((tx) =>
-      tx.insert(incidentPeople).values({
-        tenantId: ctx.tenantId,
-        incidentId: input.incidentId,
-        personId: input.personId,
-        personNameText: input.personNameText,
-        role: input.role,
-      }),
+    await insertIncidentChild(
+      ctx,
+      incidentPeople,
+      input.incidentId,
+      { personId: input.personId, personNameText: input.personNameText, role: input.role },
+      { action: 'update', summary: 'Added person involved' },
     )
-    await recordAudit(ctx, {
-      entityType: 'incident',
-      entityId: input.incidentId,
-      action: 'update',
-      summary: 'Added person involved',
-    })
   }
   revalidatePath(`/incidents/${input.incidentId}`)
   return { ok: true }
@@ -640,18 +638,7 @@ async function saveIncidentInjury(input: InjuryInput): Promise<{ ok: boolean; er
 
   try {
     await ctx.db(async (tx) => {
-      const [incident] = await tx
-        .select({ id: incidents.id })
-        .from(incidents)
-        .where(
-          and(
-            eq(incidents.tenantId, ctx.tenantId),
-            eq(incidents.id, parsed.incidentId),
-            isNull(incidents.deletedAt),
-          ),
-        )
-        .limit(1)
-      if (!incident) throw new IncidentInjuryMutationError('Incident not found.')
+      await lockOpenIncident(tx, parsed.incidentId)
 
       const [before] = parsed.id
         ? await tx
@@ -806,6 +793,7 @@ async function deleteIncidentInjury(formData: FormData) {
   if (!isUuid(id) || !isUuid(incidentId)) return
   await assertCanSeeIncident(ctx, incidentId, 'update')
   await ctx.db(async (tx) => {
+    await lockOpenIncident(tx, incidentId)
     const [deleted] = await tx
       .delete(incidentInjuries)
       .where(
@@ -844,29 +832,17 @@ async function addLostTimeEvent(formData: FormData) {
   assertCanUpdateSomeRecords(ctx, 'incidents')
   await assertCanSeeIncident(ctx, incidentId, 'update')
 
-  const [row] = await ctx.db((tx) =>
-    tx
-      .insert(incidentLostTimeEvents)
-      .values({
-        tenantId: ctx.tenantId,
-        incidentId,
-        injuryId,
-        status,
-        validFrom,
-        validTo,
-        notes,
-      })
-      .returning(),
-  )
-  if (row) {
-    await recordAudit(ctx, {
-      entityType: 'incident',
-      entityId: incidentId,
+  await insertIncidentChild(
+    ctx,
+    incidentLostTimeEvents,
+    incidentId,
+    { injuryId, status, validFrom, validTo, notes },
+    {
       action: 'update',
       summary: `Added lost-time row (${status.replace(/_/g, ' ')}, from ${validFrom})`,
       after: { status, validFrom, validTo, injuryId },
-    })
-  }
+    },
+  )
   revalidatePath(`/incidents/${incidentId}`)
   redirect(`/incidents/${incidentId}#section-lost-time`)
 }
@@ -923,26 +899,21 @@ async function saveEventAction(input: {
     )
     if (!updated) return { ok: false, error: 'Event not found.' }
   } else {
-    const [row] = await ctx.db((tx) =>
-      tx
-        .insert(incidentEvents)
-        .values({
-          tenantId: ctx.tenantId,
-          incidentId: input.incidentId,
-          occurredAt: occurred,
-          recordedByTenantUserId: ctx.membership?.id ?? null,
-          description: desc,
-        })
-        .returning(),
+    await insertIncidentChild(
+      ctx,
+      incidentEvents,
+      input.incidentId,
+      {
+        occurredAt: occurred,
+        recordedByTenantUserId: ctx.membership?.id ?? null,
+        description: desc,
+      },
+      {
+        action: 'create',
+        summary: `Added timeline event`,
+        after: { occurredAt: occurred, description: desc },
+      },
     )
-    if (!row) return { ok: false, error: 'Failed to insert event.' }
-    await recordAudit(ctx, {
-      entityType: 'incident',
-      entityId: input.incidentId,
-      action: 'create',
-      summary: `Added timeline event`,
-      after: { occurredAt: occurred, description: desc },
-    })
   }
   revalidatePath(`/incidents/${input.incidentId}`)
   return { ok: true }
@@ -996,25 +967,20 @@ async function saveFactorAction(input: {
     )
     if (!updated) return { ok: false, error: 'Factor not found.' }
   } else {
-    const [row] = await ctx.db((tx) =>
-      tx
-        .insert(incidentContributingFactors)
-        .values({
-          tenantId: ctx.tenantId,
-          incidentId: input.incidentId,
-          category: input.category,
-          description: desc,
-        })
-        .returning(),
+    await insertIncidentChild(
+      ctx,
+      incidentContributingFactors,
+      input.incidentId,
+      {
+        category: input.category,
+        description: desc,
+      },
+      {
+        action: 'create',
+        summary: `Added contributing factor (${input.category})`,
+        after: { category: input.category, description: desc },
+      },
     )
-    if (!row) return { ok: false, error: 'Failed to insert factor.' }
-    await recordAudit(ctx, {
-      entityType: 'incident',
-      entityId: input.incidentId,
-      action: 'create',
-      summary: `Added contributing factor (${input.category})`,
-      after: { category: input.category, description: desc },
-    })
   }
   revalidatePath(`/incidents/${input.incidentId}`)
   return { ok: true }
@@ -1072,25 +1038,20 @@ async function saveWhyAction(input: {
     )
     if (!updated) return { ok: false, error: 'Why step not found.' }
   } else {
-    const [row] = await ctx.db((tx) =>
-      tx
-        .insert(incidentRootCauseWhys)
-        .values({
-          tenantId: ctx.tenantId,
-          incidentId: input.incidentId,
-          ordinal: input.ordinal,
-          whyText: text,
-        })
-        .returning(),
+    await insertIncidentChild(
+      ctx,
+      incidentRootCauseWhys,
+      input.incidentId,
+      {
+        ordinal: input.ordinal,
+        whyText: text,
+      },
+      {
+        action: 'create',
+        summary: `Added "why" step #${input.ordinal}`,
+        after: { ordinal: input.ordinal, whyText: text },
+      },
     )
-    if (!row) return { ok: false, error: 'Failed to insert why step.' }
-    await recordAudit(ctx, {
-      entityType: 'incident',
-      entityId: input.incidentId,
-      action: 'create',
-      summary: `Added "why" step #${input.ordinal}`,
-      after: { ordinal: input.ordinal, whyText: text },
-    })
   }
   revalidatePath(`/incidents/${input.incidentId}`)
   return { ok: true }
@@ -1166,32 +1127,27 @@ async function savePrevStepAction(input: {
     )
     if (!updated) return { ok: false, error: 'Preventative step not found.' }
   } else {
-    const [row] = await ctx.db((tx) =>
-      tx
-        .insert(incidentPreventativeSteps)
-        .values({
-          tenantId: ctx.tenantId,
-          incidentId: input.incidentId,
-          description: desc,
-          ownerPersonId: input.ownerPersonId,
-          targetDate: input.targetDate,
-          status: input.status,
-        })
-        .returning(),
-    )
-    if (!row) return { ok: false, error: 'Failed to insert preventative step.' }
-    await recordAudit(ctx, {
-      entityType: 'incident',
-      entityId: input.incidentId,
-      action: 'create',
-      summary: `Added preventative step (${input.status.replace(/_/g, ' ')})`,
-      after: {
+    await insertIncidentChild(
+      ctx,
+      incidentPreventativeSteps,
+      input.incidentId,
+      {
         description: desc,
         ownerPersonId: input.ownerPersonId,
         targetDate: input.targetDate,
         status: input.status,
       },
-    })
+      {
+        action: 'create',
+        summary: `Added preventative step (${input.status.replace(/_/g, ' ')})`,
+        after: {
+          description: desc,
+          ownerPersonId: input.ownerPersonId,
+          targetDate: input.targetDate,
+          status: input.status,
+        },
+      },
+    )
   }
   revalidatePath(`/incidents/${input.incidentId}`)
   return { ok: true }
