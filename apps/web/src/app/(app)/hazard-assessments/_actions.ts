@@ -9,11 +9,10 @@ import { activePeopleWhere } from '@beaconhs/db'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { randomUUID } from 'node:crypto'
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, max } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, max, sql } from 'drizzle-orm'
 import { assertCan, can } from '@beaconhs/tenant'
 import { htmlToText, isRichTextTooCostly, sanitizeDocumentHtml } from '@beaconhs/forms-core'
 import {
-  attachments,
   formResponses,
   formTemplates,
   formTemplateVersions,
@@ -65,6 +64,7 @@ import { canAccessTemplate, canEditResponsePayload } from '@/app/(app)/apps/_lib
 import { riskRating } from './_risk-scale'
 import { hazidAppIsApplicable } from '@/lib/hazid-app-condition'
 import { parsePhotoEdits } from '@/lib/photo-edits'
+import { SHARED_PHOTO_ERROR, orSharedPhotoError, savePhotoMarkup } from '@/lib/photo-markup'
 import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { validateTenantImageAttachmentIdsInTx } from '@/lib/attachment-validation'
 import {
@@ -1563,50 +1563,56 @@ export async function updatePhoto(
   assertCanUpdateSomeRecords(ctx, 'hazid')
   if (!isUuid(assessmentId) || !isUuid(photoId)) return { ok: false, error: 'Photo not found.' }
   const edits = parsePhotoEdits(input)
-  const changed = await ctx.db(async (tx) => {
-    await lockEditableAssessment(ctx, tx, assessmentId)
-    const [photo] = await tx
-      .select({ attachmentId: hazidAssessmentPhotos.attachmentId })
-      .from(hazidAssessmentPhotos)
-      .where(
-        and(
-          eq(hazidAssessmentPhotos.tenantId, ctx.tenantId),
-          eq(hazidAssessmentPhotos.assessmentId, assessmentId),
-          eq(hazidAssessmentPhotos.id, photoId),
-        ),
-      )
-      .limit(1)
-      .for('update')
-    if (!photo) return false
-    await tx
-      .update(hazidAssessmentPhotos)
-      .set({ caption: edits.caption })
-      .where(
-        and(
-          eq(hazidAssessmentPhotos.tenantId, ctx.tenantId),
-          eq(hazidAssessmentPhotos.assessmentId, assessmentId),
-          eq(hazidAssessmentPhotos.id, photoId),
-        ),
-      )
-    await tx
-      .update(attachments)
-      .set({ annotations: edits.annotations })
-      .where(
-        and(
-          eq(attachments.tenantId, ctx.tenantId),
-          eq(attachments.id, photo.attachmentId),
-          eq(attachments.kind, 'image'),
-        ),
-      )
-    await recordAuditInTransaction(tx, ctx, {
-      entityType: 'hazid_assessment',
-      entityId: assessmentId,
-      action: 'update',
-      summary: 'Updated photo caption and markup',
-      metadata: { photoId, annotationCount: edits.annotations?.length ?? 0 },
-    })
-    return true
-  })
+  const changed = await orSharedPhotoError(
+    ctx.db(async (tx) => {
+      await lockEditableAssessment(ctx, tx, assessmentId)
+      const [photo] = await tx
+        .select({ attachmentId: hazidAssessmentPhotos.attachmentId })
+        .from(hazidAssessmentPhotos)
+        .where(
+          and(
+            eq(hazidAssessmentPhotos.tenantId, ctx.tenantId),
+            eq(hazidAssessmentPhotos.assessmentId, assessmentId),
+            eq(hazidAssessmentPhotos.id, photoId),
+          ),
+        )
+        .limit(1)
+        .for('update')
+      if (!photo) return false
+      await tx
+        .update(hazidAssessmentPhotos)
+        .set({ caption: edits.caption })
+        .where(
+          and(
+            eq(hazidAssessmentPhotos.tenantId, ctx.tenantId),
+            eq(hazidAssessmentPhotos.assessmentId, assessmentId),
+            eq(hazidAssessmentPhotos.id, photoId),
+          ),
+        )
+      // The caption is on the photo row, where a trigger clears stale signatures; markup is not.
+      if (
+        await savePhotoMarkup(
+          tx,
+          photo.attachmentId,
+          { table: 'hazid_assessment_photos', id: photoId },
+          { annotations: edits.annotations },
+        )
+      ) {
+        await tx.execute(
+          sql`select invalidate_hazid_assessment_signatures(${ctx.tenantId}, ${assessmentId})`,
+        )
+      }
+      await recordAuditInTransaction(tx, ctx, {
+        entityType: 'hazid_assessment',
+        entityId: assessmentId,
+        action: 'update',
+        summary: 'Updated photo caption and markup',
+        metadata: { photoId, annotationCount: edits.annotations?.length ?? 0 },
+      })
+      return true
+    }),
+  )
+  if (changed === SHARED_PHOTO_ERROR) return { ok: false, error: changed }
   if (!changed) return { ok: false, error: 'Photo not found.' }
   revalidateAssessment(assessmentId)
   return { ok: true }

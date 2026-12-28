@@ -48,6 +48,7 @@ import { journalMutationWhere, journalReadWhere } from './_mutation-scope'
 import { isJournalDate } from './_dates'
 import { normalizeJournalFilters, normalizeJournalGroupBy } from './_query-input'
 import { parsePhotoEdits } from '@/lib/photo-edits'
+import { SHARED_PHOTO_ERROR, orSharedPhotoError, savePhotoMarkup } from '@/lib/photo-markup'
 import { canLinkAttachments } from '@/lib/attachment-linking'
 import {
   ATTACHMENT_NOT_FOUND,
@@ -509,47 +510,50 @@ export async function updateJournalPhoto(
   })
   if (!photoHead) return { ok: false, error: 'Photo not found.' }
   const where = await journalMutationWhere(ctx, photoHead.entryId, 'edit')
-  const changed = await ctx.db(async (tx) => {
-    const [photo] = await tx
-      .select({
-        entryId: journalEntryPhotos.entryId,
-        attachmentId: journalEntryPhotos.attachmentId,
-      })
-      .from(journalEntryPhotos)
-      .where(and(eq(journalEntryPhotos.tenantId, ctx.tenantId), eq(journalEntryPhotos.id, photoId)))
-      .limit(1)
-      .for('update')
-    if (!photo) return false
-    const [entry] = await tx
-      .select({ id: journalEntries.id })
-      .from(journalEntries)
-      .where(where)
-      .limit(1)
-      .for('update')
-    if (!entry) return false
-    await tx
-      .update(journalEntryPhotos)
-      .set({ caption: edits.caption })
-      .where(and(eq(journalEntryPhotos.tenantId, ctx.tenantId), eq(journalEntryPhotos.id, photoId)))
-    await tx
-      .update(attachments)
-      .set({ annotations: edits.annotations })
-      .where(
-        and(
-          eq(attachments.tenantId, ctx.tenantId),
-          eq(attachments.id, photo.attachmentId),
-          eq(attachments.kind, 'image'),
-        ),
+  const changed = await orSharedPhotoError(
+    ctx.db(async (tx) => {
+      const [photo] = await tx
+        .select({
+          entryId: journalEntryPhotos.entryId,
+          attachmentId: journalEntryPhotos.attachmentId,
+        })
+        .from(journalEntryPhotos)
+        .where(
+          and(eq(journalEntryPhotos.tenantId, ctx.tenantId), eq(journalEntryPhotos.id, photoId)),
+        )
+        .limit(1)
+        .for('update')
+      if (!photo) return false
+      const [entry] = await tx
+        .select({ id: journalEntries.id })
+        .from(journalEntries)
+        .where(where)
+        .limit(1)
+        .for('update')
+      if (!entry) return false
+      await tx
+        .update(journalEntryPhotos)
+        .set({ caption: edits.caption })
+        .where(
+          and(eq(journalEntryPhotos.tenantId, ctx.tenantId), eq(journalEntryPhotos.id, photoId)),
+        )
+      await savePhotoMarkup(
+        tx,
+        photo.attachmentId,
+        { table: 'journal_entry_photos', id: photoId },
+        { annotations: edits.annotations },
       )
-    await recordAuditInTransaction(tx, ctx, {
-      entityType: 'journal_entry',
-      entityId: photo.entryId,
-      action: 'update',
-      summary: 'Updated photo caption and markup',
-      metadata: { photoId, annotationCount: edits.annotations?.length ?? 0 },
-    })
-    return true
-  })
+      await recordAuditInTransaction(tx, ctx, {
+        entityType: 'journal_entry',
+        entityId: photo.entryId,
+        action: 'update',
+        summary: 'Updated photo caption and markup',
+        metadata: { photoId, annotationCount: edits.annotations?.length ?? 0 },
+      })
+      return true
+    }),
+  )
+  if (changed === SHARED_PHOTO_ERROR) return { ok: false, error: changed }
   if (!changed) return { ok: false, error: 'Photo not found.' }
   revalidatePath('/journals')
   return { ok: true }
