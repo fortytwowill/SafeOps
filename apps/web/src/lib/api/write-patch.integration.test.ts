@@ -172,6 +172,23 @@ describe('API PATCH', () => {
     expect(row).toMatchObject({ ...body, ...kept })
   })
 
+  it('drops the verification when the verified text changes', async () => {
+    const verify = () =>
+      admin.db
+        .update(correctiveActions)
+        .set({ verifiedAt: new Date(), rootCause: 'Known' })
+        .where(eq(correctiveActions.id, ids.action))
+    const stamp = async () =>
+      (
+        await admin.db.select().from(correctiveActions).where(eq(correctiveActions.id, ids.action))
+      )[0]!.verifiedAt
+    await verify()
+    await patchEntity(ctx, 'corrective_actions', ids.action, { rootCause: 'Known' })
+    expect(await stamp()).not.toBeNull()
+    await patchEntity(ctx, 'corrective_actions', ids.action, { rootCause: 'Another' })
+    expect(await stamp()).toBeNull()
+  })
+
   it('keeps a required verification unless the key may verify', async () => {
     const off = () =>
       patchEntity(ctx, 'corrective_actions', ids.action, { verificationRequired: false })

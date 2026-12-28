@@ -23,6 +23,7 @@ import { recordAuditInTransaction } from '@/lib/audit'
 import { nextReference } from '@/lib/reference'
 import { dateIsoInTimeZone } from '@/lib/datetime'
 import {
+  clearsVerification,
   resolveCorrectiveActionInTx,
   resumeCorrectiveActionInTx,
 } from '@/lib/corrective-action-resolution'
@@ -368,6 +369,7 @@ async function syncCorrectiveActionForCriterionInTx(
             siteOrgUnitId: row.record.siteOrgUnitId,
             actionTaken: row.c.actionTaken,
             ownerTenantUserId,
+            ...clearsVerification(existing, { description, actionTaken: row.c.actionTaken }),
           })
           .where(
             and(
