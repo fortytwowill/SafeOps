@@ -7,7 +7,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { and, eq, isNull, sql } from 'drizzle-orm'
-import { can, assertCan, type RequestContext } from '@beaconhs/tenant'
+import { assertCan, can, type RequestContext } from '@beaconhs/tenant'
 import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
 import { moduleFlowCommand, recordDomainEvent, recordModuleFlowEvent } from '@beaconhs/events'
 import { correctiveActionCreatedEvent } from '@beaconhs/integrations'
@@ -20,6 +20,7 @@ import {
   inspectionTypes,
 } from '@beaconhs/db/schema'
 import { recordAuditInTransaction } from '@/lib/audit'
+import { canDeleteOwnRecord } from '@/lib/own-record-policy'
 import { nextReference } from '@/lib/reference'
 import { dateIsoInTimeZone } from '@/lib/datetime'
 import {
@@ -87,6 +88,19 @@ export function inspectionRecordIsImmutable(
   record: Pick<typeof inspectionRecords.$inferSelect, 'locked' | 'status'>,
 ): boolean {
   return record.locked || record.status === 'closed'
+}
+
+/** Locked and closed records are evidence: only someone who may reopen one may delete their own. */
+export function canDeleteInspection(
+  ctx: RequestContext,
+  record: Pick<
+    typeof inspectionRecords.$inferSelect,
+    'locked' | 'status' | 'inspectorTenantUserId'
+  >,
+): boolean {
+  if (ctx.isSuperAdmin || can(ctx, 'inspections.manage')) return true
+  if (!canDeleteOwnRecord(ctx, 'inspections.delete.own', record.inspectorTenantUserId)) return false
+  return !inspectionRecordIsImmutable(record) || can(ctx, 'inspections.update')
 }
 
 export const INSPECTION_RECORD_LOCKED_MESSAGE =

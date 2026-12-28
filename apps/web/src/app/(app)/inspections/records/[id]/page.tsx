@@ -1,5 +1,4 @@
 import { assertCanLinkAttachments } from '@/lib/attachment-linking'
-import { canDeleteOwnRecord } from '@/lib/own-record-policy'
 import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/generated.server'
 
 import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
@@ -74,6 +73,7 @@ import {
 } from '@/lib/offline-drafts/offline-record'
 import {
   assertInspectionStatusTransitionInTx,
+  canDeleteInspection,
   InspectionTransitionError,
   inspectionStatusMilestonePatch,
   lockInspectionCriterionForMutation,
@@ -1061,8 +1061,7 @@ export default async function InspectionRecordDetailPage({
 
   if (!data) notFound()
   const { record, type, site, inspector, criteria, photos } = data
-  const canDelete =
-    canManage || canDeleteOwnRecord(ctx, 'inspections.delete.own', record.inspectorTenantUserId)
+  const canDelete = canDeleteInspection(ctx, record)
 
   const foremanNames = await ctx.db((tx) =>
     inspectionForemanNames(tx, ctx.tenantId, record.foremanPersonIds),
