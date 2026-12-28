@@ -6,6 +6,7 @@ import {
   orgUnits,
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
+import { canSeeRecord } from '@beaconhs/tenant/visibility'
 import { createSystemTranslator, systemEnumLabel } from '@beaconhs/i18n/messages'
 import { recordAudit } from '@/lib/audit'
 import { actingUserEmailIdentity } from '@/lib/email-sender'
@@ -44,7 +45,14 @@ export async function sendInspectionEmail(
         ),
       )
       .limit(1)
-    if (!record) throw new Error('Inspection record was not found')
+    const visible =
+      record &&
+      (await canSeeRecord(ctx, tx, {
+        prefix: 'inspections',
+        ownerIds: [record.record.inspectorTenantUserId, record.record.submittedByTenantUserId],
+        siteId: record.record.siteOrgUnitId,
+      }))
+    if (!visible) throw new Error('Inspection record was not found')
     const criteria = await tx
       .select()
       .from(inspectionRecordCriteria)
