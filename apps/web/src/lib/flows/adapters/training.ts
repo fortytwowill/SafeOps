@@ -24,6 +24,9 @@ import type { FlowSubjectAdapter } from '../types'
 export function createTrainingFlowAdapter(
   ctx: RequestContext,
   assessmentId: string,
+  /** Only when ctx is the person who will read the output. A flow runs with every permission,
+   * so its own context says nothing about who receives the message. */
+  forViewer = false,
 ): FlowSubjectAdapter {
   return {
     subjectType: 'module',
@@ -128,6 +131,7 @@ export function createTrainingFlowAdapter(
           options_text: assessmentOptionsText(q.options),
           answer: formatAssessmentAnswer(q.answer, q.kind, q.options),
           correct_answer:
+            forViewer &&
             a.status === 'submitted' &&
             a.graded &&
             (can(ctx, 'training.record.create') || can(ctx, 'training.class.manage'))
