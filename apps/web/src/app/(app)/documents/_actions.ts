@@ -371,6 +371,7 @@ export async function bulkAddDocumentsToBook(args: {
 
 export async function listDocumentBooksForBulk(): Promise<{ id: string; label: string }[]> {
   const ctx = await requireRequestContext()
+  assertCan(ctx, 'documents.manage')
   return ctx.db(async (tx) => {
     const rows = await tx
       .select({
