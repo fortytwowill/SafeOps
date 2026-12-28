@@ -297,6 +297,17 @@ function resolveCurrentStepKey(
   return first.key
 }
 
+const NOT_SUBMITTED_ERROR = 'Finalize this record before signing it off'
+
+/** Sign-off follows a submit or Finalize, which check the required answers. */
+function neverSubmitted(response: typeof formResponses.$inferSelect): boolean {
+  return (
+    !response.submittedAt &&
+    !response.currentStep &&
+    (response.status === 'draft' || response.status === 'in_progress')
+  )
+}
+
 function canActOnWorkflowStep(
   ctx: Awaited<ReturnType<typeof requireRequestContext>>,
   response: typeof formResponses.$inferSelect,
@@ -400,6 +411,7 @@ export async function signWorkflowStep(args: {
       if (isFinalResponseStatus(locked.status)) {
         throw new WorkflowMutationError(CLOSED_RESPONSE_ERROR)
       }
+      if (neverSubmitted(locked)) throw new WorkflowMutationError(NOT_SUBMITTED_ERROR)
       if (!canActOnWorkflowStep(ctx, locked, meta.step, roleKeys)) {
         throw new WorkflowMutationError('You are not assigned to this workflow step')
       }
@@ -533,6 +545,7 @@ export async function advanceWorkflowStep(args: {
       if (isFinalResponseStatus(before.status)) {
         return { ok: false as const, error: CLOSED_RESPONSE_ERROR }
       }
+      if (neverSubmitted(before)) return { ok: false as const, error: NOT_SUBMITTED_ERROR }
       if (!canActOnWorkflowStep(ctx, before, meta.step, roleKeys)) {
         return { ok: false as const, error: 'You are not assigned to this workflow step' }
       }
@@ -681,6 +694,7 @@ export async function rejectWorkflowStep(args: {
       if (isFinalResponseStatus(before.status)) {
         return { ok: false as const, error: CLOSED_RESPONSE_ERROR }
       }
+      if (neverSubmitted(before)) return { ok: false as const, error: NOT_SUBMITTED_ERROR }
       if (!canActOnWorkflowStep(ctx, before, meta.step, roleKeys)) {
         return { ok: false as const, error: 'You are not assigned to this workflow step' }
       }
