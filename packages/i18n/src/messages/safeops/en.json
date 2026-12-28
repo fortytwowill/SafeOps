@@ -1798,7 +1798,8 @@
     "m_1749a02e5234d7": "The course of this assessment was deleted, so no record can be issued.",
     "m_07eeea6925ac19": "Replace the response `data`, merge a partial `fields` object, or update response metadata. Revalidates the response and recomputes compliance. Requires permissions `{value0}` and `{value1}`.",
     "m_1b77e1004700b7": "Not delivered",
-    "m_07478d351202c4": "Too many sign-in attempts. Wait a few minutes, or sign in with an email link."
+    "m_07478d351202c4": "Too many sign-in attempts. Wait a few minutes, or sign in with an email link.",
+    "m_01b12527628534": "Cleared the customer signature because the inspection changed after signing"
   },
   "Languages": {
     "fr": "French (Canada)",
