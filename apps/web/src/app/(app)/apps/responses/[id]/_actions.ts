@@ -54,6 +54,7 @@ import {
 import { getEffectiveRoleKeys } from '@/lib/effective-roles'
 import { isUuid } from '@/lib/list-params'
 import { materializeFormResponseEvidenceChange } from '@/lib/forms/form-response-evidence'
+import { finalizeLock } from '@/lib/forms/form-response-lifecycle'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -106,6 +107,7 @@ async function loadResponseWithWorkflow(
 ): Promise<{
   response: typeof formResponses.$inferSelect
   schema: FormSchemaV1
+  recordConfig: Record<string, unknown> | null
   workflowSteps: FormWorkflowStep[]
   stepsByKey: Map<string, { step: FormWorkflowStep; sequence: number }>
 }> {
@@ -117,8 +119,10 @@ async function loadResponseWithWorkflow(
       .select({
         response: formResponses,
         schema: formTemplateVersions.schema,
+        recordConfig: formTemplates.recordConfig,
       })
       .from(formResponses)
+      .innerJoin(formTemplates, eq(formTemplates.id, formResponses.templateId))
       .innerJoin(formTemplateVersions, eq(formTemplateVersions.id, formResponses.templateVersionId))
       .where(and(eq(formResponses.id, responseId), isNull(formResponses.deletedAt)))
       .limit(1)
@@ -148,6 +152,7 @@ async function loadResponseWithWorkflow(
   return {
     response: result.response,
     schema,
+    recordConfig: result.recordConfig,
     workflowSteps,
     stepsByKey,
   }
@@ -496,7 +501,10 @@ export async function advanceWorkflowStep(args: {
   if (!responseId || !currentStepKey)
     return { ok: false, error: 'Missing responseId or currentStepKey' }
 
-  const { response, workflowSteps, stepsByKey } = await loadResponseWithWorkflow(ctx, responseId)
+  const { response, recordConfig, workflowSteps, stepsByKey } = await loadResponseWithWorkflow(
+    ctx,
+    responseId,
+  )
   const meta = stepsByKey.get(currentStepKey)
   if (!meta) return { ok: false, error: `Unknown step "${currentStepKey}"` }
   const roleKeys = await getEffectiveRoleKeys(ctx)
@@ -586,7 +594,7 @@ export async function advanceWorkflowStep(args: {
                       lockedAt: new Date(),
                       lockedByTenantUserId: ctx.membership?.id ?? null,
                     }
-                  : {}),
+                  : finalizeLock(ctx, recordConfig)),
               },
         )
         .where(and(eq(formResponses.id, responseId), eq(formResponses.locked, false)))

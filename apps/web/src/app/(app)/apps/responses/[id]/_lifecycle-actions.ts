@@ -34,6 +34,7 @@ import { repopulateParticipants } from '@/app/(app)/apps/_lib/participants'
 import { clearResponseSignoff } from '@/app/(app)/apps/_lib/response-signoff'
 import { responsePayload } from '@/app/(app)/apps/_lib/response-payload'
 import { materializeFormResponseEvidenceChange } from '@/lib/forms/form-response-evidence'
+import { finalizeLock } from '@/lib/forms/form-response-lifecycle'
 
 type Ctx = Awaited<ReturnType<typeof requireRequestContext>>
 
@@ -43,10 +44,8 @@ type RecordConfig = {
   editingMode?: 'guided_fill' | 'inline_record' | 'both'
   locking?: {
     enabled?: boolean
-    trigger?: 'manual' | 'on_finalize' | 'on_signoff'
     lockRoles?: string[]
     unlockRoles?: string[]
-    autoLockOnFinalize?: boolean
   }
 }
 
@@ -243,9 +242,6 @@ export async function finalizeResponse(formData: FormData) {
   const finalStatus =
     verdict.status === 'non_compliant' ? ('non_compliant' as const) : ('submitted' as const)
 
-  const cfg = (rec.recordConfig as RecordConfig | null) ?? null
-  const autoLock = !!cfg?.locking?.enabled && !!cfg.locking.autoLockOnFinalize
-
   const [submitterPerson] = await ctx.db((tx) =>
     tx
       .select({ id: people.id })
@@ -269,9 +265,7 @@ export async function finalizeResponse(formData: FormData) {
         draftUpdatedAt: null,
         complianceScore: String(verdict.score),
         complianceStatus: verdict.status,
-        ...(autoLock
-          ? { locked: true, lockedAt: new Date(), lockedByTenantUserId: ctx.membership?.id ?? null }
-          : {}),
+        ...finalizeLock(ctx, rec.recordConfig, rec.schema.workflow?.steps),
       })
       .where(
         and(
