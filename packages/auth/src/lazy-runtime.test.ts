@@ -43,7 +43,13 @@ const mocks = vi.hoisted(() => {
     verifyInviteGrant: vi.fn(),
     instance,
     magicLink: vi.fn((options) => {
-      state.magicLinkOptions = options
+      const context = {
+        internalAdapter: { findUserByEmail: async () => ({ user: { id: 'user-1' } }) },
+      }
+      state.magicLinkOptions = {
+        ...options,
+        sendMagicLink: (args, ctx) => options!.sendMagicLink!(args, { ...ctx, context } as never),
+      }
       return { id: 'magic-link' }
     }),
     nextCookies: vi.fn(() => ({ id: 'next-cookies' })),
