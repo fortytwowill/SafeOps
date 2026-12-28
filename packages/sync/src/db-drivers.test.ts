@@ -195,6 +195,36 @@ test('PostgreSQL drops the connection when a query times out', { timeout: 4000 }
   await conn.close()
 })
 
+test('PostgreSQL stops one message that never ends', { timeout: 30_000 }, async (t) => {
+  let sent = 0
+  // Accepts the login, then answers with a single row that claims to be 1 GB.
+  const server = createTcpServer((socket) => {
+    socket.on('error', () => {})
+    socket.once('data', () => {
+      socket.write(Buffer.from([0x52, 0, 0, 0, 8, 0, 0, 0, 0, 0x5a, 0, 0, 0, 5, 0x49]))
+      socket.once('data', () => {
+        socket.write(Buffer.from([0x44, 0x3f, 0xff, 0xff, 0xff]))
+        const chunk = Buffer.alloc(1024 * 1024)
+        const more = () => {
+          while (!socket.destroyed && sent < 1024) {
+            sent += 1
+            if (!socket.write(chunk)) return void socket.once('drain', more)
+          }
+        }
+        more()
+      })
+    })
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => server.close())
+
+  const conn = await open('postgres', (server.address() as AddressInfo).port)
+  await assert.rejects(conn.query('select 1'), /sent more than 256 MB/)
+  assert.ok(sent < 1024, `received ${sent} MB`)
+  await conn.close()
+})
+
 async function withMysql(run: (conn: Awaited<ReturnType<typeof open>>) => Promise<void>) {
   const server = await mysqlServer()
   const conn = await open('mysql', (server._server.address() as AddressInfo).port)
