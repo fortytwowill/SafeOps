@@ -33,23 +33,23 @@ export interface DbConnectConfig {
 
 const DATABASE_HOST_ALLOWLIST_ENV = 'SYNC_DATABASE_HOST_ALLOWLIST'
 
-function parseDatabaseHostAllowlist(raw = process.env[DATABASE_HOST_ALLOWLIST_ENV]): string[] {
-  if (!raw?.trim()) return []
-  const hosts: string[] = []
-  for (const part of raw.split(',')) {
-    const trimmed = part.trim()
-    if (!trimmed) continue
-    hosts.push(normalizeOutboundHostname(trimmed))
-  }
-  return hosts
-}
-
+/** Entries are `host` (any port) or `host:port`, so a listed server need not expose its other services. */
 export function isDatabaseHostAllowlisted(
   host: string,
-  raw = process.env[DATABASE_HOST_ALLOWLIST_ENV],
+  port: number,
+  raw = process.env[DATABASE_HOST_ALLOWLIST_ENV] ?? '',
 ): boolean {
   try {
-    return parseDatabaseHostAllowlist(raw).includes(normalizeOutboundHostname(host))
+    const wanted = normalizeOutboundHostname(host)
+    return raw
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+      .map((entry) => {
+        const [, listedHost, listedPort] = /^(\[[^\]]+\]|[^:]+):(\d+)$/.exec(entry) ?? [null, entry]
+        return { host: normalizeOutboundHostname(listedHost!), port: listedPort }
+      })
+      .some((entry) => entry.host === wanted && (!entry.port || Number(entry.port) === port))
   } catch {
     return false
   }
@@ -171,7 +171,7 @@ export async function connectDb(cfg: DbConnectConfig): Promise<DbConn> {
   if (cfg.ssl !== true) {
     throw new Error('External database connections require SSL/TLS.')
   }
-  const allowPrivate = isDatabaseHostAllowlisted(cfg.host)
+  const allowPrivate = isDatabaseHostAllowlisted(cfg.host, port)
   const tlsServerName = cfg.tlsServerName?.trim()
     ? normalizeTlsServerName(cfg.tlsServerName)
     : undefined
