@@ -16,6 +16,7 @@ import {
   validateWebPushSubscriptionForPersistence,
   vapidDetailsFromEnv,
 } from '@beaconhs/jobs/web-push'
+import { assertNotImpersonating } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
@@ -29,6 +30,7 @@ const SaveSchema = z.object({
 
 export async function savePushSubscription(input: unknown) {
   const ctx = await requireRequestContext()
+  assertNotImpersonating(ctx, 'push notifications')
   const t = createSystemTranslator(ctx.locale)
   const parsed = SaveSchema.safeParse(input)
   if (!parsed.success) {
@@ -85,6 +87,7 @@ const RemoveSchema = z.object({ endpoint: z.string().url().max(2048) })
 
 export async function removePushSubscription(input: unknown) {
   const ctx = await requireRequestContext()
+  assertNotImpersonating(ctx, 'push notifications')
   const parsed = RemoveSchema.safeParse(input)
   if (!parsed.success) {
     return { ok: false as const, error: 'Invalid endpoint.' }
@@ -117,6 +120,7 @@ export async function removePushSubscription(input: unknown) {
  */
 export async function sendTestPush() {
   const ctx = await requireRequestContext()
+  assertNotImpersonating(ctx, 'push notifications')
   const t = createSystemTranslator(ctx.locale)
   const vapid = vapidDetailsFromEnv()
   if (!vapid) {

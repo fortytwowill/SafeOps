@@ -35,7 +35,7 @@ import {
   resolveBriefWindow,
 } from '@beaconhs/briefs'
 import { enqueueAiJob } from '@beaconhs/jobs'
-import type { RequestContext } from '@beaconhs/tenant'
+import { assertNotImpersonating, type RequestContext } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
@@ -329,6 +329,7 @@ export async function saveBriefSchedule(
 ): Promise<Result<{ id: string }>> {
   try {
     const ctx = await managerContext()
+    assertNotImpersonating(ctx, 'brief schedules')
     const owner = memberId(ctx)
     if (!isUuid(input.briefId)) throw new Error('Brief not found')
     if (input.id && !isUuid(input.id)) throw new Error('Schedule not found')
@@ -452,6 +453,7 @@ export async function setBriefScheduleActive(input: {
 }): Promise<Result> {
   try {
     const ctx = await managerContext()
+    assertNotImpersonating(ctx, 'brief schedules')
     if (!isUuid(input.id)) throw new Error('Schedule not found')
     const briefId = await ctx.db(async (tx) => {
       const [schedule] = await tx
@@ -520,6 +522,7 @@ export async function runBriefScheduleNow(input: {
 }): Promise<Result<{ runIds: string[] }>> {
   try {
     const ctx = await managerContext()
+    assertNotImpersonating(ctx, 'brief schedules')
     const requester = memberId(ctx)
     if (!isUuid(input.id)) throw new Error('Schedule not found')
     const now = new Date()
