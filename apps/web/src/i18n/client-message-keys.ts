@@ -3740,6 +3740,7 @@ export const CLIENT_MESSAGE_KEYS: readonly string[] = [
   'm_0b245fa1928757',
   'm_0b248950c1bd33',
   'm_0b2502564c3a56',
+  'm_0b260bd3707232',
   'm_0b26bbc21acc0c',
   'm_0b2768f958b87a',
   'm_0b27b7e8397181',

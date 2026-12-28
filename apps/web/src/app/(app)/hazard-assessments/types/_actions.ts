@@ -17,6 +17,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAudit } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
+import { requireUuidArrayInput } from '@/lib/mutation-input'
 import { buildHazidAppConfig } from '@/lib/hazid-app-condition'
 import { slugifyKey } from '@/lib/slug-key'
 
@@ -138,7 +139,7 @@ export async function updateTypePPE(input: {
   required: boolean
 }) {
   const ctx = await manageCtx()
-  await ctx.db((tx) =>
+  const changed = await ctx.db((tx) =>
     tx
       .update(hazidAssessmentTypePPE)
       .set({
@@ -146,8 +147,15 @@ export async function updateTypePPE(input: {
         description: input.description?.trim() || null,
         required: input.required,
       })
-      .where(eq(hazidAssessmentTypePPE.id, input.id)),
+      .where(
+        and(
+          eq(hazidAssessmentTypePPE.id, input.id),
+          eq(hazidAssessmentTypePPE.typeId, input.typeId),
+        ),
+      )
+      .returning({ id: hazidAssessmentTypePPE.id }),
   )
+  if (!changed.length) throw new Error('Item not found on this assessment type')
   await recordAudit(ctx, {
     entityType: 'hazid_assessment_type',
     entityId: input.typeId,
@@ -160,9 +168,18 @@ export async function updateTypePPE(input: {
 
 export async function deleteTypePPE(input: { typeId: string; id: string }) {
   const ctx = await manageCtx()
-  await ctx.db((tx) =>
-    tx.delete(hazidAssessmentTypePPE).where(eq(hazidAssessmentTypePPE.id, input.id)),
+  const changed = await ctx.db((tx) =>
+    tx
+      .delete(hazidAssessmentTypePPE)
+      .where(
+        and(
+          eq(hazidAssessmentTypePPE.id, input.id),
+          eq(hazidAssessmentTypePPE.typeId, input.typeId),
+        ),
+      )
+      .returning({ id: hazidAssessmentTypePPE.id }),
   )
+  if (!changed.length) throw new Error('Item not found on this assessment type')
   await recordAudit(ctx, {
     entityType: 'hazid_assessment_type',
     entityId: input.typeId,
@@ -175,12 +192,18 @@ export async function deleteTypePPE(input: { typeId: string; id: string }) {
 
 export async function reorderTypePPE(input: { typeId: string; ids: string[] }) {
   const ctx = await manageCtx()
+  const ids = requireUuidArrayInput(input.ids, 'Order', { min: 0, max: 500 })
   await ctx.db(async (tx) => {
-    for (let i = 0; i < input.ids.length; i++) {
+    for (let i = 0; i < ids.length; i++) {
       await tx
         .update(hazidAssessmentTypePPE)
         .set({ entityOrder: i })
-        .where(eq(hazidAssessmentTypePPE.id, input.ids[i]!))
+        .where(
+          and(
+            eq(hazidAssessmentTypePPE.id, ids[i]!),
+            eq(hazidAssessmentTypePPE.typeId, input.typeId),
+          ),
+        )
     }
   })
   await recordAudit(ctx, {
@@ -248,7 +271,7 @@ export async function updateTypeQuestion(input: {
   requiresYes: boolean
 }) {
   const ctx = await manageCtx()
-  await ctx.db((tx) =>
+  const changed = await ctx.db((tx) =>
     tx
       .update(hazidAssessmentTypeQuestions)
       .set({
@@ -257,8 +280,15 @@ export async function updateTypeQuestion(input: {
         answers: input.answers,
         requiresYes: input.requiresYes,
       })
-      .where(eq(hazidAssessmentTypeQuestions.id, input.id)),
+      .where(
+        and(
+          eq(hazidAssessmentTypeQuestions.id, input.id),
+          eq(hazidAssessmentTypeQuestions.typeId, input.typeId),
+        ),
+      )
+      .returning({ id: hazidAssessmentTypeQuestions.id }),
   )
+  if (!changed.length) throw new Error('Item not found on this assessment type')
   await recordAudit(ctx, {
     entityType: 'hazid_assessment_type',
     entityId: input.typeId,
@@ -288,7 +318,7 @@ export async function deleteTypeQuestion(input: { typeId: string; id: string }) 
         `Remove the condition from "${dependentApp.label}" before deleting this question`,
       )
     }
-    await tx
+    const changed = await tx
       .delete(hazidAssessmentTypeQuestions)
       .where(
         and(
@@ -296,6 +326,8 @@ export async function deleteTypeQuestion(input: { typeId: string; id: string }) 
           eq(hazidAssessmentTypeQuestions.typeId, input.typeId),
         ),
       )
+      .returning({ id: hazidAssessmentTypeQuestions.id })
+    if (!changed.length) throw new Error('Item not found on this assessment type')
   })
   await recordAudit(ctx, {
     entityType: 'hazid_assessment_type',
@@ -309,12 +341,18 @@ export async function deleteTypeQuestion(input: { typeId: string; id: string }) 
 
 export async function reorderTypeQuestions(input: { typeId: string; ids: string[] }) {
   const ctx = await manageCtx()
+  const ids = requireUuidArrayInput(input.ids, 'Order', { min: 0, max: 500 })
   await ctx.db(async (tx) => {
-    for (let i = 0; i < input.ids.length; i++) {
+    for (let i = 0; i < ids.length; i++) {
       await tx
         .update(hazidAssessmentTypeQuestions)
         .set({ entityOrder: i })
-        .where(eq(hazidAssessmentTypeQuestions.id, input.ids[i]!))
+        .where(
+          and(
+            eq(hazidAssessmentTypeQuestions.id, ids[i]!),
+            eq(hazidAssessmentTypeQuestions.typeId, input.typeId),
+          ),
+        )
     }
   })
   await recordAudit(ctx, {
@@ -441,7 +479,7 @@ export async function updateTypeApp(input: {
         .limit(1)
       if (!question) throw new Error('Conditional question is not part of this assessment type')
     }
-    await tx
+    const changed = await tx
       .update(hazidAssessmentTypeApps)
       .set({
         label: input.label.trim() || 'App',
@@ -456,6 +494,8 @@ export async function updateTypeApp(input: {
           eq(hazidAssessmentTypeApps.typeId, input.typeId),
         ),
       )
+      .returning({ id: hazidAssessmentTypeApps.id })
+    if (!changed.length) throw new Error('Item not found on this assessment type')
   })
   await recordAudit(ctx, {
     entityType: 'hazid_assessment_type',
@@ -469,9 +509,18 @@ export async function updateTypeApp(input: {
 
 export async function deleteTypeApp(input: { typeId: string; id: string }) {
   const ctx = await manageCtx()
-  await ctx.db((tx) =>
-    tx.delete(hazidAssessmentTypeApps).where(eq(hazidAssessmentTypeApps.id, input.id)),
+  const changed = await ctx.db((tx) =>
+    tx
+      .delete(hazidAssessmentTypeApps)
+      .where(
+        and(
+          eq(hazidAssessmentTypeApps.id, input.id),
+          eq(hazidAssessmentTypeApps.typeId, input.typeId),
+        ),
+      )
+      .returning({ id: hazidAssessmentTypeApps.id }),
   )
+  if (!changed.length) throw new Error('Item not found on this assessment type')
   await recordAudit(ctx, {
     entityType: 'hazid_assessment_type',
     entityId: input.typeId,
@@ -484,12 +533,18 @@ export async function deleteTypeApp(input: { typeId: string; id: string }) {
 
 export async function reorderTypeApps(input: { typeId: string; ids: string[] }) {
   const ctx = await manageCtx()
+  const ids = requireUuidArrayInput(input.ids, 'Order', { min: 0, max: 500 })
   await ctx.db(async (tx) => {
-    for (let i = 0; i < input.ids.length; i++) {
+    for (let i = 0; i < ids.length; i++) {
       await tx
         .update(hazidAssessmentTypeApps)
         .set({ entityOrder: i })
-        .where(eq(hazidAssessmentTypeApps.id, input.ids[i]!))
+        .where(
+          and(
+            eq(hazidAssessmentTypeApps.id, ids[i]!),
+            eq(hazidAssessmentTypeApps.typeId, input.typeId),
+          ),
+        )
     }
   })
   await recordAudit(ctx, {
