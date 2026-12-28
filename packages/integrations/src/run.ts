@@ -11,7 +11,7 @@ import type { IntegrationEvent } from './types'
 export async function publishIntegrationEvent(
   ctx: DispatchCtx,
   event: IntegrationEvent,
-  sourceEventId: string,
+  source: { id: string; createdAt: Date },
 ): Promise<void> {
   const ids = await ctx.db((tx) =>
     tx
@@ -31,8 +31,12 @@ export async function publishIntegrationEvent(
   await Promise.all(
     ids.map((row) =>
       enqueueOutboundDispatch(
-        { tenantId: ctx.tenantId, automationId: row.id, event },
-        `domain-outbound|${sourceEventId}|${row.id}`,
+        {
+          tenantId: ctx.tenantId,
+          automationId: row.id,
+          event: { ...event, occurredAt: source.createdAt.toISOString() },
+        },
+        `domain-outbound|${source.id}|${row.id}`,
       ),
     ),
   )
