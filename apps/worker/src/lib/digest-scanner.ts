@@ -6,7 +6,7 @@
 
 import { and, asc, count, eq, gt, inArray, isNull, lte, notInArray, sql } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
-import { db, withSuperAdmin, withTenant } from '@beaconhs/db'
+import { activeTenantsWhere, db, withSuperAdmin, withTenant } from '@beaconhs/db'
 import {
   notifications,
   tenantNotificationPolicy,
@@ -31,7 +31,9 @@ export async function scanDigests(scheduledFor: Date = new Date()): Promise<Dige
   const hour = now.getUTCHours()
   const isMonday = now.getUTCDay() === 1
   const appUrl = appBaseUrl()
-  const tenantRows = await withSuperAdmin(db, (tx) => tx.select({ id: tenants.id }).from(tenants))
+  const tenantRows = await withSuperAdmin(db, (tx) =>
+    tx.select({ id: tenants.id }).from(tenants).where(activeTenantsWhere()),
+  )
 
   for (const t of tenantRows) {
     await withTenant(db, t.id, async (tx) => {

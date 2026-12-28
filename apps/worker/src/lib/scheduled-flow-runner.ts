@@ -9,7 +9,7 @@
 
 import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
-import { db, withSuperAdmin, withTenant } from '@beaconhs/db'
+import { activeTenantsWhere, db, withSuperAdmin, withTenant } from '@beaconhs/db'
 import { formAutomations, tenants } from '@beaconhs/db/schema'
 import { planAutomation } from '@beaconhs/forms-core'
 import { enqueueEmail, enqueueNotification } from '@beaconhs/jobs'
@@ -22,7 +22,9 @@ type ScheduledFlowScanResult = { flows: number; ran: number; errors: number }
 
 export async function scanScheduledFlows(now: Date = new Date()): Promise<ScheduledFlowScanResult> {
   const result: ScheduledFlowScanResult = { flows: 0, ran: 0, errors: 0 }
-  const tenantRows = await withSuperAdmin(db, (tx) => tx.select({ id: tenants.id }).from(tenants))
+  const tenantRows = await withSuperAdmin(db, (tx) =>
+    tx.select({ id: tenants.id }).from(tenants).where(activeTenantsWhere()),
+  )
 
   for (const t of tenantRows) {
     await withTenant(db, t.id, async (tx) => {

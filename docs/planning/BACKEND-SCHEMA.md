@@ -25,7 +25,7 @@ One company workspace.
 | `id`                | uuid                                      | yes      |                                                              | primary key                                             |
 | `slug`              | text                                      | yes      |                                                              | unique; used in the kiosk address                       |
 | `name`              | text                                      | yes      |                                                              |                                                         |
-| `status`            | one of: `active`, `suspended`, `archived` | yes      | `active`                                                     | only `active` tenants can be used                       |
+| `status`            | one of: `active`, `suspended`, `archived` | yes      | `active`                                                     | only `active` tenants can be used or run scheduled work |
 | `region`            | text                                      | yes      | `ca-central-1`                                               | stored label only                                       |
 | `default_language`  | text                                      | yes      | `en`                                                         |                                                         |
 | `enabled_languages` | jsonb                                     | yes      | `['en']`                                                     |                                                         |

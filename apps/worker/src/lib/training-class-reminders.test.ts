@@ -1,8 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
-import { trainingClasses } from '@beaconhs/db/schema'
+import { tenants, trainingClasses } from '@beaconhs/db/schema'
 const mocks = vi.hoisted(() => ({ super: vi.fn(), tenant: vi.fn(), event: vi.fn() }))
-vi.mock('@beaconhs/db', () => ({ db: {}, withSuperAdmin: mocks.super, withTenant: mocks.tenant }))
+vi.mock('@beaconhs/db', () => ({
+  activeTenantsWhere: () => eq(tenants.status, 'active'),
+  db: {},
+  withSuperAdmin: mocks.super,
+  withTenant: mocks.tenant,
+}))
 vi.mock('@beaconhs/events', () => ({ recordModuleFlowEvent: mocks.event }))
 import { scanTrainingClassReminders } from './training-class-reminders'
 const now = new Date('2026-10-29T12:00:00Z')
@@ -62,7 +68,7 @@ describe('optional class reminders', () => {
     mocks.super.mockImplementationOnce((_db, run) => run({ select: () => ({ from: () => query }) }))
 
     expect(await scanTrainingClassReminders(now)).toBe(0)
-    expect(query.toSQL().params).toEqual([now.toISOString(), now.toISOString(), 100])
+    expect(query.toSQL().params).toEqual(['active', now.toISOString(), now.toISOString(), 100])
   })
 
   it.each([
