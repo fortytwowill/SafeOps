@@ -17,6 +17,9 @@
 import { getEntityAttrDef } from './entity-attrs'
 import type { DefaultValueExpression, FormulaExpression, LogicRule } from './schema'
 
+/** Longest long-text answer, and longest text a formula may build. */
+export const MAX_LONG_TEXT_LENGTH = 100_000
+
 export type FieldValueMap = Record<string, unknown>
 
 /** Per-row map keyed by section id → array of row value maps. */
@@ -305,13 +308,13 @@ export function evaluateFormulaTree(
 
     case 'concat': {
       const sep = expr.separator ?? ''
-      return expr.of
-        .map((e) => {
-          const v = evaluateFormulaTree(e, ctx)
-          if (v === null || v === undefined) return ''
-          return String(v)
-        })
-        .join(sep)
+      let text = ''
+      for (const [index, e] of expr.of.entries()) {
+        // One field may be repeated hundreds of times, so stop before building it all.
+        if (text.length >= MAX_LONG_TEXT_LENGTH) break
+        text += (index === 0 ? '' : sep) + String(evaluateFormulaTree(e, ctx) ?? '')
+      }
+      return text.slice(0, MAX_LONG_TEXT_LENGTH)
     }
 
     case 'if':
