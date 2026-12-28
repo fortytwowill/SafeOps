@@ -14,7 +14,12 @@ export type ScheduledTick =
   | { kind: 'scheduled_flow_scan' }
   | { kind: 'training_class_reminder_scan' }
   | { kind: 'sync_scan' }
-  | { kind: 'sync_run'; tenantId: string; connectionId: string; trigger: 'scheduled' | 'manual' }
+  | {
+      kind: 'sync_run'
+      tenantId: string
+      connectionId: string
+      trigger: 'scheduled' | 'manual' | 'preview'
+    }
   | { kind: 'db_maintenance'; trigger?: 'scheduled' | 'manual' }
   | { kind: 'domain_event_outbox_scan' }
   | { kind: 'storage_object_deletion_scan' }
@@ -47,7 +52,7 @@ export function assertScheduledTick(data: ScheduledTick): void {
   if (data.kind === 'sync_run') {
     assertUuid(data.tenantId, 'Sync tenantId')
     assertUuid(data.connectionId, 'Sync connectionId')
-    if (data.trigger !== 'scheduled' && data.trigger !== 'manual') {
+    if (!['scheduled', 'manual', 'preview'].includes(data.trigger)) {
       throw new Error('Sync trigger is invalid.')
     }
   } else if (data.kind === 'db_maintenance') {
@@ -100,6 +105,24 @@ export async function enqueueScheduled(name: string, data: ScheduledTick, option
           }
         : options
   return getScheduledQueue().add(name, data, normalizedOptions)
+}
+
+/**
+ * Queue a run someone asked for. A connection holds one job at a time and BullMQ
+ * silently ignores a second one, so read the job back to tell whether it is ours.
+ */
+export async function enqueueRequestedSync(
+  data: Omit<Extract<ScheduledTick, { kind: 'sync_run' }>, 'kind'>,
+): Promise<boolean> {
+  const job = await enqueueScheduled('sync_run', { kind: 'sync_run', ...data })
+  const stored = await getScheduledQueue().getJob(job.id!)
+  // Already gone: the worker took it and finished.
+  return (
+    !stored ||
+    (stored.timestamp === job.timestamp &&
+      stored.data.kind === 'sync_run' &&
+      stored.data.trigger === data.trigger)
+  )
 }
 
 const SCHEDULES: Array<{
