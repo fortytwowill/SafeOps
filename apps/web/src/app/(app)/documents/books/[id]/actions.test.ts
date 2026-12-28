@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DocumentBookPublicationError } from '@beaconhs/db'
-const mocks = vi.hoisted(() => ({ publish: vi.fn(), revalidate: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  publish: vi.fn(),
+  revalidate: vi.fn(),
+  published: vi.fn(),
+}))
 vi.mock('@/lib/auth', () => ({
   requireRequestContext: async () => ({
     isSuperAdmin: false,
@@ -14,9 +18,9 @@ vi.mock('@/lib/document-book-lifecycle', () => ({
   publishDocumentBook: mocks.publish,
   unpublishDocumentBook: vi.fn(),
   lockDraftDocumentBook: vi.fn(),
-  livePublishedDocumentIds: vi.fn(),
+  livePublishedDocumentIds: mocks.published,
 }))
-import { publishBookAction } from './actions'
+import { addDocumentsToBookAction, publishBookAction } from './actions'
 const id = '10000000-0000-4000-8000-000000000001'
 beforeEach(() => vi.clearAllMocks())
 describe('book publication action boundary', () => {
@@ -39,5 +43,25 @@ describe('book publication action boundary', () => {
     mocks.publish.mockResolvedValue(undefined)
     expect(await publishBookAction(id)).toEqual({ ok: true })
     expect(mocks.revalidate.mock.calls).toEqual([[`/documents/books/${id}`], ['/documents/books']])
+  })
+})
+
+describe('adding documents to a book', () => {
+  it('refuses more documents than a book can hold before looking at them', async () => {
+    const seen = vi.fn()
+    const ids = new Proxy(Array(201).fill(id) as string[], {
+      get(target, key, receiver) {
+        if (key === '0') seen()
+        return Reflect.get(target, key, receiver)
+      },
+    })
+    await expect(addDocumentsToBookAction(id, ids)).rejects.toThrow('at most 200 entries')
+    expect(seen).not.toHaveBeenCalled()
+    await expect(addDocumentsToBookAction(id, 'x' as never)).rejects.toThrow('at most 200')
+  })
+  it('looks up a repeated document once', async () => {
+    mocks.published.mockResolvedValue(new Set())
+    await expect(addDocumentsToBookAction(id, [id, id])).rejects.toThrow('Only live published')
+    expect(mocks.published.mock.calls[0]![2]).toEqual([id])
   })
 })
