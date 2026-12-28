@@ -11,6 +11,7 @@ import { eq } from 'drizzle-orm'
 import { createClient, withTenant } from '@beaconhs/db'
 import { tenants, tenantUsers, users } from '@beaconhs/db/schema'
 import { createCard, previewCard } from './_actions'
+import { loadStudioEntities } from './_data'
 import { previewReportDefinition } from '../../reports/_studio/actions'
 import { runAuthorizedBhql } from '@/lib/analytics-access'
 
@@ -95,4 +96,11 @@ it('builds cards and reports only on modules whose every record the author may r
 
   // A reader of a published card needs no module permission.
   expect(await runAuthorizedBhql(as('insights.read'), query)).toMatchObject({ rowCount: 1 })
+})
+
+it('keeps the choices of a dashboard filter for viewers who may not build on its module', async () => {
+  const keys = async (opts?: { authoring: boolean }) =>
+    (await loadStudioEntities(as('insights.read', 'incidents.read.site'), opts)).map((e) => e.key)
+  expect(await keys()).not.toContain('incidents')
+  expect(await keys({ authoring: false })).toContain('incidents')
 })

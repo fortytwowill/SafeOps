@@ -40,7 +40,7 @@ export default async function InsightsPage({
     loadCardsForPalette(ctx),
     // Studio entities (base registry + Builder-app-scoped), so the dashboard
     // filter drawer can map params onto app-backed cards too.
-    loadStudioEntities(ctx),
+    loadStudioEntities(ctx, { authoring: false }),
     canPublish ? loadInsightRoleOptions(ctx) : Promise.resolve([]),
     loadBriefWidgets(ctx),
   ])
