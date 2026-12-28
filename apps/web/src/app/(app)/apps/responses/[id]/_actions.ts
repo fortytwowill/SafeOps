@@ -33,6 +33,7 @@ import {
   attachments,
   formResponseSteps,
   formResponses,
+  formTemplates,
   formTemplateVersions,
   people,
   type FormResponseWorkflowState,
@@ -45,6 +46,10 @@ import { canSeeRecord } from '@beaconhs/tenant/visibility'
 import { recordAudit } from '@/lib/audit'
 import { withStoredSignatureAttachment } from '@/lib/signature-storage'
 import { canAccessResponseTemplate } from '@/app/(app)/apps/_lib/access'
+import {
+  CLOSED_RESPONSE_ERROR,
+  isFinalResponseStatus,
+} from '@/app/(app)/apps/_lib/response-signoff'
 import { getEffectiveRoleKeys } from '@/lib/effective-roles'
 import { isUuid } from '@/lib/list-params'
 import { materializeFormResponseEvidenceChange } from '@/lib/forms/form-response-evidence'
@@ -145,6 +150,19 @@ async function loadResponseWithWorkflow(
     workflowSteps,
     stepsByKey,
   }
+}
+
+/** The app's "lock when all sign-off steps are complete" setting. */
+async function locksOnSignoff(tx: Database, templateId: string): Promise<boolean> {
+  const [template] = await tx
+    .select({ recordConfig: formTemplates.recordConfig })
+    .from(formTemplates)
+    .where(eq(formTemplates.id, templateId))
+    .limit(1)
+  const locking = (
+    template?.recordConfig as { locking?: { enabled?: boolean; trigger?: string } } | null
+  )?.locking
+  return !!locking?.enabled && locking.trigger === 'on_signoff'
 }
 
 type TenantTransaction = Parameters<
@@ -371,6 +389,9 @@ export async function signWorkflowStep(args: {
       if (locked.locked) {
         throw new WorkflowMutationError('This response is locked and cannot be changed')
       }
+      if (isFinalResponseStatus(locked.status)) {
+        throw new WorkflowMutationError(CLOSED_RESPONSE_ERROR)
+      }
       if (!canActOnWorkflowStep(ctx, locked, meta.step, roleKeys)) {
         throw new WorkflowMutationError('You are not assigned to this workflow step')
       }
@@ -496,6 +517,9 @@ export async function advanceWorkflowStep(args: {
       if (before.locked) {
         return { ok: false as const, error: 'This response is locked and cannot be changed' }
       }
+      if (isFinalResponseStatus(before.status)) {
+        return { ok: false as const, error: CLOSED_RESPONSE_ERROR }
+      }
       if (!canActOnWorkflowStep(ctx, before, meta.step, roleKeys)) {
         return { ok: false as const, error: 'You are not assigned to this workflow step' }
       }
@@ -541,12 +565,24 @@ export async function advanceWorkflowStep(args: {
 
       const next = workflowSteps[meta.sequence + 1] ?? null
       const toStatus = next ? 'in_progress' : 'closed'
+      const lockOnSignoff = !next && (await locksOnSignoff(tx, before.templateId))
       const [updated] = await tx
         .update(formResponses)
         .set(
           next
             ? { currentStep: next.key, status: 'in_progress' }
-            : { status: 'closed', closedAt: new Date(), currentStep: currentStepKey },
+            : {
+                status: 'closed',
+                closedAt: new Date(),
+                currentStep: currentStepKey,
+                ...(lockOnSignoff
+                  ? {
+                      locked: true,
+                      lockedAt: new Date(),
+                      lockedByTenantUserId: ctx.membership?.id ?? null,
+                    }
+                  : {}),
+              },
         )
         .where(and(eq(formResponses.id, responseId), eq(formResponses.locked, false)))
         .returning()
@@ -629,6 +665,9 @@ export async function rejectWorkflowStep(args: {
       if (before.locked) {
         return { ok: false as const, error: 'This response is locked and cannot be changed' }
       }
+      if (isFinalResponseStatus(before.status)) {
+        return { ok: false as const, error: CLOSED_RESPONSE_ERROR }
+      }
       if (!canActOnWorkflowStep(ctx, before, meta.step, roleKeys)) {
         return { ok: false as const, error: 'You are not assigned to this workflow step' }
       }
@@ -671,12 +710,10 @@ export async function rejectWorkflowStep(args: {
         if (!retired) throw new Error('The rejected workflow signature could not be retired')
       }
 
-      // Submitted/closed evidence stays evaluator-eligible in review. Earlier
+      // Submitted evidence stays evaluator-eligible in review. Earlier
       // draft workflow states return to in-progress and remain ineligible.
       const newStatus =
-        before.status === 'submitted' || before.status === 'closed'
-          ? ('in_review' as const)
-          : ('in_progress' as const)
+        before.status === 'submitted' ? ('in_review' as const) : ('in_progress' as const)
       const [updated] = await tx
         .update(formResponses)
         .set({

@@ -145,6 +145,9 @@ describe('Builder response payload access policy', () => {
         locked: true,
       }),
     ).toBe(false)
+    expect(
+      canEditResponsePayload(context(['forms.response.read.all']), { ...draft, status: 'closed' }),
+    ).toBe(false)
   })
 
   it('only allows an unowned response to be claimed while it is a working draft', () => {

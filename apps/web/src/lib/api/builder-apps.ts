@@ -667,6 +667,9 @@ export async function updateBuilderAppResponse(
       .limit(1)
     if (!row) throw ApiError.notFound(`No response with id ${id}`)
     if (row.response.locked) throw ApiError.invalid('Response is locked and cannot be updated')
+    if (row.response.status === 'closed') {
+      throw ApiError.invalid('Response is closed and cannot be updated')
+    }
     if (body.subjectPersonId !== row.response.subjectPersonId)
       await ensurePerson(ctx, body.subjectPersonId)
 

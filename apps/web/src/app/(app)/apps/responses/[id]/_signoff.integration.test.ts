@@ -1,0 +1,218 @@
+import { randomUUID } from 'node:crypto'
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import type { RequestContext } from '@beaconhs/tenant'
+
+const auth = vi.hoisted(() => ({ context: null as RequestContext | null }))
+const audit = vi.hoisted(() => ({ record: vi.fn() }))
+vi.mock('server-only', () => ({}))
+vi.mock('@/lib/auth', () => ({ requireRequestContext: async () => auth.context }))
+vi.mock('@/lib/audit', () => ({ recordAudit: audit.record, recordAuditInTransaction: vi.fn() }))
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+
+import { and, eq } from 'drizzle-orm'
+import { createClient, withTenant } from '@beaconhs/db'
+import {
+  attachments,
+  domainEventOutbox,
+  formResponses,
+  formResponseSteps,
+  formTemplates,
+  formTemplateVersions,
+  storageObjectDeletionOutbox,
+  tenants,
+  tenantUsers,
+  users,
+  type FormSchemaV1,
+} from '@beaconhs/db/schema'
+import { saveAppRecordEdits } from '@/app/(app)/apps/_lib/record-edits'
+import { advanceWorkflowStep, rejectWorkflowStep } from './_actions'
+import { reopenResponse } from './_lifecycle-actions'
+
+const url = process.env.DATABASE_URL
+const adminUrl = process.env.SUPERADMIN_DATABASE_URL
+for (const value of [url, adminUrl]) {
+  if (!value || !['localhost', '127.0.0.1'].includes(new URL(value).hostname)) {
+    throw new Error('Sign-off tests require an isolated localhost database')
+  }
+}
+const app = createClient({ url, max: 2 })
+const admin = createClient({ url: adminUrl, max: 2 })
+const tenantId = randomUUID()
+const user = { id: randomUUID(), member: randomUUID() }
+const templateId = randomUUID()
+const versionId = randomUUID()
+const responseId = randomUUID()
+const schema = {
+  schemaVersion: 1,
+  title: { en: 'Permit' },
+  sections: [
+    {
+      id: 'main',
+      title: { en: 'Main' },
+      fields: [{ id: 'note', type: 'text', label: { en: 'Note' } }],
+    },
+  ],
+  workflow: {
+    steps: [
+      {
+        key: 'approve',
+        label: { en: 'Approve' },
+        assignee: { type: 'expression', expr: '$submitter' },
+        signatureRequired: false,
+      },
+    ],
+  },
+} as unknown as FormSchemaV1
+
+beforeAll(async () => {
+  const db = admin.db
+  await db.insert(tenants).values({ id: tenantId, slug: tenantId, name: 'Sign-off' })
+  await db.insert(users).values({ id: user.id, name: 'Owner', email: `${user.id}@example.test` })
+  await db
+    .insert(tenantUsers)
+    .values({ id: user.member, tenantId, userId: user.id, status: 'active' })
+  await db
+    .insert(formTemplates)
+    .values({ id: templateId, tenantId, key: 'permit', name: 'Permit', status: 'published' })
+  await db
+    .insert(formTemplateVersions)
+    .values({ id: versionId, tenantId, templateId, version: 1, schema })
+  auth.context = {
+    tenantId,
+    userId: user.id,
+    membership: { id: user.member, displayName: 'Owner' },
+    personId: null,
+    isSuperAdmin: false,
+    locale: 'en',
+    permissions: new Set(['forms.response.create', 'forms.response.update.own']),
+    scopes: [{ type: 'self' }],
+    db: (run) => withTenant(app.db, tenantId, run),
+  } as RequestContext
+})
+beforeEach(async () => {
+  audit.record.mockClear()
+  await admin.db.delete(domainEventOutbox).where(eq(domainEventOutbox.tenantId, tenantId))
+  await admin.db.delete(formResponses).where(eq(formResponses.tenantId, tenantId))
+  await setLocking(null)
+  await admin.db.insert(formResponses).values({
+    id: responseId,
+    tenantId,
+    templateId,
+    templateVersionId: versionId,
+    status: 'submitted',
+    submittedAt: new Date(),
+    submittedBy: user.member,
+    data: { note: 'signed text' },
+  })
+})
+afterAll(async () => {
+  await admin.db
+    .delete(storageObjectDeletionOutbox)
+    .where(eq(storageObjectDeletionOutbox.tenantId, tenantId))
+  await admin.db.delete(tenants).where(eq(tenants.id, tenantId))
+  await admin.db.delete(users).where(eq(users.id, user.id))
+  await app.sql.end()
+  await admin.sql.end()
+})
+
+const setLocking = (locking: Record<string, unknown> | null) =>
+  admin.db
+    .update(formTemplates)
+    .set({ recordConfig: locking ? { locking } : null })
+    .where(eq(formTemplates.id, templateId))
+const response = async () =>
+  (await admin.db.select().from(formResponses).where(eq(formResponses.id, responseId)))[0]!
+const statusEvents = async () =>
+  (
+    await admin.db
+      .select()
+      .from(domainEventOutbox)
+      .where(
+        and(
+          eq(domainEventOutbox.tenantId, tenantId),
+          eq(domainEventOutbox.eventType, 'form.status_changed'),
+        ),
+      )
+  ).length
+const advance = () => advanceWorkflowStep({ responseId, currentStepKey: 'approve' })
+const edit = (value: string, base: string) =>
+  saveAppRecordEdits(auth.context!, responseId, [{ fieldId: 'note', value, base }] as never)
+
+it('completes the last step once, and only a reopen changes it afterwards', async () => {
+  expect(await advance()).toMatchObject({ ok: true, closed: true })
+  const closed = await response()
+  expect(closed.status).toBe('closed')
+
+  expect((await advance()).ok).toBe(false)
+  expect(
+    (await rejectWorkflowStep({ responseId, currentStepKey: 'approve', reason: 'again' })).ok,
+  ).toBe(false)
+  expect(await response()).toEqual(closed)
+  expect(await statusEvents()).toBe(1)
+})
+
+it('keeps the answers of a closed record as they were signed', async () => {
+  expect(await edit('before sign-off', 'signed text')).toMatchObject({ ok: true })
+  await advance()
+  expect(await edit('after sign-off', 'before sign-off')).toMatchObject({
+    ok: false,
+    reason: 'locked',
+  })
+  expect((await response()).data).toEqual({ note: 'before sign-off' })
+})
+
+it('locks the record when the app locks on sign-off, and only then', async () => {
+  await setLocking({ enabled: true, trigger: 'manual' })
+  await advance()
+  expect((await response()).locked).toBe(false)
+
+  await admin.db
+    .update(formResponses)
+    .set({ status: 'submitted', currentStep: null })
+    .where(eq(formResponses.id, responseId))
+  await setLocking({ enabled: true, trigger: 'on_signoff' })
+  await advance()
+  expect(await response()).toMatchObject({ locked: true, lockedByTenantUserId: user.member })
+})
+
+it('starts the sign-off again after a reopen', async () => {
+  await advance()
+  const [signature] = await admin.db
+    .insert(attachments)
+    .values({
+      tenantId,
+      kind: 'signature',
+      r2Key: `t/${tenantId}/signature.png`,
+      filename: 'signature.png',
+      contentType: 'image/png',
+      sizeBytes: 1,
+    })
+    .returning()
+  await admin.db
+    .update(formResponseSteps)
+    .set({ signatureAttachmentId: signature!.id })
+    .where(eq(formResponseSteps.responseId, responseId))
+
+  const form = new FormData()
+  form.set('responseId', responseId)
+  await reopenResponse(form)
+
+  expect(await response()).toMatchObject({
+    status: 'in_progress',
+    currentStep: null,
+    workflowState: null,
+  })
+  expect(
+    await admin.db
+      .select()
+      .from(formResponseSteps)
+      .where(eq(formResponseSteps.responseId, responseId)),
+  ).toEqual([])
+  expect(
+    await admin.db.select().from(attachments).where(eq(attachments.id, signature!.id)),
+  ).toEqual([])
+  expect(audit.record.mock.lastCall![1].metadata.clearedSteps).toMatchObject([
+    { stepKey: 'approve', status: 'signed', signedByTenantUserId: user.member },
+  ])
+  expect(await edit('corrected', 'signed text')).toMatchObject({ ok: true })
+})
