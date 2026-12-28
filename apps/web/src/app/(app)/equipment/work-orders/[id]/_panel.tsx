@@ -48,7 +48,7 @@ import { TabNav, pickActiveTab } from '@/components/tab-nav'
 import { GenericSendEmailDialog } from '@/components/send-email-dialog'
 import { RemoteSelectField } from '@/components/remote-search-select'
 import { sendWorkOrderEmail } from './_send-email'
-import { assertEquipmentWorkOrderReferences } from '../_lib'
+import { assertEquipmentWorkOrderReferences, lockVisibleWorkOrder } from '../_lib'
 import {
   optionalNumberInput,
   optionalTextInput,
@@ -171,6 +171,7 @@ async function updateActionTaken(formData: FormData) {
   })
   const cost = parsedCost === null ? null : parsedCost.toFixed(2)
   await ctx.db(async (tx) => {
+    await lockVisibleWorkOrder(ctx, tx, id)
     const [updated] = await tx
       .update(equipmentWorkOrders)
       .set({ actionTaken, cost })
@@ -202,19 +203,7 @@ async function updateStatus(formData: FormData) {
   const status = requireEnumInput(formData.get('status'), STATUSES, 'Status')
   const closing = status === 'closed' || status === 'cancelled'
   const result = await ctx.db(async (tx) => {
-    const [existing] = await tx
-      .select({ itemId: equipmentWorkOrders.itemId, status: equipmentWorkOrders.status })
-      .from(equipmentWorkOrders)
-      .where(
-        and(
-          eq(equipmentWorkOrders.tenantId, ctx.tenantId),
-          eq(equipmentWorkOrders.id, id),
-          isNull(equipmentWorkOrders.deletedAt),
-        ),
-      )
-      .limit(1)
-      .for('update')
-    if (!existing) throw new Error('Work order was not found.')
+    const existing = await lockVisibleWorkOrder(ctx, tx, id)
     if (existing.status === status) return { itemId: existing.itemId, changed: false }
     await tx
       .update(equipmentWorkOrders)
