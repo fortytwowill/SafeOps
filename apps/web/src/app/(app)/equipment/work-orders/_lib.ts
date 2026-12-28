@@ -12,7 +12,7 @@ import { recordModuleFlowEvent } from '@beaconhs/events'
 import type { RequestContext } from '@beaconhs/tenant'
 import { recordAudit } from '@/lib/audit'
 import { nextReference } from '@/lib/reference'
-import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
+import { canSeeRecord, moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import {
   optionalTextInput,
   optionalUuidInput,
@@ -30,6 +30,34 @@ type CreateWorkOrderInput = {
   priority: 'low' | 'med' | 'high'
   assignedToTenantUserId: string | null
   reportedByPersonId: string | null
+}
+
+/** Lock a live work order the caller can see, by the same rule as its drawer. */
+export async function lockVisibleWorkOrder(ctx: RequestContext, tx: Database, id: string) {
+  const [row] = await tx
+    .select({
+      itemId: equipmentWorkOrders.itemId,
+      status: equipmentWorkOrders.status,
+      openedBy: equipmentWorkOrders.openedByTenantUserId,
+      assignedTo: equipmentWorkOrders.assignedToTenantUserId,
+      reportedBy: equipmentWorkOrders.reportedByPersonId,
+      siteId: equipmentItems.currentSiteOrgUnitId,
+    })
+    .from(equipmentWorkOrders)
+    .leftJoin(equipmentItems, eq(equipmentItems.id, equipmentWorkOrders.itemId))
+    .where(and(eq(equipmentWorkOrders.id, id), isNull(equipmentWorkOrders.deletedAt)))
+    .limit(1)
+    .for('update', { of: equipmentWorkOrders })
+  const visible =
+    row &&
+    (await canSeeRecord(ctx, tx, {
+      prefix: 'equipment',
+      ownerIds: [row.openedBy, row.assignedTo],
+      siteId: row.siteId,
+      personId: row.reportedBy,
+    }))
+  if (!visible) throw new Error('Work order was not found.')
+  return row
 }
 
 export async function assertEquipmentWorkOrderReferences(
