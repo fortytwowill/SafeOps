@@ -89,10 +89,18 @@ export default async function OverdueReport({
     })
     return tx
       .select({
-        ca: correctiveActions,
-        site: orgUnits,
-        owner: tenantUsers,
-        ownerAccount: user,
+        // Only what the table shows: every open action is read before paging.
+        ca: {
+          id: correctiveActions.id,
+          reference: correctiveActions.reference,
+          title: correctiveActions.title,
+          severity: correctiveActions.severity,
+          status: correctiveActions.status,
+          dueOn: correctiveActions.dueOn,
+        },
+        site: { name: orgUnits.name },
+        owner: { id: tenantUsers.id, displayName: tenantUsers.displayName },
+        ownerAccount: { name: user.name, email: user.email },
       })
       .from(correctiveActions)
       .leftJoin(orgUnits, eq(orgUnits.id, correctiveActions.siteOrgUnitId))
