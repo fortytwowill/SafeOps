@@ -58,17 +58,17 @@ export default async function InsightsPage({
           trustedSystemCard?: true
         }
       > = []
-      for (const w of d.layout.widgets) {
-        const card = cardsById.get(w.id)
+      for (const id of new Set(d.layout.widgets.map((w) => w.id))) {
+        const card = cardsById.get(id)
         if (card) {
           items.push(card)
           continue
         }
-        const builtin = BUILTIN_QUERIES[w.id]
+        const builtin = BUILTIN_QUERIES[id]
         if (builtin) {
           items.push({
-            id: w.id,
-            name: INSIGHT_WIDGET_MAP.get(w.id)?.label ?? w.id,
+            id,
+            name: INSIGHT_WIDGET_MAP.get(id)?.label ?? id,
             kind: 'question',
             query: builtin.query,
             vizType: builtin.vizType,

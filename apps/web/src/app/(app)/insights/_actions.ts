@@ -26,6 +26,9 @@ import {
 type Ok<T = {}> = { ok: true } & T
 type Err = { ok: false; error: string }
 
+/** Opening Insights loads the cards of every one of them. */
+const MAX_DASHBOARDS_PER_USER = 25
+
 const LayoutSchema = z.object({
   widgets: z
     .array(
@@ -70,14 +73,16 @@ export async function createDashboard(name: string): Promise<Ok<{ id: string }> 
   })
   if (!parsedName.ok) return parsedName
   const clean = parsedName.value
-  const [{ maxOrder } = { maxOrder: -1 }] = await ctx.db((tx) =>
-    tx
-      .select({ maxOrder: sql<number>`coalesce(max(${insightDashboards.sortOrder}), -1)::int` })
+  const row = await ctx.db(async (tx) => {
+    const [{ maxOrder, live } = { maxOrder: -1, live: 0 }] = await tx
+      .select({
+        maxOrder: sql<number>`coalesce(max(${insightDashboards.sortOrder}), -1)::int`,
+        live: sql<number>`(count(*) filter (where ${insightDashboards.deletedAt} is null))::int`,
+      })
       .from(insightDashboards)
-      .where(eq(insightDashboards.userId, ctx.userId)),
-  )
-  const [row] = await ctx.db((tx) =>
-    tx
+      .where(eq(insightDashboards.userId, ctx.userId))
+    if (live >= MAX_DASHBOARDS_PER_USER) return 'full'
+    const [created] = await tx
       .insert(insightDashboards)
       .values({
         tenantId: ctx.tenantId,
@@ -86,8 +91,12 @@ export async function createDashboard(name: string): Promise<Ok<{ id: string }> 
         sortOrder: Number(maxOrder) + 1,
         layout: { widgets: [] },
       })
-      .returning({ id: insightDashboards.id }),
-  )
+      .returning({ id: insightDashboards.id })
+    return created
+  })
+  if (row === 'full') {
+    return { ok: false, error: 'You can have up to 25 dashboards. Delete one to add another.' }
+  }
   if (!row) return { ok: false, error: 'Could not create dashboard.' }
   await recordAudit(ctx, {
     entityType: 'insight_dashboard',
