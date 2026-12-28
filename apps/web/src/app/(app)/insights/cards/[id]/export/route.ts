@@ -21,6 +21,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { runAuthorizedBhql } from '@/lib/analytics-access'
 import { requireExportContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
+import { csvRow } from '@/lib/csv'
 import { canViewInsights } from '../../../_access'
 import { loadCard } from '../../_data'
 import { isTrustedSystemCard } from '../../../_system-cards'
@@ -43,10 +44,9 @@ import {
 
 export const dynamic = 'force-dynamic'
 
-function cell(v: unknown): string {
+function cell(v: unknown): string | number {
   if (v === null || typeof v === 'undefined' || v === 'missing') return ''
-  const s = String(v)
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  return typeof v === 'number' ? v : String(v)
 }
 
 function toCsv(
@@ -58,12 +58,12 @@ function toCsv(
   rowCount: number
 } {
   if (result.shape === 'flat') {
-    const header = result.columns.map((c) => cell(c.label)).join(',')
-    const rows = result.rows.map((r) => result.columns.map((c) => cell(r[c.key])).join(','))
+    const header = csvRow(result.columns.map((c) => c.label))
+    const rows = result.rows.map((r) => csvRow(result.columns.map((c) => cell(r[c.key]))))
     return { csv: [header, ...rows].join('\n'), rowCount: result.rows.length }
   }
   const valueKey = result.valueMeasures[0]?.key
-  const header = [
+  const header = csvRow([
     ...(typeof settings.rowLabelField === 'string'
       ? result.rowDimensions.filter((d) => d.key === settings.rowLabelField)
       : result.rowDimensions
@@ -71,9 +71,7 @@ function toCsv(
     ...result.columnKeys.map((k) =>
       pivotAxisLabel(k, result.columnDimensions, settings.columnLabelField),
     ),
-  ]
-    .map(cell)
-    .join(',')
+  ])
   const q = searchQuery.trim().toLocaleLowerCase()
   const matched = result.rowKeys
     .map((rk, ri) => ({
@@ -86,10 +84,10 @@ function toCsv(
     const cells = result.columnKeys.map((_ck, ci) =>
       cell(valueKey ? pivotDisplayValue(result.cells[ri]?.[ci] ?? null, valueKey, settings) : ''),
     )
-    return [
+    return csvRow([
       ...(typeof settings.rowLabelField === 'string' ? [label] : rk.labels).map(cell),
       ...cells,
-    ].join(',')
+    ])
   })
   return { csv: [header, ...rows].join('\n'), rowCount: matched.length }
 }
