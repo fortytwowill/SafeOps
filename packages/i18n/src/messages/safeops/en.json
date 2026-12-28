@@ -1800,7 +1800,8 @@
     "m_1b77e1004700b7": "Not delivered",
     "m_07478d351202c4": "Too many sign-in attempts. Wait a few minutes, or sign in with an email link.",
     "m_01b12527628534": "Cleared the customer signature because the inspection changed after signing",
-    "m_0a3eba764e53dd": "Skipped: a newer event was already delivered."
+    "m_0a3eba764e53dd": "Skipped: a newer event was already delivered.",
+    "m_07b348dbe40c6a": "The issue could not be filed."
   },
   "Languages": {
     "fr": "French (Canada)",
