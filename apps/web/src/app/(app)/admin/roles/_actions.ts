@@ -851,8 +851,7 @@ export async function deleteRole(formData: FormData): Promise<void> {
 }
 
 export async function saveRoleDashboardLayout(input: unknown) {
-  const ctx = await requireRequestContext()
-  assertCan(ctx, 'admin.roles.manage')
+  const ctx = await requireRoleAdmin('edit role dashboards')
   const parsed = RoleDashboardLayoutInputSchema.safeParse(input)
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? 'Invalid layout' }
@@ -899,8 +898,7 @@ export async function saveRoleDashboardLayout(input: unknown) {
 }
 
 export async function saveRoleDashboardQuickActions(input: unknown) {
-  const ctx = await requireRequestContext()
-  assertCan(ctx, 'admin.roles.manage')
+  const ctx = await requireRoleAdmin('edit role dashboards')
   const parsed = RoleDashboardQuickActionsInputSchema.safeParse(input)
   if (!parsed.success) {
     return {
@@ -949,8 +947,7 @@ export async function saveRoleDashboardQuickActions(input: unknown) {
 }
 
 export async function resetRoleDashboardLayout(input: unknown) {
-  const ctx = await requireRequestContext()
-  assertCan(ctx, 'admin.roles.manage')
+  const ctx = await requireRoleAdmin('edit role dashboards')
   const parsed = RoleDashboardResetInputSchema.safeParse(input)
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? 'Invalid role' }
