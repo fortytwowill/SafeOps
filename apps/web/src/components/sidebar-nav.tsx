@@ -158,7 +158,7 @@ export function SidebarNav({
             <GeneratedValue
               value={group.items.map((item) => {
                 const active = activeHref === item.href
-                const Icon = ICONS[item.iconKey] ?? Gauge
+                const Icon = iconFor(item.iconKey)
                 return (
                   <Link
                     key={item.href}
@@ -211,6 +211,11 @@ export function SidebarNav({
 // --- Shared icon helpers (consumed by the /admin/navigation editor) -------
 
 /** Stable, sorted list of icon keys offered by the nav editor's icon picker. */
+/** Own keys only: a stored key such as `constructor` must not reach Object.prototype. */
+function iconFor(key: string): LucideIcon {
+  return (Object.hasOwn(ICONS, key) ? ICONS[key] : undefined) ?? Gauge
+}
+
 export const ICON_KEYS = Object.keys(ICONS).sort()
 
 /** Render a nav icon by its string key (falls back to a neutral gauge). */
@@ -223,6 +228,6 @@ export function NavIcon({
   size?: number
   className?: string
 }) {
-  const Icon = ICONS[iconKey] ?? Gauge
+  const Icon = iconFor(iconKey)
   return <Icon size={size} className={className} />
 }
