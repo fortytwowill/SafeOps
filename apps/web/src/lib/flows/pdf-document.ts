@@ -25,10 +25,10 @@ export function buildTemplatePdfPart(
     orientation: template.orientation,
     marginMm: template.marginMm,
     headerHtml: template.headerHtml
-      ? renderTemplate(template.headerHtml, headerValues, { escapeHtml: false })
+      ? renderTemplate(template.headerHtml, headerValues, { escapeHtml: true })
       : null,
     footerHtml: template.footerHtml
-      ? renderTemplate(template.footerHtml, headerValues, { escapeHtml: false })
+      ? renderTemplate(template.footerHtml, headerValues, { escapeHtml: true })
       : null,
   }
 }

@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 vi.mock('server-only', () => ({}))
-import { buildSubjectPdfJob } from './pdf-document'
+import { buildSubjectPdfJob, buildTemplatePdfPart } from './pdf-document'
 import type { FlowSubjectAdapter } from './types'
 import type { PdfTemplateRenderConfig } from '@/lib/pdf-templates'
 
@@ -83,4 +83,13 @@ it('preserves the configured single-template path when there are no plans', asyn
     html: '<h1>JSA-003</h1>',
     filename: 'JSA-003.pdf',
   })
+})
+it('escapes record values in the running header and footer, and keeps the page counters', () => {
+  const part = buildTemplatePdfPart(
+    { ...template, headerHtml: '<b>{{title}}</b>', footerHtml: '{{title}} {{page}} / {{pages}}' },
+    // Stored rich text: tags are removed and entities decoded before substitution.
+    { title: '&lt;img src=x&gt;' },
+  )
+  expect(part.headerHtml).toBe('<b>&lt;img src=x&gt;</b>')
+  expect(part.footerHtml).toBe('&lt;img src=x&gt; {{page}} / {{pages}}')
 })
