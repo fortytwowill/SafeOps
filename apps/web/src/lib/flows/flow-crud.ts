@@ -28,6 +28,7 @@ import { recordAuditInTransaction } from '@/lib/audit'
 import { canOpenAttachment } from '@/lib/attachment-access'
 import { canLinkAttachments } from '@/lib/attachment-linking'
 import { isUuid } from '@/lib/list-params'
+import { compileBuilderHtml } from '@/lib/template-builder-compile'
 import { parseFlowName } from './flow-name-policy'
 import { parseFlowGraph, parseFlowSubject, type FlowSubjectRef } from './flow-policy'
 import { moduleFlowProfile } from './module-profiles'
@@ -182,6 +183,21 @@ async function spreadsheetTemplateError(
     : 'A spreadsheet template in this flow no longer exists or you cannot open it. Choose another one.'
 }
 
+/** Emails are sent from compiledHtml as trusted HTML, so only the server may write it. */
+function compileEmailDesigns(graph: AutomationGraph): string | null {
+  for (const { data } of graph.nodes) {
+    if (data.kind !== 'action' || data.action.action !== 'send_email') continue
+    const { action } = data
+    const source = action.sourceHtml || action.compiledHtml
+    if (action.mode !== 'design' || !source) continue
+    const compiled = compileBuilderHtml(source)
+    if (!compiled.html) return compiled.errors[0] ?? 'Email design could not be compiled'
+    action.sourceHtml = compiled.sanitizedSource
+    action.compiledHtml = compiled.html
+  }
+  return null
+}
+
 async function validateGraphForSubject(
   ctx: RequestContext,
   subject: FlowSubjectRef,
@@ -221,6 +237,8 @@ async function validateGraphForSubject(
     const targetError = await validateCreateResponseTargets(ctx, parsed.graph)
     if (targetError) return { ok: false, error: targetError }
   }
+  const designError = compileEmailDesigns(parsed.graph)
+  if (designError) return { ok: false, error: designError }
   const templateError = await spreadsheetTemplateError(ctx, parsed.graph, stored)
   if (templateError) return { ok: false, error: templateError }
   return parsed
@@ -381,16 +399,18 @@ export async function setFlowEnabled(
   if (!subject || !authorizeSubject(ctx, subject) || typeof enabled !== 'boolean') {
     return { ok: false }
   }
+  let graph: AutomationGraph | undefined
   if (enabled) {
     const graphValidation = await validateGraphForSubject(ctx, subject, subject.graph, true)
     if (!graphValidation.ok) return graphValidation
+    graph = graphValidation.graph
     const webhookValidation = await validateFlowWebhookConfiguration(graphValidation.graph)
     if (!webhookValidation.ok) return { ok: false, error: webhookValidation.error }
   }
   const updated = await ctx.db(async (tx) => {
     const [row] = await tx
       .update(formAutomations)
-      .set({ enabled, updatedAt: new Date() })
+      .set({ enabled, graph, updatedAt: new Date() })
       .where(eq(formAutomations.id, flowId))
       .returning({ id: formAutomations.id })
     if (!row) return false
