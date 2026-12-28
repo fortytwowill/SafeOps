@@ -3,7 +3,7 @@
 // for the document AI panel). Both binaries ship in the production image;
 // locally `brew install --cask libreoffice` + `brew install poppler`.
 
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -47,6 +47,46 @@ export async function resolveSoffice(): Promise<string> {
  * --convert-to argument (e.g. 'pdf', 'txt:Text'); returns the converted bytes.
  */
 const SOFFICE_ATTEMPTS = 3
+const SOFFICE_TIMEOUT_MS = 180_000
+const MAX_SOFFICE_OUTPUT_CHARS = 64 * 1024
+
+class SofficeTimeoutError extends Error {}
+
+/**
+ * Run the converter in its own process group. `soffice` is a launcher, so a
+ * signal to it alone leaves the real converter running after a timeout.
+ */
+function runSoffice(command: string, args: string[], env: NodeJS.ProcessEnv): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    let output = ''
+    const collect = (chunk: Buffer) => {
+      output = (output + chunk.toString('utf8')).slice(-MAX_SOFFICE_OUTPUT_CHARS)
+    }
+    child.stdout.on('data', collect)
+    child.stderr.on('data', collect)
+    let timedOut = false
+    const timer = setTimeout(() => {
+      timedOut = true
+      try {
+        process.kill(-child.pid!, 'SIGKILL')
+      } catch {
+        // The group already ended.
+      }
+    }, SOFFICE_TIMEOUT_MS)
+    child.once('error', (error) => {
+      clearTimeout(timer)
+      reject(error)
+    })
+    child.once('close', (code, signal) => {
+      clearTimeout(timer)
+      if (timedOut) {
+        reject(new SofficeTimeoutError(`timed out after ${SOFFICE_TIMEOUT_MS / 1000} seconds`))
+      } else if (code === 0) resolve()
+      else reject(new Error(`soffice exited with ${code ?? signal}\n${output}`.trim()))
+    })
+  })
+}
 
 function sofficeErrorDetail(error: unknown): string {
   const err = error as { message?: string; stderr?: string; stdout?: string }
@@ -79,7 +119,7 @@ export async function sofficeConvert(
       const srcPath = join(workDir, inputName)
       await writeFile(srcPath, source)
       const profileSwitch = await writeSofficeProfile(workDir)
-      await exec(
+      await runSoffice(
         soffice,
         [
           profileSwitch,
@@ -91,7 +131,7 @@ export async function sofficeConvert(
           workDir,
           srcPath,
         ],
-        { timeout: 180_000, env: sofficeEnv(workDir) },
+        sofficeEnv(workDir),
       )
       const outExt = convertTo.split(':')[0]!
       const outPath = srcPath.replace(/\.[^.]+$/, `.${outExt}`)
@@ -108,6 +148,10 @@ export async function sofficeConvert(
       }
     } catch (error) {
       lastError = error
+      // The same document would only hold the worker for as long again.
+      if (error instanceof SofficeTimeoutError) {
+        throw new Error(`LibreOffice convert failed: ${error.message}`)
+      }
       if (attempt === SOFFICE_ATTEMPTS) {
         throw new Error(
           `LibreOffice convert failed after ${SOFFICE_ATTEMPTS} attempts: ${sofficeErrorDetail(error)}`,
