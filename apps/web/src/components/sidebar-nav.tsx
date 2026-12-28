@@ -2,6 +2,7 @@
 
 import { GeneratedValue, useGeneratedValueTranslations } from '@/i18n/generated'
 
+import { createElement } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
@@ -210,12 +211,12 @@ export function SidebarNav({
 
 // --- Shared icon helpers (consumed by the /admin/navigation editor) -------
 
-/** Stable, sorted list of icon keys offered by the nav editor's icon picker. */
 /** Own keys only: a stored key such as `constructor` must not reach Object.prototype. */
 function iconFor(key: string): LucideIcon {
   return (Object.hasOwn(ICONS, key) ? ICONS[key] : undefined) ?? Gauge
 }
 
+/** Stable, sorted list of icon keys offered by the nav editor's icon picker. */
 export const ICON_KEYS = Object.keys(ICONS).sort()
 
 /** Render a nav icon by its string key (falls back to a neutral gauge). */
@@ -228,6 +229,5 @@ export function NavIcon({
   size?: number
   className?: string
 }) {
-  const Icon = iconFor(iconKey)
-  return <Icon size={size} className={className} />
+  return createElement(iconFor(iconKey), { size, className })
 }
