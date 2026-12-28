@@ -230,3 +230,8 @@ export function fieldFromPath(row: SourceRow, path: string | undefined | null): 
   const s = scalar(value)
   return s === '' ? null : s
 }
+
+/** Source text in a process log line must not be able to start a line of its own. */
+export function oneLine(text: string): string {
+  return text.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ')
+}

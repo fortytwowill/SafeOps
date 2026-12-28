@@ -151,3 +151,16 @@ test('manual_wins applies later source changes that undo no local edit', { skip 
     assert.deepEqual(await stored(), ['Lift 4', 'Green', 'out_of_service', 'North 4', 'project'])
   })
 })
+
+test('source text cannot forge a line in the process log', { skip }, async (t) => {
+  const lines: string[] = []
+  t.mock.method(console, 'log', (line: string) => lines.push(line))
+  await withConnection('source_wins', async ({ sync }) => {
+    await sync('org_unit', 'code,name\n"S1\n[sync other 00000000] Pulled\u001b[2K",')
+  })
+  assert.ok(
+    lines.some((line) => line.includes('[sync other 00000000] Pulled')),
+    lines.join('|'),
+  )
+  for (const line of lines) assert.doesNotMatch(line, /\p{Cc}/u)
+})
