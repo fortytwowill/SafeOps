@@ -2,6 +2,7 @@ import { storesResponseValue } from './field-types'
 import { evaluateLogicRule, type EvalContext, type RowMap } from './evaluator'
 import type { FormSchemaV1, FormSection } from './schema'
 import { normalizeDocumentHref, sanitizeDocumentHtml } from './sanitize'
+import { validateResponse } from './validator'
 
 type FormResponseValues = Record<string, unknown>
 type FormResponseRows = Record<string, Array<Record<string, unknown>>>
@@ -241,6 +242,37 @@ export function normalizeFormResponseData(
 ): FormResponseValues {
   const normalized = normalizeResponseValues(schema, values, true)
   return stripHiddenResponseValues(schema, normalized).values
+}
+
+/**
+ * What each answer would become if it alone were stored among `values`. Answers
+ * the validator refuses are left out. Neither those nor the stored values are
+ * parsed, and the answers share the rich-text budget of one response.
+ */
+export function normalizeFormResponseAnswers(
+  schema: FormSchemaV1,
+  values: FormResponseValues,
+  answers: ReadonlyMap<string, unknown>,
+): Map<string, unknown> {
+  const sections = schema.sections.flatMap((section) => {
+    if (section.repeating) return answers.has(section.id) ? [section] : []
+    const fields = section.fields.filter((field) => answers.has(field.id))
+    return fields.length > 0 ? [{ ...section, fields }] : []
+  })
+  const answered = { ...schema, sections }
+  const repeating = repeatingFieldIds(answered)
+  const accepted = new Map(answers)
+  for (const error of validateResponse(answered, Object.fromEntries(answers), 'draft')) {
+    const { fieldId, sectionId } = error
+    accepted.delete(sectionId !== undefined && repeating.has(sectionId) ? sectionId : fieldId)
+  }
+  const clean = normalizeResponseValues(answered, Object.fromEntries(accepted), true)
+  return new Map(
+    Object.entries(clean).map(([fieldId, value]) => {
+      const merged = Object.fromEntries([...Object.entries(values), [fieldId, value]])
+      return [fieldId, stripHiddenResponseValues(schema, merged).values[fieldId]]
+    }),
+  )
 }
 
 /** Normalize the filler's split draft shape without mutating either map. */
