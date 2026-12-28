@@ -104,7 +104,7 @@ export async function renderModulePdfResponse(
 ): Promise<Response> {
   if (!ctx.tenantId) return Response.json({ error: 'No active tenant' }, { status: 400 })
 
-  const adapter = buildFlowAdapter(ctx, 'module', args.moduleKey, args.recordId)
+  const adapter = buildFlowAdapter(ctx, 'module', args.moduleKey, args.recordId, true)
   if (!adapter) {
     return args.fallback
       ? renderOnDemandPdfResponse(args.fallback)
