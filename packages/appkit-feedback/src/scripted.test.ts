@@ -42,8 +42,9 @@ test('scripted client answers from help before filing', async () => {
   assert.equal(result.help[0]?.id, 'nav')
 })
 
-test('scripted client surfaces a publisher failure', async () => {
+test('scripted client hides the text of a publisher failure', async () => {
   const client = createScriptedFeedbackClient({
+    unavailableMessage: 'Try later.',
     publisher: {
       create: async () => {
         throw new Error('GitHub 401: Bad credentials')
@@ -57,7 +58,7 @@ test('scripted client surfaces a publisher failure', async () => {
   })
   assert.equal(result.kind, 'unavailable')
   if (result.kind !== 'unavailable') return
-  assert.equal(result.message, 'GitHub 401: Bad credentials')
+  assert.equal(result.message, 'Try later.')
 })
 
 test('scripted client files a redacted issue when it is a defect', async () => {

@@ -21,11 +21,10 @@ export function createScriptedFeedbackClient(options: ScriptedFeedbackOptions): 
       try {
         return await runScriptedTurn(options, input)
       } catch (error) {
+        // The text can describe the tracker account, so only the server log gets it.
+        console.error('[feedback] scripted turn failed', error)
         const message =
-          error instanceof Error && error.message.trim()
-            ? error.message
-            : (options.unavailableMessage ??
-              'The report could not be completed. Try again in a moment.')
+          options.unavailableMessage ?? 'The report could not be completed. Try again in a moment.'
         return { kind: 'unavailable', message }
       }
     },
