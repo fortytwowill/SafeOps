@@ -40,7 +40,10 @@ import type { RecordSaver } from '@/lib/record-sync/edits'
 import { canEditResponsePayload } from '@/app/(app)/apps/_lib/access'
 import { canFillResponse } from '@/app/(app)/apps/_lib/draft-persistence'
 import { computeFormScore } from '@/app/(app)/apps/_lib/score-router'
-import { CLOSED_RESPONSE_ERROR } from '@/app/(app)/apps/_lib/response-signoff'
+import {
+  CLOSED_RESPONSE_ERROR,
+  clearSignaturesOfChangedAnswers,
+} from '@/app/(app)/apps/_lib/response-signoff'
 import { responsePayload } from '@/app/(app)/apps/_lib/response-payload'
 
 export const saveAppRecordEdits: RecordSaver = async (ctx, responseId, patches) => {
@@ -233,6 +236,12 @@ export const saveAppRecordEdits: RecordSaver = async (ctx, responseId, patches) 
             reason: 'unavailable',
           }
         }
+        await clearSignaturesOfChangedAnswers(tx, ctx, {
+          responseId: row.id,
+          schema,
+          before: existing,
+          after: newData,
+        })
 
         return {
           ok: true,

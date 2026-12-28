@@ -593,7 +593,7 @@ export function createFormFlowAdapter(ctx: RequestContext, responseId: string): 
             await materializeFormResponseEvidenceChange(tx, ctx.tenantId, before, updated)
           }
           if (isFinalResponseStatus(before.status) && !isFinalResponseStatus(action.to)) {
-            await clearResponseSignoff(tx, ctx.tenantId, responseId)
+            await clearResponseSignoff(tx, ctx, responseId)
           }
         })
         ran.push(`change_status→${action.to}`)

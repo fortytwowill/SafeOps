@@ -3,10 +3,13 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import type { RequestContext } from '@beaconhs/tenant'
 
 const auth = vi.hoisted(() => ({ context: null as RequestContext | null }))
-const audit = vi.hoisted(() => ({ record: vi.fn() }))
+const audit = vi.hoisted(() => ({ record: vi.fn(), inTransaction: vi.fn() }))
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/auth', () => ({ requireRequestContext: async () => auth.context }))
-vi.mock('@/lib/audit', () => ({ recordAudit: audit.record, recordAuditInTransaction: vi.fn() }))
+vi.mock('@/lib/audit', () => ({
+  recordAudit: audit.record,
+  recordAuditInTransaction: audit.inTransaction,
+}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 import { and, eq } from 'drizzle-orm'
@@ -24,6 +27,7 @@ import {
   users,
   type FormSchemaV1,
 } from '@beaconhs/db/schema'
+import { createFormFlowAdapter } from '@/app/(app)/apps/_lib/form-flow-adapter'
 import { saveAppRecordEdits } from '@/app/(app)/apps/_lib/record-edits'
 import { advanceWorkflowStep, rejectWorkflowStep } from './_actions'
 import { reopenResponse } from './_lifecycle-actions'
@@ -91,6 +95,7 @@ beforeAll(async () => {
 })
 beforeEach(async () => {
   audit.record.mockClear()
+  audit.inTransaction.mockClear()
   await admin.db.delete(domainEventOutbox).where(eq(domainEventOutbox.tenantId, tenantId))
   await admin.db.delete(formResponses).where(eq(formResponses.tenantId, tenantId))
   await setLocking(null)
@@ -211,8 +216,108 @@ it('starts the sign-off again after a reopen', async () => {
   expect(
     await admin.db.select().from(attachments).where(eq(attachments.id, signature!.id)),
   ).toEqual([])
-  expect(audit.record.mock.lastCall![1].metadata.clearedSteps).toMatchObject([
+  expect(audit.inTransaction.mock.lastCall![2].metadata.clearedSteps).toMatchObject([
     { stepKey: 'approve', status: 'signed', signedByTenantUserId: user.member },
   ])
   expect(await edit('corrected', 'signed text')).toMatchObject({ ok: true })
+})
+
+async function sign(stepKey: string, sequence: number) {
+  const [signature] = await admin.db
+    .insert(attachments)
+    .values({
+      tenantId,
+      kind: 'signature',
+      r2Key: `t/${tenantId}/${randomUUID()}.png`,
+      filename: 'signature.png',
+      contentType: 'image/png',
+      sizeBytes: 1,
+    })
+    .returning()
+  await admin.db.insert(formResponseSteps).values({
+    tenantId,
+    responseId,
+    stepKey,
+    sequence,
+    status: 'signed',
+    signedAt: new Date(),
+    signedByTenantUserId: user.member,
+    signatureAttachmentId: signature!.id,
+  })
+}
+const signedSteps = async () =>
+  (
+    await admin.db
+      .select()
+      .from(formResponseSteps)
+      .where(eq(formResponseSteps.responseId, responseId))
+  )
+    .map((step) => step.stepKey)
+    .sort()
+
+it('records who had signed when a status button reopens the record', async () => {
+  await advance()
+  await createFormFlowAdapter(auth.context!, responseId).handleExtraAction!(
+    { action: 'change_status', to: 'in_review' } as never,
+    {} as never,
+  )
+  expect(await signedSteps()).toEqual([])
+  expect(audit.inTransaction.mock.lastCall![2]).toMatchObject({
+    entityId: responseId,
+    metadata: { clearedSteps: [{ stepKey: 'approve', signedByTenantUserId: user.member }] },
+  })
+})
+
+it('asks for a new signature when an answer changes before the record is closed', async () => {
+  await sign('approve', 0)
+  // Saving the same answer again changes nothing that was signed.
+  await edit('signed text', 'signed text')
+  expect(await signedSteps()).toEqual(['approve'])
+
+  expect(await edit('rewritten', 'signed text')).toMatchObject({ ok: true })
+  expect(await signedSteps()).toEqual([])
+  expect((await response()).currentStep).toBe('approve')
+  expect(audit.inTransaction.mock.lastCall![2].metadata.clearedSteps).toMatchObject([
+    { stepKey: 'approve', signedByTenantUserId: user.member },
+  ])
+})
+
+it('keeps a signature that never covered the section being filled in', async () => {
+  const [worker] = schema.workflow.steps
+  const twoSteps = {
+    ...schema,
+    sections: [
+      { ...schema.sections[0]!, step: 'worker' },
+      {
+        id: 'review',
+        title: { en: 'Review' },
+        step: 'supervisor',
+        fields: [{ id: 'finding', type: 'text', label: { en: 'Finding' } }],
+      },
+    ],
+    workflow: {
+      steps: [
+        { ...worker!, key: 'worker' },
+        { ...worker!, key: 'supervisor' },
+      ],
+    },
+  } as unknown as FormSchemaV1
+  const twoStepVersion = randomUUID()
+  await admin.db
+    .insert(formTemplateVersions)
+    .values({ id: twoStepVersion, tenantId, templateId, version: 2, schema: twoSteps })
+  await admin.db
+    .update(formResponses)
+    .set({ templateVersionId: twoStepVersion, currentStep: 'supervisor' })
+    .where(eq(formResponses.id, responseId))
+  await sign('worker', 0)
+  await sign('supervisor', 1)
+
+  const fill = (fieldId: string, value: string, base: unknown) =>
+    saveAppRecordEdits(auth.context!, responseId, [{ fieldId, value, base }] as never)
+  expect(await fill('finding', 'fine', null)).toMatchObject({ ok: true })
+  expect(await signedSteps()).toEqual(['worker'])
+  await sign('supervisor', 1)
+  await fill('note', 'rewritten', 'signed text')
+  expect(await signedSteps()).toEqual([])
 })

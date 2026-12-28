@@ -367,7 +367,8 @@ export async function reopenResponse(formData: FormData) {
       .returning()
     if (!updated) return null
     await materializeFormResponseEvidenceChange(tx, ctx.tenantId, before, updated)
-    return { clearedSteps: await clearResponseSignoff(tx, ctx.tenantId, responseId) }
+    await clearResponseSignoff(tx, ctx, responseId)
+    return updated
   })
   if (!reopened) return
   await recordAudit(ctx, {
@@ -375,7 +376,6 @@ export async function reopenResponse(formData: FormData) {
     entityId: responseId,
     action: 'update',
     summary: 'Record reopened',
-    metadata: reopened,
   })
   revalidatePath(`/apps/responses/${responseId}`)
 }
