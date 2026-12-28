@@ -36,6 +36,7 @@ import {
   people,
 } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
+import { hexColor } from '@/lib/hex-color'
 import {
   assertCanUpdateRecord,
   assertCanUpdateSomeRecords,
@@ -1692,7 +1693,7 @@ export async function createHazardType(formData: FormData) {
   assertCanManageModule(ctx, 'hazid')
   const name = String(formData.get('name') ?? '').trim()
   if (!name) throw new Error('Name is required')
-  const color = String(formData.get('color') ?? '#64748b').trim() || '#64748b'
+  const color = hexColor(formData.get('color')) ?? '#64748b'
   const iconKey = nullableText(formData.get('iconKey'))
   const description = nullableText(formData.get('description'))
   const [row] = await ctx.db((tx) =>
@@ -1716,7 +1717,7 @@ export async function updateHazardType(formData: FormData) {
   const id = String(formData.get('id') ?? '')
   const updates = {
     name: String(formData.get('name') ?? '').trim() || undefined,
-    color: String(formData.get('color') ?? '').trim() || undefined,
+    color: hexColor(formData.get('color')) ?? undefined,
     iconKey: nullableText(formData.get('iconKey')),
     description: nullableText(formData.get('description')),
   }

@@ -47,6 +47,7 @@ import { SearchInput } from '@/components/search-input'
 import { SortableTh } from '@/components/sortable-th'
 import { TableToolbar } from '@/components/table-toolbar'
 import { parseListParams, pickString } from '@/lib/list-params'
+import { hexColor } from '@/lib/hex-color'
 import { slugifyKey } from '@/lib/slug-key'
 import { DocumentsSubNav } from '../_components/documents-sub-nav'
 
@@ -66,7 +67,7 @@ async function createType(formData: FormData): Promise<void> {
   const name = String(formData.get('name') ?? '').trim()
   const keyInput = String(formData.get('key') ?? '').trim()
   const description = String(formData.get('description') ?? '').trim() || null
-  const color = String(formData.get('color') ?? '').trim() || null
+  const color = hexColor(formData.get('color'))
   if (!name) return
   const key = slugifyKey(keyInput || name, '-').slice(0, 80)
   if (!key) return
@@ -97,7 +98,7 @@ async function updateType(formData: FormData): Promise<void> {
   const id = String(formData.get('id') ?? '')
   const name = String(formData.get('name') ?? '').trim()
   const description = String(formData.get('description') ?? '').trim() || null
-  const color = String(formData.get('color') ?? '').trim() || null
+  const color = hexColor(formData.get('color'))
   if (!id || !name) return
   await ctx.db((tx) =>
     tx.update(documentTypes).set({ name, description, color }).where(eq(documentTypes.id, id)),
