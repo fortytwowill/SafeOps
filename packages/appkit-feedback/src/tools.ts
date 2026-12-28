@@ -93,11 +93,11 @@ export function createFeedbackTools(deps: FeedbackToolDeps): ToolSet {
             stripped: prepared.stripped,
           }
         } catch (error) {
-          const message =
-            error instanceof Error && error.message.trim()
-              ? error.message
-              : 'GitHub could not create the issue.'
-          return { kind: 'unavailable' as const, message }
+          console.error('[feedback] issue could not be filed', error)
+          return {
+            kind: 'unavailable' as const,
+            message: 'The issue could not be filed.',
+          }
         }
       },
     }),
