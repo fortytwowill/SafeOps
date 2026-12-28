@@ -1,6 +1,6 @@
 import { loadSkillAdditionalReportColumns } from './skill-additional-columns'
 import { activePeopleWhere, activeTenantUsersWhere } from '@beaconhs/db'
-import { and, asc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Database } from '@beaconhs/db'
 import {
   customFieldDefinitions,
@@ -135,6 +135,11 @@ export async function loadBeaconReportCatalog(
   tx: Database,
   authorizedSources: readonly ReportEntity[] = REPORT_ENTITIES,
 ): Promise<ReportEntityCatalog> {
+  // The sessions source is already limited to the apps this caller may open; its name list must be too.
+  const appRule = authorizedSources
+    .find((source) => source.key === 'monitored_sessions')
+    ?.baseFilter?.rules.find((rule) => 'field' in rule && rule.field === 'template_id')
+  const appIds = appRule && 'value' in appRule ? (appRule.value as string[]) : undefined
   const [
     enumOptionsByColumn,
     personRows,
@@ -224,7 +229,13 @@ export async function loadBeaconReportCatalog(
     tx
       .select({ label: formTemplates.name })
       .from(formTemplates)
-      .where(and(eq(formTemplates.status, 'published'), isNull(formTemplates.deletedAt)))
+      .where(
+        and(
+          eq(formTemplates.status, 'published'),
+          isNull(formTemplates.deletedAt),
+          appIds && inArray(formTemplates.id, appIds),
+        ),
+      )
       .orderBy(asc(formTemplates.name)),
     tx
       .select({ label: hazidAssessments.reference })
