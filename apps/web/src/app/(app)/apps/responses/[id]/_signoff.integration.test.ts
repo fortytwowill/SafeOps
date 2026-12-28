@@ -54,7 +54,7 @@ import {
 } from '@beaconhs/db/schema'
 import { createFormFlowAdapter } from '@/app/(app)/apps/_lib/form-flow-adapter'
 import { saveAppRecordEdits } from '@/app/(app)/apps/_lib/record-edits'
-import { advanceWorkflowStep, rejectWorkflowStep } from './_actions'
+import { advanceWorkflowStep, rejectWorkflowStep, signWorkflowStep } from './_actions'
 import {
   finalizeResponse,
   lockResponse,

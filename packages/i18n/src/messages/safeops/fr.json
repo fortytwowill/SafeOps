@@ -10871,7 +10871,8 @@
     "m_1b88c511d6b727": "Votre espace de travail a exécuté de nombreux rapports au cours de la dernière heure. Réessayez plus tard.",
     "m_10154129bfa746": "Cette évaluation n’est plus utilisée. Demandez au personnel de formation laquelle faire à la place.",
     "m_1749a02e5234d7": "Le cours de cette évaluation a été supprimé; aucun dossier ne peut donc être émis.",
-    "m_0eaecaf44a1bb1": "Finalisez ce dossier avant de l’approuver"
+    "m_0eaecaf44a1bb1": "Finalisez ce dossier avant de l’approuver",
+    "m_07eeea6925ac19": "Remplace les données `data` de la réponse, fusionne un objet `fields` partiel ou met à jour les métadonnées de la réponse. Revalide la réponse et recalcule la conformité. Nécessite les autorisations `{value0}` et `{value1}`."
   },
   "Languages": {
     "fr": "Français (Canada)",
