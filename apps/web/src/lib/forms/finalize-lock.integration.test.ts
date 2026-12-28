@@ -7,7 +7,7 @@ vi.mock('server-only', () => ({}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/auth', () => ({ requireRequestContext: async () => current }))
 
-import { eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import { createClient, withTenant } from '@beaconhs/db'
 import {
   formResponses,
@@ -17,6 +17,7 @@ import {
   tenantUsers,
   users,
 } from '@beaconhs/db/schema'
+import { advanceWorkflowStep } from '@/app/(app)/apps/responses/[id]/_actions'
 import { finalizeResponse } from '@/app/(app)/apps/responses/[id]/_lifecycle-actions'
 import { submitFormResponseLifecycle } from './form-response-lifecycle'
 
@@ -66,10 +67,15 @@ afterAll(async () => {
   }
 })
 
+const submit = {
+  key: 'submit',
+  title: { en: 'Submit' },
+  assignee: { type: 'expression' as const, expr: '$submitter' },
+}
 type Locking = { enabled: boolean; trigger?: string; autoLockOnFinalize?: boolean }
 
 /** Submits one new response and one saved draft of an app, and finalises a live record; returns whether each got locked. */
-async function submitBoth(locking: Locking) {
+async function submitAll(locking: Locking, steps = [submit]) {
   const db = admin.db
   const [template] = await db
     .insert(formTemplates)
@@ -94,13 +100,7 @@ async function submitBoth(locking: Locking) {
         title: { en: 'App' },
         sections: [{ id: 'main', fields: [{ id: 'note', type: 'text', label: { en: 'Note' } }] }],
         workflow: {
-          steps: [
-            {
-              key: 'submit',
-              title: { en: 'Submit' },
-              assignee: { type: 'role', role: 'worker' },
-            },
-          ],
+          steps,
         },
       },
     })
@@ -152,12 +152,12 @@ const isLocked = { locked: true, by: membershipId, at: true }
 const isOpen = { locked: false, by: null, at: false }
 
 it('locks a submitted record when its app locks records on finalise', async () => {
-  expect(await submitBoth({ enabled: true, autoLockOnFinalize: true })).toEqual([
+  expect(await submitAll({ enabled: true, autoLockOnFinalize: true })).toEqual([
     isLocked,
     isLocked,
     isLocked,
   ])
-  expect(await submitBoth({ enabled: true, trigger: 'on_finalize' })).toEqual([
+  expect(await submitAll({ enabled: true, trigger: 'on_finalize' })).toEqual([
     isLocked,
     isLocked,
     isLocked,
@@ -165,10 +165,47 @@ it('locks a submitted record when its app locks records on finalise', async () =
 })
 
 it('leaves the record open when locking is off or manual', async () => {
-  expect(await submitBoth({ enabled: false, autoLockOnFinalize: true })).toEqual([
+  expect(await submitAll({ enabled: false, autoLockOnFinalize: true })).toEqual([
     isOpen,
     isOpen,
     isOpen,
   ])
-  expect(await submitBoth({ enabled: true, trigger: 'manual' })).toEqual([isOpen, isOpen, isOpen])
+  expect(await submitAll({ enabled: true, trigger: 'manual' })).toEqual([isOpen, isOpen, isOpen])
+})
+
+it('waits for the sign-off steps, and locks when the last one is done', async () => {
+  // Every step is advanced by a super admin, so only the lock can stop them.
+  const byRole = {
+    key: 'approve',
+    title: { en: 'Approve' },
+    assignee: { type: 'role', role: 'supervisor' },
+  }
+  const locking = { enabled: true, trigger: 'on_finalize' }
+  expect(await submitAll(locking, [submit, byRole] as never)).toEqual([isOpen, isOpen, isOpen])
+
+  const waiting = await admin.db
+    .select({ id: formResponses.id })
+    .from(formResponses)
+    .where(and(eq(formResponses.tenantId, tenantId), eq(formResponses.locked, false)))
+    .orderBy(desc(formResponses.createdAt))
+    .limit(3)
+  current = { ...current, isSuperAdmin: true }
+  for (const { id } of waiting) {
+    const rowOf = async () =>
+      (await admin.db.select().from(formResponses).where(eq(formResponses.id, id)))[0]!
+    expect(await advanceWorkflowStep({ responseId: id, currentStepKey: 'submit' })).toMatchObject({
+      ok: true,
+      closed: false,
+    })
+    expect((await rowOf()).locked).toBe(false)
+    expect(await advanceWorkflowStep({ responseId: id, currentStepKey: 'approve' })).toMatchObject({
+      ok: true,
+      closed: true,
+    })
+    expect(await rowOf()).toMatchObject({
+      status: 'closed',
+      locked: true,
+      lockedByTenantUserId: membershipId,
+    })
+  }
 })

@@ -16,8 +16,10 @@ import {
   extractScores,
   normalizeFormResponseData,
   validateResponse,
+  type FormWorkflowStep,
   type ValidationError,
 } from '@beaconhs/forms-core'
+import { hasApprovalSteps } from '@/app/(app)/apps/responses/[id]/_workflow-visibility'
 import { recordDomainEvent } from '@beaconhs/events'
 import { formSubmittedEvent } from '@beaconhs/integrations'
 import type { RequestContext } from '@beaconhs/tenant'
@@ -63,13 +65,23 @@ function repeatingRows(
   return rows
 }
 
-/** The lock columns for a record that just became final, when its app locks records by itself. */
-export function finalizeLock(ctx: RequestContext, recordConfig: Record<string, unknown> | null) {
-  const { locking } = (recordConfig ?? {}) as {
+/**
+ * The lock columns for a record that just became final, when its app locks records by
+ * itself. A locked record cannot be signed, so pass the steps that may still need an
+ * approval; the last of them locks the record. With the review tab off nobody can sign.
+ */
+export function finalizeLock(
+  ctx: RequestContext,
+  recordConfig: Record<string, unknown> | null,
+  pendingSteps: readonly FormWorkflowStep[] = [],
+) {
+  const { locking, tabs } = (recordConfig ?? {}) as {
+    tabs?: { review?: boolean }
     locking?: { enabled?: boolean; trigger?: string; autoLockOnFinalize?: boolean }
   }
   if (!locking?.enabled) return {}
   if (!locking.autoLockOnFinalize && locking.trigger !== 'on_finalize') return {}
+  if (tabs?.review !== false && hasApprovalSteps(pendingSteps)) return {}
   return { locked: true, lockedAt: new Date(), lockedByTenantUserId: ctx.membership?.id ?? null }
 }
 
@@ -416,7 +428,7 @@ export async function submitFormResponseLifecycle(
           draftData: null,
           draftUpdatedAt: null,
           draftStepIndex: null,
-          ...finalizeLock(ctx, tmpl.recordConfig),
+          ...finalizeLock(ctx, tmpl.recordConfig, version.schema.workflow?.steps),
         })
         .where(
           and(
@@ -455,7 +467,7 @@ export async function submitFormResponseLifecycle(
           data,
           complianceScore: String(verdict.score),
           complianceStatus: verdict.status,
-          ...finalizeLock(ctx, tmpl.recordConfig),
+          ...finalizeLock(ctx, tmpl.recordConfig, version.schema.workflow?.steps),
         })
         .returning()
       resp = inserted

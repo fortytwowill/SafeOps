@@ -264,7 +264,7 @@ export async function finalizeResponse(formData: FormData) {
         draftUpdatedAt: null,
         complianceScore: String(verdict.score),
         complianceStatus: verdict.status,
-        ...finalizeLock(ctx, rec.recordConfig),
+        ...finalizeLock(ctx, rec.recordConfig, rec.schema.workflow?.steps),
       })
       .where(
         and(
