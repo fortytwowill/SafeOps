@@ -10808,7 +10808,10 @@
     "m_1fa500a2f58f9a": "Otro registro también usa este archivo, por lo que no se puede editar aquí. Suba una copia a esta presentación para editarla.",
     "m_017478cfba69cc": "Otro registro usa este archivo de PowerPoint. Suba una copia en su lugar.",
     "m_01e9b1d234a6b9": "Use un máximo de diez pasos de escalamiento.",
-    "m_19c73bd900d9cc": "Firme para aprobar."
+    "m_19c73bd900d9cc": "Firme para aprobar.",
+    "m_01552bfaf5ba3c": "No se pudieron cargar las hojas de cálculo. Abra el paso de nuevo.",
+    "m_19fab369cb78ba": "Hoja de cálculo actual",
+    "m_1b206d5db13715": "Una plantilla de hoja de cálculo de este flujo ya no existe o no puede abrirla. Elija otra."
   },
   "Languages": {
     "fr": "Francés (Canadá)",

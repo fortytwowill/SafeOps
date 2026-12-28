@@ -6,7 +6,6 @@ import 'server-only'
 
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import {
-  attachments,
   complianceObligations,
   complianceAudience,
   customerContacts,
@@ -35,7 +34,7 @@ export async function loadRecipientOptions(ctx: RequestContext): Promise<Recipie
       .select({ id: departments.id, name: departments.name })
       .from(departments)
       .orderBy(asc(departments.name))
-    const [pGroups, contacts, obligations, spreadsheetTemplates] = await Promise.all([
+    const [pGroups, contacts, obligations] = await Promise.all([
       tx
         .select({ id: personGroups.id, name: personGroups.name })
         .from(personGroups)
@@ -62,19 +61,6 @@ export async function loadRecipientOptions(ctx: RequestContext): Promise<Recipie
           and(eq(complianceObligations.status, 'active'), isNull(complianceObligations.deletedAt)),
         )
         .orderBy(asc(complianceObligations.title)),
-      tx
-        .select({ id: attachments.id, name: attachments.filename })
-        .from(attachments)
-        .where(
-          and(
-            eq(attachments.kind, 'document'),
-            eq(
-              attachments.contentType,
-              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            ),
-          ),
-        )
-        .orderBy(asc(attachments.filename)),
     ])
     const audience = await tx
       .select({
@@ -97,7 +83,6 @@ export async function loadRecipientOptions(ctx: RequestContext): Promise<Recipie
           .filter((item) => item.obligationId === obligation.id)
           .map(({ kind, entityKey, excluded }) => ({ kind, entityKey, excluded })),
       })),
-      spreadsheetTemplates,
     }
   })
 }

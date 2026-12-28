@@ -1721,7 +1721,10 @@
     "m_1fa500a2f58f9a": "Another record also uses this file, so it cannot be edited here. Upload a copy to this deck to edit it.",
     "m_017478cfba69cc": "Another record uses this PowerPoint file. Upload a copy of it instead.",
     "m_01e9b1d234a6b9": "Use no more than ten escalation steps.",
-    "m_19c73bd900d9cc": "Sign to approve."
+    "m_19c73bd900d9cc": "Sign to approve.",
+    "m_01552bfaf5ba3c": "Spreadsheet files could not be loaded. Open the step again.",
+    "m_19fab369cb78ba": "Current spreadsheet",
+    "m_1b206d5db13715": "A spreadsheet template in this flow no longer exists or you cannot open it. Choose another one."
   },
   "Languages": {
     "fr": "French (Canada)",

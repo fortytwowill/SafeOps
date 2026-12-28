@@ -10808,7 +10808,10 @@
     "m_1fa500a2f58f9a": "Un autre dossier utilise aussi ce fichier, il ne peut donc pas être modifié ici. Téléversez une copie dans cette présentation pour la modifier.",
     "m_017478cfba69cc": "Un autre dossier utilise ce fichier PowerPoint. Téléversez-en plutôt une copie.",
     "m_01e9b1d234a6b9": "Utilisez au maximum dix étapes d’escalade.",
-    "m_19c73bd900d9cc": "Signez pour approuver."
+    "m_19c73bd900d9cc": "Signez pour approuver.",
+    "m_01552bfaf5ba3c": "Impossible de charger les feuilles de calcul. Ouvrez l’étape de nouveau.",
+    "m_19fab369cb78ba": "Feuille de calcul actuelle",
+    "m_1b206d5db13715": "Un modèle de feuille de calcul de ce flux n’existe plus ou vous ne pouvez pas l’ouvrir. Choisissez-en un autre."
   },
   "Languages": {
     "fr": "Français (Canada)",

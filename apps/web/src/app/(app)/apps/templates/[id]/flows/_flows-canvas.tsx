@@ -69,6 +69,7 @@ import { MAX_FLOW_NAME_LENGTH } from '@/lib/flows/flow-name-policy'
 import {
   createFlow,
   deleteFlow,
+  listSpreadsheetTemplates,
   renameFlow,
   saveFlow,
   setFlowEnabled,
@@ -97,7 +98,6 @@ const EMPTY_RECIPIENT_OPTIONS: RecipientOptions = {
   personGroups: [],
   contacts: [],
   obligations: [],
-  spreadsheetTemplates: [],
 }
 
 // The drag-and-drop email builder, reused for the send_email "design" (one-off)
@@ -712,6 +712,25 @@ export function FlowsCanvas({
     [profile],
   )
   const selectedNode = nodes.find((n) => n.id === selectedNodeId) ?? null
+  const [spreadsheetTemplates, setSpreadsheetTemplates] =
+    useState<RecipientOptions['spreadsheetTemplates']>()
+  const emailStepOpen =
+    selectedNode?.data.kind === 'action' && selectedNode.data.action.action === 'send_email'
+  const { subjectType, subjectKey } = profile
+  useEffect(() => {
+    if (!emailStepOpen || spreadsheetTemplates) return
+    let cancelled = false
+    listSpreadsheetTemplates({ type: subjectType, key: subjectKey })
+      .then((files) => {
+        if (!cancelled) setSpreadsheetTemplates(files)
+      })
+      .catch(() => {
+        if (!cancelled) toast.error(tGenerated('m_01552bfaf5ba3c'))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [emailStepOpen, spreadsheetTemplates, subjectType, subjectKey, tGenerated])
   const selectedFlow = flowList.find((f) => f.id === selectedFlowId) ?? null
 
   const captureCurrent = useCallback(() => {
@@ -1387,7 +1406,7 @@ export function FlowsCanvas({
                   emailTemplates={emailTemplates}
                   pdfTemplates={pdfTemplates}
                   targetApps={targetApps}
-                  recipientOptions={recipientOptions}
+                  recipientOptions={{ ...recipientOptions, spreadsheetTemplates }}
                   readOnly={!canEdit || pending}
                   onChange={(d) => patchData(selectedNode.id, d)}
                 />
@@ -2171,9 +2190,9 @@ function ActionInspector({
                     type="button"
                     variant="secondary"
                     size="sm"
-                    disabled={readOnly || recipientOptions.spreadsheetTemplates.length === 0}
+                    disabled={readOnly || !recipientOptions.spreadsheetTemplates?.length}
                     onClick={() => {
-                      const template = recipientOptions.spreadsheetTemplates[0]
+                      const template = recipientOptions.spreadsheetTemplates?.[0]
                       if (!template) return
                       set({
                         ...a,
@@ -2188,7 +2207,7 @@ function ActionInspector({
                     <GeneratedText id="m_114fd68aa28e60" />
                   </Button>
                 </div>
-                {recipientOptions.spreadsheetTemplates.length === 0 ? (
+                {recipientOptions.spreadsheetTemplates?.length === 0 ? (
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     <GeneratedText id="m_1ed36573238d1d" />
                   </p>
@@ -2213,7 +2232,14 @@ function ActionInspector({
                               set({ ...a, spreadsheetAttachments: next })
                             }}
                           >
-                            {recipientOptions.spreadsheetTemplates.map((template) => (
+                            {recipientOptions.spreadsheetTemplates?.some(
+                              (template) => template.id === attachment.templateAttachmentId,
+                            ) ? null : (
+                              <option value={attachment.templateAttachmentId}>
+                                {tGenerated('m_19fab369cb78ba')}
+                              </option>
+                            )}
+                            {recipientOptions.spreadsheetTemplates?.map((template) => (
                               <option key={template.id} value={template.id}>
                                 {template.name}
                               </option>
