@@ -29,6 +29,7 @@ import { endPublicPinWait } from '@/lib/public-pin-rate-limit'
 import { levelLabel } from '@/lib/org-hierarchy'
 import { trackClassCustomerFromSettings } from '@/lib/training-class-settings'
 import { appBaseUrl } from '@/lib/app-base-url'
+import { tenantSlug } from '@/lib/tenant-slug'
 import { PageContainer } from '@/components/page-layout'
 
 export async function generateMetadata() {
@@ -54,7 +55,7 @@ async function saveSettings(formData: FormData) {
   const t = await getTranslations('TenantSettings')
 
   const name = String(formData.get('name') ?? '').trim()
-  const slug = String(formData.get('slug') ?? '').trim()
+  const slugInput = String(formData.get('slug') ?? '').trim()
   const defaultLanguage = String(formData.get('defaultLanguage') ?? 'en')
   const enabledLanguages = LOCALE_OPTIONS.map((l) => l.value).filter(
     (l) => formData.get(`lang_${l}`) === 'on',
@@ -98,6 +99,8 @@ async function saveSettings(formData: FormData) {
     .where(eq(tenants.id, ctx.tenantId))
     .limit(1)
     .then(([t]) => t)
+  // An older slug may break today's rule, and printed kiosk links use it.
+  const slug = slugInput === before?.slug ? slugInput : tenantSlug(slugInput)
   const kioskPin = clearKioskPin
     ? null
     : normalizedKioskPin
