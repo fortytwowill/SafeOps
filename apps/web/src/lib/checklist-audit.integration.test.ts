@@ -126,6 +126,9 @@ describe.each(types)('$name checklist', ({ create, actions, question }) => {
     ] as const) {
       await expect(act[name]!({ typeId: mine, kind, ...input }), name).rejects.toThrow('not found')
     }
+    // Records that are not of this type stay as they are, so there is nothing to report.
+    await act.reorderTypeGroups!({ typeId: mine, kind, ids: [group] })
+    await act.reorderTypeCriteria!({ typeId: mine, kind, groupId: null, ids: [id] })
     expect(await entries(mine)).toHaveLength(0)
     await act.deleteTypeCriterion!({ typeId: other, id })
   })
@@ -154,12 +157,15 @@ describe.each([
     const other = await create('Other')
     const { id } = await act.addBankCriterion!({ bankId, [question]: 'Was' })
     await act.updateBankCriterion!({ bankId, id, [question]: 'Now' })
-    await act.reorderBankCriteria!({ bankId, ids: [id] })
+    await act.reorderBankCriteria!({ bankId, ids: [id, randomUUID()] })
     const log = await entries(bankId)
     expect(log).toHaveLength(3)
     expect(log).toContainEqual(
       expect.objectContaining({ before: { [question]: 'Was' }, after: { [question]: 'Now' } }),
     )
+    expect(log).toContainEqual(expect.objectContaining({ after: { criterionIds: [id] } }))
+    await act.reorderBankCriteria!({ bankId: other, ids: [id] })
+    expect(await entries(other)).toHaveLength(0)
     for (const name of ['updateBankCriterion', 'deleteBankCriterion']) {
       await expect(act[name]!({ bankId: other, id, [question]: 'x' }), name).rejects.toThrow(
         'not found',
