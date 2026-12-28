@@ -288,10 +288,10 @@ function createAuth() {
           path?: string
           query?: { callbackURL?: unknown }
           body?: { revokeOtherSessions?: unknown }
-          context: { newSession?: { user: { id: string } } | null }
+          context: { newSession?: { user: { id: string } } | null; returned?: unknown }
         }
         if (ctx.path === '/change-password') {
-          const { returned } = rawCtx.context
+          const { returned } = ctx.context
           if (returned && !isAPIError(returned)) {
             const { withdrawAttempt } = await import('@beaconhs/jobs/rate-limit')
             await withdrawAttempt(passwordGuessKey((returned as { user: { id: string } }).user.id))
