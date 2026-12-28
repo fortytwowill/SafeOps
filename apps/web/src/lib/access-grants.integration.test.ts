@@ -40,6 +40,7 @@ import {
   addRoleMembers,
   bulkUpdateRoleAssignments,
   createRole,
+  deleteRole,
   duplicateRole,
   removeRoleMember,
   updateRoleMemberScope,
@@ -459,6 +460,20 @@ describe('editing roles', () => {
       'Reader',
       'Tenant Admin',
     ])
+  })
+
+  it('gives a new role a key that no deleted role had', async () => {
+    const keyOf = async (name: string) =>
+      (await admin.db.select().from(roles).where(eq(roles.name, name)))[0]!
+    const create = () => createRole(form({ name: 'Rigging crew' })).catch(() => {})
+    await create()
+    const first = await keyOf('Rigging crew')
+    await deleteRole(form({ id: first.id })).catch(() => {})
+    await create()
+    const second = await keyOf('Rigging crew')
+    expect(second.id).not.toBe(first.id)
+    expect(second.key).not.toBe(first.key)
+    expect(second.key).toMatch(/^rigging_crew_/)
   })
 
   it('is refused while viewing as another user', async () => {
