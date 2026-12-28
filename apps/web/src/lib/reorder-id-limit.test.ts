@@ -9,7 +9,16 @@ vi.mock('@/lib/audit', () => ({ recordAudit: vi.fn(), recordAuditInTransaction: 
 vi.mock('@/lib/auth', () => ({
   requireRequestContext: async () => ({
     db: (run: (tx: unknown) => unknown) =>
-      run({ update: () => ({ set: () => ({ where: async () => updates() }) }) }),
+      run({
+        update: () => ({
+          set: () => ({
+            where: () => {
+              updates()
+              return { returning: async () => [] }
+            },
+          }),
+        }),
+      }),
   }),
 }))
 import * as equipment from '@/app/(app)/equipment/inspection-types/_actions'
