@@ -10,6 +10,7 @@ import {
   briefRunDeliveries,
   briefRuns,
   briefs,
+  caPhotos,
   documentAcknowledgments,
   documentAcknowledgmentSessions,
   documents,
@@ -32,6 +33,8 @@ import {
   incidents,
   jobTitleTaskAcknowledgments,
   jobTitleTasks,
+  journalEntries,
+  journalEntryPhotos,
   orgUnits,
   people,
   personTitles,
@@ -859,6 +862,60 @@ describe('files follow the page of the record that owns them', () => {
     await db.update(people).set({ photoAttachmentId: id }).where(eq(people.id, theirs.person))
     expect(await opens(id, nobodySpecial)).toBe(true)
   })
+
+  it.each(['incident', 'journal entry', 'corrective action'])(
+    'closes the file of a deleted %s, also to its owner',
+    async (kind) => {
+      const id = await upload()
+      const own = { tenantId, reference: randomUUID(), title: 'Record' }
+      if (kind === 'incident') {
+        const [row] = await db
+          .insert(incidents)
+          .values({
+            ...own,
+            type: 'injury',
+            severity: 'no_injury',
+            occurredAt: published,
+            reportedByTenantUserId: theirs.member,
+          })
+          .returning()
+        await db
+          .insert(incidentAttachments)
+          .values({ tenantId, incidentId: row!.id, attachmentId: id })
+        expect(await opens(id, [theirs])).toBe(true)
+        await db.update(incidents).set({ deletedAt: published }).where(eq(incidents.id, row!.id))
+      } else if (kind === 'journal entry') {
+        const [row] = await db
+          .insert(journalEntries)
+          .values({
+            ...own,
+            entryDate: '2026-01-05',
+            personId: theirs.person,
+            createdByTenantUserId: theirs.member,
+          })
+          .returning()
+        await db.insert(journalEntryPhotos).values({ tenantId, entryId: row!.id, attachmentId: id })
+        expect(await opens(id, [theirs])).toBe(true)
+        await db
+          .update(journalEntries)
+          .set({ deletedAt: published })
+          .where(eq(journalEntries.id, row!.id))
+      } else {
+        const [row] = await db
+          .insert(correctiveActions)
+          .values({ ...own, ownerTenantUserId: theirs.member })
+          .returning()
+        await db.insert(caPhotos).values({ tenantId, caId: row!.id, attachmentId: id })
+        expect(await opens(id, [theirs])).toBe(true)
+        await db
+          .update(correctiveActions)
+          .set({ deletedAt: published })
+          .where(eq(correctiveActions.id, row!.id))
+      }
+      expect(await opens(id, [theirs])).toBe(false)
+      expect(await opens(id, nobodySpecial)).toBe(false)
+    },
+  )
 
   it('keeps a photo with its form response after the answer is cleared', async () => {
     const id = await upload()
