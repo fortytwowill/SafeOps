@@ -67,6 +67,8 @@ function owner(
     secondOwner?: AnyColumn
     site?: AnyColumn | SQL
     person?: AnyColumn | SQL
+    /** Set when the record's page is gone once it is deleted. */
+    deletedAt?: AnyColumn
     /** A hazard assessment whose signing review shows the file. */
     reviewed?: AnyColumn
   },
@@ -79,6 +81,7 @@ function owner(
     secondOwner: uuid(columns.secondOwner).as('second_owner_id'),
     site: uuid(columns.site).as('site_id'),
     person: uuid(columns.person).as('person_id'),
+    deleted: sql<boolean>`${columns.deletedAt ?? sql`null`} is not null`.as('deleted'),
     reviewed: uuid(columns.reviewed).as('reviewed_id'),
   }
 }
@@ -87,25 +90,30 @@ function owningRecords(tx: Database, attachmentId: string) {
   const incident = owner('incidents', {
     owner: incidents.reportedByTenantUserId,
     site: incidents.siteOrgUnitId,
+    deletedAt: incidents.deletedAt,
   })
   const ca = owner('ca', {
     owner: correctiveActions.ownerTenantUserId,
     site: correctiveActions.siteOrgUnitId,
+    deletedAt: correctiveActions.deletedAt,
   })
   const inspection = owner('inspections', {
     owner: inspectionRecords.inspectorTenantUserId,
     secondOwner: inspectionRecords.submittedByTenantUserId,
     site: inspectionRecords.siteOrgUnitId,
+    deletedAt: inspectionRecords.deletedAt,
   })
   const hazidColumns = {
     owner: hazidAssessments.reportedByTenantUserId,
     site: hazidAssessments.siteOrgUnitId,
+    deletedAt: hazidAssessments.deletedAt,
   }
   const equipment = owner('equipment', {
     owner: equipmentInspectionRecords.inspectorTenantUserId,
     secondOwner: equipmentInspectionRecords.submittedByTenantUserId,
     site: sql`coalesce(${equipmentInspectionRecords.siteOrgUnitId}, ${equipmentItems.currentSiteOrgUnitId})`,
     person: sql`coalesce(${equipmentInspectionRecords.inspectorPersonId}, ${equipmentItems.currentHolderPersonId})`,
+    deletedAt: equipmentInspectionRecords.deletedAt,
   })
   const trainingRecord = owner('training-record', { person: trainingRecords.personId })
   const skill = owner('training-skill', { person: trainingSkillAssignments.personId })
@@ -197,12 +205,15 @@ function owningRecords(tx: Database, attachmentId: string) {
 
 type OwningRecord = Awaited<ReturnType<typeof owningRecords>>[number]
 
-/** The same rule as the record's detail page. */
+/** The same rule as the record's detail page. A revoked training record keeps its page. */
 async function canSeeOwningRecord(
   ctx: RequestContext,
   tx: Database,
   record: OwningRecord,
 ): Promise<boolean> {
+  // Only equipment managers can still open a deleted equipment inspection.
+  if (record.deleted && !(record.kind === 'equipment' && canManageModule(ctx, 'equipment')))
+    return false
   if (record.kind === 'training-record' || record.kind === 'training-skill') {
     const staff =
       record.kind === 'training-record'
