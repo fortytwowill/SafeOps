@@ -73,6 +73,8 @@ const requestSchema = z
   .refine((value) => uploadContentTypeError(value.kind, value.contentType) === null, {
     message: 'File type is not allowed for this upload',
   })
+  // Sign, store and serve the type that was checked, without its parameters.
+  .transform((value) => ({ ...value, contentType: normalizedContentType(value.contentType) }))
 
 const finalizeSchema = z.object({
   uploadId: z.string().uuid(),
@@ -368,7 +370,7 @@ export async function finalizeUpload(input: z.infer<typeof finalizeSchema>): Pro
       if (image && image.body.length !== image.sizeBytes) {
         throw new Error('Optimized image size did not match its storage metadata')
       }
-      const finalContentType = image?.contentType ?? reservation.contentType
+      const finalContentType = image?.contentType ?? normalizedContentType(reservation.contentType)
       const finalFilename = image?.filename ?? reservation.filename
       const finalSizeBytes = image?.sizeBytes ?? reservation.sizeBytes
       const contentDisposition = uploadContentDisposition(reservation.kind, finalContentType)
