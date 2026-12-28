@@ -128,7 +128,7 @@ export async function createConnection(formData: FormData): Promise<void> {
     revalidatePath('/admin/integrations')
     return
   }
-  const name = String(formData.get('name') ?? '').trim() || connector.name
+  const name = connector.name
   const newId = await ctx.db(async (tx) => {
     const [row] = await tx
       .insert(syncConnections)
