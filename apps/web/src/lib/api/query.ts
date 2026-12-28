@@ -120,6 +120,12 @@ function notDeletedSql(entity: ReportEntity): SQL | null {
     : null
 }
 
+/** Some entities read through a query that leaves out rows of deleted parents; it
+ *  carries the table's name, so column references stay the same. */
+function sourceSql(entity: ReportEntity): string {
+  return entity.from ?? `"${entity.table}"`
+}
+
 /** Entity-specific visibility that is stricter than tenant RLS. Document read
  * keys see the same published library as human readers; only a key carrying
  * documents.manage may inspect draft or archived document metadata. */
@@ -190,7 +196,7 @@ export async function readEntityRows(
     [
       sql.raw('SELECT'),
       selectList,
-      sql.raw(`FROM "${entity.table}"`),
+      sql.raw(`FROM ${sourceSql(entity)}`),
       whereSql,
       orderSql,
       sql.raw(`LIMIT ${limit} OFFSET ${offset}`),
@@ -198,7 +204,7 @@ export async function readEntityRows(
     sql.raw(' '),
   )
   const countQuery = sql.join(
-    [sql.raw(`SELECT COUNT(*)::int AS "n" FROM "${entity.table}"`), whereSql],
+    [sql.raw(`SELECT COUNT(*)::int AS "n" FROM ${sourceSql(entity)}`), whereSql],
     sql.raw(' '),
   )
 
@@ -253,7 +259,7 @@ export async function getEntityRecord(
     [
       sql.raw('SELECT'),
       selectList,
-      sql.raw(`FROM "${entity.table}" WHERE "${entity.table}"."${idCol}" =`),
+      sql.raw(`FROM ${sourceSql(entity)} WHERE "${entity.table}"."${idCol}" =`),
       sql`${id}`,
       ...fixedConditions.flatMap((condition) => [sql.raw('AND'), condition]),
       sql.raw('LIMIT 1'),
