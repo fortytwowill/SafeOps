@@ -243,6 +243,15 @@ async function connectPostgres(
   const run = async (q: string): Promise<Record<string, unknown>[]> => {
     const rows: Record<string, unknown>[] = []
     let exceeded: unknown
+    const stop = (error: unknown) => {
+      exceeded = error
+      void client.end({ timeout: 0 })
+    }
+    // statement_timeout is only a request to the server, which may ignore it.
+    const timer = setTimeout(
+      () => stop(new Error(`Query timed out after ${QUERY_TIMEOUT_MS / 1000} seconds.`)),
+      QUERY_TIMEOUT_MS,
+    )
     try {
       await client.unsafe(q).forEach((row) => {
         if (exceeded) return
@@ -250,12 +259,13 @@ async function connectPostgres(
           take(row)
           rows.push(row)
         } catch (error) {
-          exceeded = error
-          void client.end({ timeout: 0 })
+          stop(error)
         }
       })
     } catch (error) {
       throw exceeded ?? error
+    } finally {
+      clearTimeout(timer)
     }
     if (exceeded) throw exceeded
     return rows
