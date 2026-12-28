@@ -110,8 +110,11 @@ describe('email provider choice', () => {
 
   it('never hands a sign-in link to the tenant provider', async () => {
     expect(await providerFor('auth', '<p>Sign in</p>')).toEqual(['platform@example.test'])
-    expect(await providerFor('invite', '<a href="https://x.test/api/auth/verify">Go</a>')).toEqual([
-      'platform@example.test',
+  })
+
+  it('does not let the text of a tenant email choose the platform provider', async () => {
+    expect(await providerFor('ca', '<p>Note: see /api/auth/ in the log</p>')).toEqual([
+      'tenant@example.test',
     ])
   })
 })

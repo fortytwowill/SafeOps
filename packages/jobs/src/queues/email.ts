@@ -55,7 +55,9 @@ export function holdsSignInLink(email: {
 }): boolean {
   return (
     email.category === 'auth' ||
-    [email.html, email.text].some((body) => body?.includes('/api/auth/'))
+    // Every sender of tenant mail sets a category and may include text that users wrote.
+    // Only an old log row without one is judged by its content.
+    (!email.category && [email.html, email.text].some((body) => body?.includes('/api/auth/')))
   )
 }
 
