@@ -65,7 +65,7 @@ export default async function ObligationsPage({
     perPage: params.perPage,
   })
   const hasFilters = Boolean(params.q || kindFilter)
-  const drawerOpen = pickString(sp.drawer) === 'new'
+  const drawerOpen = canAssign && pickString(sp.drawer) === 'new'
   const initialKind: ObligationKind = kindFilter ?? 'inspection'
   const prefillTargetRef = {
     formTemplateId: pickString(sp.formTemplateId),
