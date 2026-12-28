@@ -91,6 +91,10 @@ async function persistFailedTurn(conversationId: string): Promise<void> {
 }
 
 export async function POST(req: Request): Promise<Response> {
+  // A turn costs money, so another site must not start one with the member's cookie.
+  const fetchSite = req.headers.get('sec-fetch-site')
+  if (fetchSite && fetchSite !== 'same-origin') return new Response('Forbidden', { status: 403 })
+
   const ctx = await getRequestContext()
   if (!ctx) return new Response('Unauthorized', { status: 401 })
   if (!can(ctx, 'assistant.use')) return new Response('Forbidden', { status: 403 })
