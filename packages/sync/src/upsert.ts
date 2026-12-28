@@ -428,9 +428,11 @@ async function selectPersonTitleRelationshipState(
   return { primary: primaryRows[0] ?? null, sourceOwned: sourceRows[0] ?? null }
 }
 
-async function selectPreviousPersonSnapshot(
+/** The values the last applied sync left on this record. */
+async function selectPreviousSnapshot(
   tx: Database,
   ctx: UpsertCtx,
+  entity: SyncEntityKey,
   externalId: string,
 ): Promise<JsonRecord | null> {
   const [row] = await tx
@@ -440,7 +442,7 @@ async function selectPreviousPersonSnapshot(
       and(
         eq(syncRecordChanges.tenantId, ctx.tenantId),
         eq(syncRecordChanges.connectionId, ctx.connectionId),
-        eq(syncRecordChanges.entity, 'people'),
+        eq(syncRecordChanges.entity, entity),
         eq(syncRecordChanges.externalId, externalId),
         eq(syncRecordChanges.dryRun, false),
         inArray(syncRecordChanges.action, ['created', 'updated']),
@@ -450,6 +452,34 @@ async function selectPreviousPersonSnapshot(
     .orderBy(desc(syncRecordChanges.createdAt), desc(syncRecordChanges.id))
     .limit(1)
   return row?.after ?? null
+}
+
+/**
+ * Whether someone edited a linked row since the last applied sync. An unchanged run
+ * also moves `lastSyncedAt`, so the time alone would forget an older edit.
+ */
+async function isLinkedRowConflict(
+  tx: Database,
+  ctx: UpsertCtx,
+  entity: SyncEntityKey,
+  externalId: string,
+  row: { updatedAt?: Date | string | null },
+  fields: object,
+  link: { lastSyncedAt: Date | string },
+): Promise<boolean> {
+  if (ctx.ownershipMode !== 'manual_wins') return false
+  const previous = await selectPreviousSnapshot(tx, ctx, entity, externalId)
+  if (!previous) return isManualConflict(ctx, row, link)
+  const current = snap(row)
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+  // Only a value this sync would overwrite: not one the source leaves out or already agrees with.
+  return Object.entries(fields).some(
+    ([key, incoming]) =>
+      incoming !== undefined &&
+      key in previous &&
+      !same(current?.[key], incoming) &&
+      !same(current?.[key], previous[key]),
+  )
 }
 
 function personScalarValuesMatch(
@@ -1102,7 +1132,7 @@ async function upsertPerson(
     const sourceChanged = link.rowHash !== rowHash
     const previousSnapshot =
       sourceChanged && ctx.ownershipMode === 'manual_wins'
-        ? await selectPreviousPersonSnapshot(tx, ctx, externalId)
+        ? await selectPreviousSnapshot(tx, ctx, 'people', externalId)
         : null
     const decision = decidePersonSync({
       ownershipMode: ctx.ownershipMode ?? 'source_wins',
@@ -1554,7 +1584,7 @@ async function upsertOrgUnit(
       }
       return { action: 'unchanged', canonicalId: link.canonicalId, rowHash }
     }
-    if (isManualConflict(ctx, beforeRow, link)) {
+    if (await isLinkedRowConflict(tx, ctx, 'org_unit', externalId, beforeRow, linkedFields, link)) {
       const before = snap(beforeRow)
       const after = { ...orgUnitAfter(linkedFields, before, metadata), id: link.canonicalId }
       return {
@@ -1832,7 +1862,7 @@ async function upsertEquipment(
       await touchCrosswalk(tx, ctx, link.id)
       return { action: 'unchanged', canonicalId: link.canonicalId, rowHash }
     }
-    if (isManualConflict(ctx, beforeRow, link)) {
+    if (await isLinkedRowConflict(tx, ctx, 'equipment', externalId, beforeRow, fields, link)) {
       const before = snap(beforeRow)
       const after = { ...equipmentAfter(fields, before, metadata), id: link.canonicalId }
       return {
