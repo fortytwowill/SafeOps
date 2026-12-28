@@ -442,10 +442,15 @@ const readDocument: AssistantToolDef = {
         ? 'This appears to be a scanned/image-only PDF — little or no text could be extracted. Tell the user to open it in the reader to view the pages.'
         : total === 0
           ? 'This document has no readable text content yet.'
-          : undefined,
+          : doc.truncated
+            ? TRUNCATED_NOTE
+            : undefined,
     }
   },
 }
+
+const TRUNCATED_NOTE =
+  'Only the first part of this very long PDF was read. Tell the user that later pages were not covered and to open it in the reader for those.'
 
 // How many pages a single view_document_pages call may rasterize (token budget)
 // and the target raster width in px (~150 DPI for a Letter/A4 page — enough for
@@ -628,9 +633,14 @@ const searchDocument: AssistantToolDef = {
         matches,
       },
       note:
-        total === 0
-          ? `No matches for “${a.query}”. Try a shorter or different term, or read_document to skim it.`
-          : undefined,
+        [
+          total === 0
+            ? `No matches for “${a.query}”. Try a shorter or different term, or read_document to skim it.`
+            : '',
+          doc.truncated ? TRUNCATED_NOTE : '',
+        ]
+          .filter(Boolean)
+          .join(' ') || undefined,
     }
   },
 }
