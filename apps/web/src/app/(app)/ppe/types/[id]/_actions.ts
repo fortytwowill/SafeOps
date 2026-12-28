@@ -205,8 +205,9 @@ export async function reorderTypeGroups(input: { typeId: string; kind: string; i
   const ctx = await manageCtx()
   requireUuidArrayInput(input.ids, 'Order', { min: 0, max: 500 })
   await ctx.db(async (tx) => {
+    const moved: string[] = []
     for (let i = 0; i < input.ids.length; i++) {
-      await tx
+      const rows = await tx
         .update(ppeTypeCriteriaGroups)
         .set({ sequence: i })
         .where(
@@ -215,13 +216,16 @@ export async function reorderTypeGroups(input: { typeId: string; kind: string; i
             eq(ppeTypeCriteriaGroups.ppeTypeId, input.typeId),
           ),
         )
+        .returning({ id: ppeTypeCriteriaGroups.id })
+      moved.push(...rows.map((row) => row.id))
     }
+    if (moved.length === 0) return
     await recordAuditInTransaction(tx, ctx, {
       entityType: 'ppe_type',
       entityId: input.typeId,
       action: 'update',
       summary: 'Reordered the criteria sections',
-      after: { groupIds: input.ids },
+      after: { groupIds: moved },
     })
   })
   revalidateType(input.typeId)
@@ -387,8 +391,9 @@ export async function reorderTypeCriteria(input: {
   requireUuidArrayInput(input.ids, 'Order', { min: 0, max: 500 })
   await ctx.db(async (tx) => {
     if (input.groupId) await lockGroup(tx, input.typeId, input.groupId)
+    const moved: string[] = []
     for (let i = 0; i < input.ids.length; i++) {
-      await tx
+      const rows = await tx
         .update(ppeTypeInspectionCriteria)
         .set({ entityOrder: i, groupId: input.groupId })
         .where(
@@ -397,13 +402,16 @@ export async function reorderTypeCriteria(input: {
             eq(ppeTypeInspectionCriteria.ppeTypeId, input.typeId),
           ),
         )
+        .returning({ id: ppeTypeInspectionCriteria.id })
+      moved.push(...rows.map((row) => row.id))
     }
+    if (moved.length === 0) return
     await recordAuditInTransaction(tx, ctx, {
       entityType: 'ppe_type',
       entityId: input.typeId,
       action: 'update',
       summary: 'Reordered criteria',
-      after: { groupId: input.groupId, criterionIds: input.ids },
+      after: { groupId: input.groupId, criterionIds: moved },
     })
   })
   revalidateType(input.typeId)
