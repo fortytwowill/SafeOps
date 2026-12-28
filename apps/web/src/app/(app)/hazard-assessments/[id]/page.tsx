@@ -162,7 +162,8 @@ async function sendEmailAction(formData: FormData) {
   }
   const id = String(formData.get('id') ?? '')
   if (!id) return
-  // Re-scope so a self/site-tier user can't email an assessment they can't see.
+  // Sending speaks for the record, so it needs the right to edit it. Re-scope as
+  // well, so a self/site-tier user can't email an assessment they can't see.
   const visible = await ctx.db(async (tx) => {
     const [row] = await tx
       .select({
@@ -172,7 +173,7 @@ async function sendEmailAction(formData: FormData) {
       .from(hazidAssessments)
       .where(and(eq(hazidAssessments.id, id), isNull(hazidAssessments.deletedAt)))
       .limit(1)
-    if (!row) return false
+    if (!row || !canUpdateRecord(ctx, 'hazid', [row.reportedByTenantUserId])) return false
     return canSeeRecord(ctx, tx, {
       prefix: 'hazid',
       ownerIds: [row.reportedByTenantUserId],
@@ -1942,7 +1943,7 @@ export default async function HazidAssessmentDetailPage({
         </UrlDrawer>
 
         <GenericSendEmailDialog
-          open={pickString(sp.send) === '1'}
+          open={canUpdate && pickString(sp.send) === '1'}
           title={tGenerated('m_1798459ce7b554')}
           description={tGenerated('m_1347794b396886')}
           reference={a.reference}

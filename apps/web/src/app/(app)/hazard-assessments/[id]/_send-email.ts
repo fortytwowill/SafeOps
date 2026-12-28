@@ -4,6 +4,7 @@
 // recipients + composes html/text and dispatches via `sendEmail`. The
 // audit row + email_log row both end up linked back to the assessment.
 
+import { assertRecordEmailAllowed } from '@/lib/record-email-limit'
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import {
   hazidAssessmentHazards,
@@ -102,6 +103,7 @@ export async function sendHazidEmail(
     new Set([...(options?.recipients ?? []), ...(options?.cc ?? [])].filter((s) => /@/.test(s))),
   )
   if (to.length === 0) return null
+  await assertRecordEmailAllowed(ctx, to)
 
   const t = createSystemTranslator(ctx.defaultLocale)
   const supervisorName = data.supervisor

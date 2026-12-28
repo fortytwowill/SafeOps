@@ -69,6 +69,7 @@ export function AssessmentHeaderActions({
       canDelete={canManage}
       canLock={canUpdate}
       canCopy={canUpdate}
+      canEmail={canUpdate}
       pdfHref={pdfHref}
       emailHref={emailHref}
       review={canReview ? { href: reviewHref } : null}

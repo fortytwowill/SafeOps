@@ -37,6 +37,7 @@ import { extractScores, normalizeFormResponseData, validateResponse } from '@bea
 import type { RequestContext } from '@beaconhs/tenant'
 import { DEFAULT_LOCALE, localizeText, type AppLocale } from '@beaconhs/i18n'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
+import { clearSignaturesOfChangedAnswers } from '@/app/(app)/apps/_lib/response-signoff'
 import { computeFormScore } from '@/app/(app)/apps/_lib/score-router'
 import { repopulateParticipants } from '@/app/(app)/apps/_lib/participants'
 import { answerFileError } from '@/lib/attachment-linking'
@@ -667,6 +668,9 @@ export async function updateBuilderAppResponse(
       .limit(1)
     if (!row) throw ApiError.notFound(`No response with id ${id}`)
     if (row.response.locked) throw ApiError.invalid('Response is locked and cannot be updated')
+    if (row.response.status === 'closed') {
+      throw ApiError.invalid('Response is closed and cannot be updated')
+    }
     if (body.subjectPersonId !== row.response.subjectPersonId)
       await ensurePerson(ctx, body.subjectPersonId)
 
@@ -715,6 +719,12 @@ export async function updateBuilderAppResponse(
       .where(eq(formResponses.id, id))
       .returning()
     if (!updated) throw new ApiError(500, 'internal', 'Failed to update response')
+    await clearSignaturesOfChangedAnswers(tx, ctx, {
+      responseId: id,
+      schema: row.schema,
+      before: row.response.data ?? {},
+      after: nextData,
+    })
     await materializeFormResponseEvidenceChange(tx, ctx.tenantId, row.response, updated)
 
     await tx.delete(formResponseScores).where(eq(formResponseScores.responseId, id))

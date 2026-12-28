@@ -21,7 +21,7 @@ import {
 } from '@beaconhs/db/schema'
 import { normalizeFormResponseData, validateResponse } from '@beaconhs/forms-core'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
-import { can } from '@beaconhs/tenant'
+import { canUpdateAnyResponse } from '@beaconhs/tenant'
 import { domainEventActor, recordDomainEvent } from '@beaconhs/events'
 import { formSubmittedEvent } from '@beaconhs/integrations'
 import { requireRequestContext } from '@/lib/auth'
@@ -31,6 +31,7 @@ import { computeFormScore } from '@/app/(app)/apps/_lib/score-router'
 import { canAccessTemplate } from '@/app/(app)/apps/_lib/access'
 import { getEffectiveRoleKeys } from '@/lib/effective-roles'
 import { repopulateParticipants } from '@/app/(app)/apps/_lib/participants'
+import { clearResponseSignoff } from '@/app/(app)/apps/_lib/response-signoff'
 import { responsePayload } from '@/app/(app)/apps/_lib/response-payload'
 import { materializeFormResponseEvidenceChange } from '@/lib/forms/form-response-evidence'
 
@@ -53,7 +54,7 @@ function canManageRecord(ctx: Ctx, ownerId: string | null): boolean {
   return (
     ctx.isSuperAdmin ||
     ctx.permissions.has('*') ||
-    can(ctx, 'forms.response.read.all') ||
+    canUpdateAnyResponse(ctx) ||
     (ownerId != null && ownerId === (ctx.membership?.id ?? null))
   )
 }
@@ -366,6 +367,7 @@ export async function reopenResponse(formData: FormData) {
       .returning()
     if (!updated) return null
     await materializeFormResponseEvidenceChange(tx, ctx.tenantId, before, updated)
+    await clearResponseSignoff(tx, ctx, responseId)
     return updated
   })
   if (!reopened) return

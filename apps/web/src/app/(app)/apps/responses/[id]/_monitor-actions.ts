@@ -10,7 +10,7 @@ import { revalidatePath } from 'next/cache'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { isFormResponseParentLockedError, lockFormResponseForMutation } from '@beaconhs/db'
 import { formResponseCheckins, formResponses, formTemplates } from '@beaconhs/db/schema'
-import { can } from '@beaconhs/tenant'
+import { canUpdateAnyResponse } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
 import { recordAudit } from '@/lib/audit'
@@ -37,7 +37,7 @@ function canManageSession(ctx: Ctx, session: LoadedSession): boolean {
   return (
     ctx.isSuperAdmin ||
     ctx.permissions.has('*') ||
-    can(ctx, 'forms.response.read.all') ||
+    canUpdateAnyResponse(ctx) ||
     ownsSession(ctx, session)
   )
 }

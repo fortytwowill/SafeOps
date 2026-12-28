@@ -12,7 +12,7 @@
 // Gates:
 //   - response exists in the active tenant (RLS via ctx.db), under the shared
 //     parent-first row lock
-//   - `locked` must be false
+//   - `locked` must be false, and a closed record must be reopened first
 //   - caller owns the row (submittedBy = membership) OR has the reviewer/manage
 //     tier / wildcard / super-admin; adopts ownership when submittedBy is null
 //   - each fieldId must be a top-level field id OR a repeating-section id
@@ -30,7 +30,11 @@ import {
   formTemplateVersions,
   type FormResponseDraftData,
 } from '@beaconhs/db/schema'
-import { normalizeFormResponseData, validateResponse } from '@beaconhs/forms-core'
+import {
+  normalizeFormResponseAnswers,
+  normalizeFormResponseData,
+  validateResponse,
+} from '@beaconhs/forms-core'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { answerFileError } from '@/lib/attachment-linking'
 import { recordAudit } from '@/lib/audit'
@@ -40,6 +44,10 @@ import type { RecordSaver } from '@/lib/record-sync/edits'
 import { canEditResponsePayload } from '@/app/(app)/apps/_lib/access'
 import { canFillResponse } from '@/app/(app)/apps/_lib/draft-persistence'
 import { computeFormScore } from '@/app/(app)/apps/_lib/score-router'
+import {
+  CLOSED_RESPONSE_ERROR,
+  clearSignaturesOfChangedAnswers,
+} from '@/app/(app)/apps/_lib/response-signoff'
 import { responsePayload } from '@/app/(app)/apps/_lib/response-payload'
 
 export const saveAppRecordEdits: RecordSaver = async (ctx, responseId, patches) => {
@@ -79,6 +87,9 @@ export const saveAppRecordEdits: RecordSaver = async (ctx, responseId, patches) 
 
         if (!row) return { ok: false, error: 'Response not found', reason: 'not_found' }
         if (row.locked) return { ok: false, error: 'This record is locked', reason: 'locked' }
+        if (row.status === 'closed') {
+          return { ok: false, error: CLOSED_RESPONSE_ERROR, reason: 'locked' }
+        }
         if (!canEditResponsePayload(ctx, row)) {
           return {
             ok: false,
@@ -109,21 +120,25 @@ export const saveAppRecordEdits: RecordSaver = async (ctx, responseId, patches) 
         const accepted = new Map<string, unknown>()
         const alreadyStored: Array<{ fieldId: string; stored: unknown }> = []
         const conflicts: Array<{ fieldId: string; current: unknown }> = []
+        const stale = new Map<string, unknown>()
         for (const patch of request.patches) {
-          const current = existing[patch.fieldId]
-          if (jsonEqual(current, patch.base)) {
+          if (jsonEqual(existing[patch.fieldId], patch.base)) {
             accepted.set(patch.fieldId, patch.value)
-            continue
-          }
-          // Retried after a lost response: the stored value already matches.
-          const normalized = normalizeFormResponseData(
-            schema,
-            Object.fromEntries([...Object.entries(existing), [patch.fieldId, patch.value]]),
-          )
-          if (jsonEqual(current, normalized[patch.fieldId])) {
-            alreadyStored.push({ fieldId: patch.fieldId, stored: current })
           } else {
-            conflicts.push({ fieldId: patch.fieldId, current: current ?? null })
+            stale.set(patch.fieldId, patch.value)
+          }
+        }
+        const normalized = normalizeFormResponseAnswers(schema, existing, stale)
+        for (const [fieldId, value] of stale) {
+          const current = existing[fieldId]
+          // Retried after a lost response: the stored value already matches.
+          if (
+            jsonEqual(current, value) ||
+            (normalized.has(fieldId) && jsonEqual(current, normalized.get(fieldId)))
+          ) {
+            alreadyStored.push({ fieldId, stored: current })
+          } else {
+            conflicts.push({ fieldId, current: current ?? null })
           }
         }
         if (accepted.size === 0) {
@@ -229,6 +244,12 @@ export const saveAppRecordEdits: RecordSaver = async (ctx, responseId, patches) 
             reason: 'unavailable',
           }
         }
+        await clearSignaturesOfChangedAnswers(tx, ctx, {
+          responseId: row.id,
+          schema,
+          before: existing,
+          after: newData,
+        })
 
         return {
           ok: true,

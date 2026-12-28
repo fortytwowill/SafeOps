@@ -39,6 +39,7 @@ import {
 } from '@/lib/corrective-action-resolution'
 import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
 import { assertCan, can } from '@beaconhs/tenant'
+import { assertRecordEmailAllowed, RecordEmailLimitError } from '@/lib/record-email-limit'
 import { requireRequestContext } from '@/lib/auth'
 import { actingUserEmailIdentity } from '@/lib/email-sender'
 import { appBaseUrl } from '@/lib/app-base-url'
@@ -714,9 +715,7 @@ export async function sendCorrectiveActionEmail(args: {
   message?: string | null
 }): Promise<ActionResult> {
   const ctx = await requireRequestContext()
-  if (!can(ctx, 'ca.read.all') && !can(ctx, 'ca.read.site') && !can(ctx, 'ca.read.self')) {
-    return { ok: false, error: 'Not authorized.' }
-  }
+  if (!can(ctx, 'ca.update')) return { ok: false, error: 'Not authorized.' }
   const ca = await loadCA(ctx, args.caId)
   if (!ca) return { ok: false, error: 'Corrective action not found.' }
 
@@ -729,6 +728,12 @@ export async function sendCorrectiveActionEmail(args: {
     ),
   )
   if (to.length === 0) return { ok: false, error: 'Add at least one valid email address.' }
+  try {
+    await assertRecordEmailAllowed(ctx, to)
+  } catch (error) {
+    if (error instanceof RecordEmailLimitError) return { ok: false, error: error.message }
+    throw error
+  }
 
   const names = await ctx.db(async (tx) => {
     const [siteRow] = ca.siteOrgUnitId

@@ -66,7 +66,7 @@ import { createCorrectiveActionFromResponse, createIncidentFromResponse } from '
 import { buildSpawnPrefill, displayValueForField, labelForField } from './_spawn-prefill'
 import { SpawnDrawers, type SpawnDrawerKind } from './_spawn-drawers'
 import { MonitorPanel, type MonitorStatus } from './_monitor-panel'
-import { can } from '@beaconhs/tenant'
+import { can, canUpdateAnyResponse } from '@beaconhs/tenant'
 import {
   canAccessResponseTemplate,
   canAccessTemplate,
@@ -576,7 +576,7 @@ export default async function FormResponsePage({
   const canCreateIncident = canOperateApp && can(ctx, 'incidents.create')
   const canManageRecord =
     canOperateApp &&
-    (ctx.isSuperAdmin || ctx.permissions.has('*') || can(ctx, 'forms.response.read.all') || isOwner)
+    (ctx.isSuperAdmin || ctx.permissions.has('*') || canUpdateAnyResponse(ctx) || isOwner)
   const canDeleteResponse =
     !locked &&
     canOperateApp &&

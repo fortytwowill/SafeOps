@@ -43,12 +43,14 @@ import {
   renderFormFieldText,
   sketchImageUrl,
 } from '@/lib/flows/form-subject-values'
+import { FrozenRecordError } from '@/lib/flows/frozen-record'
 import { personName } from '@/lib/flows/format'
 import { buildRecordSummaryPdfJob } from '@/lib/flows/pdf-summary'
 import type { ExtraActionHelpers, FlowSubjectAdapter } from '@/lib/flows/types'
 import { isUuid } from '@/lib/list-params'
 import { materializeFormResponseEvidenceChange } from '@/lib/forms/form-response-evidence'
 import { responsePayload } from './response-payload'
+import { clearResponseSignoff, isFinalResponseStatus } from './response-signoff'
 
 const SEVERITY_ORDER: Record<string, number> = { low: 1, medium: 2, high: 3 }
 
@@ -106,7 +108,23 @@ function resolveAttachmentUrls(raw: unknown, urls: ReadonlyMap<string, string>):
   return out
 }
 
-export function createFormFlowAdapter(ctx: RequestContext, responseId: string): FlowSubjectAdapter {
+export function createFormFlowAdapter(
+  ctx: RequestContext,
+  responseId: string,
+  options: {
+    /** Refuse to change a locked or closed record, checked under the row lock of each write. */
+    refuseFrozen?: boolean
+  } = {},
+): FlowSubjectAdapter {
+  // A run that closes the record itself may still finish its later steps.
+  let frozenByThisRun = false
+  const assertChangeable = (
+    record: { locked: boolean; status: string },
+    reopening = false,
+  ): void => {
+    if (!options.refuseFrozen || frozenByThisRun) return
+    if (record.locked || (record.status === 'closed' && !reopening)) throw new FrozenRecordError()
+  }
   return {
     subjectType: 'form_template',
     subjectKey: null,
@@ -346,6 +364,7 @@ export function createFormFlowAdapter(ctx: RequestContext, responseId: string): 
       await ctx.db(async (tx) => {
         const mutable = await lockFormResponseForMutation(tx, ctx.tenantId, responseId)
         if (!mutable) return
+        assertChangeable(mutable)
         const patch: Record<string, unknown> = {}
         if (Object.keys(fieldPatch).length > 0) {
           const [cur] = await tx
@@ -539,6 +558,7 @@ export function createFormFlowAdapter(ctx: RequestContext, responseId: string): 
         await ctx.db(async (tx) => {
           const mutable = await lockFormResponseForMutation(tx, ctx.tenantId, responseId)
           if (!mutable) return
+          assertChangeable(mutable)
           await tx
             .update(formResponses)
             .set({
@@ -583,6 +603,8 @@ export function createFormFlowAdapter(ctx: RequestContext, responseId: string): 
         await ctx.db(async (tx) => {
           const before = await lockFormResponseForMutation(tx, ctx.tenantId, responseId)
           if (!before) return
+          // Moving a closed record to another status is how a flow reopens it.
+          assertChangeable(before, true)
           const [updated] = await tx
             .update(formResponses)
             .set(set)
@@ -591,7 +613,11 @@ export function createFormFlowAdapter(ctx: RequestContext, responseId: string): 
           if (updated) {
             await materializeFormResponseEvidenceChange(tx, ctx.tenantId, before, updated)
           }
+          if (isFinalResponseStatus(before.status) && !isFinalResponseStatus(action.to)) {
+            await clearResponseSignoff(tx, ctx, responseId)
+          }
         })
+        frozenByThisRun = action.to === 'closed' || !!action.lock
         ran.push(`change_status→${action.to}`)
         return { ran, failed }
       }

@@ -134,15 +134,38 @@ describe('Builder response payload access policy', () => {
 
   it('keeps locked records immutable and preserves the reviewer manage tier', () => {
     expect(
-      canEditResponsePayload(context(['forms.response.read.all']), {
+      canEditResponsePayload(context(['forms.response.read.all', 'forms.response.update']), {
         ...draft,
         submittedBy: 'membership-2',
       }),
     ).toBe(true)
     expect(
-      canEditResponsePayload(context(['forms.response.read.all']), {
+      canEditResponsePayload(context(['forms.response.read.all', 'forms.response.update']), {
         ...draft,
         locked: true,
+      }),
+    ).toBe(false)
+    expect(
+      canEditResponsePayload(context(['forms.response.read.all']), { ...draft, status: 'closed' }),
+    ).toBe(false)
+  })
+
+  it('does not let a permission to view all responses edit them', () => {
+    for (const status of ['draft', 'submitted'])
+      expect(
+        canEditResponsePayload(context(['forms.response.read.all', 'forms.response.update.own']), {
+          ...draft,
+          status,
+          submittedBy: 'membership-2',
+        }),
+      ).toBe(false)
+  })
+
+  it('does not let a permission to edit all responses reach unseen ones', () => {
+    expect(
+      canEditResponsePayload(context(['forms.response.read.site', 'forms.response.update']), {
+        ...draft,
+        submittedBy: 'membership-2',
       }),
     ).toBe(false)
   })

@@ -157,11 +157,17 @@ export function canAccessTemplate(
   )
 }
 
+/** Whether the caller may change other members' responses. Only those they may also see. */
+export function canUpdateAnyResponse(ctx: RequestContext): boolean {
+  return can(ctx, 'forms.response.read.all') && can(ctx, 'forms.response.update')
+}
+
 export function canEditResponsePayload(
   ctx: RequestContext,
   response: ResponsePayloadAccessDescriptor,
 ): boolean {
-  if (response.locked) return false
+  // A closed record was signed off as it is; it has to be reopened first.
+  if (response.locked || response.status === 'closed') return false
   const isDraft = response.status === 'draft' || response.status === 'in_progress'
   const callerMembershipId = ctx.membership?.id ?? null
   const isOwner = response.submittedBy !== null && response.submittedBy === callerMembershipId
@@ -169,7 +175,7 @@ export function canEditResponsePayload(
   return (
     ctx.isSuperAdmin ||
     ctx.permissions.has('*') ||
-    can(ctx, 'forms.response.read.all') ||
+    canUpdateAnyResponse(ctx) ||
     (isOwner && (can(ctx, 'forms.response.update.own') || canWorkDraft)) ||
     (response.submittedBy === null && canWorkDraft)
   )

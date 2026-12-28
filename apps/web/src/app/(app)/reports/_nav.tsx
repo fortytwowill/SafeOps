@@ -1,10 +1,11 @@
 // Reports module tab strip — same ModuleSubNav pill pattern every other
 // module home uses. Reports is cross-module so it isn't in MODULE_ADMIN;
-// the tabs live here. AI briefs show only to people who may read them.
+// the tabs live here. Reports and AI briefs show only to people who may read them.
 
 import { ModuleSubNav } from '@/components/module-admin/module-sub-nav'
 import { requireRequestContext } from '@/lib/auth'
 import { canReadBriefs } from '@/lib/briefs/access'
+import { canOpenReports } from './_access'
 
 const REPORTS_TABS = [
   { key: 'reports', label: 'Reports', href: '/reports' },
@@ -14,6 +15,9 @@ const REPORTS_TABS = [
 
 export async function ReportsSubNav({ active }: { active: 'reports' | 'schedules' | 'briefs' }) {
   const ctx = await requireRequestContext()
-  const tabs = canReadBriefs(ctx) ? REPORTS_TABS : REPORTS_TABS.filter((t) => t.key !== 'briefs')
+  const tabs = REPORTS_TABS.filter(
+    (t) =>
+      (t.key !== 'briefs' || canReadBriefs(ctx)) && (t.key !== 'reports' || canOpenReports(ctx)),
+  )
   return <ModuleSubNav tabs={tabs} active={active} />
 }

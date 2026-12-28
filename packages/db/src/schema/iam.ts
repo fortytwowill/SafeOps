@@ -168,6 +168,7 @@ export const PERMISSION_CATALOGUE = [
   'forms.response.read.self',
   'forms.response.create',
   'forms.response.update.own',
+  'forms.response.update',
   'forms.response.delete',
   'forms.response.delete.own',
   // Incidents
@@ -409,6 +410,7 @@ export const BUILTIN_ROLES: Record<
       'forms.template.publish',
       'forms.ai.generate',
       'forms.response.read.all',
+      'forms.response.update',
       'forms.response.create',
       'incidents.read.all',
       'incidents.delete.own',

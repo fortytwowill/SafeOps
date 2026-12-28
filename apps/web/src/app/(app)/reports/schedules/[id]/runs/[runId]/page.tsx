@@ -18,6 +18,7 @@ import { GeneratedText } from '@/i18n/generated'
 import { getGeneratedTranslations } from '@/i18n/generated.server'
 import { requireRequestContext } from '@/lib/auth'
 import { isUuid } from '@/lib/list-params'
+import { reportRunVisibleWhere } from '@/lib/report-run-access'
 import { toSchedule } from '../../../page'
 
 export default async function RunDetailPage({
@@ -68,6 +69,7 @@ export default async function RunDetailPage({
           eq(reportRuns.tenantId, ctx.tenantId!),
           eq(reportRuns.scheduleId, id),
           eq(reportRuns.id, runId),
+          await reportRunVisibleWhere(ctx, tx, eq(reportRuns.id, runId)),
         ),
       )
       .limit(1)
