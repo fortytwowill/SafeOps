@@ -164,6 +164,15 @@ function createAuth() {
     database: authPool,
     baseURL,
     secret,
+    // Mail for a reset goes out after the answer. Waiting for it made the answer
+    // slower for a registered address, which told anyone who asks that it exists.
+    // The server process lives on after a request, so nothing has to keep it alive.
+    advanced: {
+      backgroundTasks: {
+        handler: (task) =>
+          void task.catch((error) => console.error('[auth] background task failed', error)),
+      },
+    },
     emailAndPassword: {
       enabled: true,
       // BeaconHS is invite-only. Accounts are created by tenant/platform admins;
