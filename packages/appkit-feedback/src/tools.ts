@@ -74,7 +74,6 @@ export function createFeedbackTools(deps: FeedbackToolDeps): ToolSet {
         expected: z.string().max(800).optional(),
         notes: z.string().max(800).optional(),
         surface: z.string().max(80).optional(),
-        labels: z.array(z.string().min(1).max(40)).max(8).optional(),
         severity: z.enum(['low', 'medium', 'high']).optional(),
       }),
       execute: async (input) => {
@@ -85,7 +84,7 @@ export function createFeedbackTools(deps: FeedbackToolDeps): ToolSet {
             expected: input.expected,
             notes: input.notes,
             surface: input.surface,
-            labels: [...(deps.defaultLabels ?? []), ...(input.labels ?? [])],
+            labels: [...(deps.defaultLabels ?? [])],
             severity: normalizeIssueSeverity(input.severity),
             context: deps.context,
           },
