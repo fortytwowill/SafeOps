@@ -14,6 +14,7 @@ import { runBhql } from '@beaconhs/analytics/server'
 import { insightCards, type BhqlQuery, type InsightCardConfig } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { getTenantAiConfig } from '@/lib/ai-config'
+import { aiRequestRefusal } from '@/lib/ai-request-limit'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { resolveAnalyticsAccess, runAuthorizedBhql } from '@/lib/analytics-access'
 import { canCreateInsights, canPublishInsights } from '../_access'
@@ -86,6 +87,9 @@ export async function generateCard(
   if (!aiConfig) {
     return { ok: false, error: 'AI is not configured. Set a provider + key under Admin → AI.' }
   }
+
+  const refusal = await aiRequestRefusal(ctx)
+  if (refusal) return { ok: false, error: refusal }
 
   const today = new Date().toISOString().slice(0, 10)
   const gen = await generateBhqlFromPrompt(aiConfig, trimmed, today)
