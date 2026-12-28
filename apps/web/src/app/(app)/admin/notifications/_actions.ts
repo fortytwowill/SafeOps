@@ -17,9 +17,8 @@ import { can, type RequestContext } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { NOTIFICATION_CATEGORIES } from './_catalog'
+import { cleanEscalation, uniq, type EscalationStep } from './_escalation'
 import { isValidCron, isValidTimezone } from '@/lib/reminder-schedule'
-
-export type EscalationStep = { afterDays: number; roleKeys: string[] }
 
 export type CategorySettingInput = {
   category: string
@@ -44,22 +43,6 @@ export type PolicyInput = {
 
 const VALID_CHANNELS = ['in_app', 'email', 'push', 'sms']
 const VALID_CATEGORIES = new Set(NOTIFICATION_CATEGORIES.map((category) => category.key))
-
-function uniq(input: string[]): string[] {
-  return [...new Set(input.map((value) => value.trim()).filter(Boolean))]
-}
-
-const cleanEscalation = (
-  steps: EscalationStep[],
-  allowedRoleKeys?: ReadonlySet<string>,
-): EscalationStep[] =>
-  steps
-    .map((s) => ({
-      afterDays: Math.min(365, Math.max(1, Math.round(s.afterDays || 1))),
-      roleKeys: uniq(s.roleKeys).filter((key) => !allowedRoleKeys || allowedRoleKeys.has(key)),
-    }))
-    .filter((s) => s.roleKeys.length > 0)
-    .sort((a, b) => a.afterDays - b.afterDays)
 
 async function loadAllowedRecipients(ctx: RequestContext, items: CategorySettingInput[]) {
   const requestedRoleKeys = uniq(
