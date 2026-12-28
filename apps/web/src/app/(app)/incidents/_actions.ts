@@ -67,7 +67,7 @@ export async function bulkArchiveIncidents(args: {
       .where(and(inArray(incidents.id, ids), vis))
 
     const editable = rows
-      .filter((r) => !r.locked && r.deletedAt === null && canDeleteIncident(ctx, r))
+      .filter((r) => r.deletedAt === null && canDeleteIncident(ctx, r))
       .map((r) => r.id)
     // Out-of-scope / unknown ids never come back from the scoped select, so
     // count everything that wasn't updated as skipped.
