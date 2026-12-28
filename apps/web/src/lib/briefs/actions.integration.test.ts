@@ -140,7 +140,7 @@ it('never runs what one member decided with the access of another', async () => 
 it('does not hand a schedule to a member someone is impersonating', async () => {
   const { brief, spec, scheduleId } = await ownersSchedule()
   as('briefs.manage', 'journals.read.self')
-  current.impersonation = { actorUserId: otherId } as RequestContext['impersonation']
+  current.impersonation = { actorUserId: otherId } as unknown as RequestContext['impersonation']
   expect(
     await saveBrief({
       id: brief.id,
