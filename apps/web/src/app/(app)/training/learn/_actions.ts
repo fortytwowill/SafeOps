@@ -30,6 +30,7 @@ import {
 } from '@/lib/training-mutation-validation'
 import { deliveryMeta } from '../_lib/delivery'
 import { createAssessmentAttempt } from '../_lib/assessment-attempts'
+import { attemptStartFailure, type AttemptStartFailure } from '../_lib/assessment-attempt-policy'
 import { recomputeEnrollmentCompletion } from './_lib/completion'
 import {
   findOutstandingCourseRequirement,
@@ -506,7 +507,10 @@ export async function markLessonComplete(enrollmentId: string, lessonId: string)
 // Start a quiz attempt for a lesson, reusing the existing native assessment
 // engine, then hand off to the existing attempt page. Returning to the player
 // and clicking "Mark complete" verifies the pass.
-export async function startLessonQuiz(enrollmentId: string, lessonId: string) {
+export async function startLessonQuiz(
+  enrollmentId: string,
+  lessonId: string,
+): Promise<AttemptStartFailure> {
   const ctx = await requireRequestContext()
   if (!ctx.tenantId) throw new Error('No active tenant')
   const tenantId = ctx.tenantId
@@ -514,83 +518,88 @@ export async function startLessonQuiz(enrollmentId: string, lessonId: string) {
   enrollmentId = requireTrainingUuid(enrollmentId, 'Enrollment')
   lessonId = requireTrainingUuid(lessonId, 'Lesson')
 
-  const attemptId = await ctx.db(async (tx) => {
-    // Ownership: the attempt + lesson-progress rows are written against this
-    // enrollment, so confirm it belongs to the caller before touching it (mirrors
-    // markLessonComplete). Without this any tenant user could spawn an attempt on
-    // and mutate someone else's enrollment progress.
-    const enrollment = await requireOpenTrainingEnrollment(tx, {
-      enrollmentId,
-      expectedPersonId: personId,
+  const started = await ctx
+    .db(async (tx) => {
+      // Ownership: the attempt + lesson-progress rows are written against this
+      // enrollment, so confirm it belongs to the caller before touching it (mirrors
+      // markLessonComplete). Without this any tenant user could spawn an attempt on
+      // and mutate someone else's enrollment progress.
+      const enrollment = await requireOpenTrainingEnrollment(tx, {
+        enrollmentId,
+        expectedPersonId: personId,
+      })
+
+      const [lesson] = await tx
+        .select()
+        .from(trainingLessons)
+        .where(and(eq(trainingLessons.id, lessonId), isNull(trainingLessons.deletedAt)))
+        .limit(1)
+      if (!lesson) throw new Error('Lesson not found')
+      assertLessonCourse(enrollment.courseId, lesson.courseId)
+      if (lesson.kind !== 'quiz' || !lesson.assessmentTypeId) {
+        throw new Error('This lesson has no quiz configured.')
+      }
+
+      const [existing] = await tx
+        .select()
+        .from(trainingLessonProgress)
+        .where(
+          and(
+            eq(trainingLessonProgress.enrollmentId, enrollmentId),
+            eq(trainingLessonProgress.lessonId, lessonId),
+          ),
+        )
+        .limit(1)
+      if (existing && existing.personId !== personId) {
+        throw new Error('Lesson progress does not belong to this learner.')
+      }
+      if (existing?.status === 'completed') throw new Error('Lesson is already complete.')
+
+      // Shared creation path (also used by the proctor "New assessment" flow).
+      // Soft-deleted types are rejected; the catalogue `active` flag is not
+      // required here — a type hidden from the catalogue keeps working for the
+      // lessons still wired to it.
+      const { attempt } = await createAssessmentAttempt(tx, {
+        tenantId,
+        typeId: lesson.assessmentTypeId,
+        personId,
+        source: 'lesson_quiz',
+        selfStarted: true,
+      })
+
+      if (existing) {
+        const [updated] = await tx
+          .update(trainingLessonProgress)
+          .set({
+            status: 'in_progress',
+            assessmentId: attempt.id,
+            startedAt: existing.startedAt ?? new Date(),
+            attempts: (existing.attempts ?? 0) + 1,
+          })
+          .where(eq(trainingLessonProgress.id, existing.id))
+          .returning({ id: trainingLessonProgress.id })
+        if (!updated) throw new Error('Could not start the quiz.')
+      } else {
+        const [created] = await tx
+          .insert(trainingLessonProgress)
+          .values({
+            tenantId,
+            enrollmentId,
+            lessonId,
+            personId,
+            status: 'in_progress',
+            assessmentId: attempt.id,
+            startedAt: new Date(),
+            attempts: 1,
+          })
+          .returning({ id: trainingLessonProgress.id })
+        if (!created) throw new Error('Could not start the quiz.')
+      }
+      return { attemptId: attempt.id }
     })
-
-    const [lesson] = await tx
-      .select()
-      .from(trainingLessons)
-      .where(and(eq(trainingLessons.id, lessonId), isNull(trainingLessons.deletedAt)))
-      .limit(1)
-    if (!lesson) throw new Error('Lesson not found')
-    assertLessonCourse(enrollment.courseId, lesson.courseId)
-    if (lesson.kind !== 'quiz' || !lesson.assessmentTypeId) {
-      throw new Error('This lesson has no quiz configured.')
-    }
-
-    const [existing] = await tx
-      .select()
-      .from(trainingLessonProgress)
-      .where(
-        and(
-          eq(trainingLessonProgress.enrollmentId, enrollmentId),
-          eq(trainingLessonProgress.lessonId, lessonId),
-        ),
-      )
-      .limit(1)
-    if (existing && existing.personId !== personId) {
-      throw new Error('Lesson progress does not belong to this learner.')
-    }
-    if (existing?.status === 'completed') throw new Error('Lesson is already complete.')
-
-    // Shared creation path (also used by the proctor "New assessment" flow).
-    // Soft-deleted types are rejected; the catalogue `active` flag is not
-    // required here — a type hidden from the catalogue keeps working for the
-    // lessons still wired to it.
-    const { attempt } = await createAssessmentAttempt(tx, {
-      tenantId,
-      typeId: lesson.assessmentTypeId,
-      personId,
-      source: 'lesson_quiz',
-    })
-
-    if (existing) {
-      const [updated] = await tx
-        .update(trainingLessonProgress)
-        .set({
-          status: 'in_progress',
-          assessmentId: attempt.id,
-          startedAt: existing.startedAt ?? new Date(),
-          attempts: (existing.attempts ?? 0) + 1,
-        })
-        .where(eq(trainingLessonProgress.id, existing.id))
-        .returning({ id: trainingLessonProgress.id })
-      if (!updated) throw new Error('Could not start the quiz.')
-    } else {
-      const [created] = await tx
-        .insert(trainingLessonProgress)
-        .values({
-          tenantId,
-          enrollmentId,
-          lessonId,
-          personId,
-          status: 'in_progress',
-          assessmentId: attempt.id,
-          startedAt: new Date(),
-          attempts: 1,
-        })
-        .returning({ id: trainingLessonProgress.id })
-      if (!created) throw new Error('Could not start the quiz.')
-    }
-    return attempt.id
-  })
+    .catch(attemptStartFailure)
+  if ('error' in started) return started
+  const { attemptId } = started
 
   await recordAudit(ctx, {
     entityType: 'training_assessment',

@@ -27,7 +27,7 @@ export function NewTrainingAssessmentDrawer({
   people: PersonOption[]
   defaultPersonId?: string
   complianceObligationId?: string
-  startAction: (formData: FormData) => Promise<void>
+  startAction: (formData: FormData) => Promise<{ error: string }>
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const [personId, setPersonId] = useState(defaultPersonId ?? '')
@@ -57,7 +57,10 @@ export function NewTrainingAssessmentDrawer({
     if (complianceObligationId) {
       formData.set('complianceObligationId', complianceObligationId)
     }
-    start(async () => startAction(formData))
+    start(async () => {
+      const failure = await startAction(formData)
+      if (failure?.error) toast.error(tGeneratedValue(failure.error))
+    })
   }
 
   return (

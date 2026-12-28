@@ -42,6 +42,7 @@ import {
 } from '@/lib/offline-drafts/offline-record'
 import { changeAssessmentLifecycle, reviewAssessmentAttempt } from '../../_actions/assessments'
 import { ConfirmButton } from '@/components/confirm-button'
+import { showsQuestionResults } from '../../_lib/assessment-attempt-policy'
 import { draftAnswerWire, type QuestionKind } from '../../_lib/grading'
 import { AssessmentAnswerInput } from './_answer-input'
 import { SubmitAttemptButton } from './_submit-attempt-button'
@@ -130,6 +131,7 @@ export default async function AssessmentAttemptDetailPage({
   // mirrors the ownership checks in the server actions, so a read.all viewer
   // gets a read-only sheet instead of controls that would be rejected on POST.
   const canAct = isAnswering && (isMine || isProctor)
+  const showResults = showsQuestionResults(attempt.passed, isProctor)
   const reviewAction = reviewAssessmentAttempt.bind(null, attempt.id)
   const canManage = isProctor && !creditedLesson
   const canCancel =
@@ -409,6 +411,10 @@ export default async function AssessmentAttemptDetailPage({
                                             <GeneratedValue value={r.pointsAwarded} /> /{' '}
                                             <GeneratedValue value={r.pointsPossible} />{' '}
                                             <GeneratedValue value="points" />
+                                          </Badge>
+                                        ) : !showResults ? (
+                                          <Badge variant="outline">
+                                            <GeneratedText id="m_0e74b73e9602b4" />
                                           </Badge>
                                         ) : r.correct === true ? (
                                           <Badge variant="success">
