@@ -617,10 +617,13 @@ export const canvasItemSchema = z.object({
 })
 export type CanvasItem = z.infer<typeof canvasItemSchema>
 
+const MAX_FORM_SECTIONS = 500
+const MAX_FORM_FIELDS = 2_000
+
 export const canvasLayoutSchema = z.object({
   cols: z.number().int().min(1).max(24).default(12),
   rowHeight: z.number().int().min(8).max(400).default(40),
-  items: z.array(canvasItemSchema),
+  items: z.array(canvasItemSchema).max(MAX_FORM_FIELDS),
 })
 export type CanvasLayout = z.infer<typeof canvasLayoutSchema>
 
@@ -652,7 +655,7 @@ export const formSectionSchema = z.object({
   // Presentational TAB this section belongs to (see FormSchemaV1.tabs). Absent ⇒
   // the first tab. Independent of `step` (the sign-off/wizard page).
   tabId: z.string().optional(),
-  fields: z.array(formFieldSchema),
+  fields: z.array(formFieldSchema).max(MAX_FORM_FIELDS),
 })
 
 export type FormSection = z.infer<typeof formSectionSchema>
@@ -705,13 +708,16 @@ const formSchemaV1Base = z.object({
   schemaVersion: z.literal(1),
   title: i18nStringSchema,
   description: i18nStringSchema.optional(),
-  sections: z.array(formSectionSchema).min(1),
+  sections: z.array(formSectionSchema).min(1).max(MAX_FORM_SECTIONS),
   // Presentational tabs for the FILL experience (purely navigation — NOT
   // sign-off, unlike workflow.steps). When ≥2 tabs exist on a single-step app,
   // the filler shows a tab bar and each section appears under section.tabId.
-  tabs: z.array(z.object({ id: z.string().min(1), title: i18nStringSchema })).optional(),
+  tabs: z
+    .array(z.object({ id: z.string().min(1), title: i18nStringSchema }))
+    .max(100)
+    .optional(),
   workflow: z.object({
-    steps: z.array(formWorkflowStepSchema).min(1),
+    steps: z.array(formWorkflowStepSchema).min(1).max(100),
     scoreRouting: scoreRoutingSchema.optional(),
   }),
   pdf: z
@@ -907,6 +913,11 @@ function identifierIssue(value: string): string | null {
  */
 function schemaInvariantIssues(schema: z.infer<typeof formSchemaV1Base>): SchemaInvariantIssue[] {
   const issues: SchemaInvariantIssue[] = []
+  const fieldCount = schema.sections.reduce((count, section) => count + section.fields.length, 0)
+  // Before the cross-checks below, whose cost grows with sections times fields.
+  if (fieldCount > MAX_FORM_FIELDS) {
+    return [{ path: ['sections'], message: `A form may have at most ${MAX_FORM_FIELDS} fields` }]
+  }
 
   function recordDuplicate(
     seen: Map<string, Array<string | number>>,
@@ -1604,12 +1615,11 @@ function schemaInvariantIssues(schema: z.infer<typeof formSchemaV1Base>): Schema
     }
   }
 
-  const directValueIdsForSection = (section: FormSection): Set<string> => {
+  const directValueIdsForSection = (section: FormSection): ReadonlySet<string> => {
+    if (!section.repeating) return topLevelValueIds
     const allowed = new Set(topLevelValueIds)
-    if (section.repeating) {
-      for (const field of section.fields) {
-        if (storesResponseValue(field)) allowed.add(field.id)
-      }
+    for (const field of section.fields) {
+      if (storesResponseValue(field)) allowed.add(field.id)
     }
     return allowed
   }
@@ -1800,12 +1810,7 @@ function schemaInvariantIssues(schema: z.infer<typeof formSchemaV1Base>): Schema
     if (section.showIf) {
       validateRuleReferences(section.showIf, topLevelValueIds, ['sections', sectionIndex, 'showIf'])
     }
-    const fieldRuleIds = new Set(topLevelValueIds)
-    if (section.repeating) {
-      for (const field of section.fields) {
-        if (storesResponseValue(field)) fieldRuleIds.add(field.id)
-      }
-    }
+    const fieldRuleIds = directValueIdsForSection(section)
     section.fields.forEach((field, fieldIndex) => {
       if (!field.showIf) return
       validateRuleReferences(

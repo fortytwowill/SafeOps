@@ -355,6 +355,35 @@ function schemaWithField(field: Record<string, unknown>): Record<string, unknown
   }
 }
 
+describe('formSchemaV1 size limits', () => {
+  const form = (sectionCount: number, fieldsPerSection: number) => ({
+    schemaVersion: 1,
+    title: { en: 'Size test' },
+    sections: Array.from({ length: sectionCount }, (_, s) => ({
+      id: `s${s}`,
+      fields: Array.from({ length: fieldsPerSection }, (_, f) => ({
+        id: `f${s}_${f}`,
+        type: 'text',
+        label: { en: 'Field' },
+      })),
+    })),
+    workflow: {
+      steps: [
+        { key: 'submit', title: { en: 'Submit' }, assignee: { type: 'role', role: 'worker' } },
+      ],
+    },
+  })
+
+  it('accepts a very large form and refuses one past the section or field limit', () => {
+    expect(formSchemaV1.safeParse(form(100, 20)).error).toBeUndefined()
+    expect(formSchemaV1.safeParse(form(501, 1)).success).toBe(false)
+    const tooManyFields = formSchemaV1.safeParse(form(101, 20))
+    expect(tooManyFields.error?.issues.map((issue) => issue.message)).toEqual([
+      'A form may have at most 2000 fields',
+    ])
+  })
+})
+
 describe('formSchemaV1 field configuration invariants', () => {
   it.each([
     [
