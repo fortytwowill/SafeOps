@@ -58,6 +58,9 @@ export function buildFlowAdapter(
   if (subjectType === 'module' && subjectKey === 'training') {
     return createTrainingFlowAdapter(ctx, subjectId, options.forViewer)
   }
+  if (subjectType === 'module' && subjectKey === 'documents') {
+    return createDocumentFlowAdapter(ctx, subjectId, options.forViewer)
+  }
   if (subjectType === 'module' && subjectKey) {
     return MODULE_FLOW_ADAPTERS[subjectKey]?.(ctx, subjectId) ?? null
   }

@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import {
+  correctiveActions,
   documentManagementReviewDocuments,
   documentManagementReviews,
   documents,
@@ -16,7 +17,9 @@ import { recordModuleFlowEvent } from '@beaconhs/events'
 import { requireRequestContext } from '@/lib/auth'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
+import { readableCorrectiveActions } from '@/lib/corrective-action-scope'
 import { isUuid } from '@/lib/list-params'
+import { requireUuidArrayInput } from '@/lib/mutation-input'
 
 /**
  * Instant-create a management review and land in its detail editor (the single
@@ -235,12 +238,29 @@ export async function updateDocumentsReviewed(id: string, docIds: string[]): Pro
 export async function updateActionItems(id: string, caIds: string[]): Promise<void> {
   const ctx = await requireRequestContext()
   assertCan(ctx, 'documents.manage')
-  await ctx.db((tx) =>
-    tx
+  const ids = requireUuidArrayInput(caIds, 'Corrective actions', { min: 0, max: 500 })
+  await ctx.db(async (tx) => {
+    const [review] = await tx
+      .select({ linked: documentManagementReviews.actionItemsCreated })
+      .from(documentManagementReviews)
+      .where(eq(documentManagementReviews.id, id))
+      .limit(1)
+      .for('update')
+    if (!review) throw new Error('Management review not found')
+    // Links someone else made stay, even to an action this caller cannot read.
+    const added = ids.filter((caId) => !review.linked.includes(caId))
+    if (added.length > 0) {
+      const readable = await tx
+        .select({ id: correctiveActions.id })
+        .from(correctiveActions)
+        .where(and(inArray(correctiveActions.id, added), await readableCorrectiveActions(ctx, tx)))
+      if (readable.length !== added.length) throw new Error('Corrective action not found')
+    }
+    await tx
       .update(documentManagementReviews)
-      .set({ actionItemsCreated: caIds })
-      .where(eq(documentManagementReviews.id, id)),
-  )
+      .set({ actionItemsCreated: ids })
+      .where(eq(documentManagementReviews.id, id))
+  })
   await recordAudit(ctx, {
     entityType: 'document_management_review',
     entityId: id,
