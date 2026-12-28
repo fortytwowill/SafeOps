@@ -8,7 +8,7 @@ import {
 } from '@/i18n/generated'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { and, asc, count, desc, eq, inArray, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, isNull, type SQL } from 'drizzle-orm'
 import { ArrowUpRight, Download, ShieldCheck } from 'lucide-react'
 import {
   Badge,
@@ -466,7 +466,10 @@ async function loadBuilderAppExportEntities(ctx: RequestContext): Promise<Export
       personCol: formResponses.subjectPersonId,
       siteCol: formResponses.siteOrgUnitId,
     })
-    const filters: SQL<unknown>[] = [templateAccessWhere(ctx, effectiveRoleKeys, 'browse-records')]
+    const filters: SQL<unknown>[] = [
+      templateAccessWhere(ctx, effectiveRoleKeys, 'browse-records'),
+      isNull(formResponses.deletedAt),
+    ]
     if (vis) filters.push(vis)
 
     const apps = await tx
