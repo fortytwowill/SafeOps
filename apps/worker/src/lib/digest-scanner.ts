@@ -4,7 +4,7 @@
 // of one email per alert. The notify worker holds non-critical emails back when
 // digest mode is on, so this is where they actually go out.
 
-import { and, asc, count, eq, gt, inArray, isNull, lte, notInArray, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gt, gte, inArray, isNull, lte, notInArray, sql } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
 import { activeTenantsWhere, db, withSuperAdmin, withTenant } from '@beaconhs/db'
 import {
@@ -97,7 +97,7 @@ export async function scanDigests(scheduledFor: Date = new Date()): Promise<Dige
               isNull(notifications.readAt),
               categoryFilter,
               sql`coalesce(${notifications.data}->>'delivery', '') <> 'immediate'`,
-              sql`${notifications.occurredAt} >= ${windowStart}`,
+              gte(notifications.occurredAt, windowStart),
               lte(notifications.occurredAt, windowEnd),
               afterUserId ? gt(notifications.userId, afterUserId) : undefined,
             ),
@@ -129,7 +129,7 @@ export async function scanDigests(scheduledFor: Date = new Date()): Promise<Dige
               isNull(notifications.readAt),
               categoryFilter,
               sql`coalesce(${notifications.data}->>'delivery', '') <> 'immediate'`,
-              sql`${notifications.occurredAt} >= ${windowStart}`,
+              gte(notifications.occurredAt, windowStart),
               lte(notifications.occurredAt, windowEnd),
             ),
           )
