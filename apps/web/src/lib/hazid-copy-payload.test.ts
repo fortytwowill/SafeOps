@@ -28,6 +28,7 @@ const schema: FormSchemaV1 = {
       fields: [
         { id: 'name', type: 'text', label: { en: 'Name' } },
         { id: 'ink', type: 'signature', label: { en: 'Sign' } },
+        { id: 'briefed', type: 'typed_attestation', label: { en: 'I was briefed' } },
       ],
     },
     {
@@ -51,7 +52,9 @@ const payload = {
   signature: { attachmentId: 'old-ink' },
   photos: { attachments: [{ attachmentId: 'photo-1' }] },
   rescue_plan: [{ attachmentId: 'procedure-1' }],
-  crew: [{ name: 'Worker', ink: { attachmentId: 'crew-ink' } }],
+  crew: [
+    { name: 'Worker', ink: { attachmentId: 'crew-ink' }, briefed: { name: 'W', agreed: true } },
+  ],
   atmospheric_readings: [{ oxygen_pct: 20.9 }],
   entry_log: [{ entrant: 'Worker' }],
   all_entrants_out: 'yes',
@@ -72,7 +75,8 @@ describe('assessment plan carry-forward', () => {
     })
     expect(copy.signature).toBeUndefined()
     expect(copy.photos).toBeUndefined()
-    expect((copy.crew as Record<string, unknown>[])[0]?.ink).toBeUndefined()
+    // No signature and no typed attestation.
+    expect(copy.crew).toStrictEqual([{ name: 'Worker' }])
     expect(payload.signature.attachmentId).toBe('old-ink')
     expect(payload.crew[0]?.ink.attachmentId).toBe('crew-ink')
   })
