@@ -11,22 +11,12 @@ import { auditLog, tenants } from '@beaconhs/db/schema'
 import { LOCALE_OPTIONS, normalizeLocalePolicy } from '@beaconhs/i18n'
 import { provisionTenantDefaults } from '@beaconhs/db/seed/tenant-defaults'
 import { requireRequestContext, requireSuperAdmin } from '@/lib/auth'
+import { tenantSlug } from '@/lib/tenant-slug'
 import { PageContainer } from '@/components/page-layout'
 
 export async function generateMetadata() {
   const tGenerated = await getGeneratedTranslations()
   return { title: tGenerated('m_0329d412717ff5') }
-}
-
-function slugify(s: string): string {
-  return s
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9-_\s]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60)
 }
 
 async function createTenant(formData: FormData): Promise<void> {
@@ -44,7 +34,7 @@ async function createTenant(formData: FormData): Promise<void> {
   const defaultLanguage = String(formData.get('defaultLanguage') ?? 'en').trim()
   if (!name) return
 
-  const slug = customSlug ? slugify(customSlug) : slugify(name)
+  const slug = tenantSlug(customSlug ?? name)
   const languagePolicy = normalizeLocalePolicy({
     defaultLocale: defaultLanguage,
     enabledLocales: LOCALE_OPTIONS.map((language) => language.value).filter(
