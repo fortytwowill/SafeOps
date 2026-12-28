@@ -10,7 +10,6 @@ import {
   formTemplates,
   orgUnits,
   people,
-  tenantUsers,
 } from '@beaconhs/db/schema'
 import {
   extractScores,
@@ -32,7 +31,10 @@ import {
   repeatingRows,
   type ComputeFormScoreResult,
 } from '@/app/(app)/apps/_lib/score-router'
-import { repopulateParticipants } from '@/app/(app)/apps/_lib/participants'
+import {
+  repopulateParticipants,
+  responseSubmitterPersonId,
+} from '@/app/(app)/apps/_lib/participants'
 import { answerFileError } from '@/lib/attachment-linking'
 import { answerReferenceErrors } from './answer-references'
 import { recordAudit } from '@/lib/audit'
@@ -437,24 +439,6 @@ export async function submitFormResponseLifecycle(
         )
       }
 
-      const effectiveSubmitterMembershipId = existing?.submittedBy ?? ctx.membership?.id ?? null
-      const [submitterPerson] = effectiveSubmitterMembershipId
-        ? await tx
-            .select({ id: people.id })
-            .from(tenantUsers)
-            .innerJoin(
-              people,
-              and(eq(people.tenantId, tenantUsers.tenantId), eq(people.userId, tenantUsers.userId)),
-            )
-            .where(
-              and(
-                eq(tenantUsers.tenantId, ctx.tenantId),
-                eq(tenantUsers.id, effectiveSubmitterMembershipId),
-                isNull(people.deletedAt),
-              ),
-            )
-            .limit(1)
-        : []
       await repopulateParticipants(tx, {
         tenantId: ctx.tenantId,
         responseId: resp.id,
@@ -463,7 +447,11 @@ export async function submitFormResponseLifecycle(
         schema: version.schema,
         data,
         submittedAt,
-        submitterPersonId: submitterPerson?.id ?? null,
+        submitterPersonId: await responseSubmitterPersonId(
+          tx,
+          ctx.tenantId,
+          existing?.submittedBy ?? ctx.membership?.id ?? null,
+        ),
       })
 
       await materializeFormResponseEvidenceChange(tx, ctx.tenantId, existing, resp)

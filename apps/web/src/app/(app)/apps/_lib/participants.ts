@@ -5,7 +5,13 @@
 
 import { and, asc, count, desc, eq, isNull, sql, type SQL } from 'drizzle-orm'
 import type { Database } from '@beaconhs/db'
-import { formResponseParticipants, formResponses, formTemplates, people } from '@beaconhs/db/schema'
+import {
+  formResponseParticipants,
+  formResponses,
+  formTemplates,
+  people,
+  tenantUsers,
+} from '@beaconhs/db/schema'
 import { extractParticipants, type FormSchemaV1 } from '@beaconhs/forms-core'
 import type { RequestContext } from '@beaconhs/tenant'
 import { getEffectiveRoleKeys } from '@/lib/effective-roles'
@@ -27,6 +33,31 @@ function resolvePrimaryDate(
     }
   }
   return fallback.toISOString().slice(0, 10)
+}
+
+/** The person behind the membership that submitted a response, if there is one. */
+export async function responseSubmitterPersonId(
+  tx: Database,
+  tenantId: string,
+  submittedBy: string | null,
+): Promise<string | null> {
+  if (!submittedBy) return null
+  const [person] = await tx
+    .select({ id: people.id })
+    .from(tenantUsers)
+    .innerJoin(
+      people,
+      and(eq(people.tenantId, tenantUsers.tenantId), eq(people.userId, tenantUsers.userId)),
+    )
+    .where(
+      and(
+        eq(tenantUsers.tenantId, tenantId),
+        eq(tenantUsers.id, submittedBy),
+        isNull(people.deletedAt),
+      ),
+    )
+    .limit(1)
+  return person?.id ?? null
 }
 
 /**
