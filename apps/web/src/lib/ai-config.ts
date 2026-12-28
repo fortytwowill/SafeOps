@@ -75,10 +75,22 @@ async function validateAiSettingsInput<T extends AiSettingsInput>(input: T): Pro
   return { ...input, baseUrl: baseUrl ?? '' }
 }
 
+/** A stored key may only go to the provider and base URL it was entered for. */
+export function sameAiEndpoint(
+  a: { provider?: string; baseUrl?: string | null },
+  b: { provider?: string; baseUrl?: string | null },
+): boolean {
+  const endpoint = (value: typeof a) =>
+    `${normProvider(value.provider)} ${(value.baseUrl ?? '').trim().replace(/\/+$/, '')}`
+  return endpoint(a) === endpoint(b)
+}
+
 // Merge form input over the previously-stored config, re-sealing the key only
-// when a new one was typed. `extra` carries scope-specific fields (autoJournalAi
+// when a new one was typed. A new provider or base URL drops the old key: it must
+// be typed again before it is sent there. `extra` carries scope-specific fields (autoJournalAi
 // for tenants, mode for the platform).
 function mergeRaw<T extends RawAi>(prev: T, input: AiSettingsInput, extra: Partial<T>): T {
+  const keepKey = sameAiEndpoint(prev, input)
   const next = {
     ...extra,
     enabled: input.enabled,
@@ -86,8 +98,8 @@ function mergeRaw<T extends RawAi>(prev: T, input: AiSettingsInput, extra: Parti
     modelFast: input.modelFast || undefined,
     modelSmart: input.modelSmart || undefined,
     baseUrl: input.baseUrl || undefined,
-    keyCiphertext: prev.keyCiphertext,
-    keyNonce: prev.keyNonce,
+    keyCiphertext: keepKey ? prev.keyCiphertext : undefined,
+    keyNonce: keepKey ? prev.keyNonce : undefined,
   } as T
   if (input.apiKey && input.apiKey.trim()) {
     const sealed = sealSecret(input.apiKey.trim())

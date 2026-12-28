@@ -120,7 +120,10 @@ export function AiSettingsForm({
   const spec = specs.find((s) => s.value === provider) ?? specs[0]
   if (!spec) return null
   const showBaseUrl = spec.requiresBaseUrl || spec.baseUrl !== null
-  const savedProvider = provider === initial.provider
+  // The saved key stays valid only for the provider and address it was entered for.
+  const savedEndpoint =
+    provider === initial.provider &&
+    baseUrl.trim().replace(/\/+$/, '') === initial.baseUrl.replace(/\/+$/, '')
 
   function invalidateModels() {
     modelRequestId.current += 1
@@ -140,7 +143,7 @@ export function AiSettingsForm({
   }
 
   const keyPlaceholder =
-    initial.hasKey && savedProvider
+    initial.hasKey && savedEndpoint
       ? '•••••••••••• (saved — type to replace)'
       : spec.keyHint || 'Paste your provider API key'
 
@@ -336,7 +339,7 @@ export function AiSettingsForm({
         <p className="text-xs text-slate-400 dark:text-slate-500">
           <GeneratedValue
             value={
-              initial.hasKey && savedProvider ? (
+              initial.hasKey && savedEndpoint ? (
                 <GeneratedText id="m_0a7e9f655c3e2c" />
               ) : (
                 <GeneratedText id="m_0ae8c197586ac1" />
