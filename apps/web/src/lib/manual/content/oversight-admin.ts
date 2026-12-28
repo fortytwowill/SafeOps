@@ -162,6 +162,8 @@ To print a badge:
 
 When you have permission to remove a person, **Delete person** is the last item under **Actions**. Its confirmation still applies.
 
+If a badge is lost, open **Actions** and choose **Replace badge link**. The QR code on every badge printed for that person stops working. Print a new badge afterwards.
+
 To change how badges look:
 
 1. Open [ID badge design](/people/badges/design) from **Manage people**.
