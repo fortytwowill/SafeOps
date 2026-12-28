@@ -26,9 +26,11 @@ const secureFetch = egress.secureFetch
 mock.module('./egress', () => ({
   ...egress,
   secureFetch: async (...args: Parameters<typeof secureFetch>) =>
-    String(args[0]).includes('templates.invalid')
-      ? new Response(JSON.stringify(rows))
-      : secureFetch(...args),
+    String(args[0]).includes('failing.templates.invalid')
+      ? new Response('x'.repeat(1_000_000), { status: 500 })
+      : String(args[0]).includes('templates.invalid')
+        ? new Response(JSON.stringify(rows))
+        : secureFetch(...args),
 }))
 
 const { databaseConnector } = await import('./connectors/database')
@@ -81,3 +83,16 @@ for (const { connector, config } of sources) {
     assert.equal(pulled.nextCursor, undefined)
   })
 }
+
+test('an error page is not kept whole in the error message', async () => {
+  const run = httpJsonConnector.pull({
+    config: { ...sources[1]!.config, url: 'https://failing.templates.invalid/rows' },
+    secrets: {},
+    since: null,
+    log: () => {},
+  } as unknown as ConnectorRunContext)
+  await assert.rejects(
+    async () => run,
+    (error: Error) => /^HTTP 500: x+$/.test(error.message) && error.message.length < 400,
+  )
+})
