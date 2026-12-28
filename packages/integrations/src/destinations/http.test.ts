@@ -99,19 +99,54 @@ test('a record value fills one part of the URL and cannot redirect the request',
   assert.deepEqual(sent, [])
 })
 
-test('a record value cannot add blocks to a Slack message', async () => {
+async function chat(config: Record<string, unknown>, mapping: Record<string, string>, item: Item) {
   await slackDestination.deliver({
     tenantId: 'tenant',
     triggerKey: 'person.updated',
     subjectId: 'subject',
-    config: {},
+    config,
     secrets: { webhookUrl: 'https://hooks.slack.com/services/a/b/c' },
-    mapping: { blocks: '[{"type":"section","text":{"type":"plain_text","text":"{{name}}"}}]' },
-    items: [{ name: hostile }],
+    mapping,
+    items: [item],
     retryRefs: [],
     priorRefs: [],
     log: () => {},
   } as unknown as DeliverContext)
-  const { blocks } = JSON.parse(sent[0]!.body) as { blocks: { text: { text: string } }[] }
-  assert.equal(blocks[0]!.text.text, hostile)
+  return JSON.parse(sent.at(-1)!.body) as { text?: string; blocks?: Record<string, unknown>[] }
+}
+
+test('a record value cannot add blocks to a Slack message', async () => {
+  const { blocks } = await chat(
+    {},
+    { blocks: '[{"type":"section","text":{"type":"plain_text","text":"{{name}}"}}]' },
+    { name: hostile },
+  )
+  assert.deepEqual(blocks, [{ type: 'section', text: { type: 'plain_text', text: hostile } }])
+})
+
+test('a record value cannot mention a channel or disguise a link in Slack', async () => {
+  const name = '<!channel> <https://evil.test|Report> & co'
+  const safe = '&lt;!channel&gt; &lt;https://evil.test|Report&gt; &amp; co'
+  const text = '<https://app.test|Open> {{name}}'
+  for (const combine of [true, false]) {
+    assert.equal(
+      (await chat({ combine }, { text }, { name })).text,
+      `<https://app.test|Open> ${safe}`,
+    )
+  }
+  const { blocks } = await chat(
+    {},
+    {
+      blocks:
+        '[{"text":{"type":"mrkdwn","text":"<!here> {{name}}"}},{"text":{"type":"mrkdwn","text":{{json}}}},{"type":"button","url":"{{url}}"}]',
+    },
+    { name, json: '"\\u003c!channel\\u003E"', url: 'https://app.test/?a=1&b=2' },
+  )
+  assert.deepEqual(blocks, [
+    { text: { type: 'mrkdwn', text: `<!here> ${safe}` } },
+    { text: { type: 'mrkdwn', text: '&lt;!channel&gt;' } },
+    { type: 'button', url: 'https://app.test/?a=1&b=2' },
+  ])
+  // Teams does not read these entities.
+  assert.equal((await chat({ platform: 'teams' }, { text: '{{name}}' }, { name })).text, name)
 })
