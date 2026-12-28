@@ -343,10 +343,6 @@ async function resolveImpersonation(
     .limit(1)
   if (!activeTenant) return null
 
-  // Re-authorize the real actor for the pinned tenant on EVERY request, so a
-  // mid-session role change / suspension immediately ends the impersonation.
-  if (!(await actorMayImpersonate(tx, actor, s.tenantId))) return null
-
   // Super-admins are never impersonatable — their real experience is the
   // cross-tenant bypass we deliberately refuse to grant through this path.
   const [target] = await tx.select().from(users).where(eq(users.id, s.targetUserId)).limit(1)
@@ -372,6 +368,12 @@ async function resolveImpersonation(
   if (!m) return null
 
   const { permissions, scopes } = await resolveMembershipPerms(tx, m.id)
+
+  // Re-authorize the real actor for the pinned tenant on EVERY request, so a
+  // mid-session role change (either side) or suspension immediately ends the
+  // impersonation.
+  if (!(await actorMayImpersonate(tx, actor, s.tenantId, { permissions, scopes }))) return null
+
   return makeTenantContext(db, {
     userId: target.id,
     tenantId: s.tenantId,

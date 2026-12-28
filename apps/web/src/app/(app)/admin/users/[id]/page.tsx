@@ -24,7 +24,7 @@ import {
   userPermissionOverrides,
   type RoleScope,
 } from '@beaconhs/db/schema'
-import { can } from '@beaconhs/tenant'
+import { can, resolveMembershipAccess } from '@beaconhs/tenant'
 import { loadGrantCeiling, OWN_ACCESS_ERROR } from '@/lib/access-grants'
 import { requireRequestContext } from '@/lib/auth'
 import { isUuid } from '@/lib/list-params'
@@ -110,11 +110,13 @@ export default async function AdminUserDetailPage({
       name: role.name,
       grantable: withinCeiling(role.permissions),
     }))
-    return { member, assignments, roleOptions, overrides }
+    const access = await resolveMembershipAccess(tx, id)
+    const withinOwnAccess = withinCeiling(access.permissions, access.scopes)
+    return { member, assignments, roleOptions, overrides, withinOwnAccess }
   })
 
   if (!data) notFound()
-  const { member, assignments, roleOptions, overrides } = data
+  const { member, assignments, roleOptions, overrides, withinOwnAccess } = data
   const isSelf = member.membership.userId === ctx.userId
   const scopeOptions = await loadScopeOptions(ctx)
   const personLink = await loadPersonLinkData(ctx, member.account.id)
@@ -122,10 +124,11 @@ export default async function AdminUserDetailPage({
 
   const displayName = member.membership.displayName ?? member.account.name
   const canEditPersonLink = ctx.isSuperAdmin || !member.account.isSuperAdmin
-  // "View as": needs the impersonate permission, an active non-super-admin
+  // "View as": needs the impersonate permission, access that covers theirs, an active non-super-admin
   // target that isn't yourself, and that you're not already impersonating.
   const canImpersonate =
     can(ctx, 'admin.users.impersonate') &&
+    withinOwnAccess &&
     !ctx.impersonation &&
     member.membership.userId !== ctx.userId &&
     !member.account.isSuperAdmin &&

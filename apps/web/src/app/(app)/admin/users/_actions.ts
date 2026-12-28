@@ -30,7 +30,7 @@ import {
   users,
 } from '@beaconhs/db/schema'
 import { primaryPersonTitleName } from '@beaconhs/db'
-import { assertCan, assertNotImpersonating } from '@beaconhs/tenant'
+import { assertCan, assertNotImpersonating, resolveMembershipAccess } from '@beaconhs/tenant'
 import {
   materializeIdentityAudienceObligations,
   materializeUserIdentityAudienceObligations,
@@ -38,7 +38,7 @@ import {
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { GRANT_CEILING_ERROR, loadGrantCeiling, OWN_ACCESS_ERROR } from '@/lib/access-grants'
-import { IMPERSONATION_TTL_MS } from '@/lib/impersonation'
+import { IMPERSONATION_CEILING_ERROR, IMPERSONATION_TTL_MS } from '@/lib/impersonation'
 import { sendMembershipInviteEmail } from '@/lib/invite-email'
 import { upsertRoleAssignments } from '@/lib/role-assignment-upsert'
 import { removeTenantMembership, restoreRemovedMembership } from '@/lib/tenant-membership-lifecycle'
@@ -109,7 +109,8 @@ export async function inviteUser(formData: FormData): Promise<void> {
     .toLowerCase()
   const name = String(formData.get('name') ?? '').trim()
   const roleId = String(formData.get('roleId') ?? '').trim() || null
-  const scopeRaw = String(formData.get('scope') ?? '').trim()
+  // An empty or unreadable scope reads as own records only.
+  const scope = parseRoleScope(String(formData.get('scope') ?? ''))
 
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     redirect(`/admin/users/invite?error=${encodeURIComponent('Enter a valid email address.')}`)
@@ -132,7 +133,7 @@ export async function inviteUser(formData: FormData): Promise<void> {
           .where(eq(roles.id, roleId))
           .limit(1)
       : []
-    if (initialRole && !(await loadGrantCeiling(ctx, tx))(initialRole.permissions)) {
+    if (initialRole && !(await loadGrantCeiling(ctx, tx))(initialRole.permissions, [scope])) {
       return { error: GRANT_CEILING_ERROR } as const
     }
 
@@ -211,7 +212,7 @@ export async function inviteUser(formData: FormData): Promise<void> {
           tenantId: ctx.tenantId,
           tenantUserId: m.id,
           roleId: initialRole.id,
-          scope: scopeRaw ? parseRoleScope(scopeRaw) : { type: 'self' },
+          scope,
         },
       ])
     }
@@ -427,6 +428,13 @@ export async function setMemberStatus(formData: FormData): Promise<void> {
         error: 'That membership status has already changed. Refresh and try again.',
       } as const
     }
+    // Reactivating gives back every role and permission the member still holds.
+    if (status === 'active') {
+      const access = await resolveMembershipAccess(tx, membershipId)
+      if (!(await loadGrantCeiling(ctx, tx))(access.permissions, access.scopes)) {
+        return { error: GRANT_CEILING_ERROR } as const
+      }
+    }
 
     const changedAt = new Date()
     const [updated] = await tx
@@ -528,7 +536,7 @@ export async function assignRole(formData: FormData): Promise<void> {
       .where(eq(roles.id, roleId))
       .limit(1)
     if (!role) return null
-    if (!(await loadGrantCeiling(ctx, tx))(role.permissions)) return GRANT_CEILING_ERROR
+    if (!(await loadGrantCeiling(ctx, tx))(role.permissions, [scope])) return GRANT_CEILING_ERROR
     const changedIds = await upsertRoleAssignments(tx, [
       {
         tenantId: ctx.tenantId,
@@ -987,6 +995,11 @@ export async function startImpersonation(formData: FormData): Promise<void> {
     backToDetail(membershipId, 'Restore this workspace before impersonating a member.')
   }
 
+  const withinOwnAccess = await ctx.db(async (tx) => {
+    const access = await resolveMembershipAccess(tx, membershipId)
+    return (await loadGrantCeiling(ctx, tx))(access.permissions, access.scopes)
+  })
+  if (!withinOwnAccess) backToDetail(membershipId, IMPERSONATION_CEILING_ERROR)
   // The pointer is keyed by the actor's current session token (the cookie is
   // never swapped, so this stays the admin's session for the whole overlay).
   const authSession = await getAuth().api.getSession({

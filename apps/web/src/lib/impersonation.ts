@@ -7,21 +7,16 @@
 
 import { and, eq } from 'drizzle-orm'
 import type { Database } from '@beaconhs/db'
-import { tenantUsers } from '@beaconhs/db/schema'
-import { resolveMembershipAccess } from '@beaconhs/tenant'
+import { tenantUsers, type RoleScope } from '@beaconhs/db/schema'
+import { can, resolveMembershipAccess } from '@beaconhs/tenant'
+import { loadGrantCeiling } from './access-grants'
 
 // How long a "view as" session stays live before it auto-expires and the
 // overlay collapses back to the real admin. Renewed by starting again.
 export const IMPERSONATION_TTL_MS = 30 * 60 * 1000 // 30 minutes
 
-/** Wildcard-aware permission check, mirroring @beaconhs/tenant's `can()`. */
-function permsHas(permissions: Set<string>, perm: string): boolean {
-  if (permissions.has(perm)) return true
-  for (const p of permissions) {
-    if (p.endsWith('.*') && perm.startsWith(p.slice(0, -1))) return true
-  }
-  return false
-}
+export const IMPERSONATION_CEILING_ERROR =
+  'You can only view as a member whose access is within your own.'
 
 /**
  * Resolve a membership's effective permissions + scopes: the union of its
@@ -48,13 +43,14 @@ export async function resolveMembershipPerms(
  * Re-check, on EVERY request (not just at start), that this actor may still
  * impersonate inside the pinned tenant. Super-admins always may; anyone else
  * must still be an active member of that tenant holding
- * `admin.users.impersonate`. Returning false collapses the overlay back to the
+ * `admin.users.impersonate`, with access that covers the target's. Returning false collapses the overlay back to the
  * real actor — so a mid-session role change or suspension ends impersonation.
  */
 export async function actorMayImpersonate(
   tx: Database,
   actor: { id: string; isSuperAdmin: boolean },
   pinnedTenantId: string,
+  target: { permissions: Set<string>; scopes: RoleScope[] },
 ): Promise<boolean> {
   if (actor.isSuperAdmin) return true
   const [m] = await tx
@@ -69,6 +65,11 @@ export async function actorMayImpersonate(
     )
     .limit(1)
   if (!m) return false
-  const { permissions } = await resolveMembershipPerms(tx, m.id)
-  return permsHas(permissions, 'admin.users.impersonate')
+  const self = {
+    isSuperAdmin: false,
+    membership: { id: m.id, displayName: '' },
+    ...(await resolveMembershipPerms(tx, m.id)),
+  }
+  if (!can(self, 'admin.users.impersonate')) return false
+  return (await loadGrantCeiling(self, tx))(target.permissions, target.scopes)
 }
