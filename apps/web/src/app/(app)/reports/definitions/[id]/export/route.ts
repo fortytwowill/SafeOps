@@ -6,7 +6,7 @@ import {
   reportExportsCredentialFronts,
   type ReportRuleGroup,
 } from '@beaconhs/reports'
-import { assertCan } from '@beaconhs/tenant'
+import { assertCan, assertNotImpersonating } from '@beaconhs/tenant'
 import { renderReportPdf } from '@beaconhs/forms-pdf'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { requireRequestContext } from '@/lib/auth'
@@ -30,6 +30,7 @@ export async function GET(
   if (!isUuid(id)) notFound()
   const ctx = await requireRequestContext()
   assertCan(ctx, 'reports.read')
+  assertNotImpersonating(ctx, 'export')
   const definition = await loadDefinitionById(ctx.tenantId!, id)
   if (!definition) notFound()
   const format = request.nextUrl.searchParams.get('format')
