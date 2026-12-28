@@ -257,6 +257,16 @@ describe('monitored session overdue scan', () => {
     }
     const first = Array.from({ length: 50 }, (_, i) => `q${i}@example.test`).join(',')
     const s = await session([[field]], { cc: first })
+    await withSuperAdmin(db, async (tx) => {
+      const [member] = await tx
+        .select({ id: tenantUsers.id })
+        .from(tenantUsers)
+        .where(eq(tenantUsers.tenantId, s.tenantId))
+      await tx
+        .update(formResponses)
+        .set({ submittedBy: member!.id })
+        .where(eq(formResponses.id, s.responseId))
+    })
     await addCopies(s.responseId, {}, 3)
 
     await scan()
