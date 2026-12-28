@@ -6,7 +6,7 @@
 
 import { createSign } from 'node:crypto'
 import { secureFetch } from '@beaconhs/sync'
-import { resolveValue } from '../resolve'
+import { resolveText, resolveValue } from '../resolve'
 import type {
   DeliverContext,
   DeliverResult,
@@ -14,6 +14,7 @@ import type {
   DestinationTestContext,
   IntegrationResult,
   Item,
+  Scalar,
 } from '../types'
 
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets'
@@ -83,12 +84,29 @@ async function mintToken(sa: ServiceAccount): Promise<string> {
   return json.access_token
 }
 
-function rowFor(values: unknown, item: Item): unknown[] {
-  const list = Array.isArray(values) ? values : []
-  return list.map((expr) => {
-    const v = resolveValue(expr, item)
-    return v === null ? '' : v
-  })
+const PLAIN_NUMBER = /^-?\d+(?:\.\d+)?$/
+
+/**
+ * One mapped cell. With USER_ENTERED, Sheets reads text that starts like a
+ * formula as one, so only the administrator's own mapping may be a formula.
+ */
+function cellFor(expr: unknown, item: Item, userEntered: boolean): Scalar {
+  const value = resolveValue(expr, item) ?? ''
+  if (!userEntered || typeof value !== 'string' || typeof expr !== 'string') return value
+  if (!expr.includes('{{')) return value
+  if (expr.trimStart().startsWith('=')) {
+    // Outside quotes a value becomes a string of its own; inside it stays in the string.
+    return expr
+      .split('"')
+      .map((part, index) =>
+        resolveText(part, item, (text) => {
+          const inner = text.replaceAll('"', '""')
+          return index % 2 === 1 ? inner : PLAIN_NUMBER.test(text) ? text : `"${inner}"`
+        }),
+      )
+      .join('"')
+  }
+  return /^\s*[=+\-@]/.test(value) && !PLAIN_NUMBER.test(value) ? `'${value}` : value
 }
 
 async function test(ctx: DestinationTestContext): Promise<IntegrationResult> {
@@ -137,7 +155,8 @@ async function deliver(ctx: DeliverContext): Promise<DeliverResult> {
     return { ok: false, error: 'No column values mapped.' }
   }
 
-  const rows = ctx.items.map((item) => rowFor(values, item))
+  const userEntered = valueInputOption === 'USER_ENTERED'
+  const rows = ctx.items.map((item) => values.map((expr) => cellFor(expr, item, userEntered)))
   try {
     const token = await mintToken(sa)
     const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
