@@ -23,6 +23,7 @@ export interface IntegrationEvent {
   tenantId: string
   subjectId: string // the source entity id — ledger key + idempotency
   items: Item[]
+  occurredAt?: string // ISO time of the source event; absent on jobs queued before it existed
 }
 
 // --- Triggers --------------------------------------------------------------

@@ -16,7 +16,8 @@ import { can } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { PageContainer } from '@/components/page-layout'
 import { getTenantPrintingSettings } from '@/lib/direct-printing'
-import { pickString } from '@/lib/list-params'
+import {} from '@/lib/list-params'
+import { readPageMessage } from '@/lib/page-message'
 import { savePrintingProvider } from './_actions'
 import { GeneratedValue } from '@/i18n/generated'
 import { getGeneratedValueTranslations } from '@/i18n/generated.server'
@@ -37,8 +38,8 @@ export default async function PrintingSettingsPage({
   const ctx = await requireRequestContext()
   if (!ctx.isSuperAdmin && !can(ctx, 'admin.settings.manage')) redirect('/admin')
   const [providers, sp] = await Promise.all([getTenantPrintingSettings(ctx), searchParams])
-  const error = pickString(sp.error)
-  const notice = pickString(sp.notice)
+  const error = readPageMessage(sp.error)
+  const notice = readPageMessage(sp.notice)
 
   return (
     <PageContainer>

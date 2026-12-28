@@ -34,19 +34,31 @@ interface PriorDelivery {
   refs: string[]
   retryRefs: string[]
   complete: boolean
+  /** When the newest event in the ledger happened (ISO). */
+  eventAt?: string
 }
 
 export function summarizePriorDelivery(
-  rows: readonly { externalRef: string | null; status: string }[],
+  rows: readonly {
+    externalRef: string | null
+    status: string
+    detail?: Record<string, unknown> | null
+  }[],
 ): PriorDelivery {
   const refs = rows.map((row) => row.externalRef).filter((ref): ref is string => !!ref)
+  const eventAt = rows
+    .map((row) => row.detail?.eventAt)
+    .filter((at): at is string => typeof at === 'string')
+    .sort()
+    .at(-1)
   return {
     refs,
     retryRefs: rows
       .filter((row) => row.status !== 'pushed')
       .map((row) => row.externalRef)
       .filter((ref): ref is string => !!ref),
-    complete: rows.length > 0 && rows.every((row) => row.status === 'pushed'),
+    complete: refs.length > 0 && rows.every((row) => row.status === 'pushed'),
+    ...(eventAt ? { eventAt } : {}),
   }
 }
 
@@ -61,6 +73,7 @@ async function loadPriorDelivery(
       .select({
         externalRef: integrationExportLog.externalRef,
         status: integrationExportLog.status,
+        detail: integrationExportLog.detail,
       })
       .from(integrationExportLog)
       .where(
@@ -83,7 +96,11 @@ async function replaceRefs(
   subjectId: string,
   refs: DeliverRef[],
   status: 'pushed' | 'failed',
+  eventAt: string | undefined,
 ): Promise<void> {
+  // An emptied snapshot has no external rows, but its time must stay on record.
+  const rows: { externalRef: string | null; detail?: Record<string, unknown> }[] =
+    refs.length === 0 && eventAt ? [{ externalRef: null }] : refs
   await ctx.db(async (tx) => {
     await tx
       .delete(integrationExportLog)
@@ -95,9 +112,9 @@ async function replaceRefs(
           eq(integrationExportLog.subjectId, subjectId),
         ),
       )
-    if (refs.length > 0) {
+    if (rows.length > 0) {
       await tx.insert(integrationExportLog).values(
-        refs.map((r) => ({
+        rows.map((r) => ({
           tenantId: ctx.tenantId,
           automationId,
           subjectType: triggerKey,
@@ -105,7 +122,7 @@ async function replaceRefs(
           externalSystem: destinationKey,
           externalRef: r.externalRef,
           status,
-          detail: r.detail,
+          detail: eventAt ? { ...r.detail, eventAt } : r.detail,
         })),
       )
     }
@@ -212,6 +229,12 @@ export async function dispatchOne(
     }
   }
   if (oncePerRecord && prior.complete) return { ok: true } // already delivered for this record
+  // These destinations mirror the record's state: a late retry of an older event
+  // would put superseded data back.
+  const mirrorsState = dest.reversible || config.wholeEvent === true || config.wholeEvent === 'true'
+  if (mirrorsState && event.occurredAt && prior.eventAt && event.occurredAt < prior.eventAt) {
+    return { ok: true, summary: 'Skipped: a newer event was already delivered.' }
+  }
 
   const log = (level: 'info' | 'warn' | 'error', msg: string) => {
     const line = oneLine(`[integration:${row.name ?? row.id}] ${msg}`)
@@ -266,6 +289,7 @@ export async function dispatchOne(
         event.subjectId,
         result.refs,
         result.ok ? 'pushed' : 'failed',
+        event.occurredAt,
       )
     } catch (error) {
       result = {

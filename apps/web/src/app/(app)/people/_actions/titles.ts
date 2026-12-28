@@ -28,6 +28,7 @@ import {
   lockJobTitleObligations,
   materializeLockedJobTitleObligations,
 } from '@/lib/job-title-compliance'
+import { pageMessageParam } from '@/lib/page-message'
 import { assertCanActOnPerson } from '../_lib/person-access'
 import { refreshPersonTitleCache } from '../_lib/person-assignments'
 
@@ -60,7 +61,7 @@ export async function createTitle(formData: FormData): Promise<void> {
     return row ?? null
   })
   if (duplicate) {
-    redirect(`/people/titles/new?error=${encodeURIComponent(DUPLICATE_TITLE_ERROR)}`)
+    redirect(`/people/titles/new?error=${pageMessageParam(DUPLICATE_TITLE_ERROR)}`)
   }
   let row: typeof personTitles.$inferSelect | undefined
   try {
@@ -88,7 +89,7 @@ export async function createTitle(formData: FormData): Promise<void> {
     })
   } catch (error) {
     if (isDuplicateTitleName(error)) {
-      redirect(`/people/titles/new?error=${encodeURIComponent(DUPLICATE_TITLE_ERROR)}`)
+      redirect(`/people/titles/new?error=${pageMessageParam(DUPLICATE_TITLE_ERROR)}`)
     }
     throw error
   }
@@ -121,7 +122,7 @@ export async function updateTitle(formData: FormData): Promise<void> {
     return row ?? null
   })
   if (duplicate) {
-    redirect(`/people/titles/${id}?error=${encodeURIComponent(DUPLICATE_TITLE_ERROR)}`)
+    redirect(`/people/titles/${id}?error=${pageMessageParam(DUPLICATE_TITLE_ERROR)}`)
   }
   let updated = false
   try {
@@ -158,7 +159,7 @@ export async function updateTitle(formData: FormData): Promise<void> {
     })
   } catch (error) {
     if (isDuplicateTitleName(error)) {
-      redirect(`/people/titles/${id}?error=${encodeURIComponent(DUPLICATE_TITLE_ERROR)}`)
+      redirect(`/people/titles/${id}?error=${pageMessageParam(DUPLICATE_TITLE_ERROR)}`)
     }
     throw error
   }
@@ -224,7 +225,7 @@ export async function archiveTitle(formData: FormData): Promise<void> {
   })
   if (result.blockers.length > 0) {
     redirect(
-      `/people/titles/${id}?error=${encodeURIComponent(`Archive blocked: remove ${result.blockers.join(', ')} first.`)}`,
+      `/people/titles/${id}?error=${pageMessageParam(`Archive blocked: remove ${result.blockers.join(', ')} first.`)}`,
     )
   }
   if (!result.row) redirect('/people/titles')
@@ -409,7 +410,7 @@ export async function updateTitleTask(formData: FormData): Promise<void> {
   if (!before) return
   if (result.blocked) {
     redirect(
-      `/people/titles/${before.titleId}/tasks?error=${encodeURIComponent(
+      `/people/titles/${before.titleId}/tasks?error=${pageMessageParam(
         'This task has acknowledgements and cannot be rewritten. Archive it and add a replacement task.',
       )}`,
     )

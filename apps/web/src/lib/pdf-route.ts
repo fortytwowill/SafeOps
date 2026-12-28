@@ -13,15 +13,16 @@ function safePdfFilename(filename: string | null | undefined): string {
   return safe.toLowerCase().endsWith('.pdf') ? safe : `${safe}.pdf`
 }
 
-function errorStatus(error: unknown): number {
+/** The worker's own message can name hosts, files or record data, so it stays in the log. */
+function renderFailure(error: unknown): Response {
   const message = error instanceof Error ? error.message : String(error)
-  if (/not found/i.test(message)) return 404
-  if (/timeout|timed out/i.test(message)) return 504
-  return 500
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'PDF render failed'
+  if (/not found/i.test(message)) {
+    return NextResponse.json({ error: 'The record for this PDF was not found' }, { status: 404 })
+  }
+  if (/timeout|timed out/i.test(message)) {
+    return NextResponse.json({ error: 'The PDF took too long to render' }, { status: 504 })
+  }
+  return NextResponse.json({ error: 'PDF render failed' }, { status: 500 })
 }
 
 export function pdfBufferResponse(pdf: Buffer, filename: string): Response {
@@ -97,7 +98,7 @@ async function renderAndReadPdf(data: OnDemandPdfJobData): Promise<Response> {
     artifact = await renderPdfOnDemand(data, { timeoutMs: RENDER_TIMEOUT_MS })
   } catch (error) {
     console.error('[pdf] on-demand render failed', error)
-    return NextResponse.json({ error: errorMessage(error) }, { status: errorStatus(error) })
+    return renderFailure(error)
   }
 
   try {

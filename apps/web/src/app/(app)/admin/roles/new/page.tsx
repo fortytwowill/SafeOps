@@ -14,6 +14,7 @@ import {
 } from '@beaconhs/ui'
 import { can } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
+import { readPageMessage } from '@/lib/page-message'
 import { PageContainer } from '@/components/page-layout'
 import { PermissionMatrix } from '../_components/permission-matrix'
 import { createRole } from '../_actions'
@@ -33,7 +34,7 @@ export default async function NewRolePage({
   const ctx = await requireRequestContext()
   if (!can(ctx, 'admin.roles.manage')) redirect('/admin')
   const sp = await searchParams
-  const error = typeof sp.error === 'string' ? sp.error : undefined
+  const error = readPageMessage(sp.error)
 
   return (
     <PageContainer>

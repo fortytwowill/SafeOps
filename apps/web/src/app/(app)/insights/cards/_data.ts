@@ -6,7 +6,7 @@ import type { RequestContext } from '@beaconhs/tenant'
 import type { AnalyticsEntity } from '@beaconhs/analytics'
 import { attachReportFilterOptions, loadBeaconReportCatalog } from '@beaconhs/reports/server'
 import { resolveAnalyticsAccess } from '@/lib/analytics-access'
-import { canSeePublishedInsight, getInsightRoleKeys } from '../_visibility'
+import { canSeePublishedInsight, canUseInsight, getInsightRoleKeys } from '../_visibility'
 import { ensureSystemCards, isTrustedSystemCard } from '../_system-cards'
 
 type CardKind = 'question' | 'model' | 'metric' | 'ai'
@@ -90,11 +90,7 @@ export async function loadMetricCards(
   )
   const roleKeys = await getInsightRoleKeys(ctx)
   return rows
-    .filter(
-      (r) =>
-        r.createdBy === ctx.userId ||
-        (r.status === 'published' && canSeePublishedInsight(ctx, r.allowedRoles, roleKeys)),
-    )
+    .filter((r) => canUseInsight(ctx, r, roleKeys))
     .map((r) => ({ id: r.id, name: r.name, source: r.query?.stages?.[0]?.source ?? '' }))
 }
 
@@ -113,13 +109,7 @@ export async function loadCardsForPalette(ctx: RequestContext): Promise<CardRow[
       .orderBy(desc(insightCards.updatedAt)),
   )
   const roleKeys = await getInsightRoleKeys(ctx)
-  return rows
-    .filter(
-      (r) =>
-        r.createdBy === ctx.userId ||
-        (r.status === 'published' && canSeePublishedInsight(ctx, r.allowedRoles, roleKeys)),
-    )
-    .map(map)
+  return rows.filter((r) => canUseInsight(ctx, r, roleKeys)).map(map)
 }
 
 /** Entities for the card studio source picker: the schema-discovered entities PLUS

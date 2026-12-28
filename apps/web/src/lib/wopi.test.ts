@@ -15,6 +15,7 @@ const grant = {
   lessonId: null,
   canWrite: true,
   activeRoleId: '40000000-0000-4000-8000-000000000004',
+  sessionId: 'session_1',
 }
 
 describe('WOPI grants', () => {

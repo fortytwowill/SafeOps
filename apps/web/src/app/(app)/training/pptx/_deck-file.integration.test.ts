@@ -4,6 +4,10 @@ import type { RequestContext } from '@beaconhs/tenant'
 
 const mocks = vi.hoisted(() => ({ context: vi.fn() }))
 vi.mock('server-only', () => ({}))
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
+vi.mock('@beaconhs/auth', () => ({
+  getAuth: () => ({ api: { getSession: async () => ({ session: { id: 'session' } }) } }),
+}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }))
 vi.mock('@/lib/auth', () => ({ requireRequestContext: mocks.context }))

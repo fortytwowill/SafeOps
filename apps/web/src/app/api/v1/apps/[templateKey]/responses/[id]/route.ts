@@ -65,6 +65,12 @@ export async function PATCH(
         `This key cannot update Builder app responses — grant permission ${BUILDER_APP_UPDATE_PERMISSION}.`,
       )
     }
+    // A key has no responses of its own: it edits everyone's and gets them back.
+    if (!keyHasPermission(key.permissions, BUILDER_APP_READ_PERMISSION)) {
+      throw ApiError.forbidden(
+        `Updating a Builder app response also returns it — grant permission ${BUILDER_APP_READ_PERMISSION}.`,
+      )
+    }
     const app = await resolveBuilderApp(ctx, templateKey, key.builderTemplateIds)
     const body = await readApiJsonBody(req)
     const result = await runIdempotentMutation(auth, req, body, async () => ({

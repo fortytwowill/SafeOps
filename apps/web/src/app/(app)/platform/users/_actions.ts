@@ -26,6 +26,7 @@ import { db, withSuperAdmin, type Database } from '@beaconhs/db'
 import { auditLog, roles, tenantUsers, tenants, users } from '@beaconhs/db/schema'
 import { assertNotImpersonating } from '@beaconhs/tenant'
 import { materializeUserIdentityAudienceObligations } from '@beaconhs/compliance'
+import { revokeInviteLinks } from '@beaconhs/auth'
 import { nextInviteGenerationDate } from '@beaconhs/auth/invites'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
@@ -33,6 +34,7 @@ import { setActiveTenant } from '@/lib/actions'
 import { sendMembershipInviteEmail } from '@/lib/invite-email'
 import { removeTenantMembership, restoreRemovedMembership } from '@/lib/tenant-membership-lifecycle'
 import { upsertRoleAssignments } from '@/lib/role-assignment-upsert'
+import { signPageMessage } from '@/lib/page-message'
 
 type Ctx = Awaited<ReturnType<typeof requireRequestContext>>
 
@@ -51,8 +53,8 @@ function userPath(userId: string): string {
 /** Redirect back to a user's identity page, optionally carrying an error/notice. */
 function backToUser(userId: string, msg: { error?: string; notice?: string } = {}): never {
   const q = new URLSearchParams()
-  if (msg.error) q.set('error', msg.error)
-  if (msg.notice) q.set('notice', msg.notice)
+  if (msg.error) q.set('error', signPageMessage(msg.error))
+  if (msg.notice) q.set('notice', signPageMessage(msg.notice))
   const qs = q.toString()
   redirect(qs ? `${userPath(userId)}?${qs}` : userPath(userId))
 }
@@ -398,6 +400,7 @@ export async function removeMembership(formData: FormData): Promise<void> {
   })
 
   if (!result.ok) backToUser(userId, { error: result.error })
+  await revokeInviteLinks(membershipId)
   revalidatePath(userPath(userId))
   revalidatePath('/platform/users')
   revalidatePath('/people')

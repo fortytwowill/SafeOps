@@ -678,7 +678,7 @@ export function createFormFlowAdapter(
         try {
           const { enqueuePdf } = await import('@beaconhs/jobs')
           const { resolveSubjectDefaultPdfTemplate } = await import('@/lib/pdf-templates')
-          const { renderTemplate } = await import('@beaconhs/email-render')
+          const { buildTemplatePdfPart } = await import('@/lib/flows/pdf-document')
           const pdfJobId = executionKey
             ? `flow-pdf|${createHash('sha256').update(executionKey).digest('hex')}`
             : undefined
@@ -688,21 +688,11 @@ export function createFormFlowAdapter(
             subjectId: responseId,
           })
           if (tpl) {
-            const headerVals = { ...values, page: '{{page}}', pages: '{{pages}}' }
             await enqueuePdf(
               {
                 kind: 'template_pdf',
                 tenantId: ctx.tenantId,
-                html: renderTemplate(tpl.compiledHtml, values, { escapeHtml: true }),
-                paperSize: tpl.paperSize,
-                orientation: tpl.orientation,
-                marginMm: tpl.marginMm,
-                headerHtml: tpl.headerHtml
-                  ? renderTemplate(tpl.headerHtml, headerVals, { escapeHtml: false })
-                  : null,
-                footerHtml: tpl.footerHtml
-                  ? renderTemplate(tpl.footerHtml, headerVals, { escapeHtml: false })
-                  : null,
+                ...buildTemplatePdfPart(tpl, values),
                 entityType: 'form_response',
                 entityId: responseId,
                 artifactTarget: { kind: 'form_response', responseId },

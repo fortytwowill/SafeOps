@@ -43,7 +43,13 @@ const mocks = vi.hoisted(() => {
     verifyInviteGrant: vi.fn(),
     instance,
     magicLink: vi.fn((options) => {
-      state.magicLinkOptions = options
+      const context = {
+        internalAdapter: { findUserByEmail: async () => ({ user: { id: 'user-1' } }) },
+      }
+      state.magicLinkOptions = {
+        ...options,
+        sendMagicLink: (args, ctx) => options!.sendMagicLink!(args, { ...ctx, context } as never),
+      }
       return { id: 'magic-link' }
     }),
     nextCookies: vi.fn(() => ({ id: 'next-cookies' })),
@@ -140,10 +146,10 @@ describe('lazy auth runtime', () => {
     mocks.inviteGrantFromCallbackURL.mockReturnValue('signed-grant')
     mocks.verifyInviteGrant.mockReturnValue({
       ok: true,
-      payload: { tenantId: 'tenant-1', userId: 'user-1', expiresAt },
+      payload: { membershipId: 'membership-1', tenantId: 'tenant-1', userId: 'user-1', expiresAt },
     })
     const before = mocks.state.options?.databaseHooks?.verification?.create?.before
-    const data = { expiresAt: new Date(Date.now() + 900000) }
+    const data = { value: '{"type":"magic-link"}', expiresAt: new Date(Date.now() + 900000) }
     const request = {
       path: '/sign-in/magic-link',
       body: { callbackURL: '/invite/accept?grant=signed-grant' },
@@ -154,7 +160,10 @@ describe('lazy auth runtime', () => {
     })
     await withAuthEmailContext({ tenantId: 'tenant-1', userId: 'user-1' }, async () => {
       await expect(before?.(data, request)).resolves.toEqual({
-        data: { expiresAt: new Date(expiresAt) },
+        data: {
+          value: '{"type":"magic-link","name":"membership-1"}',
+          expiresAt: new Date(expiresAt),
+        },
       })
       await expect(before?.(data, { path: '/request-password-reset' })).resolves.toBeUndefined()
       await mocks.state.magicLinkOptions?.sendMagicLink?.({

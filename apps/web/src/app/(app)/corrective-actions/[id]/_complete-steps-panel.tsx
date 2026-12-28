@@ -137,10 +137,12 @@ export function AddStepBody({
   caId,
   formId,
   closeHref,
+  canVerify,
 }: {
   caId: string
   formId: string
   closeHref: string
+  canVerify: boolean
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
@@ -195,6 +197,7 @@ export function AddStepBody({
       <div className="flex flex-wrap gap-1.5 text-xs">
         <GeneratedValue
           value={(Object.keys(KIND_META) as CompleteStep['kind'][]).map((k) => {
+            if (k === 'verification' && !canVerify) return null
             const meta = KIND_META[k]
             const Icon = meta.icon
             const active = kind === k

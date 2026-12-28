@@ -14,7 +14,7 @@ import { recordAudit } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
 import { canAccessResponseTemplate } from '@/app/(app)/apps/_lib/access'
 import { decodeSignatureDataUrl, withStoredSignatureAttachment } from '@/lib/signature-storage'
-import { canSeeGateRecord } from './gate-visibility'
+import { canSeeGateRecord, gateIsLive } from './gate-visibility'
 import { buildFlowAdapter, canManageSubjectGates } from './registry'
 
 class GateResolvedError extends Error {}
@@ -48,6 +48,9 @@ export async function resolveFlowGate(args: {
   )
   if (!gate) return { ok: false, error: 'Approval not found' }
   if (gate.status !== 'pending') return { ok: false, error: 'This approval was already resolved' }
+  if (!(await ctx.db((tx) => gateIsLive(tx, gate)))) {
+    return { ok: false, error: 'Approval not found' }
+  }
   if (
     gate.subjectType === 'form_template' &&
     !(await canAccessResponseTemplate(ctx, gate.subjectId, 'operate'))

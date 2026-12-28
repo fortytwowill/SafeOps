@@ -59,6 +59,8 @@ export type WopiGrant = {
   lessonId: string | null
   canWrite: boolean
   activeRoleId: string | null
+  /** The sign-in the editor was opened from; the grant ends with it. */
+  sessionId: string
   /** Expiry, ms since epoch. */
   exp: number
 }
@@ -129,6 +131,7 @@ export function verifyWopiToken(
       grant.audience !== 'author' &&
       grant.audience !== 'instructor' &&
       grant.audience !== 'learner') ||
+    !isBoundedString(grant.sessionId, 200) ||
     typeof grant.canWrite !== 'boolean' ||
     !isSafeInteger(issuedAt) ||
     !isSafeInteger(expiresAt) ||
@@ -153,6 +156,7 @@ export function verifyWopiToken(
     lessonId: grant.lessonId,
     canWrite: grant.canWrite,
     activeRoleId: grant.activeRoleId,
+    sessionId: grant.sessionId,
     exp: expiresAt,
   }
 }

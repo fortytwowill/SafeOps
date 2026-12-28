@@ -3,6 +3,12 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import type { RequestContext } from '@beaconhs/tenant'
 const auth = vi.hoisted(() => ({ context: null as RequestContext | null }))
 vi.mock('server-only', () => ({}))
+// The editor token is bound to the caller's session.
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
+vi.mock('@beaconhs/auth', async (actual) => ({
+  ...(await actual<object>()),
+  getAuth: () => ({ api: { getSession: async () => ({ session: { id: userId } }) } }),
+}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/auth', () => ({ requireRequestContext: async () => auth.context }))
 vi.mock('@/i18n/generated', () => ({
@@ -36,6 +42,7 @@ import {
   attachments,
   documents,
   documentVersions,
+  sessions,
   storageObjectDeletionOutbox,
   tenants,
   tenantUsers,
@@ -81,6 +88,12 @@ function signIn(...permissions: string[]) {
 beforeAll(async () => {
   await admin.db.insert(tenants).values({ id: tenantId, slug: tenantId, name: 'Version access' })
   await admin.db.insert(users).values({ id: userId, name: 'M', email: `${userId}@example.test` })
+  await admin.db.insert(sessions).values({
+    id: userId,
+    userId,
+    token: userId,
+    expiresAt: new Date(Date.now() + 3_600_000),
+  })
   await admin.db.insert(tenantUsers).values({ id: memberId, tenantId, userId })
   await admin.db.insert(attachments).values({
     id: attachmentId,
@@ -133,6 +146,7 @@ async function opened() {
       target: 'document',
       targetId: documentId,
       audience: 'document',
+      sessionId: userId,
       canWrite: false,
       activeRoleId: null,
     } as WopiGrant),

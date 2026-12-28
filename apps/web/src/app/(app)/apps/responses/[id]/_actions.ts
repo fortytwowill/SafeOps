@@ -1,7 +1,5 @@
 'use server'
 
-import { activePeopleWhere } from '@beaconhs/db'
-
 // Server actions backing the workflow-step UI on the form-response detail page.
 // These are the **only** writers to form_response_steps + form_responses.workflow_state
 // for the sign / advance / reject lifecycle.
@@ -35,7 +33,6 @@ import {
   formResponses,
   formTemplates,
   formTemplateVersions,
-  people,
   type FormResponseWorkflowState,
   type FormResponseWorkflowStepState,
   type FormSchemaV1,
@@ -52,7 +49,6 @@ import {
   isFinalResponseStatus,
 } from '@/app/(app)/apps/_lib/response-signoff'
 import { getEffectiveRoleKeys } from '@/lib/effective-roles'
-import { isUuid } from '@/lib/list-params'
 import { materializeFormResponseEvidenceChange } from '@/lib/forms/form-response-evidence'
 import { finalizeLock } from '@/lib/forms/form-response-lifecycle'
 
@@ -297,6 +293,17 @@ function resolveCurrentStepKey(
   return first.key
 }
 
+const NOT_SUBMITTED_ERROR = 'Finalize this record before signing it off'
+
+/** Sign-off follows a submit or Finalize, which check the required answers. */
+function neverSubmitted(response: typeof formResponses.$inferSelect): boolean {
+  return (
+    !response.submittedAt &&
+    !response.currentStep &&
+    (response.status === 'draft' || response.status === 'in_progress')
+  )
+}
+
 function canActOnWorkflowStep(
   ctx: Awaited<ReturnType<typeof requireRequestContext>>,
   response: typeof formResponses.$inferSelect,
@@ -322,7 +329,6 @@ export async function signWorkflowStep(args: {
   stepKey: string
   signatureDataUrl: string
   comment?: string | null
-  personId?: string | null
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const ctx = await requireRequestContext()
   if (!ctx.tenantId) return { ok: false, error: 'Active tenant required' }
@@ -373,19 +379,6 @@ export async function signWorkflowStep(args: {
     return { ok: false, error: 'Step already signed' }
   }
 
-  const personId = args.personId
-  if (personId) {
-    if (!isUuid(personId)) return { ok: false, error: 'Signer not found' }
-    const [person] = await ctx.db((tx) =>
-      tx
-        .select({ id: people.id })
-        .from(people)
-        .where(and(eq(people.id, personId), eq(people.tenantId, ctx.tenantId), activePeopleWhere()))
-        .limit(1),
-    )
-    if (!person) return { ok: false, error: 'Signer not found' }
-  }
-
   // Store only after every authorization/state check. The previous ordering
   // let an unauthorized or already-signed request create an orphaned object
   // before the action rejected it.
@@ -400,6 +393,7 @@ export async function signWorkflowStep(args: {
       if (isFinalResponseStatus(locked.status)) {
         throw new WorkflowMutationError(CLOSED_RESPONSE_ERROR)
       }
+      if (neverSubmitted(locked)) throw new WorkflowMutationError(NOT_SUBMITTED_ERROR)
       if (!canActOnWorkflowStep(ctx, locked, meta.step, roleKeys)) {
         throw new WorkflowMutationError('You are not assigned to this workflow step')
       }
@@ -424,7 +418,7 @@ export async function signWorkflowStep(args: {
           status: 'signed',
           signedAt: new Date(),
           signatureAttachmentId: attachmentId,
-          signedByPersonId: args.personId ?? null,
+          signedByPersonId: ctx.personId ?? null,
           signedByTenantUserId: ctx.membership?.id ?? null,
           comment: args.comment ?? null,
           rejectionReason: null,
@@ -533,6 +527,7 @@ export async function advanceWorkflowStep(args: {
       if (isFinalResponseStatus(before.status)) {
         return { ok: false as const, error: CLOSED_RESPONSE_ERROR }
       }
+      if (neverSubmitted(before)) return { ok: false as const, error: NOT_SUBMITTED_ERROR }
       if (!canActOnWorkflowStep(ctx, before, meta.step, roleKeys)) {
         return { ok: false as const, error: 'You are not assigned to this workflow step' }
       }
@@ -681,6 +676,7 @@ export async function rejectWorkflowStep(args: {
       if (isFinalResponseStatus(before.status)) {
         return { ok: false as const, error: CLOSED_RESPONSE_ERROR }
       }
+      if (neverSubmitted(before)) return { ok: false as const, error: NOT_SUBMITTED_ERROR }
       if (!canActOnWorkflowStep(ctx, before, meta.step, roleKeys)) {
         return { ok: false as const, error: 'You are not assigned to this workflow step' }
       }

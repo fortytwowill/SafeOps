@@ -1,7 +1,7 @@
 'use server'
 
 import { randomBytes, randomUUID } from 'node:crypto'
-import { and, count, eq, gt, isNull } from 'drizzle-orm'
+import { and, count, eq, gt, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { attachments, attachmentUploadReservations } from '@beaconhs/db/schema'
 import {
@@ -150,22 +150,6 @@ export async function requestUpload(input: z.infer<typeof requestSchema>): Promi
   try {
     await ensureStorageReady()
 
-    const [pending] = await ctx.db((tx) =>
-      tx
-        .select({ value: count() })
-        .from(attachmentUploadReservations)
-        .where(
-          and(
-            eq(attachmentUploadReservations.requestedBy, ctx.userId),
-            isNull(attachmentUploadReservations.consumedAt),
-            gt(attachmentUploadReservations.expiresAt, new Date()),
-          ),
-        ),
-    )
-    if ((pending?.value ?? 0) >= MAX_PENDING_UPLOADS_PER_USER) {
-      return { ok: false, error: 'Too many uploads are already pending. Try again shortly.' }
-    }
-
     const uploadId = randomUUID()
     const uploadToken = randomBytes(32).toString('base64url')
     const stagingKey = newPendingUploadKey({ tenantId: ctx.tenantId, uploadId })
@@ -179,8 +163,23 @@ export async function requestUpload(input: z.infer<typeof requestSchema>): Promi
       Date.now() + (useMultipart ? MULTIPART_RESERVATION_TTL_MS : STANDARD_RESERVATION_TTL_MS),
     )
 
-    await ctx.db((tx) =>
-      tx.insert(attachmentUploadReservations).values({
+    const reserved = await ctx.db(async (tx) => {
+      // One request at a time per person, so parallel requests cannot all pass the count.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`upload-reservations:${ctx.tenantId}:${ctx.userId}`}, 0))`,
+      )
+      const [pending] = await tx
+        .select({ value: count() })
+        .from(attachmentUploadReservations)
+        .where(
+          and(
+            eq(attachmentUploadReservations.requestedBy, ctx.userId),
+            isNull(attachmentUploadReservations.consumedAt),
+            gt(attachmentUploadReservations.expiresAt, new Date()),
+          ),
+        )
+      if ((pending?.value ?? 0) >= MAX_PENDING_UPLOADS_PER_USER) return false
+      await tx.insert(attachmentUploadReservations).values({
         id: uploadId,
         tenantId: ctx.tenantId,
         requestedBy: ctx.userId,
@@ -192,8 +191,12 @@ export async function requestUpload(input: z.infer<typeof requestSchema>): Promi
         sizeBytes: parsed.data.sizeBytes,
         verificationTokenHash: hashUploadToken(uploadToken),
         expiresAt,
-      }),
-    )
+      })
+      return true
+    })
+    if (!reserved) {
+      return { ok: false, error: 'Too many uploads are already pending. Try again shortly.' }
+    }
 
     let multipartUploadId: string | null = null
     try {

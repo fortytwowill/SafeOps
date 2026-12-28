@@ -10,6 +10,27 @@ vi.mock('@/lib/audit', () => ({
   recordAudit: audit.record,
   recordAuditInTransaction: audit.inTransaction,
 }))
+vi.mock('@/lib/signature-storage', () => ({
+  withStoredSignatureAttachment: (
+    ctx: RequestContext,
+    _ink: string,
+    write: (tx: unknown, attachmentId: string) => Promise<void>,
+  ) =>
+    ctx.db(async (tx) => {
+      const [stored] = await tx
+        .insert(attachments)
+        .values({
+          tenantId: ctx.tenantId,
+          kind: 'signature',
+          r2Key: `t/${ctx.tenantId}/${randomUUID()}.png`,
+          filename: 'signature.png',
+          contentType: 'image/png',
+          sizeBytes: 1,
+        })
+        .returning()
+      await write(tx, stored!.id)
+    }),
+}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 import { and, eq } from 'drizzle-orm'
@@ -33,7 +54,7 @@ import {
 } from '@beaconhs/db/schema'
 import { createFormFlowAdapter } from '@/app/(app)/apps/_lib/form-flow-adapter'
 import { saveAppRecordEdits } from '@/app/(app)/apps/_lib/record-edits'
-import { advanceWorkflowStep, rejectWorkflowStep } from './_actions'
+import { advanceWorkflowStep, rejectWorkflowStep, signWorkflowStep } from './_actions'
 import {
   finalizeResponse,
   lockResponse,
@@ -124,6 +145,8 @@ beforeEach(async () => {
   })
 })
 afterAll(async () => {
+  await admin.db.delete(formResponses).where(eq(formResponses.tenantId, tenantId))
+  await admin.db.delete(attachments).where(eq(attachments.tenantId, tenantId))
   await admin.db
     .delete(storageObjectDeletionOutbox)
     .where(eq(storageObjectDeletionOutbox.tenantId, tenantId))
@@ -433,4 +456,42 @@ it('lets a lock role lock and unlock only records it may see', async () => {
   } finally {
     auth.context = own
   }
+})
+
+it('does not let a sign-off close a record that was never submitted', async () => {
+  const set = (values: Partial<typeof formResponses.$inferInsert>) =>
+    admin.db.update(formResponses).set(values).where(eq(formResponses.id, responseId))
+  await set({ status: 'in_progress', submittedAt: null, currentStep: null })
+  const refused = { ok: false, error: 'Finalize this record before signing it off' }
+  expect(await advance()).toEqual(refused)
+  expect(await rejectWorkflowStep({ responseId, currentStepKey: 'approve', reason: 'no' })).toEqual(
+    refused,
+  )
+  expect((await response()).status).toBe('in_progress')
+  // A flow can move a record to review without a submit.
+  await set({ status: 'in_review' })
+  expect(await advance()).toMatchObject({ ok: true, closed: true })
+})
+
+it('records the person of the account that signs, whatever the request says', async () => {
+  const [own, colleague] = await admin.db
+    .insert(people)
+    .values([
+      { tenantId, firstName: 'Own', lastName: 'Person' },
+      { tenantId, firstName: 'Col', lastName: 'League' },
+    ])
+    .returning()
+  auth.context = { ...auth.context!, personId: own!.id }
+  const signed = await signWorkflowStep({
+    responseId,
+    stepKey: 'approve',
+    signatureDataUrl: 'data:image/png;base64,AA==',
+    personId: colleague!.id,
+  } as never)
+  expect(signed).toEqual({ ok: true })
+  const [step] = await admin.db
+    .select()
+    .from(formResponseSteps)
+    .where(eq(formResponseSteps.responseId, responseId))
+  expect(step).toMatchObject({ signedByPersonId: own!.id, signedByTenantUserId: user.member })
 })

@@ -19,6 +19,7 @@ import {
 import { personGroupMemberships, personGroups } from '@beaconhs/db/schema'
 import { requireModuleManage } from '@/lib/module-admin/guard'
 import { parseListParams } from '@/lib/list-params'
+import { readPageMessage } from '@/lib/page-message'
 import { ListPageLayout } from '@/components/page-layout'
 import { Pagination } from '@/components/pagination'
 import { SearchInput } from '@/components/search-input'
@@ -43,7 +44,7 @@ export default async function GroupsPage({
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const sp = await searchParams
-  const errorMessage = typeof sp.error === 'string' ? sp.error : null
+  const errorMessage = readPageMessage(sp.error) ?? null
   const params = parseListParams(sp, { sort: 'name', dir: 'asc', perPage: 25, allowedSorts: SORTS })
   const ctx = await requireModuleManage('people')
 

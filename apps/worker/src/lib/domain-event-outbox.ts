@@ -112,7 +112,7 @@ export async function drainDomainEventOutbox(
               tenantId: event.tenantId,
               db: <T>(fn: (tx: Database) => Promise<T>) => withTenant(db, event.tenantId, fn),
             }
-            await publishIntegrationEvent(ctx, event.payload.integration, event.id)
+            await publishIntegrationEvent(ctx, event.payload.integration, event)
             leaseAt = await renewDomainEventLease(event.id, leaseAt, 'integrationPublishedAt')
           }
           if (event.payload.web && !event.webPublishedAt) {

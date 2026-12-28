@@ -17,7 +17,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { executeFlowPlan } from '@/lib/flows/execute-flow-plan'
 import { createVehicleLogFlowAdapter } from '@/lib/flows/adapters/vehicle-log'
-import { canReadVehicleLog, vehicleLogEntryScopeWhere } from './_access-policy'
+import { canEditDriverLog, canReadVehicleLog, vehicleLogEntryScopeWhere } from './_access-policy'
 import { resolveVehicleEquipmentWhere } from './_equipment-policy'
 import { isUuid } from '@/lib/list-params'
 
@@ -68,7 +68,7 @@ export async function runVehicleLogAction(input: {
     const [entry] = await ctx.db(async (tx) => {
       const { where: vehicleWhere } = await resolveVehicleEquipmentWhere(ctx, tx)
       return tx
-        .select({ id: truckLogEntries.id })
+        .select({ driverPersonId: truckLogEntries.driverPersonId })
         .from(truckLogEntries)
         .where(
           and(eq(truckLogEntries.id, input.entryId), vehicleLogEntryScopeWhere(ctx, vehicleWhere)),
@@ -89,7 +89,12 @@ export async function runVehicleLogAction(input: {
     )
     if (node && node.data.kind === 'trigger' && node.data.trigger.trigger === 'manual') {
       const td = node.data.trigger
-      if (td.requirePermission && !can(ctx, td.requirePermission)) {
+      // The author may open a button to other people; without that, it takes the edit right.
+      if (
+        td.requirePermission
+          ? !can(ctx, td.requirePermission)
+          : !canEditDriverLog(ctx, entry.driverPersonId)
+      ) {
         return { ok: false, error: 'You do not have permission to run this action' }
       }
       if (td.showIf && !evaluateLogicRule(td.showIf, { values, rows: {}, entities: {} })) {

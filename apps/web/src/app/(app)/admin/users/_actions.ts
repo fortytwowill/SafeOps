@@ -15,7 +15,7 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
 import { and, asc, eq, isNull, or } from 'drizzle-orm'
-import { getAuth, withAuthEmailContext } from '@beaconhs/auth'
+import { getAuth, revokeInviteLinks, withAuthEmailContext } from '@beaconhs/auth'
 import { nextInviteGenerationDate } from '@beaconhs/auth/invites'
 import {
   auditLog,
@@ -43,6 +43,7 @@ import { IMPERSONATION_CEILING_ERROR, IMPERSONATION_TTL_MS } from '@/lib/imperso
 import { sendMembershipInviteEmail } from '@/lib/invite-email'
 import { upsertRoleAssignments } from '@/lib/role-assignment-upsert'
 import { removeTenantMembership, restoreRemovedMembership } from '@/lib/tenant-membership-lifecycle'
+import { pageMessageParam, signPageMessage } from '@/lib/page-message'
 import { parseRoleScope } from './_scope-data'
 
 const PERMISSIONS = new Set<string>(PERMISSION_CATALOGUE as unknown as string[])
@@ -56,7 +57,7 @@ function detailPath(membershipId: string): string {
 }
 
 function backToDetail(membershipId: string, error: string): never {
-  redirect(`${detailPath(membershipId)}?error=${encodeURIComponent(error)}`)
+  redirect(`${detailPath(membershipId)}?error=${pageMessageParam(error)}`)
 }
 
 /** Redirect back to a specific tab, optionally carrying an error or success notice. */
@@ -66,8 +67,8 @@ function backToTab(
   msg: { error?: string; notice?: string } = {},
 ): never {
   const q = new URLSearchParams({ tab })
-  if (msg.error) q.set('error', msg.error)
-  if (msg.notice) q.set('notice', msg.notice)
+  if (msg.error) q.set('error', signPageMessage(msg.error))
+  if (msg.notice) q.set('notice', signPageMessage(msg.notice))
   redirect(`${detailPath(membershipId)}?${q.toString()}`)
 }
 
@@ -126,11 +127,11 @@ export async function inviteUser(formData: FormData): Promise<void> {
   const scope = parseRoleScope(String(formData.get('scope') ?? ''))
 
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-    redirect(`/admin/users/invite?error=${encodeURIComponent('Enter a valid email address.')}`)
+    redirect(`/admin/users/invite?error=${pageMessageParam('Enter a valid email address.')}`)
   }
 
   if (!(await accountEmailAllowed(ctx.tenantId, email))) {
-    redirect(`/admin/users/invite?error=${encodeURIComponent(ACCOUNT_EMAIL_LIMIT_ERROR)}`)
+    redirect(`/admin/users/invite?error=${pageMessageParam(ACCOUNT_EMAIL_LIMIT_ERROR)}`)
   }
   const result = await ctx.db(async (tx) => {
     const [tenant] = await tx
@@ -253,7 +254,7 @@ export async function inviteUser(formData: FormData): Promise<void> {
   })
 
   if ('error' in result && result.error) {
-    redirect(`/admin/users/invite?error=${encodeURIComponent(result.error)}`)
+    redirect(`/admin/users/invite?error=${pageMessageParam(result.error)}`)
   }
 
   if (result.already) {
@@ -532,6 +533,7 @@ export async function removeMember(formData: FormData): Promise<void> {
     return { ok: true } as const
   })
   if ('error' in result && result.error) backToDetail(membershipId, result.error)
+  await revokeInviteLinks(membershipId)
   revalidatePath('/admin/users')
   revalidatePath('/people')
   revalidatePath('/people/[id]', 'page')

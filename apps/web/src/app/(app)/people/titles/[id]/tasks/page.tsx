@@ -41,6 +41,7 @@ import { FilterChips } from '@/components/filter-bar'
 import { formatDate } from '@/lib/datetime'
 import { isUuid, mergeHref, parseListParams } from '@/lib/list-params'
 import { requireModuleManage } from '@/lib/module-admin/guard'
+import { readPageMessage } from '@/lib/page-message'
 import { TabNav, pickActiveTab } from '@/components/tab-nav'
 import {
   acknowledgeTitleTask,
@@ -78,7 +79,7 @@ export default async function TitleTasksPage({
 
   const sp = await searchParams
   const active = pickActiveTab(sp, TABS, 'manage')
-  const errorMessage = typeof sp.error === 'string' ? sp.error : null
+  const errorMessage = readPageMessage(sp.error) ?? null
   const requestedTaskStatus =
     sp.taskStatus === 'archived' || sp.taskStatus === 'all' ? sp.taskStatus : 'active'
   const taskStatus = active === 'matrix' ? 'active' : requestedTaskStatus

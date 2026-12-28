@@ -14,6 +14,7 @@ import { countComplianceAudienceTargetUses } from '@beaconhs/compliance'
 import { requireRequestContext } from '@/lib/auth'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
+import { pageMessageParam } from '@/lib/page-message'
 
 type SaveResult = { ok: true } | { ok: false; error: string }
 
@@ -125,7 +126,7 @@ export async function deleteTrade(formData: FormData): Promise<void> {
   if (result.state === 'assigned') {
     revalidatePath(TRADES_BASE)
     redirect(
-      `${TRADES_BASE}?error=${encodeURIComponent(
+      `${TRADES_BASE}?error=${pageMessageParam(
         `"${result.row.name}" is assigned to ${result.usage} ${result.usage === 1 ? 'person' : 'people'}. Reassign them before deleting.`,
       )}`,
     )
@@ -133,7 +134,7 @@ export async function deleteTrade(formData: FormData): Promise<void> {
   if (result.state === 'required') {
     revalidatePath(TRADES_BASE)
     redirect(
-      `${TRADES_BASE}?error=${encodeURIComponent(
+      `${TRADES_BASE}?error=${pageMessageParam(
         `"${result.row.name}" is used by ${result.requirements} compliance ${result.requirements === 1 ? 'requirement' : 'requirements'}. Change those audiences before deleting.`,
       )}`,
     )
@@ -215,7 +216,7 @@ export async function deleteCrew(formData: FormData): Promise<void> {
   if (usage > 0) {
     revalidatePath(CREWS_BASE)
     redirect(
-      `${CREWS_BASE}?error=${encodeURIComponent(
+      `${CREWS_BASE}?error=${pageMessageParam(
         `"${row.name}" is assigned to ${usage} ${usage === 1 ? 'person' : 'people'}. Reassign them before deleting.`,
       )}`,
     )

@@ -274,6 +274,14 @@ function withTimeout<T>(
   })
 }
 
+/**
+ * One answer for a name that does not exist and a name with a private address:
+ * telling them apart would let a tenant list the hosts of our own network.
+ */
+function rejectUnverifiedHost(cause?: unknown): never {
+  throw new Error('Outbound host could not be verified as a public destination.', { cause })
+}
+
 async function systemResolver(hostname: string): Promise<readonly LookupAddress[]> {
   return dnsLookup(hostname, { all: true, verbatim: true })
 }
@@ -298,13 +306,17 @@ export async function resolvePublicHost(
     MAX_TIMEOUT_MS,
     'DNS timeout',
   )
+  const lookup = (options.resolver ?? systemResolver)(hostname)
   const addresses = await withTimeout(
-    (options.resolver ?? systemResolver)(hostname),
+    allowNonPublic ? lookup : lookup.catch(rejectUnverifiedHost),
     timeoutMs,
     'Outbound DNS lookup timed out.',
     options.signal,
   )
-  if (addresses.length === 0) throw new Error('Outbound host did not resolve to an address.')
+  if (addresses.length === 0) {
+    if (!allowNonPublic) rejectUnverifiedHost()
+    throw new Error('Outbound host did not resolve to an address.')
+  }
 
   // Reject the entire hostname if any answer is private/special. Choosing only
   // a public answer would still permit rebinding or round-robin fallback to a
@@ -316,7 +328,7 @@ export async function resolvePublicHost(
       throw new Error('Outbound DNS returned an invalid address family.')
     }
     const resolvedFamily: 4 | 6 = family
-    if (!allowNonPublic) assertPublicAddress(entry.address)
+    if (!allowNonPublic && !isPublicIpAddress(entry.address)) rejectUnverifiedHost()
     if (entry.family !== resolvedFamily) {
       throw new Error('Outbound DNS returned an invalid address family.')
     }

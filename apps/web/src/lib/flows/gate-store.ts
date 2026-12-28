@@ -5,7 +5,7 @@ import 'server-only'
 // executor can import recordFlowGate without an import cycle.
 
 import { and, eq } from 'drizzle-orm'
-import { flowGates, tenantUsers, users } from '@beaconhs/db/schema'
+import { flowGates, formAutomations, tenantUsers, users } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
 
 export type PendingFlowGate = {
@@ -72,6 +72,11 @@ export async function getPendingFlowGatesForSubject(
         assigneeEmail: users.email,
       })
       .from(flowGates)
+      // A gate of a flow that is turned off comes back with the flow.
+      .innerJoin(
+        formAutomations,
+        and(eq(formAutomations.id, flowGates.flowId), eq(formAutomations.enabled, true)),
+      )
       .leftJoin(tenantUsers, eq(tenantUsers.id, flowGates.assigneeTenantUserId))
       .leftJoin(users, eq(users.id, tenantUsers.userId))
       .where(
