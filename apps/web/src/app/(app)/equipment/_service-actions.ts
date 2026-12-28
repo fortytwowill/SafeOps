@@ -8,7 +8,7 @@ import { equipmentMeters, equipmentServicePlans } from '@beaconhs/db/schema'
 import { assertCan } from '@beaconhs/tenant'
 import { complianceDate, resolveComplianceClock } from '@beaconhs/compliance'
 import { requireRequestContext } from '@/lib/auth'
-import { requireUuidInput, requiredTextInput } from '@/lib/mutation-input'
+import { requireUuidInput, requiredDateInput, requiredTextInput } from '@/lib/mutation-input'
 import {
   lockServiceItem,
   persistServicePlan,
@@ -50,7 +50,7 @@ export async function recordServiceCompletion(input: Parameters<typeof completeS
   try {
     await ctx.db(async (tx) => {
       const today = complianceDate(await resolveComplianceClock(tx, ctx.tenantId))
-      if (input.completedOn > today)
+      if (requiredDateInput(input.completedOn, 'Completion date') > today)
         throw new Error('A completed maintenance date cannot be in the future.')
       await completeServicePlan(tx, ctx, input)
     })
