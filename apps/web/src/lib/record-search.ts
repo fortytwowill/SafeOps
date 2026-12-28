@@ -20,6 +20,15 @@ export function recordSearchTerm(query: string): string {
   return `%${query.trim().replace(/[%_\\]/g, (character) => `\\${character}`)}%`
 }
 
+const personFields = [
+  people.firstName,
+  people.lastName,
+  sql<string>`${people.firstName} || ' ' || ${people.lastName}`,
+  people.formalName,
+  people.employeeNo,
+  primaryPersonTitleName(people.id, people.tenantId),
+] as const
+
 // Search business fields deliberately, independently of table columns. Do not
 // include verification tokens, internal IDs, or arbitrary private metadata.
 const fields = {
@@ -35,15 +44,9 @@ const fields = {
     equipmentItems.description,
     equipmentItems.notes,
   ],
-  people: [
-    people.firstName,
-    people.lastName,
-    sql<string>`${people.firstName} || ' ' || ${people.lastName}`,
-    people.formalName,
-    people.employeeNo,
-    people.email,
-    primaryPersonTitleName(people.id, people.tenantId),
-  ],
+  people: [...personFields, people.email],
+  // A kiosk is open to anyone with its PIN: a match on an address would reveal it.
+  station_people: personFields,
   incidents: [incidents.reference, incidents.title, incidents.description],
   corrective_actions: [
     correctiveActions.reference,
