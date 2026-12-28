@@ -1,13 +1,17 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { eq, like } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { createClient } from '@beaconhs/db'
 import {
   apiKeys,
+  formResponseParticipants,
   formResponses,
   formTemplateVersions,
   formTemplates,
+  people,
   tenants,
+  tenantUsers,
+  users,
 } from '@beaconhs/db/schema'
 import type { FormSchemaV1 } from '@beaconhs/forms-core'
 
@@ -56,7 +60,7 @@ async function addResponse(fields: Partial<typeof formResponses.$inferInsert> = 
     .returning()
   return row!.id
 }
-async function patch(id: string, body: object, permissions: Permissions) {
+async function patch(id: string, body: object, permissions: Permissions, createdBy?: string) {
   const token = `bhs_live_${randomBytes(32).toString('base64url')}`
   await admin.db.insert(apiKeys).values({
     tenantId,
@@ -65,6 +69,7 @@ async function patch(id: string, body: object, permissions: Permissions) {
     keyHash: createHash('sha256').update(token).digest('hex'),
     permissions,
     builderTemplateIds: [templateId],
+    createdBy,
   })
   const response = await PATCH(
     new Request(`http://localhost/api/v1/apps/permit/responses/${id}`, {
@@ -80,6 +85,16 @@ async function patch(id: string, body: object, permissions: Permissions) {
   )
   return { status: response.status, text: await response.text() }
 }
+/** A member with a person record of their own. */
+async function addMember(firstName: string) {
+  const [userId, memberId, personId] = [randomUUID(), randomUUID(), randomUUID()]
+  await admin.db
+    .insert(users)
+    .values({ id: userId, name: firstName, email: `${firstName}@${tenantId}.test` })
+  await admin.db.insert(tenantUsers).values({ id: memberId, tenantId, userId, status: 'active' })
+  await admin.db.insert(people).values({ id: personId, tenantId, userId, firstName, lastName: 'T' })
+  return { userId, memberId, personId }
+}
 const EDITOR: Permissions = ['forms.response.update.own', 'forms.response.read.all']
 
 beforeAll(async () => {
@@ -93,6 +108,7 @@ beforeAll(async () => {
 })
 afterAll(async () => {
   await admin.db.delete(tenants).where(eq(tenants.id, tenantId))
+  await admin.db.delete(users).where(like(users.email, `%@${tenantId}.test`))
   await admin.sql.end()
 })
 
@@ -104,4 +120,24 @@ it('lets a key edit responses only when it may also read them all', async () => 
   const done = await patch(id, { fields: { note: 'new' } }, EDITOR)
   expect(done.text).toContain('"note":"new"')
   expect(done.status).toBe(200)
+})
+
+it('keeps the person who submitted the response, not the creator of the key', async () => {
+  const submitter = await addMember('submitter')
+  const keyCreator = await addMember('creator')
+  const submitters = async (id: string) =>
+    (
+      await admin.db
+        .select({ personId: formResponseParticipants.personId })
+        .from(formResponseParticipants)
+        .where(eq(formResponseParticipants.responseId, id))
+    ).map((row) => row.personId)
+
+  const own = await addResponse({ submittedBy: submitter.memberId })
+  expect((await patch(own, { fields: {} }, EDITOR, keyCreator.userId)).status).toBe(200)
+  expect(await submitters(own)).toEqual([submitter.personId])
+
+  const byApi = await addResponse()
+  expect((await patch(byApi, { fields: {} }, EDITOR, keyCreator.userId)).status).toBe(200)
+  expect(await submitters(byApi)).toEqual([])
 })

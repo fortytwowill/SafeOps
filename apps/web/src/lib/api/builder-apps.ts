@@ -39,7 +39,10 @@ import { DEFAULT_LOCALE, localizeText, type AppLocale } from '@beaconhs/i18n'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { clearSignaturesOfChangedAnswers } from '@/app/(app)/apps/_lib/response-signoff'
 import { computeFormScore } from '@/app/(app)/apps/_lib/score-router'
-import { repopulateParticipants } from '@/app/(app)/apps/_lib/participants'
+import {
+  repopulateParticipants,
+  responseSubmitterPersonId,
+} from '@/app/(app)/apps/_lib/participants'
 import { answerFileError } from '@/lib/attachment-linking'
 import { recordAudit } from '@/lib/audit'
 import { submitFormResponseLifecycle } from '@/lib/forms/form-response-lifecycle'
@@ -743,11 +746,6 @@ export async function updateBuilderAppResponse(
       )
     }
 
-    const [submitterPerson] = await tx
-      .select({ id: people.id })
-      .from(people)
-      .where(and(eq(people.tenantId, ctx.tenantId), eq(people.userId, ctx.userId)))
-      .limit(1)
     await repopulateParticipants(tx, {
       tenantId: ctx.tenantId,
       responseId: id,
@@ -756,7 +754,11 @@ export async function updateBuilderAppResponse(
       schema: row.schema,
       data: nextData,
       submittedAt: row.response.submittedAt ?? new Date(),
-      submitterPersonId: submitterPerson?.id ?? null,
+      submitterPersonId: await responseSubmitterPersonId(
+        tx,
+        ctx.tenantId,
+        row.response.submittedBy,
+      ),
     })
 
     return { before: row.response, updated, version: row.version, schema: row.schema }
