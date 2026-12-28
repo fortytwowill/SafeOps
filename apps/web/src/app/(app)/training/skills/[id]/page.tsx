@@ -495,7 +495,7 @@ export default async function SkillAssignmentPage({
                       </CardTitle>
                       <GeneratedValue
                         value={
-                          canManage ? (
+                          canManage && !isRevoked ? (
                             <Link href={`${basePath}?tab=files&drawer=upload-file`}>
                               <Button size="sm">
                                 <GeneratedText id="m_06dc5804d9c769" />
@@ -544,7 +544,7 @@ export default async function SkillAssignmentPage({
                                   assignmentId={id}
                                   file={file}
                                   attachment={attachment}
-                                  canManage={canManage}
+                                  canManage={canManage && !isRevoked}
                                   timeZone={ctx.timezone}
                                   locale={ctx.locale}
                                 />
@@ -588,7 +588,7 @@ export default async function SkillAssignmentPage({
 
         <GeneratedValue
           value={
-            canManage ? (
+            canManage && !isRevoked ? (
               <TrainingFilesDrawer
                 recordId={id}
                 addFileAction={attachSkillFile}
