@@ -15,7 +15,7 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
 import { and, asc, eq, isNull, or } from 'drizzle-orm'
-import { getAuth, withAuthEmailContext } from '@beaconhs/auth'
+import { getAuth, revokeInviteLinks, withAuthEmailContext } from '@beaconhs/auth'
 import { nextInviteGenerationDate } from '@beaconhs/auth/invites'
 import {
   auditLog,
@@ -507,6 +507,7 @@ export async function removeMember(formData: FormData): Promise<void> {
     return { ok: true } as const
   })
   if ('error' in result && result.error) backToDetail(membershipId, result.error)
+  await revokeInviteLinks(membershipId)
   revalidatePath('/admin/users')
   revalidatePath('/people')
   revalidatePath('/people/[id]', 'page')

@@ -5,12 +5,12 @@ import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { magicLink } from 'better-auth/plugins'
 import { nextCookies } from 'better-auth/next-js'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, sql, type SQL } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
 import { PRODUCT_NAME } from '@beaconhs/safeops-brand'
 import { db, withSuperAdmin } from '@beaconhs/db'
-import { tenants, tenantUsers, webpushSubscriptions } from '@beaconhs/db/schema'
+import { tenants, tenantUsers, verification, webpushSubscriptions } from '@beaconhs/db/schema'
 import {
   PUBLIC_LOCALE_COOKIE,
   DEFAULT_LOCALE,
@@ -23,6 +23,7 @@ import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import {
   acceptInviteAfterMagicLink,
   inviteGrantFromCallbackURL,
+  type InviteGrantPayload,
   verifyInviteGrant,
 } from './invites'
 import { verifyLegacyOrCurrentPassword } from './legacy-password'
@@ -108,7 +109,7 @@ async function authEmailLocale(
   return localeFromRequest(request)
 }
 
-function invitationExpiry(callbackURL: unknown, baseURL: string): Date | null {
+function invitationGrant(callbackURL: unknown, baseURL: string): InviteGrantPayload | null {
   const context = authEmailContext.getStore()
   if (!context?.userId) return null
   const grant = inviteGrantFromCallbackURL(callbackURL, baseURL)
@@ -121,7 +122,21 @@ function invitationExpiry(callbackURL: unknown, baseURL: string): Date | null {
   ) {
     return null
   }
-  return new Date(verified.payload.expiresAt)
+  return verified.payload
+}
+
+/** End the sign-in links sent for this invitation. An unused one works for seven days. */
+export async function revokeInviteLinks(membershipId: string): Promise<void> {
+  getAuth()
+  const end = `,"name":${JSON.stringify(membershipId)}}`
+  await deleteMagicLinks(sql`right(${verification.value}, ${end.length}::int) = ${end}`)
+}
+
+async function deleteMagicLinks(which: SQL): Promise<void> {
+  if (!authPool) throw new Error('[auth] The auth runtime is not ready.')
+  await drizzle(authPool)
+    .delete(verification)
+    .where(and(sql`starts_with(${verification.value}, '{"type":"magic-link",')`, which))
 }
 
 /**
@@ -173,7 +188,11 @@ function createAuth() {
       requireEmailVerification: false,
       // A reset is how someone takes their account back, so it signs out every device.
       revokeSessionsOnPasswordReset: true,
-      onPasswordReset: ({ user }) => deletePushSubscriptions(user.id),
+      onPasswordReset: async ({ user }) => {
+        await deletePushSubscriptions(user.id)
+        const start = `{"type":"magic-link","email":${JSON.stringify(user.email.toLowerCase())}`
+        await deleteMagicLinks(sql`starts_with(lower(${verification.value}), ${start})`)
+      },
       minPasswordLength: 8,
       autoSignIn: true,
       password: {
@@ -219,10 +238,15 @@ function createAuth() {
     databaseHooks: {
       verification: {
         create: {
-          before: async (verification, ctx) => {
+          before: async (row, ctx) => {
             if (ctx?.path !== '/sign-in/magic-link') return
-            const expiresAt = invitationExpiry(ctx.body?.callbackURL, baseURL)
-            if (expiresAt) return { data: { ...verification, expiresAt } }
+            const invite = invitationGrant(ctx.body?.callbackURL, baseURL)
+            if (!invite) return
+            await revokeInviteLinks(invite.membershipId)
+            // The stored name serves sign-up only, which is off. It marks the invitation here,
+            // so that removing or resending it can end this link.
+            const value = JSON.stringify({ ...JSON.parse(row.value), name: invite.membershipId })
+            return { data: { ...row, value, expiresAt: new Date(invite.expiresAt) } }
           },
         },
       },
@@ -240,7 +264,7 @@ function createAuth() {
             await authEmailLocale(undefined, (ctx as { request?: Request } | undefined)?.request),
           )
           const invite = Boolean(
-            invitationExpiry(new URL(url).searchParams.get('callbackURL'), baseURL),
+            invitationGrant(new URL(url).searchParams.get('callbackURL'), baseURL),
           )
           const tenantName =
             typeof metadata?.tenantName === 'string' && metadata.tenantName.trim()
