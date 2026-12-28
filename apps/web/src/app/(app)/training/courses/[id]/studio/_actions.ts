@@ -22,7 +22,7 @@ import {
   trainingLessons,
 } from '@beaconhs/db/schema'
 import { assertComplianceTargetCanRetire } from '@beaconhs/compliance'
-import { sanitizeDocumentHtml } from '@beaconhs/forms-core'
+import { isRichTextTooCostly, sanitizeDocumentHtml } from '@beaconhs/forms-core'
 import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { requireRequestContext } from '@/lib/auth'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
@@ -717,7 +717,9 @@ export async function saveLessonRich(lessonId: string, courseId: string, html: s
   assertCanManageModule(ctx, 'training')
   lessonId = requireTrainingUuid(lessonId, 'Lesson')
   courseId = requireTrainingUuid(courseId, 'Course')
-  if (typeof html !== 'string' || html.length > 2_000_000) throw new Error('Content too large')
+  if (typeof html !== 'string' || html.length > 2_000_000 || isRichTextTooCostly(html)) {
+    throw new Error('Content too large')
+  }
   const updated = await ctx.db(async (tx) => {
     await requireActiveCourse(tx, courseId)
     const [row] = await tx
@@ -796,6 +798,7 @@ export async function updateCourseSettings(courseId: string, formData: FormData)
     'Course description',
     2_000_000,
   )
+  if (isRichTextTooCostly(descriptionRaw ?? '')) throw new Error('Content too large')
   const description = descriptionRaw ? sanitizeDocumentHtml(descriptionRaw) : null
   const deliveryType = requireTrainingEnum(
     formData.get('deliveryType'),
@@ -809,6 +812,7 @@ export async function updateCourseSettings(courseId: string, formData: FormData)
     'Course instructions',
     2_000_000,
   )
+  if (isRichTextTooCostly(instructionsRaw ?? '')) throw new Error('Content too large')
   const instructions = instructionsRaw ? sanitizeDocumentHtml(instructionsRaw) : null
   const durationMinutes = optionalTrainingInteger(
     formData.get('durationMinutes'),

@@ -6,6 +6,7 @@
 // hidden in malformed or nested markup.
 
 import DOMPurify from 'isomorphic-dompurify'
+import { isMarkupTooCostly } from '@beaconhs/email-render/markup-cost'
 
 type TextTreeNode = {
   childNodes?: ArrayLike<TextTreeNode>
@@ -58,12 +59,17 @@ function appendText(node: TextTreeNode, out: string[]): void {
 /** Convert rich-text HTML to readable plaintext, preserving block line breaks. */
 export function htmlToText(html: string | null | undefined): string {
   if (!html) return ''
-  const root = DOMPurify.sanitize(html, {
-    ALLOWED_ATTR: [],
-    RETURN_DOM: true,
-  }) as unknown as TextTreeNode
   const out: string[] = []
-  appendText(root, out)
+  if (isMarkupTooCostly(html)) {
+    // Shown as written: it is only ever used as text.
+    out.push(html)
+  } else {
+    const root = DOMPurify.sanitize(html, {
+      ALLOWED_ATTR: [],
+      RETURN_DOM: true,
+    }) as unknown as TextTreeNode
+    appendText(root, out)
+  }
   return out
     .join('')
     .replace(/\u00a0/g, ' ')

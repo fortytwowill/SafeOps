@@ -1,3 +1,4 @@
+import { isMarkupTooCostly } from '@beaconhs/email-render/markup-cost'
 import {
   evaluateLogicRule,
   MAX_LONG_TEXT_LENGTH,
@@ -106,7 +107,8 @@ function scanMarkup(html: string): number | null {
       attributes += tagAttributes
       ignoreClosesBefore = markup.end
     }
-    const name = match[2]?.toLowerCase()
+    // A-Z only, as the parser does: toLowerCase() also turns the Kelvin sign into k.
+    const name = match[2]?.replace(/[A-Z]+/g, (letters) => letters.toLowerCase())
     if (name === undefined) continue
     if (match[1]) {
       if (outside && open.at(-1)?.name === name) openFormatting -= open.pop()!.formatting
@@ -134,7 +136,8 @@ function richTextCost(html: string): { tags: number; attributes: number } | null
   const tags = countTags(html)
   if (tags > MAX_RICH_TEXT_TAGS) return null
   const attributes = scanMarkup(html)
-  return attributes === null || attributes > MAX_RICH_TEXT_ATTRIBUTES ? null : { tags, attributes }
+  if (attributes === null || attributes > MAX_RICH_TEXT_ATTRIBUTES) return null
+  return isMarkupTooCostly(html) ? null : { tags, attributes }
 }
 const MAX_NUMERIC_ABS = 1_000_000_000
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i

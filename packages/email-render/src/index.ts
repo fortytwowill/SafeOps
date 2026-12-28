@@ -14,6 +14,7 @@ import DOMPurify from 'isomorphic-dompurify'
 import { PRODUCT_NAME } from '@beaconhs/safeops-brand'
 import type { AppLocale } from '@beaconhs/i18n'
 import { translateSystemCopy } from '@beaconhs/i18n/messages'
+import { isMarkupTooCostly } from './markup-cost'
 import { EMAIL_SUBJECT_LIMITS, normalizeEmailSubject } from './subject'
 
 export { EMAIL_SUBJECT_LIMITS, normalizeEmailSubject } from './subject'
@@ -1001,6 +1002,9 @@ const SANITIZE_EMAIL_OPTIONS = {
 
 function sanitizeEmailMarkup(html: string, wholeDocument: boolean): string {
   assertLength(html, EMAIL_RENDER_LIMITS.templateChars, 'Authored email HTML')
+  if (isMarkupTooCostly(html)) {
+    throw new Error('The email design is too complex. Remove some blocks or formatting.')
+  }
   const sanitized = String(
     DOMPurify.sanitize(html, {
       ...SANITIZE_EMAIL_OPTIONS,

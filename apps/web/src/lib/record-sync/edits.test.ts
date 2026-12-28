@@ -6,7 +6,7 @@ vi.mock('@/lib/audit', () => ({ recordAuditInTransaction: vi.fn() }))
 
 import type { RequestContext } from '@beaconhs/tenant'
 import type { Database } from '@beaconhs/db'
-import { optionalDecimal, requiredText, columnOps } from './codecs'
+import { optionalDecimal, optionalRichText, requiredText, columnOps } from './codecs'
 import { recordAuditInTransaction } from '@/lib/audit'
 import {
   auditFieldChanges,
@@ -276,5 +276,13 @@ describe('record saver compare-and-set', () => {
       await crash.saver(crash.ctx, RECORD_ID, [{ fieldId: 'crash', value: 'b', base: 'a' }]),
     ).toEqual({ ok: false, reason: 'unavailable', error: 'Unable to save right now.' })
     quiet.mockRestore()
+  })
+})
+
+describe('optionalRichText', () => {
+  it('refuses markup that is too costly to parse', () => {
+    const codec = optionalRichText({ label: 'Notes' })
+    expect(codec.parse('<p>Hi</p>')).toBe('<p>Hi</p>')
+    expect(() => codec.parse('<b>x'.repeat(5_000))).toThrow('Notes is too long.')
   })
 })

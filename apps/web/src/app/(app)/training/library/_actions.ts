@@ -7,6 +7,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { and, eq, isNull } from 'drizzle-orm'
 import { attachments, trainingContentItems, trainingLessons } from '@beaconhs/db/schema'
+import { isRichTextTooCostly } from '@beaconhs/forms-core'
 import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { requireRequestContext } from '@/lib/auth'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
@@ -122,7 +123,9 @@ export async function saveContentItemRich(id: string, html: string) {
   const ctx = await requireRequestContext()
   assertCanManageModule(ctx, 'training')
   id = requireTrainingUuid(id, 'Library item')
-  if (typeof html !== 'string' || html.length > 2_000_000) throw new Error('Content too large')
+  if (typeof html !== 'string' || html.length > 2_000_000 || isRichTextTooCostly(html)) {
+    throw new Error('Content too large')
+  }
   const updated = await ctx.db(async (tx) => {
     const [row] = await tx
       .update(trainingContentItems)

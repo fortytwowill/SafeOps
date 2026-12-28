@@ -329,6 +329,7 @@
         "@beaconhs/i18n": "workspace:*",
         "@beaconhs/safeops-brand": "workspace:*",
         "isomorphic-dompurify": "^4.10.0",
+        "parse5": "^8.1.1",
       },
       "devDependencies": {
         "@types/node": "^24.13.2",
@@ -374,12 +375,12 @@
       "name": "@beaconhs/forms-core",
       "version": "0.1.0",
       "dependencies": {
+        "@beaconhs/email-render": "workspace:*",
         "@beaconhs/i18n": "workspace:*",
         "isomorphic-dompurify": "^4.10.0",
         "zod": "^4.6.6",
       },
       "devDependencies": {
-        "@beaconhs/email-render": "workspace:*",
         "@types/node": "^24.13.2",
         "typescript": "^6.0.3",
         "vite": "8.4.4",
