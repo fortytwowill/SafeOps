@@ -28,15 +28,6 @@ beforeEach(() => {
   requestPasswordReset.mockReset()
 })
 
-it('stops mailing one account however many addresses ask', async () => {
-  const email = `${randomUUID()}@example.com`
-  for (let i = 1; i <= 8; i++) {
-    from(i)
-    expect(await ask(i % 2 ? email : email.toUpperCase())).toEqual({ sent: true })
-  }
-  expect(requestPasswordReset).toHaveBeenCalledTimes(5)
-})
-
 it('stops one address asking for many accounts, without touching other addresses', async () => {
   for (let i = 0; i < 35; i++) {
     expect(await ask(`${randomUUID()}@example.com`)).toEqual({ sent: true })

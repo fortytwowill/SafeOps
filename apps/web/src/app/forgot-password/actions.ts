@@ -10,25 +10,21 @@ import { getAuth } from '@beaconhs/auth'
 import { consumeRateLimit } from '@beaconhs/jobs/rate-limit'
 import { clientAddress } from '@/lib/client-address'
 
-const WINDOW_SECONDS = 60 * 60
 /** Generous, because a whole site can share one address. */
-const REQUESTS_PER_ADDRESS = 30
-const EMAILS_PER_ACCOUNT = 5
+const REQUESTS_PER_ADDRESS_PER_HOUR = 30
 
 /**
- * This action calls Better Auth directly, so its own HTTP rate limit never runs.
- * The address goes first: a blocked client cannot use up an account's allowance.
+ * This action calls Better Auth directly, so its own per-address limit never
+ * runs. The limit per account is in the auth package, where every path meets.
  */
-async function resetAllowed(requestHeaders: Headers, email: string): Promise<boolean> {
-  for (const [kind, value, limit] of [
-    ['address', clientAddress(requestHeaders), REQUESTS_PER_ADDRESS],
-    ['email', email, EMAILS_PER_ACCOUNT],
-  ] as const) {
-    const key = `password-reset:${kind}:${createHash('sha256').update(value).digest('hex')}`
-    const { allowed } = await consumeRateLimit({ key, limit, windowSeconds: WINDOW_SECONDS })
-    if (!allowed) return false
-  }
-  return true
+async function addressAllowed(requestHeaders: Headers): Promise<boolean> {
+  const address = createHash('sha256').update(clientAddress(requestHeaders)).digest('hex')
+  const { allowed } = await consumeRateLimit({
+    key: `password-reset:address:${address}`,
+    limit: REQUESTS_PER_ADDRESS_PER_HOUR,
+    windowSeconds: 60 * 60,
+  })
+  return allowed
 }
 
 export async function requestReset(
@@ -42,7 +38,7 @@ export async function requestReset(
     try {
       const requestHeaders = (await headers()) as unknown as Headers
       // A limited request looks like any other: the answer must not say more.
-      if (await resetAllowed(requestHeaders, email)) {
+      if (await addressAllowed(requestHeaders)) {
         await getAuth().api.requestPasswordReset({
           body: { email, redirectTo: '/reset-password' },
           headers: requestHeaders,
