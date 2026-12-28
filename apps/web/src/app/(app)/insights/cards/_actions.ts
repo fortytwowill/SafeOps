@@ -171,17 +171,24 @@ export async function createCard(input: {
 async function ownedCard(
   ctx: Awaited<ReturnType<typeof requireRequestContext>>,
   id: string,
-): Promise<{ name: string } | null> {
+): Promise<Pick<typeof insightCards.$inferSelect, 'name' | 'status'> | null> {
   const [row] = await ctx.db((tx) =>
     tx
-      .select({ createdBy: insightCards.createdBy, name: insightCards.name })
+      .select({
+        createdBy: insightCards.createdBy,
+        name: insightCards.name,
+        status: insightCards.status,
+      })
       .from(insightCards)
       .where(and(eq(insightCards.id, id), isNull(insightCards.deletedAt)))
       .limit(1),
   )
   if (!row) return null
-  return ctx.isSuperAdmin || row.createdBy === ctx.userId ? { name: row.name } : null
+  return ctx.isSuperAdmin || row.createdBy === ctx.userId ? row : null
 }
+
+/** Other people see a published card, so changing one needs the publish permission. */
+const PUBLISHED_REFUSAL = 'You can’t change a published Card.'
 
 export async function updateCard(input: {
   id: string
@@ -211,12 +218,15 @@ export async function updateCard(input: {
   try {
     const updated = await ctx.db(async (tx) => {
       const [card] = await tx
-        .select({ createdBy: insightCards.createdBy })
+        .select({ createdBy: insightCards.createdBy, status: insightCards.status })
         .from(insightCards)
         .where(and(eq(insightCards.id, input.id), isNull(insightCards.deletedAt)))
         .limit(1)
         .for('update')
       if (!card || (!ctx.isSuperAdmin && card.createdBy !== ctx.userId)) return false
+      if (card.status === 'published' && !canPublishInsights(ctx)) {
+        throw new Error(PUBLISHED_REFUSAL)
+      }
 
       const access = await resolveAnalyticsAccess(ctx, tx, { authoring: true })
       const query = parseBhqlQuery(input.query, access.entityMap)
@@ -256,6 +266,9 @@ export async function deleteCard(id: string): Promise<Ok | Err> {
   if (!canCreateInsights(ctx)) return { ok: false, error: 'You can’t delete Cards.' }
   const card = await ownedCard(ctx, id)
   if (!card) return { ok: false, error: 'Card not found.' }
+  if (card.status === 'published' && !canPublishInsights(ctx)) {
+    return { ok: false, error: PUBLISHED_REFUSAL }
+  }
   await ctx.db((tx) =>
     tx.update(insightCards).set({ deletedAt: new Date() }).where(eq(insightCards.id, id)),
   )
