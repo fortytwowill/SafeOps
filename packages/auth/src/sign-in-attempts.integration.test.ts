@@ -113,6 +113,13 @@ it('lets the owner in from a browser they used before, while strangers make the 
 it('ends the wait after a password reset and after a sign-in by email link', async () => {
   await clearAttempts(accountKey)
   vi.stubEnv('NODE_ENV', 'development') // sends the mail directly
+  /** The link of the mail this request sends, which may follow the answer. */
+  const linkOf = async (path: string, body: object) => {
+    mail.link = ''
+    await post(path, body)
+    await vi.waitFor(() => expect(mail.link).not.toBe(''))
+    return mail.link
+  }
   const post = (path: string, body: object, cookie = '') =>
     getAuth().handler(
       new Request(`${origin}/api/auth/${path}`, {
@@ -123,15 +130,15 @@ it('ends the wait after a password reset and after a sign-in by email link', asy
     )
   await guess(10)
   expect((await signIn(email, password)).status).toBe(429)
-  await post('request-password-reset', { email, redirectTo: '/reset-password' })
-  const token = new URL(mail.link).pathname.split('/').at(-1)
+  const forgot = () => linkOf('request-password-reset', { email, redirectTo: '/reset-password' })
+  const token = new URL(await forgot()).pathname.split('/').at(-1)
   expect((await post('reset-password', { newPassword: password, token })).status).toBe(200)
   expect((await signIn(email, password)).status).toBe(200)
 
   await guess(10)
   expect((await signIn(email, password)).status).toBe(429)
-  await post('sign-in/magic-link', { email, callbackURL: '/' })
-  const opened = await getAuth().handler(new Request(mail.link))
+  const link = await linkOf('sign-in/magic-link', { email, callbackURL: '/' })
+  const opened = await getAuth().handler(new Request(link))
   expect((await signIn(email, password)).status).toBe(200)
   // The browser that opened the link is known from now on.
   const known = cookiesOf(opened)
@@ -141,8 +148,7 @@ it('ends the wait after a password reset and after a sign-in by email link', asy
 
   // Someone who forgot the password can use the new one at once.
   expect((await guess(11, known)).at(-1)).toBe(429)
-  await post('request-password-reset', { email, redirectTo: '/reset-password' })
-  const next = new URL(mail.link).pathname.split('/').at(-1)
+  const next = new URL(await forgot()).pathname.split('/').at(-1)
   await post('reset-password', { newPassword: password, token: next }, known)
   expect((await signIn(email, password, known)).status).toBe(200)
 }, 60_000)
