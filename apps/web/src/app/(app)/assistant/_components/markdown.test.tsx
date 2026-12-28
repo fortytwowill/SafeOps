@@ -25,4 +25,14 @@ describe('assistant markdown', () => {
     expect(html).toContain('site plan')
     expect(html).toContain('href="https://example.com"')
   })
+
+  it('shows where a link to another site goes, whatever its text says', () => {
+    const html = (text: string) => renderToStaticMarkup(<ChatMarkdown>{text}</ChatMarkdown>)
+    const evil = 'https://evil.example/?d=INC-7-secret'
+    expect(html(`[Open the policy](${evil})`)).toContain(`</a> (${evil})`)
+    expect(html(`[https://intranet.example](${evil})`)).toContain(`(${evil})`)
+    expect(html('[Guide](//evil.example/x)')).toContain('(//evil.example/x)')
+    expect(html(evil)).not.toContain('</a> (')
+    expect(html('[Guide](/help/equipment)')).not.toContain('</a> (')
+  })
 })
