@@ -19,6 +19,7 @@ import {
   tenantNotificationSettings,
 } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
+import { hexColor } from '@/lib/hex-color'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAuditInTransaction } from '@/lib/audit'
@@ -51,7 +52,7 @@ export async function createGroup(formData: FormData): Promise<void> {
   const t = createSystemTranslator(ctx.locale)
   const name = normalizeCatalogDisplayName(formData.get('name')) ?? t('Untitled group')
   const description = String(formData.get('description') ?? '').trim() || null
-  const color = String(formData.get('color') ?? '').trim() || null
+  const color = hexColor(formData.get('color'))
   let row: typeof personGroups.$inferSelect | undefined
   try {
     row = await ctx.db(async (tx) => {
@@ -88,7 +89,7 @@ export async function updateGroup(formData: FormData): Promise<void> {
   if (!isUuid(id)) return
   const name = normalizeCatalogDisplayName(formData.get('name'))
   const description = String(formData.get('description') ?? '').trim() || null
-  const color = String(formData.get('color') ?? '').trim() || null
+  const color = hexColor(formData.get('color'))
   if (!name) return
   try {
     await ctx.db(async (tx) => {

@@ -6,7 +6,7 @@ import {
   reportExportsCredentialFronts,
   type ReportRuleGroup,
 } from '@beaconhs/reports'
-import { assertCan } from '@beaconhs/tenant'
+import { assertCan, assertNotImpersonating } from '@beaconhs/tenant'
 import { renderReportPdf } from '@beaconhs/forms-pdf'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { requireRequestContext } from '@/lib/auth'
@@ -17,6 +17,7 @@ import { isUuid } from '@/lib/list-params'
 import { loadDefinitionById } from '../../../_definitions'
 import { isRouterPrefetch } from '@/lib/router-prefetch'
 import { renderWalletCardsForReport, reportSupportsWalletCards } from '@/lib/report-wallet-cards'
+import { withRenderShare } from '@/lib/pdf-route'
 import { loadTenantBranding, runReportForViewer } from '../../../_run'
 
 export const dynamic = 'force-dynamic'
@@ -30,6 +31,7 @@ export async function GET(
   if (!isUuid(id)) notFound()
   const ctx = await requireRequestContext()
   assertCan(ctx, 'reports.read')
+  assertNotImpersonating(ctx, 'export')
   const definition = await loadDefinitionById(ctx.tenantId!, id)
   if (!definition) notFound()
   const format = request.nextUrl.searchParams.get('format')
@@ -83,25 +85,27 @@ export async function GET(
         { status: 400 },
       )
     }
-    const wallet = await renderWalletCardsForReport(ctx, run.result)
-    if (!wallet.ok) return NextResponse.json({ error: wallet.error }, { status: wallet.status })
-    await recordAudit(ctx, {
-      entityType: 'report_definition',
-      entityId: id,
-      action: 'export',
-      summary: `Printed ${wallet.rendered} wallet card${wallet.rendered === 1 ? '' : 's'} from "${definition.name}"`,
-      metadata: {
-        format: 'pdf',
-        exportMode: 'credential-fronts',
-        rendered: wallet.rendered,
-        skipped: wallet.skipped,
-      },
-    })
-    return new Response(new Uint8Array(wallet.bytes), {
-      headers: {
-        'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${wallet.filename}"`,
-      },
+    return withRenderShare(ctx, async () => {
+      const wallet = await renderWalletCardsForReport(ctx, run.result)
+      if (!wallet.ok) return NextResponse.json({ error: wallet.error }, { status: wallet.status })
+      await recordAudit(ctx, {
+        entityType: 'report_definition',
+        entityId: id,
+        action: 'export',
+        summary: `Printed ${wallet.rendered} wallet card${wallet.rendered === 1 ? '' : 's'} from "${definition.name}"`,
+        metadata: {
+          format: 'pdf',
+          exportMode: 'credential-fronts',
+          rendered: wallet.rendered,
+          skipped: wallet.skipped,
+        },
+      })
+      return new Response(new Uint8Array(wallet.bytes), {
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': `attachment; filename="${wallet.filename}"`,
+        },
+      })
     })
   }
 
@@ -132,26 +136,28 @@ export async function GET(
     })
   }
 
-  const branding = await loadTenantBranding(ctx)
-  const pdf = await renderReportPdf({
-    tenantName: branding.name,
-    tenantLogoUrl: branding.logoUrl,
-    primaryColor: branding.primaryColor,
-    reportName: definition.name,
-    dateRangeLabel: definition.description ?? '',
-    generatedAt: new Date(),
-    timezone: ctx.timezone,
-    locale: ctx.locale,
-    translate: createSystemTranslator(ctx.locale),
-    summary: run.result.summary,
-    groups: run.result.groups,
-    layout: definition.layout,
-  })
-  return new NextResponse(new Uint8Array(pdf), {
-    headers: {
-      'content-type': 'application/pdf',
-      'content-disposition': `attachment; filename="${filename}.pdf"`,
-    },
+  return withRenderShare(ctx, async () => {
+    const branding = await loadTenantBranding(ctx)
+    const pdf = await renderReportPdf({
+      tenantName: branding.name,
+      tenantLogoUrl: branding.logoUrl,
+      primaryColor: branding.primaryColor,
+      reportName: definition.name,
+      dateRangeLabel: definition.description ?? '',
+      generatedAt: new Date(),
+      timezone: ctx.timezone,
+      locale: ctx.locale,
+      translate: createSystemTranslator(ctx.locale),
+      summary: run.result.summary,
+      groups: run.result.groups,
+      layout: definition.layout,
+    })
+    return new NextResponse(new Uint8Array(pdf), {
+      headers: {
+        'content-type': 'application/pdf',
+        'content-disposition': `attachment; filename="${filename}.pdf"`,
+      },
+    })
   })
 }
 

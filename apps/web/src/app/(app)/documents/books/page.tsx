@@ -2,6 +2,7 @@ import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/
 
 import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import { Library } from 'lucide-react'
 import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm'
 import {
@@ -66,6 +67,7 @@ export default async function DocumentBooksPage({
     : undefined
   const ctx = await requireRequestContext()
   const canManage = ctx.isSuperAdmin || can(ctx, 'documents.manage')
+  if (!canManage && !can(ctx, 'documents.read')) notFound()
 
   const { rows, total, statusCounts, memberCounts } = await ctx.db(async (tx) => {
     const filters: SQL<unknown>[] = []

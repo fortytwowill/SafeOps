@@ -35,7 +35,6 @@ import {
   hazidAssessments,
   orgUnits,
   people,
-  personGroupMemberships,
   tenantUsers,
   users,
 } from '@beaconhs/db/schema'
@@ -55,6 +54,7 @@ import { formatDate, parseDatetimeLocal } from '@/lib/datetime'
 import { RiskScoreChip } from './_risk'
 import { NewAssessmentDrawer, type NewAssessmentType } from './_new-drawer'
 import { startAssessment } from './_actions'
+import { availableAssessmentTypes } from './_assessment-rules'
 import {
   loadHazardAssessmentSiteOptions,
   loadMyHazardAssessmentSiteOptions,
@@ -240,17 +240,11 @@ export async function AssessmentsListPage({
   )
 
   // Type cards for the "Start a hazard assessment" flyout — only loaded while
-  // it's open. Mirrors the legacy /new group-availability filter: a type with
-  // group restrictions is only offered to members of those groups.
+  // it's open.
   const newTypes: NewAssessmentType[] =
     drawerKey === 'new'
       ? await ctx.db(async (tx) => {
-          const allTypes = await tx
-            .select()
-            .from(hazidAssessmentTypes)
-            .where(isNull(hazidAssessmentTypes.deletedAt))
-            .orderBy(asc(hazidAssessmentTypes.name))
-          const restricted = allTypes.some((t) => (t.availableToGroupIds ?? []).length > 0)
+          const allTypes = await availableAssessmentTypes(ctx, tx)
           const attachedApps =
             allTypes.length > 0
               ? await tx
@@ -275,39 +269,17 @@ export async function AssessmentsListPage({
                   )
                   .orderBy(asc(hazidAssessmentTypeApps.entityOrder))
               : []
-          let myGroupIds = new Set<string>()
-          if (restricted && !ctx.isSuperAdmin) {
-            const [me] = await tx
-              .select({ id: people.id })
-              .from(people)
-              .where(and(eq(people.userId, ctx.userId), isNull(people.deletedAt)))
-              .limit(1)
-            if (me) {
-              const memberships = await tx
-                .select({ groupId: personGroupMemberships.groupId })
-                .from(personGroupMemberships)
-                .where(eq(personGroupMemberships.personId, me.id))
-              myGroupIds = new Set(memberships.map((m) => m.groupId))
-            }
-          }
-          return allTypes
-            .filter((t) => {
-              const allow = t.availableToGroupIds ?? []
-              if (allow.length === 0) return true
-              if (ctx.isSuperAdmin) return true
-              return allow.some((g) => myGroupIds.has(g))
-            })
-            .map((t) => ({
-              id: t.id,
-              name: t.name,
-              description: t.description,
-              style: t.style,
-              hasPPE: t.hasPPE,
-              hasQuestions: t.hasQuestions,
-              builderApps: attachedApps
-                .filter((app) => app.typeId === t.id)
-                .map((app) => app.label || app.templateName),
-            }))
+          return allTypes.map((t) => ({
+            id: t.id,
+            name: t.name,
+            description: t.description,
+            style: t.style,
+            hasPPE: t.hasPPE,
+            hasQuestions: t.hasQuestions,
+            builderApps: attachedApps
+              .filter((app) => app.typeId === t.id)
+              .map((app) => app.label || app.templateName),
+          }))
         })
       : []
 

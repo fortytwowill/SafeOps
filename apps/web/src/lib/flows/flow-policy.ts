@@ -8,6 +8,8 @@ const MAX_GRAPH_BYTES = 1024 * 1024
 const MAX_GRAPH_NODES = 250
 const MAX_GRAPH_EDGES = 500
 const MAX_GRAPH_ID_LENGTH = 128
+/** The names that make an answer own a file, as `form_answer_file_ids` in the database reads them. */
+const FILE_ANSWER_NAME = /"(attachmentId|__externalPhotoIds)"/
 
 export function parseFlowSubject(value: unknown): FlowSubjectRef | null {
   if (!value || typeof value !== 'object') return null
@@ -56,6 +58,14 @@ export function parseFlowGraph(value: unknown): FlowGraphResult {
       return { ok: false, error: 'Flow graph contains an invalid or duplicate node id' }
     }
     nodeIds.add(node.id)
+    // Whoever may open the written record may open its files, so a flow cannot name one.
+    if (
+      node.data.kind === 'action' &&
+      (node.data.action.action === 'set_field' || node.data.action.action === 'create_response') &&
+      FILE_ANSWER_NAME.test(JSON.stringify(node.data.action))
+    ) {
+      return { ok: false, error: 'A flow cannot put a stored file in an answer' }
+    }
     if (node.data.kind === 'trigger') hasTrigger = true
   }
   if (parsed.data.nodes.length > 0 && !hasTrigger) {

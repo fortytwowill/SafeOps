@@ -66,6 +66,12 @@ export type FlushOutcome = { ok: true } | { ok: false; offline: boolean; error: 
 type HeldLock = { release: () => void }
 type AcquireLock = (name: string, waitMs: number) => Promise<HeldLock | null>
 
+/** Tells the other tabs which user signed out; the part of BroadcastChannel used here. */
+export type SignOutChannel = {
+  postMessage(userId: string): void
+  onmessage: ((event: MessageEvent) => void) | null
+}
+
 type Entry = {
   meta: DraftMeta
   work: DraftWork
@@ -148,6 +154,12 @@ export class DraftSyncEngine {
   private readonly now: () => number
   private readonly random: () => number
   readonly acquireLock: AcquireLock
+  private readonly tabs: SignOutChannel | null
+  /**
+   * Users signed out on this device. A page of theirs that is still open keeps
+   * its work in memory only, until they sign in again in this tab or a save works.
+   */
+  private readonly signedOut = new Set<string>()
 
   constructor(deps: {
     store: Promise<DraftStore>
@@ -156,12 +168,19 @@ export class DraftSyncEngine {
     now?: () => number
     random?: () => number
     acquireLock?: AcquireLock
+    tabs?: SignOutChannel | null
   }) {
     this.transport = deps.transport
     this.now = deps.now ?? Date.now
     this.random = deps.random ?? Math.random
     this.online = deps.online ?? true
     this.acquireLock = deps.acquireLock ?? acquireBrowserLock
+    this.tabs = deps.tabs ?? null
+    if (this.tabs) {
+      this.tabs.onmessage = (event) => {
+        if (typeof event.data === 'string') void this.forgetOnDevice(event.data)
+      }
+    }
     this.storeReady = deps.store.then((store) => {
       this.store = store
       return store
@@ -219,7 +238,8 @@ export class DraftSyncEngine {
       // worker changes it, without holding back the record's other fields.
       const rejection = entry.work.kind === 'fields' ? firstRejection(entry.work) : null
       this.states.set(key, {
-        storage: entry.persist ? this.storageKind : 'memory',
+        storage:
+          entry.persist && !this.signedOut.has(entry.meta.userId) ? this.storageKind : 'memory',
         offline: !this.online || (pending > 0 && entry.lastAttemptOffline),
         pending,
         syncing: entry.syncing !== null,
@@ -282,7 +302,7 @@ export class DraftSyncEngine {
 
   /** Write the entry's work to the device, or remove it once nothing is pending. */
   private persistEntry(entry: Entry): void {
-    if (!entry.persist || this.storageFailed) return
+    if (!entry.persist || this.storageFailed || this.signedOut.has(entry.meta.userId)) return
     if (pendingCount(entry.work) === 0) {
       const version = workVersion(entry.work)
       this.withStore((store) => store.deleteIfAcknowledged(entry.meta.key, version))
@@ -671,7 +691,12 @@ export class DraftSyncEngine {
       entry.timer = null
     }
 
+    const { userId } = entry.meta
+    const wasSignedOut = this.signedOut.has(userId)
     const result = await this.transport.save(request.payload)
+    if (wasSignedOut && (result.kind === 'ok' || result.kind === 'fields')) {
+      this.signedOut.delete(userId)
+    }
     // The entry may have been discarded or replaced while the request ran.
     if (this.entries.get(key) !== entry) return { ok: true }
 
@@ -829,6 +854,28 @@ export class DraftSyncEngine {
       this.entries.delete(key)
       this.emit(key)
     }
+    this.tabs?.postMessage(userId)
+    await this.forgetOnDevice(userId)
+  }
+
+  /** Their pages opened after a sign-in: keep device copies again. */
+  signedIn(userId: string): void {
+    if (!this.signedOut.delete(userId)) return
+    for (const [key, entry] of this.entries) {
+      if (entry.meta.userId !== userId) continue
+      this.persistEntry(entry)
+      this.emit(key)
+    }
+  }
+
+  /** The session did not end, so whoever was signing out is still here. */
+  signOutFailed(): void {
+    for (const userId of [...this.signedOut]) this.signedIn(userId)
+  }
+
+  private async forgetOnDevice(userId: string): Promise<void> {
+    this.signedOut.add(userId)
+    for (const [key, entry] of this.entries) if (entry.meta.userId === userId) this.emit(key)
     const store = await this.storeReady
     try {
       await store.deleteByUser(userId)
@@ -878,6 +925,10 @@ export function getDraftSyncEngine(): DraftSyncEngine {
       store: openDraftStore(),
       transport: createFetchDraftTransport(),
       online: typeof navigator === 'undefined' ? true : navigator.onLine,
+      tabs:
+        typeof BroadcastChannel === 'undefined'
+          ? null
+          : new BroadcastChannel('beaconhs-offline-drafts-sign-out'),
     })
   }
   return singleton

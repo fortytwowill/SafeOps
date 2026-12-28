@@ -141,9 +141,11 @@ export function PeopleRecordsTable({
               <SortTh column="trade" {...sortProps}>
                 <GeneratedText id="m_1f1e634a4380dc" />
               </SortTh>
-              <SortTh column="hire_date" {...sortProps}>
-                <GeneratedText id="m_1bd874d72669b8" />
-              </SortTh>
+              {canManage ? (
+                <SortTh column="hire_date" {...sortProps}>
+                  <GeneratedText id="m_1bd874d72669b8" />
+                </SortTh>
+              ) : null}
               <SortTh column="status" {...sortProps}>
                 <GeneratedText id="m_0b9da892d6faf0" />
               </SortTh>
@@ -199,9 +201,11 @@ export function PeopleRecordsTable({
                     <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
                       <GeneratedValue value={r.tradeName ?? '—'} />
                     </td>
-                    <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
-                      <GeneratedValue value={r.hireDate ?? '—'} />
-                    </td>
+                    {canManage ? (
+                      <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
+                        <GeneratedValue value={r.hireDate ?? '—'} />
+                      </td>
+                    ) : null}
                     <td className="px-3 py-2">
                       <Badge
                         variant={

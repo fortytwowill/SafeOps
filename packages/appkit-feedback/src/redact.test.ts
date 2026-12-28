@@ -49,8 +49,8 @@ test('prepareIssueDraft never publishes a raw tenant name or email', () => {
   assert.equal(prepared.context.pathname, '/incidents/[id]')
   assert.doesNotMatch(prepared.draft.title, /Acme Construction/)
   assert.doesNotMatch(prepared.draft.body, /casey@acme\.test/i)
-  assert.match(prepared.draft.body, /App version: abc123/)
-  assert.match(prepared.draft.body, /Route: \/incidents\/\[id\]/)
+  assert.match(prepared.draft.body, /App version: `abc123`/)
+  assert.match(prepared.draft.body, /Route: `\/incidents\/\[id\]`/)
   assert.ok(prepared.stripped.includes('email address'))
 })
 
@@ -59,4 +59,15 @@ test('sanitizeFeedbackContext keeps a clean page title when nothing sensitive is
   assert.equal(result.context.pathname, '/reports')
   assert.equal(result.context.pageTitle, 'Reports')
   assert.deepEqual(result.stripped, [])
+})
+
+test('sanitizePathname replaces scan tokens and keeps route names', () => {
+  const token = 'q3Zx-9Kd_Lw0TfBn7HsYcRjM'
+  const result = sanitizePathname(`/equipment/scan/${token}`)
+  assert.equal(result.pathname, '/equipment/scan/[id]')
+  assert.ok(result.stripped.includes('record id'))
+  assert.equal(
+    sanitizePathname('/documents/sign-off-sessions/hazard-assessments').pathname,
+    '/documents/sign-off-sessions/hazard-assessments',
+  )
 })

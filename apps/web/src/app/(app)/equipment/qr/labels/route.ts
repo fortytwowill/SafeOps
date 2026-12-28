@@ -7,7 +7,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { loadEquipmentLabelData } from '@/lib/equipment-label-data'
 import { normalizeEquipmentLabelDesign } from '@/lib/equipment-label-design'
-import { pdfBufferResponse } from '@/lib/pdf-route'
+import { pdfBufferResponse, withRenderShare } from '@/lib/pdf-route'
 import { parseBulkQrRequest } from '@/lib/equipment-bulk-qr'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -52,9 +52,11 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'QR sheet request has expired' }, { status: 409 })
   }
 
-  const pdf = await renderDesignDocumentsPdf(
-    result.labels.map((data) => ({ document: result.document, data })),
-    { title: 'Equipment QR labels' },
-  )
-  return pdfBufferResponse(pdf, `equipment-labels-${result.labels.length}.pdf`)
+  return withRenderShare(ctx, async () => {
+    const pdf = await renderDesignDocumentsPdf(
+      result.labels.map((data) => ({ document: result.document, data })),
+      { title: 'Equipment QR labels' },
+    )
+    return pdfBufferResponse(pdf, `equipment-labels-${result.labels.length}.pdf`)
+  })
 }

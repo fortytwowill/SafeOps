@@ -6,6 +6,7 @@ import {
   formTemplateVersions,
   hazidAssessmentAppResponses,
 } from '@beaconhs/db/schema'
+import { can } from '@beaconhs/tenant'
 import { canAccessTemplate } from '@/app/(app)/apps/_lib/access'
 import { responsePayload } from '@/app/(app)/apps/_lib/response-payload'
 import { getEffectiveRoleKeys } from '@/lib/effective-roles'
@@ -45,6 +46,17 @@ export async function copyAssessmentApps(
         `Cannot copy the attached plan "${app.template.name}" with your current access. Ask an administrator to restore access before copying.`,
       )
     }
+    // A copy may not complete a paper form the caller could not capture: the slot stays open.
+    const capture = (
+      app.template.recordConfig as {
+        externalCapture?: { enabled?: boolean; requirePhoto?: boolean }
+      } | null
+    )?.externalCapture
+    if (
+      app.response.captureMode === 'external' &&
+      (!capture?.enabled || capture.requirePhoto || !can(ctx, 'forms.response.create'))
+    )
+      continue
     // Copies always land on the latest published version so template fixes
     // reach copied assessments (field ids are stable across versions). Fall
     // back to the source version only when nothing is published.

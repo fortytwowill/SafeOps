@@ -105,7 +105,10 @@ export default async function DocumentsPage({
         .orderBy(...orderBy)
         .limit(params.perPage)
         .offset((params.page - 1) * params.perPage)
-      const live = isNull(documents.deletedAt)
+      const live = and(
+        isNull(documents.deletedAt),
+        canManage ? undefined : eq(documents.status, 'published'),
+      )
       const ss = await tx
         .select({ s: documents.status, c: count() })
         .from(documents)
@@ -147,7 +150,7 @@ export default async function DocumentsPage({
     },
   )
 
-  const books = await listDocumentBooksForBulk()
+  const books = canManage ? await listDocumentBooksForBulk() : []
   const typeMap = new Map(types.map((t) => [t.id, t]))
 
   const tableRows: DocumentsTableRow[] = rows.map(({ document: d, categoryName }) => {

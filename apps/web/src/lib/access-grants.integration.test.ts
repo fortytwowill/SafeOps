@@ -42,6 +42,9 @@ import {
   createRole,
   duplicateRole,
   removeRoleMember,
+  resetRoleDashboardLayout,
+  saveRoleDashboardLayout,
+  saveRoleDashboardQuickActions,
   updateRoleMemberScope,
   updateRolePermissions,
 } from '@/app/(app)/admin/roles/_actions'
@@ -470,6 +473,17 @@ describe('editing roles', () => {
     await expect(createRole(form({ name: 'Nope', permissions: 'documents.read' }))).rejects.toThrow(
       'blocked while impersonating',
     )
+  })
+
+  it('may not change the default dashboard of a role', async () => {
+    signIn(DELEGATE, true)
+    const roleId = role.reader
+    for (const change of [
+      () => saveRoleDashboardLayout({ roleId, widgets: [] }),
+      () => saveRoleDashboardQuickActions({ roleId, quickActions: [] }),
+      () => resetRoleDashboardLayout({ roleId }),
+    ])
+      await expect(change()).rejects.toThrow('blocked while impersonating')
   })
 })
 

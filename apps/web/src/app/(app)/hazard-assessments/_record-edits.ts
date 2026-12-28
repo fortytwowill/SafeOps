@@ -42,7 +42,7 @@ import {
 } from '@/lib/record-sync/edits'
 import {
   PPE_ANSWERS,
-  nullableText,
+  boundedText,
   parseAssessmentRowOp,
   parseQuestionAnswer,
   postedFlag,
@@ -53,6 +53,7 @@ import {
 import {
   ASSESSMENT_LOCKED_MESSAGE,
   assessmentPaths,
+  availableAssessmentTypes,
   createAutoAssessmentApps,
   lockVisibleAssessmentRow,
   updateAssessmentHazardRow,
@@ -83,8 +84,8 @@ function assessmentCodecs(timeZone: string): {
     supervisorPersonId: optionalRef({ label: 'Supervisor' }),
     siteOrgUnitId: optionalRef({ label: 'Location' }),
     projectOrgUnitId: optionalRef({ label: 'Project' }),
-    locationOnSite: optionalText({ label: 'Specific location' }),
-    jobScope: optionalRichText({ label: 'Job scope' }),
+    locationOnSite: optionalText({ label: 'Specific location', maxLength: 500 }),
+    jobScope: optionalRichText({ label: 'Job scope', maxLength: 200_000 }),
   }
 }
 
@@ -107,6 +108,10 @@ async function writeAssessment(
       )
       .limit(1)
     if (!supervisor) throw new RecordEditRejection('Choose an active supervisor')
+  }
+  if (patch.assessmentTypeId) {
+    const [type] = await availableAssessmentTypes(ctx, tx, patch.assessmentTypeId)
+    if (!type) throw new RecordEditRejection('Choose an available assessment type')
   }
   if (patch.siteOrgUnitId) {
     const [location] = await tx
@@ -221,7 +226,7 @@ async function resolveRowOp(
       }
       return recordOp<string | null>({
         current: hazard.specificControls,
-        parse: (wire) => nullableText(wireText(wire)),
+        parse: (wire) => boundedText(wireText(wire), 'Controls'),
         format: (value) => value ?? '',
         write: async (value) => {
           await write({ specificControls: value })

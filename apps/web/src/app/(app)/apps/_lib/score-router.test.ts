@@ -93,6 +93,18 @@ describe('computeFormScore', () => {
     ).toEqual({ score: 50, failedFieldKeys: ['accepted'], status: 'non_compliant' })
   })
 
+  it.each([
+    { kind: 'any_field_eq', fieldKeys: ['found'], value: 'leak' },
+    { kind: 'any_field_in', fieldKeys: ['found'], values: ['leak', 'fire'] },
+  ] as const)('fails a multi-select that has the failing option and others ($kind)', (rule) => {
+    const schema = schemaWith(
+      [{ id: 'main', fields: [{ id: 'found', type: 'multi_select', label: { en: 'Found' } }] }],
+      { hardFailRules: [rule as never] },
+    )
+    expect(computeFormScore(schema, { found: ['dust', 'leak'] }, {}).status).toBe('non_compliant')
+    expect(computeFormScore(schema, { found: ['dust'] }, {}).status).not.toBe('non_compliant')
+  })
+
   it('keeps an unscored form pending review', () => {
     const schema = schemaWith([
       {

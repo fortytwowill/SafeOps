@@ -131,7 +131,11 @@ export async function getDocumentPdfUrl(
   // Authored document — the selected version's worker-rendered PDF.
   if (!version.pdfAttachmentId) {
     if (version.renderStatus === 'failed') {
-      return { ok: false, error: version.renderError || 'The PDF render failed.' }
+      // The stored reason is converter or query output, which only an author can act on.
+      return {
+        ok: false,
+        error: (canManage && version.renderError) || 'The PDF render failed.',
+      }
     }
     if (version.renderStatus === 'pending' || version.renderStatus === 'processing') {
       return { ok: false, error: 'The PDF is being prepared — try again in a moment.' }

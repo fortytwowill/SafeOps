@@ -1,6 +1,6 @@
 import { normalizeFormResponseData, type FormSchemaV1 } from '@beaconhs/forms-core'
 
-/** Copy content, never old ink or live confined-space measurements. */
+/** Copy content, never old ink, a typed attestation or live confined-space measurements. */
 export function copyHazidAppPayload(
   schema: FormSchemaV1,
   payload: Record<string, unknown>,
@@ -22,7 +22,11 @@ export function copyHazidAppPayload(
       : [copy]
     for (const target of targets) {
       for (const field of section.fields) {
-        if (field.type === 'signature' || (field.type === 'photo' && !options.includePhotos)) {
+        if (
+          field.type === 'signature' ||
+          field.type === 'typed_attestation' ||
+          (field.type === 'photo' && !options.includePhotos)
+        ) {
           delete target[field.id]
         } else if (field.type === 'date' && field.defaultValue?.kind === 'today') {
           target[field.id] = options.date

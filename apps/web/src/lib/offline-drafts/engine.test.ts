@@ -309,6 +309,80 @@ describe('draft sync engine — whole-draft snapshots', () => {
     expect(await store.get(formDraftKey('tenant-1:user-2', 'theirs'))).not.toBeNull()
   })
 
+  it('keeps another open tab from writing the copies of a signed-out user back', async () => {
+    const store: DraftStore = { ...createMemoryDraftStore(), kind: 'device' }
+    const tabs: { onmessage: ((event: MessageEvent) => void) | null; postMessage: () => void }[] =
+      []
+    const answers: DraftSyncResult[] = []
+    const tab = () => {
+      const channel = {
+        onmessage: null as ((event: MessageEvent) => void) | null,
+        postMessage(userId: string) {
+          for (const other of tabs)
+            if (other !== channel) other.onmessage?.({ data: userId } as MessageEvent)
+        },
+      }
+      tabs.push(channel as (typeof tabs)[number])
+      return new DraftSyncEngine({
+        store: Promise.resolve(store),
+        transport: {
+          save: async () =>
+            answers.shift() ?? { kind: 'retry', offline: false, error: 'Sign in again' },
+          beacon: vi.fn(),
+        },
+        random: () => 0.5,
+        acquireLock: async () => ({ release() {} }),
+        tabs: channel,
+      })
+    }
+    const signingOut = tab()
+    const open = tab()
+    await open.ready()
+    open.open(meta(), snapshotWork(), owned)
+    open.recordSnapshot(meta().key, snapshot('private'))
+    await settle(SYNC_DEBOUNCE_MS)
+    expect(await store.get(meta().key)).not.toBeNull()
+
+    await signingOut.purgeUser('user-1')
+    await settle()
+    expect(await store.get(meta().key)).toBeNull()
+    open.recordSnapshot(meta().key, snapshot('private, still typing'))
+    await settle(10 * 60_000)
+    expect(await store.get(meta().key)).toBeNull()
+    expect(open.getState(meta().key)).toMatchObject({ storage: 'memory' })
+
+    // Signed in again: the first save that works brings device copies back.
+    answers.push({ kind: 'ok', revision: 1, sequence: 2, savedAt: Date.now() } as DraftSyncResult)
+    await open.flush(meta().key)
+    open.recordSnapshot(meta().key, snapshot('next edit'))
+    await settle()
+    expect(await store.get(meta().key)).not.toBeNull()
+  })
+
+  it('keeps device copies again once the person signed in again in the same tab', async () => {
+    const store: DraftStore = { ...createMemoryDraftStore(), kind: 'device' }
+    const engine = new DraftSyncEngine({
+      store: Promise.resolve(store),
+      transport: {
+        save: async () => ({ kind: 'retry', offline: true, error: 'Offline' }),
+        beacon: vi.fn(),
+      },
+      random: () => 0.5,
+      acquireLock: async () => ({ release() {} }),
+    })
+    await engine.ready()
+    await engine.purgeUser('user-1')
+    // A form opens before the page reports who signed in.
+    engine.open(meta(), snapshotWork(), owned)
+    engine.recordSnapshot(meta().key, snapshot('typed offline'))
+    await settle()
+    expect(await store.get(meta().key)).toBeNull()
+    engine.signedIn('user-1')
+    await settle()
+    expect(await store.get(meta().key)).not.toBeNull()
+    expect(engine.getState(meta().key)).toMatchObject({ storage: 'device' })
+  })
+
   it('reports memory-only storage when the device store is unavailable', async () => {
     const { engine } = setup()
     await engine.ready()

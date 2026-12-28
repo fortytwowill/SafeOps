@@ -26,6 +26,7 @@ import { canViewInsights } from '../../../_access'
 import { loadCard } from '../../_data'
 import { isTrustedSystemCard } from '../../../_system-cards'
 import { isUuid } from '@/lib/list-params'
+import { withRenderShare } from '@/lib/pdf-route'
 import { loadTenantBranding } from '../../../../reports/_run'
 import { runInsightAiCard } from '../../../_ai-actions'
 import {
@@ -121,69 +122,19 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const filename = cardExportFilename(card.name)
 
   if (format === 'pdf') {
-    const branding = await loadTenantBranding(ctx)
-    const translate = createSystemTranslator(ctx.locale)
+    return withRenderShare(ctx, async () => {
+      const branding = await loadTenantBranding(ctx)
+      const translate = createSystemTranslator(ctx.locale)
 
-    let pdf: Buffer
-    let rowCount: number
+      let pdf: Buffer
+      let rowCount: number
 
-    if (card.kind === 'ai') {
-      const analysis = await runInsightAiCard(card.id)
-      if (!analysis.ok) {
-        return NextResponse.json({ error: analysis.error }, { status: 422 })
-      }
-      const document = aiCardDocument(analysis.analysis, analysis.rowCount)
-      rowCount = document.rowCount
-      pdf = await renderReportPdf({
-        tenantName: branding.name,
-        tenantLogoUrl: branding.logoUrl,
-        primaryColor: branding.primaryColor,
-        reportName: card.name,
-        dateRangeLabel: 'Live data snapshot',
-        generatedAt: new Date(),
-        timezone: ctx.timezone,
-        locale: ctx.locale,
-        translate,
-        summary: document.summary,
-        groups: document.groups,
-        layout: resolveReportLayout({
-          paperSize: 'letter',
-          orientation: 'landscape',
-          marginMm: 10,
-          density: 'compact',
-        }),
-      })
-    } else {
-      const result = await runAuthorizedBhql(ctx, query, {
-        maxRows: 50_000,
-        trustedSystemCard: isTrustedSystemCard(card),
-      })
-      if (result.shape === 'pivot') {
-        const matrixDoc = pivotMatrixDocument(result, card.vizSettings, {
-          vizType: card.vizType,
-          searchQuery: peopleSearch,
-          translate,
-        })
-        rowCount = matrixDoc.rowCount
-        const matrixInput: PivotMatrixDocumentInput = {
-          tenantName: branding.name,
-          tenantLogoUrl: branding.logoUrl,
-          primaryColor: branding.primaryColor,
-          reportName: translate(card.name),
-          subtitle: card.description
-            ? translate(card.description)
-            : translate('Live data snapshot'),
-          truncatedNotice: matrixDoc.truncatedNotice,
-          summary: matrixDoc.summary,
-          sections: matrixDoc.sections,
-          generatedAt: new Date(),
-          timezone: ctx.timezone,
-          locale: ctx.locale,
-          translate,
+      if (card.kind === 'ai') {
+        const analysis = await runInsightAiCard(card.id)
+        if (!analysis.ok) {
+          return NextResponse.json({ error: analysis.error }, { status: 422 })
         }
-        pdf = await renderPivotMatrixPdf(matrixInput)
-      } else {
-        const document = flatCardDocument(result, intlTag)
+        const document = aiCardDocument(analysis.analysis, analysis.rowCount)
         rowCount = document.rowCount
         pdf = await renderReportPdf({
           tenantName: branding.name,
@@ -204,21 +155,73 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
             density: 'compact',
           }),
         })
+      } else {
+        const result = await runAuthorizedBhql(ctx, query, {
+          maxRows: 50_000,
+          trustedSystemCard: isTrustedSystemCard(card),
+        })
+        if (result.shape === 'pivot') {
+          const matrixDoc = pivotMatrixDocument(result, card.vizSettings, {
+            vizType: card.vizType,
+            searchQuery: peopleSearch,
+            translate,
+          })
+          rowCount = matrixDoc.rowCount
+          const matrixInput: PivotMatrixDocumentInput = {
+            tenantName: branding.name,
+            tenantLogoUrl: branding.logoUrl,
+            primaryColor: branding.primaryColor,
+            reportName: translate(card.name),
+            subtitle: card.description
+              ? translate(card.description)
+              : translate('Live data snapshot'),
+            truncatedNotice: matrixDoc.truncatedNotice,
+            summary: matrixDoc.summary,
+            sections: matrixDoc.sections,
+            generatedAt: new Date(),
+            timezone: ctx.timezone,
+            locale: ctx.locale,
+            translate,
+          }
+          pdf = await renderPivotMatrixPdf(matrixInput)
+        } else {
+          const document = flatCardDocument(result, intlTag)
+          rowCount = document.rowCount
+          pdf = await renderReportPdf({
+            tenantName: branding.name,
+            tenantLogoUrl: branding.logoUrl,
+            primaryColor: branding.primaryColor,
+            reportName: card.name,
+            dateRangeLabel: 'Live data snapshot',
+            generatedAt: new Date(),
+            timezone: ctx.timezone,
+            locale: ctx.locale,
+            translate,
+            summary: document.summary,
+            groups: document.groups,
+            layout: resolveReportLayout({
+              paperSize: 'letter',
+              orientation: 'landscape',
+              marginMm: 10,
+              density: 'compact',
+            }),
+          })
+        }
       }
-    }
 
-    await recordAudit(ctx, {
-      entityType: 'insight_card',
-      entityId: card.id,
-      action: 'export',
-      summary: `Exported Insights card "${card.name}" (${rowCount} rows) to PDF`,
-      metadata: { format: 'pdf', rowCount },
-    })
-    return new NextResponse(new Uint8Array(pdf), {
-      headers: {
-        'content-type': 'application/pdf',
-        'content-disposition': `attachment; filename="${filename}.pdf"`,
-      },
+      await recordAudit(ctx, {
+        entityType: 'insight_card',
+        entityId: card.id,
+        action: 'export',
+        summary: `Exported Insights card "${card.name}" (${rowCount} rows) to PDF`,
+        metadata: { format: 'pdf', rowCount },
+      })
+      return new NextResponse(new Uint8Array(pdf), {
+        headers: {
+          'content-type': 'application/pdf',
+          'content-disposition': `attachment; filename="${filename}.pdf"`,
+        },
+      })
     })
   }
 

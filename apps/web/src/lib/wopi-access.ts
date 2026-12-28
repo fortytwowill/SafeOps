@@ -88,7 +88,11 @@ export async function wopiGrantCanAccessFile(tx: Database, grant: WopiGrant): Pr
         ),
       )
       .limit(1)
-    return Boolean(version)
+    if (!version) return false
+    // Readers lose a document that is unpublished or archived; managers keep its history.
+    return (
+      document.status === 'published' || wopiPrincipalIsAuthorized({ ...grant, canWrite: true })
+    )
   }
 
   const table = grant.target === 'lesson' ? trainingLessons : trainingContentItems

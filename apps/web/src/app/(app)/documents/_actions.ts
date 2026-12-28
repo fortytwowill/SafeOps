@@ -22,7 +22,10 @@ import { requireRequestContext } from '@/lib/auth'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { isBulkActionId, newBulkActionBatchId, parseBulkActionIds } from '@/lib/bulk-actions'
-import { softDeleteDocumentsInTransaction } from '@/lib/document-deletion'
+import {
+  complianceRequiredDocumentIds,
+  softDeleteDocumentsInTransaction,
+} from '@/lib/document-deletion'
 import {
   livePublishedDocumentIds,
   lockDraftDocumentBook,
@@ -101,10 +104,14 @@ export async function bulkArchiveDocuments(args: {
       list.push(ref.bookTitle.trim() || 'Untitled book')
       booksByDocument.set(ref.documentId, list)
     }
+    const requiredIds = await complianceRequiredDocumentIds(tx, ctx.tenantId, ids)
     const editable = rows
       .filter(
         (row) =>
-          row.deletedAt === null && row.status !== 'archived' && !bookProtectedIds.has(row.id),
+          row.deletedAt === null &&
+          row.status !== 'archived' &&
+          !bookProtectedIds.has(row.id) &&
+          !requiredIds.has(row.id),
       )
       .map((r) => r.id)
     const editableSet = new Set(editable)
@@ -118,7 +125,9 @@ export async function bulkArchiveDocuments(args: {
           ? 'In a published document book — unpublish the book first'
           : row.deletedAt !== null
             ? 'Already deleted'
-            : 'Already archived',
+            : row.status === 'archived'
+              ? 'Already archived'
+              : 'Required by an active compliance obligation — end the obligation first',
         bookTitles: booksByDocument.get(row.id) ?? [],
       }))
     for (const id of ids) {
@@ -371,6 +380,7 @@ export async function bulkAddDocumentsToBook(args: {
 
 export async function listDocumentBooksForBulk(): Promise<{ id: string; label: string }[]> {
   const ctx = await requireRequestContext()
+  assertCan(ctx, 'documents.manage')
   return ctx.db(async (tx) => {
     const rows = await tx
       .select({

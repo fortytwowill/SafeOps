@@ -11,6 +11,16 @@ export function nullableText(value: unknown): string | null {
   return text === '' ? null : text
 }
 
+/** Long plain-text answers and controls on an assessment. */
+const MAX_ASSESSMENT_TEXT = 10_000
+
+/** `nullableText` for a text area; a value past the limit is refused, never cut. */
+export function boundedText(value: unknown, label: string): string | null {
+  const text = nullableText(value)
+  if (text && text.length > MAX_ASSESSMENT_TEXT) throw new Error(`${label} is too long.`)
+  return text
+}
+
 /** A checkbox / switch value as posted by forms ('on') or the live editors ('true'). */
 export function postedFlag(value: unknown): boolean {
   return value === true || value === 'on' || value === 'true'
@@ -41,7 +51,7 @@ export function parseQuestionAnswer(
   wire: unknown,
 ): string | null {
   if (wire != null && typeof wire !== 'string') throw new Error('Answer is invalid.')
-  const answer = nullableText(wire)
+  const answer = boundedText(wire, 'Answer')
   if (answer === null) return null
   const allowed =
     question.questionType === 'yes_no'

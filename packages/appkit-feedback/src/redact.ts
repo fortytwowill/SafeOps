@@ -4,6 +4,8 @@ const EMAIL = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi
 const PHONE = /(?<!\w)(?:\+?\d[\d().\s-]{7,}\d)(?!\w)/g
 const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi
 const LONG_ID = /(?<![A-Za-z0-9])\d{6,}(?![A-Za-z0-9])/g
+// A long URL segment with a digit or capital letter is a token (QR scan links), not a route name.
+const OPAQUE_SEGMENT = /^(?=.*[A-Z0-9])[\w-]{16,}$/
 const NATIONAL_ID = /\b(?:\d{3}-\d{2}-\d{4}|\d{3}[\s-]\d{3}[\s-]\d{3})\b/g
 
 export type RedactResult = {
@@ -65,7 +67,7 @@ export function sanitizePathname(pathname: string): { pathname: string; stripped
   if (query) addStripped(stripped, 'query string')
   const segments = (path || '/').split('/').map((segment) => {
     if (!segment) return segment
-    if (UUID.test(segment) || LONG_ID.test(segment)) {
+    if (UUID.test(segment) || LONG_ID.test(segment) || OPAQUE_SEGMENT.test(segment)) {
       addStripped(stripped, 'record id')
       UUID.lastIndex = 0
       LONG_ID.lastIndex = 0

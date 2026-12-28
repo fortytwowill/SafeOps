@@ -5,6 +5,7 @@ import { recordAudit } from '@/lib/audit'
 import { parseBulkActionIds } from '@/lib/bulk-actions'
 import { trainingCertificateForRecord } from '@/lib/training-credential-access'
 import { renderTrainingWalletCardBatchPdf } from '@/lib/training-credential-pdf'
+import { withRenderShare } from '@/lib/pdf-route'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -52,35 +53,37 @@ export async function POST(request: NextRequest): Promise<Response> {
     )
   }
 
-  const rendered = await renderTrainingWalletCardBatchPdf(ctx, certificateIds)
-  if (!rendered) {
-    return NextResponse.json(
-      { error: 'The selected courses do not have an enabled wallet-card design.' },
-      { status: 409 },
-    )
-  }
-  skipped += rendered.skipped
+  return withRenderShare(ctx, async () => {
+    const rendered = await renderTrainingWalletCardBatchPdf(ctx, certificateIds)
+    if (!rendered) {
+      return NextResponse.json(
+        { error: 'The selected courses do not have an enabled wallet-card design.' },
+        { status: 409 },
+      )
+    }
+    skipped += rendered.skipped
 
-  await recordAudit(ctx, {
-    entityType: 'training_record',
-    action: 'export',
-    summary: `Printed ${rendered.rendered} training wallet card${rendered.rendered === 1 ? '' : 's'}`,
-    metadata: {
-      recordIds: selected.ids,
-      rendered: rendered.rendered,
-      skipped,
-      output: 'wallet',
-    },
-  })
+    await recordAudit(ctx, {
+      entityType: 'training_record',
+      action: 'export',
+      summary: `Printed ${rendered.rendered} training wallet card${rendered.rendered === 1 ? '' : 's'}`,
+      metadata: {
+        recordIds: selected.ids,
+        rendered: rendered.rendered,
+        skipped,
+        output: 'wallet',
+      },
+    })
 
-  return new Response(new Uint8Array(rendered.bytes), {
-    headers: {
-      'Content-Type': 'application/pdf',
-      'Content-Length': String(rendered.bytes.length),
-      'Content-Disposition': `attachment; filename="${rendered.filename}"`,
-      'Cache-Control': 'no-store',
-      'X-Rendered-Records': String(rendered.rendered),
-      'X-Skipped-Records': String(skipped),
-    },
+    return new Response(new Uint8Array(rendered.bytes), {
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Length': String(rendered.bytes.length),
+        'Content-Disposition': `attachment; filename="${rendered.filename}"`,
+        'Cache-Control': 'no-store',
+        'X-Rendered-Records': String(rendered.rendered),
+        'X-Skipped-Records': String(skipped),
+      },
+    })
   })
 }

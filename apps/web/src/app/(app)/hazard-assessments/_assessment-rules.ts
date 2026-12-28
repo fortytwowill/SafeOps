@@ -14,7 +14,10 @@ import {
   hazidAssessmentHazards,
   hazidAssessmentQuestions,
   hazidAssessmentTypeApps,
+  hazidAssessmentTypes,
   hazidAssessments,
+  people,
+  personGroupMemberships,
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
@@ -26,6 +29,32 @@ import { assertCanUpdateRecord } from '@/lib/own-record-policy'
 // Every page below /hazard-assessments is tenant-scoped; requireRequestContext
 // types tenantId as string | null, so callers narrow it once.
 export type HazidCtx = Omit<RequestContext, 'tenantId'> & { tenantId: string }
+
+/** The assessment types this person may use; a type limited to groups is offered to their members. */
+export async function availableAssessmentTypes(
+  ctx: Pick<RequestContext, 'userId' | 'isSuperAdmin'>,
+  tx: Database,
+  id?: string,
+) {
+  const types = await tx
+    .select()
+    .from(hazidAssessmentTypes)
+    .where(
+      and(isNull(hazidAssessmentTypes.deletedAt), id ? eq(hazidAssessmentTypes.id, id) : undefined),
+    )
+    .orderBy(asc(hazidAssessmentTypes.name))
+  if (ctx.isSuperAdmin || !types.some((type) => type.availableToGroupIds.length > 0)) return types
+  const memberships = await tx
+    .select({ groupId: personGroupMemberships.groupId })
+    .from(personGroupMemberships)
+    .innerJoin(people, eq(people.id, personGroupMemberships.personId))
+    .where(and(eq(people.userId, ctx.userId), isNull(people.deletedAt)))
+  const mine = new Set(memberships.map((row) => row.groupId))
+  return types.filter(
+    (type) =>
+      type.availableToGroupIds.length === 0 || type.availableToGroupIds.some((id) => mine.has(id)),
+  )
+}
 
 export type HazidAssessmentRow = typeof hazidAssessments.$inferSelect
 

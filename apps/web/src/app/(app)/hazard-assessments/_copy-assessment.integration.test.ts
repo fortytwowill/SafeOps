@@ -566,12 +566,54 @@ it('prints external capture summaries and copies their mode without paper photos
   expect(parts[0]?.html).toContain('Customer safety lead')
   expect(parts[0]?.html).toContain('Photos 1')
 
-  const copied = await ctx.db((tx) =>
-    copyAssessmentInTransaction(tx, ctx, sourceId, false, {
-      attachment: async (_tx, id) => id,
-      payload: async (_tx, data) => data,
-    }),
-  )
+  const copy = () =>
+    ctx.db((tx) =>
+      copyAssessmentInTransaction(tx, ctx, sourceId, false, {
+        attachment: async (_tx, id) => id,
+        payload: async (_tx, data) => data,
+      }),
+    )
+  const templateId = (
+    await ctx.db((tx) =>
+      tx
+        .select()
+        .from(formResponses)
+        .innerJoin(
+          hazidAssessmentAppResponses,
+          eq(formResponses.id, hazidAssessmentAppResponses.responseId),
+        )
+        .where(
+          and(
+            eq(hazidAssessmentAppResponses.assessmentId, sourceId),
+            eq(hazidAssessmentAppResponses.typeAppId, typeAppId),
+          ),
+        ),
+    )
+  )[0]!.form_responses.templateId
+  const capture = (externalCapture: object) =>
+    ctx.db((tx) =>
+      tx
+        .update(formTemplates)
+        .set({ recordConfig: { externalCapture } as never })
+        .where(eq(formTemplates.id, templateId)),
+    )
+  const externalCopies = async () => {
+    const { copy: made } = await copy()
+    return ctx.db((tx) =>
+      tx
+        .select({ id: formResponses.id })
+        .from(formResponses)
+        .where(
+          and(eq(formResponses.sourceEntityId, made.id), eq(formResponses.captureMode, 'external')),
+        ),
+    )
+  }
+  await capture({ enabled: false })
+  expect(await externalCopies()).toEqual([])
+  await capture({ enabled: true, requirePhoto: true })
+  expect(await externalCopies()).toEqual([])
+  await capture({ enabled: true })
+  const copied = await copy()
   const [copiedResponse] = await ctx.db((tx) =>
     tx
       .select({

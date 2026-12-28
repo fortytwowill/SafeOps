@@ -20,7 +20,7 @@ export const FRONTLINE_ARTICLES: ManualArticle[] = [
 2. Enter **Issued by**. Add notes or photos of the completed paper form if needed.
 3. Choose **Complete external capture**. The app is marked complete, and the assessment and its PDF show the reference, issuer, and photo count.
 
-Choose **Fill in BeaconHS** when you are completing the app digitally. A copied assessment keeps the external capture mode and issuer, uses the new JSA reference, and does not copy paper-form photos.
+Choose **Fill in BeaconHS** when you are completing the app digitally. A copied assessment keeps the external capture mode and issuer, uses the new JSA reference, and does not copy paper-form photos. If the app needs a photo, no longer allows external forms, or you cannot complete apps, the copy leaves that app to be completed again.
 
 New Fall Protection Plans group anchorage, equipment inspection, and hierarchy checks under **Access & communication**. The **Rescue** section covers rescue equipment and the rescue plan.`,
   },
@@ -276,7 +276,7 @@ Hazard-based types include a **Risk matrix ratings** setting. Turn it off to run
 
 ## Safety review
 
-People with permission to review hazard assessments can record an advisory decision. Open an assessment, tap **Safety review** in the header, and use the flyout to add an optional note. Then tap **Approve** or **Reject**. The decision does not lock the assessment or stop field work. Use the **Safety review** filter on the list to find pending, approved, or rejected assessments.
+People with permission to review hazard assessments can record an advisory decision. Open an assessment, tap **Safety review** in the header, and use the flyout to add an optional note. Then tap **Approve** or **Reject**. The decision does not lock the assessment or stop field work. If the assessment changed while you were reading it, refresh and read it again before you decide. Later changes to the content set the review back to pending. Use the **Safety review** filter on the list to find pending, approved, or rejected assessments.
 
 ## Finishing up
 

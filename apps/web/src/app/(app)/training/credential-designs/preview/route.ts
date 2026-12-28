@@ -23,6 +23,7 @@ import {
   RequestBodyTimeoutError,
   RequestBodyTooLargeError,
 } from '@/lib/request-body'
+import { withRenderShare } from '@/lib/pdf-route'
 
 const MAX_DESIGN_BYTES = CREDENTIAL_OUTPUT_LIMITS.maxJsonBytes
 const MAX_DESIGN_READ_MS = 15_000
@@ -113,22 +114,24 @@ export async function POST(request: Request) {
     issuedAt: '2026-06-11',
   }
 
-  try {
-    const bytes = await renderDesignDocumentPdf({
-      document,
-      data,
-      title: `${output.name} — preview`,
-    })
-    return new Response(new Uint8Array(bytes), {
-      headers: {
-        'Content-Type': 'application/pdf',
-        'Content-Length': String(bytes.length),
-        'Content-Disposition': `inline; filename="preview-${output.id}.pdf"`,
-        'Cache-Control': 'no-store',
-      },
-    })
-  } catch (err) {
-    console.error('[credential-designs] preview render failed:', err)
-    return new Response('Preview render failed', { status: 500 })
-  }
+  return withRenderShare(ctx, async () => {
+    try {
+      const bytes = await renderDesignDocumentPdf({
+        document,
+        data,
+        title: `${output.name} — preview`,
+      })
+      return new Response(new Uint8Array(bytes), {
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Length': String(bytes.length),
+          'Content-Disposition': `inline; filename="preview-${output.id}.pdf"`,
+          'Cache-Control': 'no-store',
+        },
+      })
+    } catch (err) {
+      console.error('[credential-designs] preview render failed:', err)
+      return new Response('Preview render failed', { status: 500 })
+    }
+  })
 }

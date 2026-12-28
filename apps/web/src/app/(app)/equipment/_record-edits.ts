@@ -21,6 +21,7 @@ import { recordModuleFlowEvent } from '@beaconhs/events'
 import { can } from '@beaconhs/tenant'
 import { customFieldRecordOp, isCustomFieldOp } from '@/lib/custom-fields/record-op'
 import { refreshEquipmentAvailability } from '@/lib/equipment-custody'
+import { equipmentScopeWhere } from '@/lib/equipment-scope'
 import { EQUIPMENT_FIELD_GROUPS, equipmentFieldWireValue } from '@/lib/equipment/field-groups'
 import { parseEquipmentAutosaveInput } from '@/lib/equipment/mutation-input'
 import { columnOps, flag, optionalRichText, type Codec } from '@/lib/record-sync/codecs'
@@ -85,7 +86,13 @@ export const equipmentRecordSaver = defineRecordSaver<LoadedEquipment>('equipmen
     const [row] = await tx
       .select()
       .from(equipmentItems)
-      .where(and(eq(equipmentItems.id, itemId), eq(equipmentItems.tenantId, ctx.tenantId)))
+      .where(
+        and(
+          eq(equipmentItems.id, itemId),
+          eq(equipmentItems.tenantId, ctx.tenantId),
+          await equipmentScopeWhere(ctx, tx),
+        ),
+      )
       .limit(1)
       .for('update')
     if (!row) throw recordNotFound()

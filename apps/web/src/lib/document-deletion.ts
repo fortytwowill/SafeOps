@@ -65,19 +65,7 @@ export async function softDeleteDocumentsInTransaction(
     }
   }
 
-  const obligations = await tx
-    .select({ documentId: sql<string>`${complianceObligations.targetRef}->>'documentId'` })
-    .from(complianceObligations)
-    .where(
-      and(
-        eq(complianceObligations.tenantId, tenantId),
-        eq(complianceObligations.sourceModule, 'document'),
-        eq(complianceObligations.status, 'active'),
-        isNull(complianceObligations.deletedAt),
-        inArray(sql`${complianceObligations.targetRef}->>'documentId'`, liveIds),
-      ),
-    )
-  const complianceProtectedSet = new Set(obligations.map((row) => row.documentId))
+  const complianceProtectedSet = await complianceRequiredDocumentIds(tx, tenantId, liveIds)
   const bookReferences = await publishedBookReferencesForDocuments(tx, tenantId, liveIds)
   const publishedBookProtectedSet = publishedBookDocumentIds(bookReferences)
   const protectedSet = new Set([...complianceProtectedSet, ...publishedBookProtectedSet])
@@ -110,4 +98,25 @@ export async function softDeleteDocumentsInTransaction(
     missingIds,
     deletedAt,
   }
+}
+
+/** The documents an active compliance obligation requires. Lock the documents first. */
+export async function complianceRequiredDocumentIds(
+  tx: Database,
+  tenantId: string,
+  documentIds: string[],
+): Promise<Set<string>> {
+  const obligations = await tx
+    .select({ documentId: sql<string>`${complianceObligations.targetRef}->>'documentId'` })
+    .from(complianceObligations)
+    .where(
+      and(
+        eq(complianceObligations.tenantId, tenantId),
+        eq(complianceObligations.sourceModule, 'document'),
+        eq(complianceObligations.status, 'active'),
+        isNull(complianceObligations.deletedAt),
+        inArray(sql`${complianceObligations.targetRef}->>'documentId'`, documentIds),
+      ),
+    )
+  return new Set(obligations.map((row) => row.documentId))
 }

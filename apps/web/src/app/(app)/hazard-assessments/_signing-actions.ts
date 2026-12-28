@@ -3,11 +3,12 @@ import { assertCanUpdateSomeRecords } from '@/lib/own-record-policy'
 import { signingResult } from '@/lib/hazid-signing-action-result'
 
 import { randomUUID } from 'node:crypto'
-import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
 import { activePeopleWhere, activeTenantUsersWhere } from '@beaconhs/db'
 import {
+  auditLog,
   hazidAssessmentSignatures,
   people,
   crews,
@@ -405,12 +406,25 @@ async function performRequestCrewSignatures(assessmentId: string) {
           isNull(hazidAssessmentSignatures.signatureAttachmentId),
         ),
       )
+    // The audit entry outlives the crew row, so re-adding a person does not skip the wait.
+    const recent = await tx
+      .select({ metadata: auditLog.metadata })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.tenantId, ctx.tenantId),
+          eq(auditLog.entityType, 'hazid_assessment'),
+          eq(auditLog.entityId, parent.id),
+          gt(auditLog.occurredAt, new Date(Date.now() - 60_000)),
+        ),
+      )
+    const justAsked = new Set(recent.flatMap((row) => row.metadata.requestedPersonIds ?? []))
     const eligible = rows.filter(
       (r) =>
         r.person?.status === 'active' &&
         !r.person.deletedAt &&
         r.member &&
-        (!r.signature.requestedAt || Date.now() - r.signature.requestedAt.getTime() >= 60_000),
+        !justAsked.has(r.person.id),
     )
     if (!eligible.length)
       throw new HazidSigningError(
@@ -458,7 +472,11 @@ async function performRequestCrewSignatures(assessmentId: string) {
       entityId: parent.id,
       action: 'update',
       summary: `Requested ${eligible.length} crew signatures for revision ${parent.signingRevision}`,
-      metadata: { revision: parent.signingRevision, recipientCount: eligible.length },
+      metadata: {
+        revision: parent.signingRevision,
+        recipientCount: eligible.length,
+        requestedPersonIds: eligible.map((r) => r.person!.id),
+      },
     })
     return {
       requested: eligible.length,
@@ -508,6 +526,24 @@ async function performChangeSignature(
     if (!signature) throw new HazidSigningError('Signature not found')
     if ((signature.signedAt?.toISOString() ?? null) !== input.signedAt)
       throw new HazidSigningError('The signature changed. Refresh the crew before continuing.')
+    if (parent.locked && signature.signatureAttachmentId) {
+      const [other] = await tx
+        .select({ id: hazidAssessmentSignatures.id })
+        .from(hazidAssessmentSignatures)
+        .where(
+          and(
+            eq(hazidAssessmentSignatures.tenantId, ctx.tenantId),
+            eq(hazidAssessmentSignatures.assessmentId, input.assessmentId),
+            eq(hazidAssessmentSignatures.revision, input.revision),
+            ne(hazidAssessmentSignatures.id, input.signatureId),
+            isNotNull(hazidAssessmentSignatures.signatureAttachmentId),
+          ),
+        )
+        .limit(1)
+      // Submitting needs a signature, so a submitted assessment keeps one.
+      if (!other)
+        throw new HazidSigningError('Unlock the assessment before you remove its last signature')
+    }
     if (remove) {
       await tx.delete(hazidAssessmentSignatures).where(predicate)
     } else {

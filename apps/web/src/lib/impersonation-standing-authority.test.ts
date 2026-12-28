@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// Schedules and push subscriptions keep acting for the member long after an
+// Schedules, push subscriptions and notification preferences keep acting for the member long after an
 // impersonation session ends, so none may be created or driven during one.
 const mocks = vi.hoisted(() => ({ context: vi.fn(), db: vi.fn() }))
 vi.mock('server-only', () => ({}))
@@ -9,6 +9,7 @@ vi.mock('@/lib/auth', () => ({ requireRequestContext: mocks.context }))
 vi.mock('@beaconhs/jobs', () => ({ enqueueReportRun: vi.fn(), enqueueBriefRun: vi.fn() }))
 
 import * as schedules from '@/app/(app)/reports/schedules/actions'
+import * as preferences from '@/app/(app)/notifications/preferences/actions'
 import * as push from '@/app/(app)/notifications/preferences/push-actions'
 import * as briefs from './briefs/actions'
 
@@ -33,6 +34,7 @@ beforeEach(() => {
 
 describe('while impersonating a member', () => {
   it.each([
+    ['saveNotificationPreferences', () => preferences.saveNotificationPreferences({ prefs: [] })],
     ['saveSchedule', () => schedules.saveSchedule(null, {} as never)],
     ['saveBriefSchedule', () => briefs.saveBriefSchedule({} as never)],
     ['setBriefScheduleActive', () => briefs.setBriefScheduleActive({ id, active: true })],

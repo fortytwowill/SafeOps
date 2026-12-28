@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { and, eq, isNull } from 'drizzle-orm'
 import { equipmentStationSettings, orgUnits } from '@beaconhs/db/schema'
 import { hashKioskPin } from '@beaconhs/db'
+import { assertNotImpersonating } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAuditInTransaction } from '@/lib/audit'
@@ -39,6 +40,9 @@ export async function saveStationSettings(input: unknown): Promise<Result> {
     return inputError(error, 'Station settings are invalid.')
   }
 
+  if (parsed.stationPin || parsed.clearStationPin) {
+    assertNotImpersonating(ctx, 'change the kiosk PIN')
+  }
   let nextPinHash: string | null | undefined
   try {
     nextPinHash = parsed.clearStationPin

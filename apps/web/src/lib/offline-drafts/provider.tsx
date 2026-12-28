@@ -68,6 +68,10 @@ export function OfflineDraftsProvider({
   const tGenerated = useGeneratedTranslations()
   const scopeKey = draftScopeKey({ tenantId, userId, actorUserId })
 
+  // Sign-in does not reload the page, so the engine may still hold their sign-out.
+  // This runs once per sign-in: other tabs that were open stay as they are.
+  useEffect(() => getDraftSyncEngine().signedIn(userId), [userId])
+
   useEffect(() => {
     const engine = getDraftSyncEngine()
     engine.setOnline(navigator.onLine)
@@ -130,7 +134,10 @@ export function OfflineDraftsProvider({
       engine.drain(scopeKey, { force: true }),
       new Promise((resolve) => setTimeout(resolve, SIGN_OUT_SYNC_WAIT_MS)),
     ])
-    const pending = await engine.pendingCountForUser(userId)
+    // Signing out while viewing as someone else ends the admin's own session too.
+    const users = actorUserId && actorUserId !== userId ? [userId, actorUserId] : [userId]
+    let pending = 0
+    for (const user of users) pending += await engine.pendingCountForUser(user)
     if (pending > 0) {
       const confirmed = await confirmDialog({
         title: tGenerated('m_11a2fd169e0cf3'),
@@ -140,9 +147,9 @@ export function OfflineDraftsProvider({
       })
       if (!confirmed) return false
     }
-    await engine.purgeUser(userId)
+    for (const user of users) await engine.purgeUser(user)
     return true
-  }, [scopeKey, userId])
+  }, [actorUserId, scopeKey, userId])
 
   const scope = useMemo(() => ({ tenantId, userId, actorUserId }), [actorUserId, tenantId, userId])
   const value = useMemo(

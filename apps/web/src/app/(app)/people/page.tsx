@@ -50,7 +50,15 @@ export default async function PeoplePage({
   const tGeneratedValue = await getGeneratedValueTranslations()
   const tGenerated = await getGeneratedTranslations()
   const sp = await searchParams
-  const params = parseListParams(sp, { sort: 'name', dir: 'asc', perPage: 25, allowedSorts: SORTS })
+  const ctx = await requireRequestContext()
+  const canManage = canManageModule(ctx, 'people')
+  // A hire date is private on the profile, so the directory may not show or sort by it either.
+  const params = parseListParams(sp, {
+    sort: 'name',
+    dir: 'asc',
+    perPage: 25,
+    allowedSorts: canManage ? SORTS : SORTS.filter((sort) => sort !== 'hire_date'),
+  })
   // people.status is a Postgres enum — validate the param so a hand-edited URL
   // can't reach the query and fail at cast time.
   const rawStatus = pickString(sp.status) ?? 'active'
@@ -61,8 +69,6 @@ export default async function PeoplePage({
   const departmentFilter = pickString(sp.department) ?? null
   const locationRaw = pickString(sp.location)
   const locationFilter = locationRaw && isUuid(locationRaw) ? locationRaw : null
-  const ctx = await requireRequestContext()
-  const canManage = canManageModule(ctx, 'people')
   const canExport = can(ctx, 'admin.data.export') && can(ctx, 'admin.users.manage')
 
   const { rows, total, statusCounts, allCount } = await ctx.db(async (tx) => {
@@ -169,7 +175,7 @@ export default async function PeoplePage({
       departmentName: department?.name ?? null,
       locationName,
       tradeName: trade?.name ?? null,
-      hireDate: person.hireDate,
+      hireDate: canManage ? person.hireDate : null,
       status: person.status,
     }),
   )

@@ -36,6 +36,7 @@ import {
   people,
 } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
+import { hexColor } from '@/lib/hex-color'
 import {
   assertCanUpdateRecord,
   assertCanUpdateSomeRecords,
@@ -44,6 +45,7 @@ import {
 import { canManageModule, assertCanManageModule } from '@/lib/module-admin/guard'
 import {
   freezeHazidSigning,
+  hazidContentVersion,
   setHazidAppsLocked as setLinkedAssessmentAppsLocked,
 } from '@/lib/hazid-signing'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
@@ -78,11 +80,12 @@ import {
   lockWritableAssessment,
   updateAssessmentHazardRow,
   type AssessmentHazardUpdate,
+  availableAssessmentTypes,
   type HazidCtx,
 } from './_assessment-rules'
 import { copyAssessmentInTransaction } from './_copy-assessment'
 import { withCopiedAttachments } from '@/lib/copy-attachments'
-import { nullableText, postedFlag } from './_assessment-inputs'
+import { boundedText, nullableText, postedFlag } from './_assessment-inputs'
 
 // All HazID server actions assume a tenant is active (see HazidCtx).
 async function ctxWithTenant(): Promise<HazidCtx> {
@@ -170,6 +173,8 @@ async function createAssessment(formData: FormData): Promise<{ id: string }> {
   const siteOrgUnitId = String(formData.get('siteOrgUnitId') ?? '').trim() || null
   const projectOrgUnitId = String(formData.get('projectOrgUnitId') ?? '').trim() || null
   const locationOnSite = String(formData.get('locationOnSite') ?? '').trim() || null
+  if (locationOnSite && locationOnSite.length > 500)
+    throw new Error('Specific location is too long.')
   const occurredAtRaw = String(formData.get('occurredAt') ?? '')
   const supervisorPersonId = String(formData.get('supervisorPersonId') ?? '').trim() || null
   // jobScope is rich-text HTML; sanitize it and treat an empty editor
@@ -214,12 +219,9 @@ async function createAssessment(formData: FormData): Promise<{ id: string }> {
 
     // Optionally seed from the assessment-type defaults.
     if (assessmentTypeId) {
-      const [type] = await tx
-        .select()
-        .from(hazidAssessmentTypes)
-        .where(eq(hazidAssessmentTypes.id, assessmentTypeId))
-        .limit(1)
-      if (type) {
+      const [type] = await availableAssessmentTypes(ctx, tx, assessmentTypeId)
+      if (!type) throw new Error('Choose an available assessment type')
+      else {
         // Default PPE
         if (type.hasPPE) {
           const typePPE = await tx
@@ -796,7 +798,12 @@ export async function reviewAssessment(formData: FormData) {
   }
   await assertCanSeeAssessment(ctx, id)
   await ctx.db(async (tx) => {
-    await lockVisibleAssessment(ctx, tx, id)
+    const assessment = await lockVisibleAssessment(ctx, tx, id)
+    if (formData.get('version') !== (await hazidContentVersion(ctx, tx, assessment))) {
+      throw new Error('The assessment changed. Refresh and read it again before you decide.')
+    }
+    // Once frozen, the next content change resets this decision to pending.
+    await freezeHazidSigning(ctx, tx, assessment)
     const reviewedAt = new Date()
     await tx
       .update(hazidAssessments)
@@ -1168,7 +1175,7 @@ export async function updateHazard(formData: FormData) {
   // same parse rules and the same row writer).
   const updates: AssessmentHazardUpdate = {}
   if (formData.has('specificControls'))
-    updates.specificControls = nullableText(formData.get('specificControls'))
+    updates.specificControls = boundedText(formData.get('specificControls'), 'Controls')
   if (formData.has('applicable')) updates.applicable = postedFlag(formData.get('applicable'))
   if (formData.has('standardControls'))
     updates.standardControls = nullableText(formData.get('standardControls'))
@@ -1692,7 +1699,7 @@ export async function createHazardType(formData: FormData) {
   assertCanManageModule(ctx, 'hazid')
   const name = String(formData.get('name') ?? '').trim()
   if (!name) throw new Error('Name is required')
-  const color = String(formData.get('color') ?? '#64748b').trim() || '#64748b'
+  const color = hexColor(formData.get('color')) ?? '#64748b'
   const iconKey = nullableText(formData.get('iconKey'))
   const description = nullableText(formData.get('description'))
   const [row] = await ctx.db((tx) =>
@@ -1716,7 +1723,7 @@ export async function updateHazardType(formData: FormData) {
   const id = String(formData.get('id') ?? '')
   const updates = {
     name: String(formData.get('name') ?? '').trim() || undefined,
-    color: String(formData.get('color') ?? '').trim() || undefined,
+    color: hexColor(formData.get('color')) ?? undefined,
     iconKey: nullableText(formData.get('iconKey')),
     description: nullableText(formData.get('description')),
   }
@@ -1992,7 +1999,7 @@ export async function createAssessmentType(formData: FormData) {
 function nullableRichText(v: FormDataEntryValue | null): string | null {
   const raw = nullableText(v)
   if (!raw) return null
-  if (isRichTextTooCostly(raw)) throw new Error('Content too large')
+  if (raw.length > 200_000 || isRichTextTooCostly(raw)) throw new Error('Content too large')
   const clean = sanitizeDocumentHtml(raw)
   return htmlToText(clean) ? clean : null
 }

@@ -42,8 +42,9 @@ test('scripted client answers from help before filing', async () => {
   assert.equal(result.help[0]?.id, 'nav')
 })
 
-test('scripted client surfaces a publisher failure', async () => {
+test('scripted client hides the text of a publisher failure', async () => {
   const client = createScriptedFeedbackClient({
+    unavailableMessage: 'Try later.',
     publisher: {
       create: async () => {
         throw new Error('GitHub 401: Bad credentials')
@@ -57,7 +58,7 @@ test('scripted client surfaces a publisher failure', async () => {
   })
   assert.equal(result.kind, 'unavailable')
   if (result.kind !== 'unavailable') return
-  assert.equal(result.message, 'GitHub 401: Bad credentials')
+  assert.equal(result.message, 'Try later.')
 })
 
 test('scripted client files a redacted issue when it is a defect', async () => {
@@ -71,6 +72,30 @@ test('scripted client files a redacted issue when it is a defect', async () => {
   assert.equal(result.kind, 'filed')
   if (result.kind !== 'filed') return
   assert.equal(result.issue.number, 1)
-  assert.match(publisher.records[0]!.body, /Route: \/settings\/users\/\[id\]/)
+  assert.match(publisher.records[0]!.body, /Route: `\/settings\/users\/\[id\]`/)
   assert.ok(publisher.records[0]!.labels.includes('feedback'))
+})
+
+test('scripted client removes the denied names from the search and the issue', async () => {
+  const publisher = createMemoryIssuePublisher()
+  const queries: string[] = []
+  const client = createScriptedFeedbackClient({
+    publisher: {
+      create: publisher.create,
+      searchOpen: async (query) => {
+        queries.push(query)
+        return []
+      },
+    },
+    redact: { denyList: ['Acme Construction', 'Jane Doe'] },
+  })
+  const result = await client.send({
+    text: 'Saving fails for Jane Doe at Acme Construction every single time.',
+    context: { pathname: '/incidents', pageTitle: 'Acme Construction' },
+    answers: { detail: 'Jane Doe can save' },
+  })
+  assert.equal(result.kind, 'filed')
+  const sent = JSON.stringify([queries, publisher.records])
+  assert.equal(queries.length, 1)
+  assert.doesNotMatch(sent, /Acme Construction|Jane Doe/)
 })

@@ -5,10 +5,16 @@ const auth = vi.hoisted(() => ({ context: null as RequestContext | null }))
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/auth', () => ({ requireRequestContext: async () => auth.context }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { createClient, withTenant } from '@beaconhs/db'
-import { incidents, tenants, tenantUsers, users } from '@beaconhs/db/schema'
-import { bulkArchiveIncidents } from './_actions'
+import {
+  incidentClassifications,
+  incidents,
+  tenants,
+  tenantUsers,
+  users,
+} from '@beaconhs/db/schema'
+import { bulkArchiveIncidents, bulkSetIncidentClassification } from './_actions'
 
 const url = process.env.DATABASE_URL,
   adminUrl = process.env.SUPERADMIN_DATABASE_URL
@@ -106,4 +112,38 @@ it('lets an incident manager archive every selected report', async () => {
     skipped: 0,
   })
   expect(await deletedAt(other)).toBeInstanceOf(Date)
+})
+
+it('leaves out a report closed or deleted while the bulk action waits for it', async () => {
+  signIn(['incidents.read.all', 'incidents.update', 'incidents.manage'])
+  const classificationId = randomUUID()
+  await admin.db
+    .insert(incidentClassifications)
+    .values({ id: classificationId, tenantId, name: 'Minor' })
+  /** Runs the bulk action while another session holds the row with an uncommitted change. */
+  const during = async <T>(
+    change: Partial<typeof incidents.$inferInsert>,
+    bulk: () => Promise<T>,
+  ) => {
+    let result!: Promise<T>
+    await admin.db.transaction(async (tx) => {
+      await tx.update(incidents).set(change).where(eq(incidents.id, own))
+      result = bulk()
+      await vi.waitFor(async () => {
+        const waiting = await tx.execute(
+          sql`select 1 from pg_locks where not granted and pid <> pg_backend_pid()`,
+        )
+        expect(waiting).toHaveLength(1)
+      })
+    })
+    return result
+  }
+  expect(
+    await during({ locked: true }, () =>
+      bulkSetIncidentClassification({ incidentIds: [own], classificationId }),
+    ),
+  ).toEqual({ ok: true, updated: 0, skipped: 1 })
+  expect(
+    await during({ deletedAt: new Date() }, () => bulkArchiveIncidents({ incidentIds: [own] })),
+  ).toEqual({ ok: true, updated: 0, skipped: 1 })
 })

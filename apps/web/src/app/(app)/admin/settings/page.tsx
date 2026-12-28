@@ -22,7 +22,7 @@ import { db, hashKioskPin, parseNewKioskPin, withSuperAdmin } from '@beaconhs/db
 import { tenantUsers, tenants } from '@beaconhs/db/schema'
 import { LOCALE_OPTIONS, normalizeLocalePolicy } from '@beaconhs/i18n'
 import { resolveTenantLogoUrl } from '@beaconhs/storage'
-import { can, resolveRegulatoryTerminology } from '@beaconhs/tenant'
+import { assertNotImpersonating, can, resolveRegulatoryTerminology } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { levelLabel } from '@/lib/org-hierarchy'
@@ -85,6 +85,7 @@ async function saveSettings(formData: FormData) {
   const trackClassCustomer = formData.get('trackClassCustomer') === 'on'
   const kioskPinInput = String(formData.get('kioskPin') ?? '').trim()
   const clearKioskPin = formData.get('clearKioskPin') === 'on'
+  if (kioskPinInput || clearKioskPin) assertNotImpersonating(ctx, 'change the kiosk PIN')
   const normalizedKioskPin = kioskPinInput ? parseNewKioskPin(kioskPinInput) : null
   if (kioskPinInput && !normalizedKioskPin) {
     throw new Error(t('invalidKioskPin'))

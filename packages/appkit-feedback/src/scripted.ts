@@ -1,8 +1,10 @@
 import { prepareIssueDraft } from './issue'
+import { redactPii } from './redact'
 import type {
   FeedbackClient,
   FeedbackClientInput,
   FeedbackContext,
+  FeedbackRedactOptions,
   IssuePublisher,
   KnowledgeHit,
   KnowledgeSource,
@@ -13,6 +15,7 @@ export type ScriptedFeedbackOptions = {
   publisher: IssuePublisher
   defaultLabels?: readonly string[]
   unavailableMessage?: string
+  redact?: FeedbackRedactOptions
 }
 
 export function createScriptedFeedbackClient(options: ScriptedFeedbackOptions): FeedbackClient {
@@ -21,11 +24,10 @@ export function createScriptedFeedbackClient(options: ScriptedFeedbackOptions): 
       try {
         return await runScriptedTurn(options, input)
       } catch (error) {
+        // The text can describe the tracker account, so only the server log gets it.
+        console.error('[feedback] scripted turn failed', error)
         const message =
-          error instanceof Error && error.message.trim()
-            ? error.message
-            : (options.unavailableMessage ??
-              'The report could not be completed. Try again in a moment.')
+          options.unavailableMessage ?? 'The report could not be completed. Try again in a moment.'
         return { kind: 'unavailable', message }
       }
     },
@@ -75,7 +77,7 @@ async function runScriptedTurn(options: ScriptedFeedbackOptions, input: Feedback
   }
 
   if (options.publisher.searchOpen && !input.forceFile) {
-    const existing = await options.publisher.searchOpen(text)
+    const existing = await options.publisher.searchOpen(redactPii(text, options.redact).text)
     if (existing[0]) {
       const match = existing[0]
       return {
@@ -88,14 +90,17 @@ async function runScriptedTurn(options: ScriptedFeedbackOptions, input: Feedback
     }
   }
 
-  const prepared = prepareIssueDraft({
-    title: inferTitle(text),
-    whatHappened: text,
-    expected: input.answers?.detail,
-    surface: inferSurface(input.context),
-    labels: [...(options.defaultLabels ?? [])],
-    context: input.context,
-  })
+  const prepared = prepareIssueDraft(
+    {
+      title: inferTitle(text),
+      whatHappened: text,
+      expected: input.answers?.detail,
+      surface: inferSurface(input.context),
+      labels: [...(options.defaultLabels ?? [])],
+      context: input.context,
+    },
+    options.redact,
+  )
   const issue = await options.publisher.create(prepared.draft)
   return {
     kind: 'filed' as const,

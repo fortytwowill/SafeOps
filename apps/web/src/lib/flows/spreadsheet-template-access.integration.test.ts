@@ -155,3 +155,47 @@ it('offers and saves only spreadsheet templates the flow author can open', async
   expect(await saveFlow(flowId, graph(hiddenId))).toEqual({ ok: true })
   expect(await setFlowEnabled(flowId, true)).toEqual(refused)
 })
+
+it('sends the design the server compiled, not the HTML the browser posted', async () => {
+  as('*', 'journals.assign')
+  const design = (extra: Record<string, unknown>) => {
+    const next = graph(openId)
+    const node = next.nodes[1]!
+    if (node.data.kind === 'action')
+      node.data.action = {
+        action: 'send_email',
+        mode: 'design',
+        subjectTemplate: 'Journal',
+        to: [{ type: 'literal', email: 'me@example.com' }],
+        ...extra,
+      } as typeof node.data.action
+    return next
+  }
+  const stored = async () => {
+    const [row] = await admin.db
+      .select({ graph: formAutomations.graph })
+      .from(formAutomations)
+      .where(eq(formAutomations.id, flowId))
+    return JSON.stringify(row!.graph)
+  }
+  const posted = '<form action="https://evil.test"><script>x()</script></form>'
+  expect(
+    await saveFlow(flowId, design({ sourceHtml: '<p>Hello</p>', compiledHtml: posted })),
+  ).toEqual({ ok: true })
+  expect(await stored()).toMatch(/"compiledHtml":"[^"]*Hello/)
+  expect(await stored()).not.toContain('evil.test')
+  await saveFlow(flowId, design({ compiledHtml: `<p>Kept</p>${posted}` }))
+  expect(await stored()).toContain('Kept')
+  expect(await stored()).not.toContain('evil.test')
+
+  // A graph stored before this rule is compiled again when it is turned on.
+  await admin.db
+    .update(formAutomations)
+    .set({
+      enabled: false,
+      graph: design({ sourceHtml: '<p>Hello</p>', compiledHtml: posted }) as never,
+    })
+    .where(eq(formAutomations.id, flowId))
+  expect(await setFlowEnabled(flowId, true)).toEqual({ ok: true })
+  expect(await stored()).not.toContain('evil.test')
+})

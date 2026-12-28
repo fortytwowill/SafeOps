@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation'
 import { Alert, AlertDescription, Badge, Card, CardContent } from '@beaconhs/ui'
 import { documentVersions, documents } from '@beaconhs/db/schema'
 import { assertCan, can } from '@beaconhs/tenant'
+import { documentReadFilter } from '@/lib/assistant/doc-access'
 import { requireRequestContext } from '@/lib/auth'
 import { isUuid } from '@/lib/list-params'
 import { SmartBackLink } from '@/components/smart-back-link'
@@ -52,6 +53,7 @@ export default async function DocumentVersionChangesPage({
           eq(documentVersions.id, versionId),
           eq(documentVersions.documentId, id),
           isNull(documents.deletedAt),
+          documentReadFilter(ctx),
           includeUnpublished ? undefined : isNotNull(documentVersions.publishedAt),
         ),
       )

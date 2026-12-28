@@ -26,6 +26,12 @@ const helpHitSchema = z.object({
 })
 
 export function createFeedbackTools(deps: FeedbackToolDeps): ToolSet {
+  // An issue title can tell the model to send a link, so show only links a search returned.
+  const found = new Map<string, KnowledgeHit>()
+  const remember = (items: KnowledgeHit[]) => {
+    for (const item of items) found.set(item.url, item)
+    return { items }
+  }
   const tools: ToolSet = {
     resolve_as_guidance: tool({
       description:
@@ -39,7 +45,7 @@ export function createFeedbackTools(deps: FeedbackToolDeps): ToolSet {
         kind: 'guidance' as const,
         title: input.title.trim(),
         explanation: input.explanation.trim(),
-        help: input.help,
+        help: input.help.flatMap((item) => found.get(item.url) ?? []),
       }),
     }),
     ask_questions: tool({
@@ -68,7 +74,6 @@ export function createFeedbackTools(deps: FeedbackToolDeps): ToolSet {
         expected: z.string().max(800).optional(),
         notes: z.string().max(800).optional(),
         surface: z.string().max(80).optional(),
-        labels: z.array(z.string().min(1).max(40)).max(8).optional(),
         severity: z.enum(['low', 'medium', 'high']).optional(),
       }),
       execute: async (input) => {
@@ -79,7 +84,7 @@ export function createFeedbackTools(deps: FeedbackToolDeps): ToolSet {
             expected: input.expected,
             notes: input.notes,
             surface: input.surface,
-            labels: [...(deps.defaultLabels ?? []), ...(input.labels ?? [])],
+            labels: [...(deps.defaultLabels ?? [])],
             severity: normalizeIssueSeverity(input.severity),
             context: deps.context,
           },
@@ -93,11 +98,11 @@ export function createFeedbackTools(deps: FeedbackToolDeps): ToolSet {
             stripped: prepared.stripped,
           }
         } catch (error) {
-          const message =
-            error instanceof Error && error.message.trim()
-              ? error.message
-              : 'GitHub could not create the issue.'
-          return { kind: 'unavailable' as const, message }
+          console.error('[feedback] issue could not be filed', error)
+          return {
+            kind: 'unavailable' as const,
+            message: 'The issue could not be filed.',
+          }
         }
       },
     }),
@@ -110,7 +115,7 @@ export function createFeedbackTools(deps: FeedbackToolDeps): ToolSet {
       inputSchema: z.object({ query: z.string().min(1).max(160) }),
       execute: async ({ query }) => {
         const items = await knowledge.search(query)
-        return { items: items.slice(0, 8) }
+        return remember(items.slice(0, 8))
       },
     })
     tools.read_help = tool({
@@ -131,7 +136,7 @@ export function createFeedbackTools(deps: FeedbackToolDeps): ToolSet {
       execute: async ({ query }) => {
         const cleaned = redactPii(query, deps.redact).text
         const items = await searchOpen(cleaned)
-        return { items: items.slice(0, 5) }
+        return remember(items.slice(0, 5))
       },
     })
   }

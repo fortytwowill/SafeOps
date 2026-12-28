@@ -12,6 +12,7 @@ import {
   type IssuePublisher,
 } from '@braedonsaunders/appkit-feedback'
 import { AIDisabledError, getModel } from '@beaconhs/ai'
+import { consumeRateLimit } from '@beaconhs/jobs/rate-limit'
 import { can } from '@beaconhs/tenant'
 import { getRequestContext, getSessionUser } from '@/lib/auth'
 import { getTenantAiConfig } from '@/lib/ai-config'
@@ -55,6 +56,19 @@ export async function POST(req: Request): Promise<Response> {
     kind: 'unavailable',
     message: t('unavailableBody'),
   })
+
+  // Every turn can call the model and file an issue.
+  try {
+    const rate = await consumeRateLimit({
+      key: `feedback:${ctx.tenantId}:${ctx.impersonation?.actor.userId ?? ctx.userId}`,
+      limit: 20,
+      windowSeconds: 600,
+    })
+    if (!rate.allowed) return jsonResult(unavailable(), 429)
+  } catch (error) {
+    console.error('[feedback/turn] rate limiter unavailable', error)
+    return jsonResult(unavailable(), 503)
+  }
 
   let body: unknown
   try {
@@ -143,6 +157,8 @@ export async function POST(req: Request): Promise<Response> {
       knowledge,
       publisher,
       defaultLabels: destination.labels,
+      unavailableMessage: t('unavailableBody'),
+      redact: { denyList },
     }).send({
       text: request.text,
       context,

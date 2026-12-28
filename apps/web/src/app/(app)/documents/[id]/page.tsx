@@ -273,6 +273,7 @@ async function recordReviewAction(input: {
     }
     if (outcome === 'retired') {
       await assertDocumentNotInPublishedBook(tx, ctx.tenantId, documentId)
+      await assertComplianceTargetCanRetire(tx, ctx.tenantId, 'document', documentId)
     }
     await tx.insert(documentReviews).values({
       tenantId: ctx.tenantId,
