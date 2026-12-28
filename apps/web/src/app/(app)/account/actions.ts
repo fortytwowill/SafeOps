@@ -133,7 +133,10 @@ export async function changePassword(_prev: Result | null, formData: FormData): 
       body: { newPassword, currentPassword, revokeOtherSessions },
       headers: await reqHeaders(),
     })
-  } catch {
+  } catch (error) {
+    if ((error as { status?: unknown }).status === 'TOO_MANY_REQUESTS') {
+      return { error: 'Too many password attempts. Try again later.' }
+    }
     return { error: 'Your current password is incorrect.' }
   }
   await recordAudit(ctx, {
