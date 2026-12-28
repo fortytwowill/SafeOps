@@ -60,6 +60,22 @@ it('frees the slot of a failed render', async () => {
   expect(statuses).toEqual([504, 504, 504, 504])
 })
 
+it('keeps the message of a failed render out of the answer', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  for (const [detail, status] of [
+    ['connect ECONNREFUSED 10.0.0.4:9000', 500],
+    ['Key t/secret.docx not found', 404],
+    ['job 12 timed out on queue pdf at redis:6379', 504],
+  ] as const) {
+    queue.render = async () => {
+      throw new Error(detail)
+    }
+    const response = await view(viewer())
+    expect(response.status).toBe(status)
+    expect(await response.text()).not.toMatch(/10\.0|secret|redis/)
+  }
+})
+
 it('stops one person who keeps asking for PDFs', async () => {
   const person = viewer()
   const statuses: number[] = []
