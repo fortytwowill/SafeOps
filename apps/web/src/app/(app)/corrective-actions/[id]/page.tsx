@@ -83,7 +83,7 @@ async function updateStatus(formData: FormData) {
         siteOrgUnitId: correctiveActions.siteOrgUnitId,
       })
       .from(correctiveActions)
-      .where(eq(correctiveActions.id, id))
+      .where(and(eq(correctiveActions.id, id), isNull(correctiveActions.deletedAt)))
       .limit(1)
       .for('update')
     if (!current || current.locked || current.status === status) return false
