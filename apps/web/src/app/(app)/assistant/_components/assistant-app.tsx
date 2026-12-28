@@ -269,7 +269,9 @@ export function AssistantApp({
                 ? tGenerated('m_09f669a3f27139')
                 : res.status === 403
                   ? tGenerated('m_01d6881a1aca4a')
-                  : tGenerated('m_000ecdd0f0625c'),
+                  : res.status === 429
+                    ? tGenerated('m_027682f0f9ac14')
+                    : tGenerated('m_000ecdd0f0625c'),
             ),
           )
           return
