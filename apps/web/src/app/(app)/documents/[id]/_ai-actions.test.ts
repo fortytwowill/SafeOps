@@ -8,6 +8,8 @@ const state = vi.hoisted(() => ({
   master: Buffer.alloc(0) as Buffer,
   putObject: vi.fn(),
   writeAfterEdit: false,
+  html: '<p>A full rewrite of the document.</p>',
+  writeError: undefined as unknown,
 }))
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
@@ -49,7 +51,9 @@ vi.mock('@beaconhs/ai', () => ({
   ) => {
     await tools.editDocument([{ find: 'hello', replace: 'goodbye' }]).catch(() => {})
     if (state.writeAfterEdit) {
-      await tools.writeDocument('<p>A full rewrite of the document.</p>').catch(() => {})
+      await tools.writeDocument(state.html).catch((error: unknown) => {
+        state.writeError = error
+      })
     }
     return { text: 'Done.', actions: [], docChanged: false }
   },
@@ -140,6 +144,18 @@ describe('AI edits of a document with links the converter drops', () => {
   it('saves when nothing would be lost', async () => {
     state.master = master('https://example.com/')
     expect(await turn()).toMatchObject({ ok: true })
+    expect(state.putObject).toHaveBeenCalledOnce()
+  })
+})
+
+describe('AI rewrites', () => {
+  it('refuses HTML that is too costly to parse and tells the model why', async () => {
+    state.master = master('https://example.com/')
+    state.writeAfterEdit = true
+    state.html = '<b>x'.repeat(5_000)
+    await turn()
+    expect(state.writeError).toEqual(new Error('The HTML is too complex. Simplify it.'))
+    // Only the edit before it was saved.
     expect(state.putObject).toHaveBeenCalledOnce()
   })
 })

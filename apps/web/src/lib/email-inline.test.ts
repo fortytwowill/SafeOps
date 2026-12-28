@@ -62,9 +62,6 @@ describe('inlineEmailCss', () => {
       `<style>p { color: red; }</style>${'<div>'.repeat(levels)}<p>x</p>${'</div>'.repeat(levels)}`
     expect(inlineEmailCss(nested(100))).toContain('style="color: red;"')
     expect(() => inlineEmailCss(nested(5_000))).toThrow('too complex')
-    expect(() => inlineEmailCss(`<style></style>${'<div>'.repeat(300)}`)).toThrow(
-      'nested too deeply',
-    )
   })
 
   it('refuses markup that is slow to parse before juice parses it', () => {

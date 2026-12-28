@@ -4,6 +4,8 @@ import { htmlToText } from './text'
 
 const hostile = {
   'unclosed formatting': '<b>x'.repeat(5_000),
+  'closing tags that only look right': '<strike>x</stri\u212ae>'.repeat(5_000),
+  'thousands of options': `<select>${'<option>x</option>'.repeat(8_000)}</select>`,
   'deep nesting': '<div>'.repeat(5_000),
   'many attributes on one tag': `<p ${Array.from({ length: 20_000 }, (_, i) => `a${i}`).join(' ')}>x</p>`,
   'open formatting re-created in every block': `${'<b><i><u><s><tt><em><big><code><font><small>'.repeat(3)}${'<p>x</p>'.repeat(20_000)}`,
@@ -26,8 +28,9 @@ describe('rich text parse cost', () => {
     expect(sanitizeDocumentHtml(html)).toContain('<td colspan="1"')
   })
 
-  it('keeps old documents with unclosed paragraphs and embedded svg', () => {
-    expect(htmlToText('<p>one'.repeat(200)).split('\n')).toHaveLength(200)
-    expect(sanitizeDocumentHtml('<p>a</p><svg><g></g></svg>')).toBe('<p>a</p>')
+  it('keeps long documents with unclosed paragraphs and inline svg', () => {
+    expect(htmlToText('<p>one'.repeat(600)).split('\n')).toHaveLength(600)
+    const text = '<p>a</p>'.repeat(600)
+    expect(sanitizeDocumentHtml(`${text}<svg><g></g></svg>`)).toBe(text)
   })
 })

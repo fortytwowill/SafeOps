@@ -12,6 +12,13 @@
     "./markup-cost": "./src/markup-cost.ts",
     "./subject": "./src/subject.ts"
   },
+  "imports": {
+    "#parse-markup": {
+      "types": "./src/parse-markup.ts",
+      "node": "./src/parse-markup.ts",
+      "default": "./src/parse-markup.browser.ts"
+    }
+  },
   "scripts": {
     "typecheck": "bun --bun tsc --noEmit",
     "test": "bun --bun vitest run",
@@ -20,7 +27,8 @@
   "dependencies": {
     "@beaconhs/i18n": "workspace:*",
     "@beaconhs/safeops-brand": "workspace:*",
-    "isomorphic-dompurify": "^4.10.0"
+    "isomorphic-dompurify": "^4.10.0",
+    "parse5": "^8.1.1"
   },
   "devDependencies": {
     "@types/node": "^24.13.2",

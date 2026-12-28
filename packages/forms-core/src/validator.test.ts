@@ -721,6 +721,9 @@ describe('rich text nesting and response budget', () => {
     ['closing tags inside comments', '<div><!-- </div> -->'.repeat(101)],
     ['closing tags inside bogus comments', '<div><!x </div>'.repeat(101)],
     ['foreign content', `<svg>${'<source>'.repeat(101)}`],
+    // JavaScript lower-cases the Kelvin sign to k; the HTML parser does not.
+    ['closing tags that only look right', '<strike>x</stri\u212ae>'.repeat(101)],
+    ['thousands of options', `<select>${'<option>x</option>'.repeat(2_400)}</select>`],
   ])('refuses %s', (_name, html) => {
     expect(validateFieldValue(rich, html, 'draft')).toBe('Text is too long')
   })
