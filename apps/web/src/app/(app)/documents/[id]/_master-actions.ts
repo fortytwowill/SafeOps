@@ -17,6 +17,7 @@ import { enqueueDocumentVersionRender } from '@beaconhs/jobs'
 import { DOCX_MIME_TYPE, MAX_DOCX_CONVERSION_BYTES } from '@beaconhs/office/limits'
 import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { attachmentIsUsed } from '@/lib/attachment-use'
+import { documentReadFilter } from '@/lib/assistant/doc-access'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -76,7 +77,15 @@ export async function getDocumentWriterSession(
           publishedAt: documentVersions.publishedAt,
         })
         .from(documentVersions)
-        .where(and(eq(documentVersions.id, versionId), eq(documentVersions.documentId, documentId)))
+        .innerJoin(documents, eq(documents.id, documentVersions.documentId))
+        .where(
+          and(
+            eq(documentVersions.id, versionId),
+            eq(documentVersions.documentId, documentId),
+            isNull(documents.deletedAt),
+            documentReadFilter(ctx),
+          ),
+        )
         .limit(1)
       // Readers only ever see published snapshots.
       if (!v?.publishedAt && !can(ctx, 'documents.manage')) return null
