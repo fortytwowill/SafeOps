@@ -26,6 +26,44 @@ case "$owner_role" in
     ;;
 esac
 
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | awk '{print $1}'
+}
+
+# The checksum file names each file it covers. Reading the name matters: a genuine
+# checksum of another backup must not vouch for this one.
+verify_checksum() {
+  expected=$(awk -v name="$(basename "$1")" '$2 == name || $2 == "*" name { print $1 }' "$checksum_file")
+  if [ -z "$expected" ] || [ "$expected" != "$(sha256_of "$1")" ]; then
+    echo "Backup checksum verification failed: $1" >&2
+    exit 1
+  fi
+}
+
+# Check the origin before anything decrypts, parses or loads the archive.
+checksum_file="$archive_input.sha256"
+manifest="$archive_input.manifest.tsv"
+if [ "${RESTORE_ALLOW_UNSIGNED:-false}" = 'true' ]; then
+  echo 'WARNING: the origin of this backup is not verified (RESTORE_ALLOW_UNSIGNED=true).' >&2
+  if [ -f "$checksum_file" ]; then verify_checksum "$archive_input"; fi
+else
+  : "${BACKUP_SIGNER_PUBLIC_KEY:?Set BACKUP_SIGNER_PUBLIC_KEY to the public key of the backup signer}"
+  signers=$(mktemp "${TMPDIR:-/tmp}/beaconhs-signers.XXXXXX")
+  printf 'beaconhs-backup %s\n' "$(cat "$BACKUP_SIGNER_PUBLIC_KEY")" >"$signers"
+  signature_valid=false
+  if [ -f "$checksum_file.sig" ] && ssh-keygen -q -Y verify -f "$signers" -I beaconhs-backup \
+    -n beaconhs-backup -s "$checksum_file.sig" <"$checksum_file" >/dev/null; then
+    signature_valid=true
+  fi
+  rm -f "$signers"
+  if [ "$signature_valid" != 'true' ]; then
+    echo 'Backup signature verification failed. Set RESTORE_ALLOW_UNSIGNED=true only for a backup whose origin you know.' >&2
+    exit 1
+  fi
+  verify_checksum "$archive_input"
+  verify_checksum "$manifest"
+fi
+
 archive="$archive_input"
 decrypted_tmp=''
 actual_manifest=''
@@ -35,7 +73,7 @@ if [ "${archive_input##*.}" = 'age' ]; then
     echo 'The age command is required to decrypt this backup.' >&2
     exit 1
   fi
-  decrypted_tmp=$(mktemp "${TMPDIR:-/tmp}/beaconhs-restore.XXXXXX.dump")
+  decrypted_tmp=$(mktemp "${TMPDIR:-/tmp}/beaconhs-restore.XXXXXX")
   age --decrypt --identity "$BACKUP_AGE_IDENTITY" --output "$decrypted_tmp" "$archive_input"
   archive="$decrypted_tmp"
 fi
@@ -77,20 +115,6 @@ SQL
   if [ -n "$actual_manifest" ]; then rm -f "$actual_manifest"; fi
 }
 trap cleanup EXIT HUP INT TERM
-
-checksum_file="$archive_input.sha256"
-if [ -f "$checksum_file" ]; then
-  if command -v sha256sum >/dev/null 2>&1; then
-    (cd "$(dirname "$archive_input")" && sha256sum --check "$(basename "$checksum_file")")
-  else
-    expected=$(awk '{print $1}' "$checksum_file")
-    actual=$(shasum -a 256 "$archive_input" | awk '{print $1}')
-    if [ "$expected" != "$actual" ]; then
-      echo 'Backup checksum verification failed.' >&2
-      exit 1
-    fi
-  fi
-fi
 
 pg_restore --list "$archive" >/dev/null
 # pg_restore only emits CREATE SCHEMA public for some archives; for others it
@@ -158,7 +182,6 @@ if [ "$wrong_owner" != '0' ]; then
   exit 1
 fi
 
-manifest="$archive_input.manifest.tsv"
 if [ -f "$manifest" ]; then
   while IFS="$(printf '\t')" read -r key expected; do
     case "$key" in

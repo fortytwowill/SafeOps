@@ -11,7 +11,7 @@ A rehearsal of every step below (PostgreSQL 16.16 to 19.0, 206 tables, 107 migra
 - A backup of the 16 database that `scripts/cluster/restore-verify.sh` accepts (it restores into a disposable database and compares the manifest). Run it against a 19 server:
 
   ```sh
-  PGHOST=<19 host> PGUSER=postgres PGPASSWORD=… sh scripts/cluster/restore-verify.sh backups/beaconhs-<ts>.dump
+  PGHOST=<19 host> PGUSER=postgres PGPASSWORD=… BACKUP_SIGNER_PUBLIC_KEY=<signer .pub> sh scripts/cluster/restore-verify.sh backups/beaconhs-<ts>.dump
   ```
 
   Expected last line: `Restore verified; disposable database will be removed: …`.
@@ -55,7 +55,7 @@ Check: `psql -h <19 host> -U postgres -Atc 'show server_version'` starts with `1
 ```sh
 # The same dump command as scripts/cluster/backup.sh, run with the 19 client.
 PGHOST=<16 host> PGDATABASE=beaconhs PGUSER=beaconhs_backup PGPASSWORD=… \
-BACKUP_AGE_RECIPIENT=<age recipient> sh scripts/cluster/backup.sh backups
+BACKUP_AGE_RECIPIENT=<age recipient> BACKUP_SIGNING_KEY=<signing key> sh scripts/cluster/backup.sh backups
 
 # provision.sql already created the extensions and the empty etl schema in the new database.
 # Drop the empty schema and leave the extensions out of the restore: the archive recreates the

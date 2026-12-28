@@ -27,16 +27,53 @@ MOCK
   chmod +x "$test_root/bin/$tool"
 done
 
-archive="$test_root/beaconhs-test.dump"
-echo archive > "$archive"
-PATH="$test_root/bin:$PATH" PGHOST=localhost PGUSER=postgres PGPASSWORD=admin-secret \
-  sh "$subject" "$archive" > /dev/null
-
 fail() {
   echo "$1" >&2
   cat "$CALLS" >&2
   exit 1
 }
+
+sign() {
+  (cd "$test_root" && shasum -a 256 "$1" "$1.manifest.tsv" > "$1.sha256")
+  rm -f "$test_root/$1.sha256.sig"
+  ssh-keygen -q -Y sign -f "$test_root/$2" -n beaconhs-backup "$test_root/$1.sha256" 2> /dev/null
+}
+
+restore() {
+  PATH="$test_root/bin:$PATH" PGHOST=localhost PGUSER=postgres PGPASSWORD=admin-secret \
+    BACKUP_SIGNER_PUBLIC_KEY="$test_root/signer.pub" sh "$subject" "$1" > "$test_root/output" 2>&1
+}
+
+for key in signer stranger; do ssh-keygen -q -t ed25519 -N '' -f "$test_root/$key"; done
+for name in other.dump beaconhs-test.dump; do
+  echo "$name" > "$test_root/$name"
+  : > "$test_root/$name.manifest.tsv"
+  sign "$name" signer
+done
+archive="$test_root/beaconhs-test.dump"
+
+refused() {
+  if restore "$archive"; then fail "The drill accepted $1."; fi
+  if [ -s "$CALLS" ]; then fail "The drill opened $1 before refusing it."; fi
+}
+
+cp "$archive" "$test_root/genuine"
+echo forged > "$archive"
+refused 'a changed archive'
+sign beaconhs-test.dump stranger
+refused 'an archive that someone else signed'
+rm "$archive.sha256.sig"
+refused 'an unsigned archive'
+cp "$test_root/other.dump.sha256" "$archive.sha256"
+cp "$test_root/other.dump.sha256.sig" "$archive.sha256.sig"
+refused 'the signed checksum of another backup'
+cp "$test_root/genuine" "$archive"
+sign beaconhs-test.dump signer
+echo 'tenants	0' > "$archive.manifest.tsv"
+refused 'a changed manifest'
+
+: > "$archive.manifest.tsv"
+restore "$archive" || fail "The drill refused a genuine backup: $(cat "$test_root/output")"
 
 grep -q '^psql|postgres|.*CREATE ROLE .* NOSUPERUSER ' "$CALLS" ||
   fail 'The drill did not create a login without superuser rights.'
