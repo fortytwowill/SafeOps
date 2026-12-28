@@ -24,6 +24,8 @@ import { compileBhql, type CompiledBhql } from './compile'
 
 /** Wide pivots become unrenderable DOM; cap distinct column tuples. */
 const MAX_PIVOT_COLUMNS = 500
+/** A pivot holds every row and column pair, also the empty ones. */
+const MAX_PIVOT_CELLS = 1_000_000
 /** Tighter than the role's limit: a card query holds a shared connection. */
 const STATEMENT_TIMEOUT = '30s'
 
@@ -184,6 +186,9 @@ export function reshapePivot(flat: FlatResult, pivot: BhqlPivot): PivotResult {
     }
   }
 
+  if (rowKeys.length * columnKeys.length > MAX_PIVOT_CELLS) {
+    throw new Error('This pivot is too large. Add a filter or use fewer row or column groups.')
+  }
   const cells: (PivotCell | null)[][] = rowKeys.map(() => columnKeys.map(() => null))
   for (const row of flat.rows) {
     if (!hasAxisValue(row, columnDims)) continue
