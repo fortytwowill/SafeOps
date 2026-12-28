@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sealSecret } from '@beaconhs/crypto'
 import { isValidEmailAddress } from '@beaconhs/email-render/delivery-input'
+import addressparser from 'nodemailer/lib/addressparser'
 import { isEmailProvider } from './providers'
 import {
   resolveEffectiveTransport,
@@ -386,6 +387,20 @@ describe('resolveEffectiveTransport (platform → tenant precedence)', () => {
 })
 
 describe('sendVia (HTTP providers)', () => {
+  it('sendgrid → sends the plain display name, not its quoted form', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 202, headers: { 'x-message-id': 'm-1' } }))
+    await sendVia(
+      { provider: 'sendgrid', apiKey: 'SG.x', from: 'no-reply@example.com' },
+      { ...INPUT, senderName: 'O\\K "JJ", Jane' },
+    )
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body)).from).toEqual({
+      email: 'no-reply@example.com',
+      name: 'O\\K "JJ", Jane via SafeOps',
+    })
+  })
+
   it('resend → POSTs to the API with a bearer token', async () => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
@@ -878,6 +893,20 @@ describe('resolveSendIdentity', () => {
       from: 'SafeOps <no-reply@example.com>',
       replyTo: 'support@example.com',
     })
+  })
+
+  it("keeps address syntax in a person's name inside the display name", () => {
+    for (const senderName of [
+      'ceo@victim.example, Jane',
+      'a"b\\c, ceo@victim.example',
+      'Team: x@victim.example;',
+      'Jane "JJ" O\'Neil Jr.',
+    ]) {
+      const { from } = resolveSendIdentity(transport, { senderName })
+      expect(addressparser(from), senderName).toEqual([
+        { name: `${senderName} via SafeOps`, address: 'no-reply@example.com' },
+      ])
+    }
   })
 
   it('shows "<name> via SafeOps" on the configured address and replies to the person', () => {

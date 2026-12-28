@@ -225,7 +225,12 @@ function formatFrom(name?: string, email?: string): string | null {
   const e = email?.trim()
   if (!e) return null
   const n = name?.trim()
-  return n ? `${n} <${e}>` : e
+  return n ? `${quoteDisplayName(n)} <${e}>` : e
+}
+
+/** RFC 5322 display name. Unquoted, a comma in a person's name starts a second address. */
+function quoteDisplayName(name: string): string {
+  return /[()[\]:;@\\,."]/.test(name) ? `"${name.replace(/["\\]/g, '\\$&')}"` : name
 }
 
 /** Build a transport from already-plaintext config, or null when incomplete. */
@@ -356,7 +361,9 @@ function parseAddress(addr: string): { email: string; name?: string } {
   const opening = trimmed.lastIndexOf('<')
   if (opening === -1) return { email: trimmed }
   const email = trimmed.slice(opening + 1, -1).trim()
-  const name = trimmed.slice(0, opening).trim()
+  const phrase = trimmed.slice(0, opening).trim()
+  const quoted = /^"(.*)"$/.exec(phrase)?.[1]
+  const name = quoted === undefined ? phrase : quoted.replace(/\\(.)/g, '$1')
   return { email, name: name || undefined }
 }
 
@@ -497,7 +504,8 @@ export function resolveSendIdentity(
   const replyTo = input.replyTo ?? transport.replyTo
   if (!input.senderName) return { from: transport.from, replyTo }
   const { email } = parseAddress(transport.from)
-  return { from: `${input.senderName} via ${PRODUCT_NAME} <${email}>`, replyTo }
+  const name = quoteDisplayName(`${input.senderName} via ${PRODUCT_NAME}`)
+  return { from: `${name} <${email}>`, replyTo }
 }
 
 export async function sendVia(
