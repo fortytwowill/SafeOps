@@ -49,7 +49,7 @@ export default async function SchedulePage({
       : undefined,
   )
   const [{ definitions, members }, schedule, runs, [totalRow]] = await Promise.all([
-    loadScheduleFormData(ctx),
+    loadScheduleFormData(ctx, true),
     ctx.db(async (tx) => {
       const [row] = await tx
         .select()
@@ -99,7 +99,7 @@ export default async function SchedulePage({
         scheduleId={id}
         definitions={definitions}
         members={members}
-        initial={toSchedule(schedule)}
+        initial={toSchedule(schedule, true)}
         defaultTimezone={schedule.timezone}
       />
       <section className="space-y-3">

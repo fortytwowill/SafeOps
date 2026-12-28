@@ -9,7 +9,7 @@ import {
   reportSchedules,
 } from '@beaconhs/db/schema'
 import { ReportRunDetail } from '@beaconhs/reports/react'
-import { assertCan } from '@beaconhs/tenant'
+import { assertCan, can } from '@beaconhs/tenant'
 import { Button, DetailHeader } from '@beaconhs/ui'
 import { DeliveryStatusTable } from '@/components/delivery-status-table'
 import { DownloadLink } from '@/components/download-link'
@@ -111,7 +111,7 @@ export default async function RunDetailPage({
       />
       <ReportRunDetail
         definitionName={row.definitionName}
-        schedule={toSchedule(row.schedule)}
+        schedule={toSchedule(row.schedule, ctx.isSuperAdmin || can(ctx, 'reports.schedule'))}
         run={{
           id: row.run.id,
           scheduleId: row.run.scheduleId,

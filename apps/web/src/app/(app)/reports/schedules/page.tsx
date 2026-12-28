@@ -34,8 +34,9 @@ export default async function ReportSchedulesPage({
       : undefined,
   ].filter(Boolean)
   const where = and(...predicates)
+  const canManage = ctx.isSuperAdmin || can(ctx, 'reports.schedule')
   const [{ definitions, members }, schedules, [totalRow]] = await Promise.all([
-    loadScheduleFormData(ctx),
+    loadScheduleFormData(ctx, canManage && drawerOpen),
     ctx.db((tx) =>
       tx
         .select()
@@ -47,7 +48,6 @@ export default async function ReportSchedulesPage({
     ),
     ctx.db((tx) => tx.select({ value: count() }).from(reportSchedules).where(where)),
   ])
-  const canManage = ctx.isSuperAdmin || can(ctx, 'reports.schedule')
 
   return (
     <>
@@ -63,7 +63,7 @@ export default async function ReportSchedulesPage({
         }
       >
         <BeaconScheduleList
-          schedules={schedules.map(toSchedule)}
+          schedules={schedules.map((row) => toSchedule(row, canManage))}
           definitions={definitions}
           query={query}
           status={status}
@@ -73,13 +73,13 @@ export default async function ReportSchedulesPage({
         />
       </ListPageLayout>
       <UrlDrawer
-        open={drawerOpen}
+        open={canManage && drawerOpen}
         closeHref="/reports/schedules"
         title={tGenerated('m_038dda15ecaf4d')}
         description={tGenerated('m_07cce0ffc77126')}
         size="lg"
       >
-        {drawerOpen ? (
+        {canManage && drawerOpen ? (
           <NewScheduleDrawerForm
             definitions={definitions}
             members={members}
@@ -91,7 +91,8 @@ export default async function ReportSchedulesPage({
   )
 }
 
-function toSchedule(row: typeof reportSchedules.$inferSelect): ReportSchedule {
+/** Someone who only reads the list sees how many people get a report, not who or what it says. */
+function toSchedule(row: typeof reportSchedules.$inferSelect, canManage: boolean): ReportSchedule {
   return {
     schemaVersion: 1,
     id: row.id,
@@ -109,10 +110,12 @@ function toSchedule(row: typeof reportSchedules.$inferSelect): ReportSchedule {
     startsOn: row.startsOn,
     endsOn: row.endsOn,
     recipientUserIds: row.recipientUserIds,
-    recipientEmails: row.recipientEmails,
-    filters: row.filters,
-    emailSubject: row.emailSubject,
-    emailMessage: row.emailMessage,
+    recipientEmails: canManage
+      ? row.recipientEmails
+      : row.recipientEmails.map((_, index) => `hidden-${index}`),
+    filters: canManage ? row.filters : {},
+    emailSubject: canManage ? row.emailSubject : null,
+    emailMessage: canManage ? row.emailMessage : null,
     nextRunAt: row.nextRunAt,
     lastRunAt: row.lastRunAt,
   }
