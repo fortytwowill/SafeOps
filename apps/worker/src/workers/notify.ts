@@ -1,6 +1,6 @@
 import type { Job } from 'bullmq'
 import { createHash } from 'node:crypto'
-import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
 import { activePeopleWhere, db, withTenant } from '@beaconhs/db'
 import {
   hazidAssessments,
@@ -28,6 +28,11 @@ import { sendSmsVia } from '@beaconhs/sms'
 import { resolveSmsDelivery } from '../lib/resolve-sms-transport'
 import { appBaseUrl } from '../lib/app-base-url'
 import { escapeHtml } from '../lib/escape-html'
+
+// Asking again about one record, such as an unsigned assessment, sends a new
+// paid text every time. Critical alerts have no limit.
+const MAX_DAILY_TEXTS_PER_RECORD = 5
+const RECORD_ID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i
 
 /** True when `hourUtc` falls inside the quiet window (handles overnight wrap). */
 function inQuietHours(qh: { start: number; end: number } | null, hourUtc: number): boolean {
@@ -358,6 +363,7 @@ export async function processNotification(job: Job<NotifyJobData>): Promise<void
           .where(eq(smsLog.jobId, sourceJobId)),
       ),
     ])
+    const record = d.linkPath?.split('?')[0]?.match(RECORD_ID)?.[0].toLowerCase()
     const phoneByUser = new Map(phoneRows.map((row) => [row.userId, row.phone]))
     const sentRecipients = new Set(
       priorRows
@@ -394,6 +400,41 @@ export async function processNotification(job: Job<NotifyJobData>): Promise<void
         continue
       }
       if (sentRecipients.has(phone)) continue
+      if (!critical && record) {
+        if (skippedUsers.has(target.email)) continue
+        const recent = await withTenant(db, d.tenantId, (tx) =>
+          tx
+            .select({ id: smsLog.id })
+            .from(smsLog)
+            .where(
+              and(
+                eq(smsLog.tenantId, d.tenantId),
+                eq(smsLog.recipient, phone),
+                eq(smsLog.status, 'sent'),
+                gte(smsLog.createdAt, new Date(Date.now() - 24 * 3_600_000)),
+                sql`${smsLog.meta} ->> 'record' = ${record}`,
+              ),
+            )
+            .limit(MAX_DAILY_TEXTS_PER_RECORD),
+        )
+        if (recent.length >= MAX_DAILY_TEXTS_PER_RECORD) {
+          await withTenant(db, d.tenantId, (tx) =>
+            tx.insert(smsLog).values({
+              tenantId: d.tenantId,
+              jobId: sourceJobId,
+              provider: via,
+              recipient: phone,
+              status: 'skipped',
+              categoryKey: d.category,
+              body: text,
+              bodyLength: text.length,
+              errorMessage: `This person already received ${MAX_DAILY_TEXTS_PER_RECORD} texts about this record in 24 hours.`,
+              meta: { userEmail: target.email, record },
+            }),
+          )
+          continue
+        }
+      }
       try {
         if (smsDelivery.kind !== 'transport') {
           throw new Error(
@@ -413,7 +454,7 @@ export async function processNotification(job: Job<NotifyJobData>): Promise<void
             body: text,
             bodyLength: text.length,
             sentAt: new Date(),
-            meta: { userEmail: target.email },
+            meta: { userEmail: target.email, record },
           }),
         )
       } catch (error) {
