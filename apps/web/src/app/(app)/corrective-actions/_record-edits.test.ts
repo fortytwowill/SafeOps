@@ -304,6 +304,23 @@ describe('corrective action record saver', () => {
     expect(writes).toEqual([{ siteOrgUnitId: SITE_ID }])
   })
 
+  it('drops the verification once the verified text changes', async () => {
+    const verified = { verificationRequired: true, verifiedAt: new Date(), description: null }
+    const content = harness(caRow(verified))
+    await correctiveActionRecordSaver(content.ctx, CA_ID, [
+      { fieldId: 'actionTaken', value: '<p>Other work</p>', base: '' },
+    ])
+    expect(content.writes).toEqual([
+      expect.objectContaining({ verifiedAt: null, verifiedByTenantUserId: null }),
+    ])
+
+    const title = harness(caRow(verified))
+    await correctiveActionRecordSaver(title.ctx, CA_ID, [
+      { fieldId: 'title', value: 'Guard rail', base: 'Guard rail missing' },
+    ])
+    expect(title.writes).toEqual([{ title: 'Guard rail' }])
+  })
+
   it('refuses locked, invisible, and workflow-only edits', async () => {
     const locked = harness(caRow({ locked: true }))
     expect(

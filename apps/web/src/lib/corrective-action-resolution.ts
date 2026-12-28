@@ -22,6 +22,25 @@ export function dropsRequiredVerification(
   )
 }
 
+type VerifiedContent = Pick<
+  typeof correctiveActions.$inferSelect,
+  'description' | 'rootCause' | 'actionTaken'
+>
+
+/**
+ * The verifier signed off on this text. Once it changes, the stamp no longer
+ * vouches for it, so the action needs a new verification before it can close.
+ */
+export function clearsVerification(
+  before: VerifiedContent & { verifiedAt: Date | null },
+  patch: Partial<VerifiedContent>,
+): { verifiedAt?: null; verifiedByTenantUserId?: null } {
+  const changed = (['description', 'rootCause', 'actionTaken'] as const).some(
+    (field) => patch[field] !== undefined && patch[field] !== before[field],
+  )
+  return before.verifiedAt && changed ? { verifiedAt: null, verifiedByTenantUserId: null } : {}
+}
+
 /** One atomic resolution path for the action screen and submitted inspection findings. */
 export async function resolveCorrectiveActionInTx(
   tx: Database,

@@ -5,8 +5,10 @@ import {
   assertInspectionStatusTransitionInTx,
 } from '../app/(app)/inspections/_lib'
 import { correctiveActions } from '@beaconhs/db/schema'
+import type * as ResolutionModule from './corrective-action-resolution'
 const mocks = vi.hoisted(() => ({ resolve: vi.fn(), resume: vi.fn() }))
-vi.mock('./corrective-action-resolution', () => ({
+vi.mock('./corrective-action-resolution', async (importActual) => ({
+  ...(await importActual<typeof ResolutionModule>()),
   resolveCorrectiveActionInTx: mocks.resolve,
   resumeCorrectiveActionInTx: mocks.resume,
 }))
