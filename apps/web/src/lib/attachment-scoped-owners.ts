@@ -45,6 +45,7 @@ import { canReadBriefs } from '@/lib/briefs/access'
 import { canFacilitateDocumentSignoff } from '@/lib/document-signoff-permission'
 import { isUuid } from '@/lib/list-params'
 import { canManageModule } from '@/lib/module-admin/guard'
+import { reportRunVisibleWhere } from '@/lib/report-run-access'
 import { ppeInspectionScopeWhere, ppeItemScopeWhere } from '@/lib/ppe-visibility'
 
 /** A row for one owner; `undefined` is the scope helpers' "no extra filter". */
@@ -252,7 +253,9 @@ export async function scopedOwners(ctx: RequestContext, tx: Database, attachment
       .where(eq(hazidHazards.photoAttachmentId, attachmentId)),
     // /reports/schedules/[id]/runs/[runId]
     tx
-      .select(visible(can(ctx, 'reports.read')))
+      .select(
+        visible(await reportRunVisibleWhere(ctx, tx, eq(reportRuns.pdfAttachmentId, attachmentId))),
+      )
       .from(reportRuns)
       .where(eq(reportRuns.pdfAttachmentId, attachmentId)),
     // /reports/briefs/[id]/runs/[runId]
