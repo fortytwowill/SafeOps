@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm'
 import { createClient, withTenant } from '@beaconhs/db'
 import {
   attachments,
+  briefRunDeliveries,
   briefRuns,
   briefs,
   documentAcknowledgments,
@@ -127,6 +128,45 @@ async function version(documentId: string, values: Partial<typeof documentVersio
       .returning(),
   ).id
 }
+/** A stored brief PDF about journals and incidents, produced for `theirs`. */
+async function briefRun(id: string, delivery: unknown = null, deliveredTo?: string) {
+  const briefId = only(
+    await db
+      .insert(briefs)
+      .values({ tenantId, name: 'Brief', spec: {} } as unknown as typeof briefs.$inferInsert)
+      .returning(),
+  ).id
+  const run = only(
+    await db
+      .insert(briefRuns)
+      .values({
+        tenantId,
+        briefId,
+        trigger: 'manual',
+        briefName: 'Brief',
+        specVersion: 1,
+        specSnapshot: {
+          sources: [
+            { key: 'journals.entries', params: {} },
+            { key: 'incidents', params: {} },
+          ],
+        },
+        runAsTenantUserId: theirs.member,
+        delivery,
+        windowStart: published,
+        windowEnd: new Date(published.getTime() + 1),
+        windowLabel: 'Day',
+        timezone: 'UTC',
+        pdfAttachmentId: id,
+      } as unknown as typeof briefRuns.$inferInsert)
+      .returning(),
+  )
+  if (deliveredTo)
+    await db
+      .insert(briefRunDeliveries)
+      .values({ tenantId, runId: run.id, recipientEmail: deliveredTo })
+}
+
 async function acknowledgment(signatureAttachmentId: string, inSession: boolean) {
   const documentId = await document()
   const versionId = await version(documentId, {})
@@ -623,27 +663,26 @@ const CASES: Record<string, Case> = {
     allowed: [[mine, ['reports.read']]],
   },
   'brief run PDF': {
-    attach: async (id) => {
-      const briefId = only(
-        await db
-          .insert(briefs)
-          .values({ tenantId, name: 'Brief', spec: {} } as unknown as typeof briefs.$inferInsert)
-          .returning(),
-      ).id
-      await db.insert(briefRuns).values({
-        tenantId,
-        briefId,
-        trigger: 'manual',
-        briefName: 'Brief',
-        specVersion: 1,
-        specSnapshot: {},
-        windowStart: published,
-        windowEnd: new Date(published.getTime() + 1),
-        windowLabel: 'Day',
-        timezone: 'UTC',
-        pdfAttachmentId: id,
-      } as unknown as typeof briefRuns.$inferInsert)
-    },
+    attach: (id) => briefRun(id),
+    refused: [
+      nobodySpecial,
+      [mine, ['briefs.read']],
+      [mine, ['briefs.manage']],
+      [mine, ['briefs.read', 'journals.read.site', 'incidents.read.all'], [siteId]],
+      [mine, ['journals.read.all', 'incidents.read.all']],
+    ],
+    allowed: [
+      [mine, ['briefs.read', 'journals.read.all', 'incidents.read.all']],
+      [theirs, ['briefs.read']],
+    ],
+  },
+  'brief run PDF addressed to the reader': {
+    attach: (id) => briefRun(id, { userIds: [mine.user], groupIds: [], emails: [] }),
+    refused: [nobodySpecial],
+    allowed: [[mine, ['briefs.read']]],
+  },
+  'brief run PDF delivered to the reader through a group': {
+    attach: (id) => briefRun(id, null, `${mine.user}@EXAMPLE.test`),
     refused: [nobodySpecial],
     allowed: [[mine, ['briefs.read']]],
   },

@@ -11,6 +11,7 @@ import {
   type BriefEvidence,
   type BriefResult,
 } from '@beaconhs/db/schema'
+import { briefRunVisibleWhere } from '@beaconhs/briefs'
 import type { Database } from '@beaconhs/db'
 import type { RequestContext } from '@beaconhs/tenant'
 
@@ -39,6 +40,7 @@ export async function latestBriefRuns(
           inArray(briefRuns.briefId, briefIds),
           eq(briefRuns.status, 'succeeded'),
           sql`${briefRuns.trigger} <> 'preview'`,
+          briefRunVisibleWhere(ctx),
         ),
       )
       .orderBy(briefRuns.briefId, desc(briefRuns.windowEnd), desc(briefRuns.finishedAt)),
@@ -75,7 +77,9 @@ export async function loadBriefRun(ctx: RequestContext, briefId: string, runId: 
       .leftJoin(departments, eq(departments.id, briefRuns.departmentId))
       .leftJoin(briefSchedules, eq(briefSchedules.id, briefRuns.scheduleId))
       .leftJoin(attachments, eq(attachments.id, briefRuns.pdfAttachmentId))
-      .where(and(eq(briefRuns.briefId, briefId), eq(briefRuns.id, runId)))
+      .where(
+        and(eq(briefRuns.briefId, briefId), eq(briefRuns.id, runId), briefRunVisibleWhere(ctx)),
+      )
       .limit(1),
   )
   return row ?? null
@@ -103,7 +107,11 @@ export type BriefHeadline = {
 }
 
 /** The newest delivered brief of each active brief, newest first (dashboard). */
-export async function loadLatestBriefHeadlines(tx: Database, limit = 6): Promise<BriefHeadline[]> {
+export async function loadLatestBriefHeadlines(
+  ctx: RequestContext,
+  tx: Database,
+  limit = 6,
+): Promise<BriefHeadline[]> {
   const rows = await tx
     .selectDistinctOn([briefRuns.briefId], {
       briefId: briefRuns.briefId,
@@ -120,6 +128,7 @@ export async function loadLatestBriefHeadlines(tx: Database, limit = 6): Promise
         eq(briefs.status, 'active'),
         eq(briefRuns.status, 'succeeded'),
         sql`${briefRuns.trigger} <> 'preview'`,
+        briefRunVisibleWhere(ctx),
       ),
     )
     .orderBy(briefRuns.briefId, desc(briefRuns.windowEnd), desc(briefRuns.finishedAt))

@@ -57,7 +57,10 @@ type TenantAiSettings = CommonAiSettings & {
   autoJournalAi: boolean
   monthlyTokenBudget: number | null
 }
-type PlatformAiSettings = CommonAiSettings & { mode: AiPolicyMode }
+type PlatformAiSettings = CommonAiSettings & {
+  mode: AiPolicyMode
+  monthlyTokenBudget: number | null
+}
 
 // The mutable, non-secret fields a save action collects from the form.
 export type AiSettingsInput = {
@@ -75,10 +78,22 @@ async function validateAiSettingsInput<T extends AiSettingsInput>(input: T): Pro
   return { ...input, baseUrl: baseUrl ?? '' }
 }
 
+/** A stored key may only go to the provider and base URL it was entered for. */
+export function sameAiEndpoint(
+  a: { provider?: string; baseUrl?: string | null },
+  b: { provider?: string; baseUrl?: string | null },
+): boolean {
+  const endpoint = (value: typeof a) =>
+    `${normProvider(value.provider)} ${(value.baseUrl ?? '').trim().replace(/\/+$/, '')}`
+  return endpoint(a) === endpoint(b)
+}
+
 // Merge form input over the previously-stored config, re-sealing the key only
-// when a new one was typed. `extra` carries scope-specific fields (autoJournalAi
+// when a new one was typed. A new provider or base URL drops the old key: it must
+// be typed again before it is sent there. `extra` carries scope-specific fields (autoJournalAi
 // for tenants, mode for the platform).
 function mergeRaw<T extends RawAi>(prev: T, input: AiSettingsInput, extra: Partial<T>): T {
+  const keepKey = sameAiEndpoint(prev, input)
   const next = {
     ...extra,
     enabled: input.enabled,
@@ -86,8 +101,8 @@ function mergeRaw<T extends RawAi>(prev: T, input: AiSettingsInput, extra: Parti
     modelFast: input.modelFast || undefined,
     modelSmart: input.modelSmart || undefined,
     baseUrl: input.baseUrl || undefined,
-    keyCiphertext: prev.keyCiphertext,
-    keyNonce: prev.keyNonce,
+    keyCiphertext: keepKey ? prev.keyCiphertext : undefined,
+    keyNonce: keepKey ? prev.keyNonce : undefined,
   } as T
   if (input.apiKey && input.apiKey.trim()) {
     const sealed = sealSecret(input.apiKey.trim())
@@ -130,7 +145,8 @@ export async function getTenantAutoJournalAi(ctx: RequestContext): Promise<boole
  * consumer uses. Applies the platform → tenant policy:
  *   disabled        → null (global kill switch)
  *   global_only     → the platform provider (tenant settings ignored)
- *   tenant_optional → the tenant provider, else the platform default, else null
+ *   tenant_optional → null when the tenant switched AI off, else the tenant
+ *                     provider, else the platform default, else null
  * The tenant org name always travels with the resolved config for grounding.
  */
 export async function getTenantAiConfig(ctx: RequestContext): Promise<AiConfig | null> {
@@ -211,7 +227,11 @@ async function readPlatformAi(): Promise<PlatformRawAi> {
 
 export async function getPlatformAiSettings(): Promise<PlatformAiSettings> {
   const ai = await readPlatformAi()
-  return { ...toCommon(ai), mode: ai.mode ?? 'tenant_optional' }
+  return {
+    ...toCommon(ai),
+    mode: ai.mode ?? 'tenant_optional',
+    monthlyTokenBudget: ai.tenantMonthlyTokenBudget ?? null,
+  }
 }
 
 /** Runtime platform config (decrypted key) — for the platform "Test connection". */
@@ -225,11 +245,14 @@ export async function getAiPolicyMode(): Promise<AiPolicyMode> {
 }
 
 export async function savePlatformAiSettings(
-  input: AiSettingsInput & { mode: AiPolicyMode },
+  input: AiSettingsInput & { mode: AiPolicyMode; monthlyTokenBudget: number | null },
 ): Promise<void> {
   const validatedInput = await validateAiSettingsInput(input)
   const prev = await readPlatformAi()
-  const next = mergeRaw(prev, validatedInput, { mode: validatedInput.mode })
+  const next = mergeRaw(prev, validatedInput, {
+    mode: validatedInput.mode,
+    tenantMonthlyTokenBudget: validatedInput.monthlyTokenBudget ?? undefined,
+  })
   await withSuperAdmin(db, async (tx) => {
     await tx
       .insert(platformSettings)

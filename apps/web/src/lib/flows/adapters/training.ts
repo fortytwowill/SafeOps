@@ -19,11 +19,15 @@ import {
 import { can, type RequestContext } from '@beaconhs/tenant'
 import { buildRecordSummaryPdfJob } from '../pdf-summary'
 import { fmtDateTime, personName, titleize } from '../format'
+import { showsQuestionResults } from '@/app/(app)/training/_lib/assessment-attempt-policy'
 import type { FlowSubjectAdapter } from '../types'
 
 export function createTrainingFlowAdapter(
   ctx: RequestContext,
   assessmentId: string,
+  /** Only when ctx is the person who will read the output. A flow runs with every permission,
+   * so its own context says nothing about who receives the message. */
+  forViewer = false,
 ): FlowSubjectAdapter {
   return {
     subjectType: 'module',
@@ -89,6 +93,10 @@ export function createTrainingFlowAdapter(
           ),
       )
 
+      const viewerIsStaff =
+        forViewer && (can(ctx, 'training.record.create') || can(ctx, 'training.class.manage'))
+      const showResults = showsQuestionResults(a.passed, viewerIsStaff)
+
       return {
         status: a.status ?? null,
         status_label:
@@ -128,21 +136,24 @@ export function createTrainingFlowAdapter(
           options_text: assessmentOptionsText(q.options),
           answer: formatAssessmentAnswer(q.answer, q.kind, q.options),
           correct_answer:
-            a.status === 'submitted' &&
-            a.graded &&
-            (can(ctx, 'training.record.create') || can(ctx, 'training.class.manage'))
+            viewerIsStaff && a.status === 'submitted' && a.graded
               ? formatAssessmentAnswer(q.correctAnswer, q.kind, q.options)
               : '',
-          is_correct: a.graded && q.correct === true,
-          is_incorrect: a.graded && q.correct === false,
+          is_correct: showResults && a.graded && q.correct === true,
+          is_incorrect: showResults && a.graded && q.correct === false,
           result: !a.graded
             ? 'Recorded'
-            : q.correct === true
-              ? 'Correct'
-              : q.correct === false
-                ? 'Incorrect'
-                : 'Awaiting review',
-          points: a.graded ? `${q.pointsAwarded}/${q.pointsPossible}` : '',
+            : !showResults && q.correct !== null
+              ? 'Not shown'
+              : q.correct === true
+                ? 'Correct'
+                : q.correct === false
+                  ? 'Incorrect'
+                  : 'Awaiting review',
+          points:
+            a.graded && (showResults || q.kind === 'text')
+              ? `${q.pointsAwarded}/${q.pointsPossible}`
+              : '',
           review_notes: q.reviewNotes ?? '',
         })),
       }

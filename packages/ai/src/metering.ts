@@ -38,6 +38,24 @@ function errorMessage(error: unknown): string {
   return (error instanceof Error ? error.message : String(error)).slice(0, 500)
 }
 
+const CHARS_PER_TOKEN = 4
+
+type CallParams = Parameters<NonNullable<LanguageModelMiddleware['wrapStream']>>[0]['params']
+
+/** Rough size of the text sent. shortcut: images and files count as nothing. */
+function estimateInputTokens(prompt: CallParams['prompt']): number {
+  const text = JSON.stringify(prompt, (key, value: unknown) => (key === 'data' ? undefined : value))
+  return Math.ceil(text.length / CHARS_PER_TOKEN)
+}
+
+/** A refused call costs nothing; one we stopped had already reached the provider. */
+function rejectedCounts(params: CallParams): UsageCounts {
+  return {
+    inputTokens: params.abortSignal?.aborted ? estimateInputTokens(params.prompt) : 0,
+    outputTokens: 0,
+  }
+}
+
 export function meteringMiddleware(
   sink: AiUsageSink,
   identity: Pick<AiUsageEvent, 'feature' | 'tier' | 'provider' | 'model'>,
@@ -57,40 +75,69 @@ export function meteringMiddleware(
   }
   return {
     specificationVersion: 'v3',
-    wrapGenerate: async ({ doGenerate }) => {
+    wrapGenerate: async ({ doGenerate, params }) => {
       const started = Date.now()
       try {
         const result = await doGenerate()
         emit(started, countsOf(result.usage), null)
         return result
       } catch (error) {
-        emit(started, { inputTokens: 0, outputTokens: 0 }, error)
+        emit(started, rejectedCounts(params), error)
         throw error
       }
     },
-    wrapStream: async ({ doStream }) => {
+    wrapStream: async ({ doStream, params }) => {
       const started = Date.now()
       let result: Awaited<ReturnType<typeof doStream>>
       try {
         result = await doStream()
       } catch (error) {
-        emit(started, { inputTokens: 0, outputTokens: 0 }, error)
+        emit(started, rejectedCounts(params), error)
         throw error
       }
-      let counts: UsageCounts = { inputTokens: 0, outputTokens: 0 }
+      let counts: UsageCounts | null = null
+      let outputChars = 0
+      let recorded = false
+      const record = (error: unknown | null) => {
+        if (recorded) return
+        recorded = true
+        // Tokens are reported in the last part only. A reply that ends early was
+        // still paid for, so count an estimate instead of nothing.
+        const known = counts ?? {
+          inputTokens: estimateInputTokens(params.prompt),
+          outputTokens: Math.ceil(outputChars / CHARS_PER_TOKEN),
+        }
+        emit(started, known, error ?? (counts ? null : 'The reply ended before it was complete.'))
+      }
       let streamError: unknown | null = null
-      const metered = result.stream.pipeThrough(
-        new TransformStream({
-          transform(part, controller) {
+      // After a stop, nothing may read or cancel the stream any more.
+      params.abortSignal?.addEventListener('abort', () => record(params.abortSignal?.reason), {
+        once: true,
+      })
+      const reader = result.stream.getReader()
+      const metered: typeof result.stream = new ReadableStream({
+        async pull(controller) {
+          try {
+            const { done, value: part } = await reader.read()
+            if (done) {
+              record(streamError)
+              controller.close()
+              return
+            }
             if (part.type === 'finish') counts = countsOf(part.usage)
             if (part.type === 'error') streamError = part.error
+            if ('delta' in part && typeof part.delta === 'string') outputChars += part.delta.length
             controller.enqueue(part)
-          },
-          flush() {
-            emit(started, counts, streamError)
-          },
-        }),
-      )
+          } catch (error) {
+            record(error)
+            controller.error(error)
+          }
+        },
+        async cancel(reason) {
+          record(streamError)
+          await reader.cancel(reason)
+        },
+      })
       return { ...result, stream: metered }
     },
   }

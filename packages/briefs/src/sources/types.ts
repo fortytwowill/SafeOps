@@ -56,6 +56,8 @@ export type BriefSourceDefinition<P extends Record<string, unknown>> = {
   paramFields: BriefSourceParamField[]
   /** Whether this member may use the source at all (read tier ≥ self). */
   canRead(ctx: RequestContext): boolean
+  /** Whether this member may read the source for the whole company. */
+  canReadAll(ctx: RequestContext): boolean
   collect(args: {
     ctx: RequestContext
     tx: Database

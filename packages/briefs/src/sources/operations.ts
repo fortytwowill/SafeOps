@@ -57,6 +57,7 @@ export const incidentsSource: BriefSourceDefinition<EmptyParams> = {
   defaultParams: {},
   paramFields: [],
   canRead: (ctx) => readsTier(ctx, 'incidents'),
+  canReadAll: (ctx) => can(ctx, 'incidents.read.all'),
   async collect({ ctx, tx, window, scope, limit }) {
     const vis = await moduleScopeWhere(ctx, tx, {
       prefix: 'incidents',
@@ -148,6 +149,7 @@ export const correctiveActionsSource: BriefSourceDefinition<EmptyParams> = {
   defaultParams: {},
   paramFields: [],
   canRead: (ctx) => readsTier(ctx, 'ca'),
+  canReadAll: (ctx) => can(ctx, 'ca.read.all'),
   async collect({ ctx, tx, window, scope, limit }) {
     const vis = await moduleScopeWhere(ctx, tx, {
       prefix: 'ca',
@@ -260,6 +262,7 @@ export const inspectionsSource: BriefSourceDefinition<EmptyParams> = {
   defaultParams: {},
   paramFields: [],
   canRead: (ctx) => readsTier(ctx, 'inspections'),
+  canReadAll: (ctx) => can(ctx, 'inspections.read.all'),
   async collect({ ctx, tx, window, scope, limit }) {
     const vis = await moduleScopeWhere(ctx, tx, {
       prefix: 'inspections',
@@ -383,6 +386,7 @@ export const ppeInspectionsSource: BriefSourceDefinition<EmptyParams> = {
   defaultParams: {},
   paramFields: [],
   canRead: (ctx) => ctx.isSuperAdmin || can(ctx, 'ppe.read.all') || can(ctx, 'ppe.manage'),
+  canReadAll: (ctx) => can(ctx, 'ppe.read.all') || can(ctx, 'ppe.manage'),
   async collect({ tx, window, scope, limit }) {
     const rows = await tx
       .select({
@@ -492,6 +496,7 @@ export const hazardAssessmentsSource: BriefSourceDefinition<EmptyParams> = {
   defaultParams: {},
   paramFields: [],
   canRead: (ctx) => readsTier(ctx, 'hazid'),
+  canReadAll: (ctx) => can(ctx, 'hazid.read.all'),
   async collect({ ctx, tx, window, scope, limit }) {
     const vis = await moduleScopeWhere(ctx, tx, {
       prefix: 'hazid',
@@ -569,6 +574,7 @@ export const workOrdersSource: BriefSourceDefinition<EmptyParams> = {
   defaultParams: {},
   paramFields: [],
   canRead: (ctx) => readsTier(ctx, 'equipment'),
+  canReadAll: (ctx) => can(ctx, 'equipment.read.all'),
   async collect({ ctx, tx, window, scope, limit }) {
     const vis = await moduleScopeWhere(ctx, tx, {
       prefix: 'equipment',

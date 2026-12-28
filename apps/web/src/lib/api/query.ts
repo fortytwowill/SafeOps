@@ -93,7 +93,8 @@ function resolveFields(entity: ReportEntity, params: URLSearchParams): string[] 
     .split(',')
     .map((s) => s.trim())
     .filter((k) => entityColumnSql(entity, k))
-  return wanted.length ? wanted : all
+  // A repeated name would select the same column again for every repeat.
+  return wanted.length ? [...new Set(wanted)] : all
 }
 
 const KIND_BY_KEY = (entity: ReportEntity): Map<string, ReportColumnKind> =>

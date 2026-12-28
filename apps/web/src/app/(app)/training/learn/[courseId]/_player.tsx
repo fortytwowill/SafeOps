@@ -148,7 +148,8 @@ export function CoursePlayer({
   function startQuiz(lessonId: string) {
     startTransition(async () => {
       try {
-        await startLessonQuiz(enrollmentId, lessonId)
+        const failure = await startLessonQuiz(enrollmentId, lessonId)
+        if (failure?.error) toast.error(tGeneratedValue(failure.error))
       } catch (e) {
         toast.error(
           tGeneratedValue(e instanceof Error ? e.message : tGenerated('m_155bc82edb5321')),

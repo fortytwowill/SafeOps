@@ -11,6 +11,7 @@ import {
   getModel,
   providerSupportsImageToolResults,
 } from '@beaconhs/ai'
+import { consumeRateLimit } from '@beaconhs/jobs/rate-limit'
 import { can } from '@beaconhs/tenant'
 import { getRequestContext } from '@/lib/auth'
 import { getTenantAiConfig } from '@/lib/ai-config'
@@ -93,6 +94,29 @@ export async function POST(req: Request): Promise<Response> {
   const ctx = await getRequestContext()
   if (!ctx) return new Response('Unauthorized', { status: 401 })
   if (!can(ctx, 'assistant.use')) return new Response('Forbidden', { status: 403 })
+
+  // The monthly token budget is checked before a turn, so turns started together all
+  // pass it. This bounds how far they can go over.
+  let rate
+  try {
+    rate = await consumeRateLimit({
+      key: `assistant-turn:${ctx.tenantId}:${ctx.userId}`,
+      limit: 20,
+      windowSeconds: 60,
+    })
+  } catch (error) {
+    console.error('[assistant/chat] rate limiter unavailable', {
+      errorName: error instanceof Error ? error.name : 'unknown',
+    })
+    return new Response('Try again later', { status: 500 })
+  }
+  if (!rate.allowed) {
+    const retryAfter = Math.max(1, Math.ceil((rate.resetAt.getTime() - Date.now()) / 1000))
+    return new Response('Too many requests', {
+      status: 429,
+      headers: { 'Retry-After': String(retryAfter) },
+    })
+  }
 
   let body: unknown
   try {

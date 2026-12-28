@@ -227,7 +227,11 @@ host or backup sidecar to provide:
 
 ### Nightly logical backup
 
-Install PostgreSQL 19 client tools and `age`, then set a public `age` recipient:
+Install PostgreSQL 19 client tools and `age`, then set a public `age` recipient and a
+signing key. Create the key once with
+`ssh-keygen -t ed25519 -N '' -C beaconhs-backup -f backup-signing-key`. Keep the private
+key on the backup host only, never in the backup storage, and give the `.pub` file to the
+operator who runs restore drills:
 
 ```bash
 export PGHOST=db.internal
@@ -238,6 +242,7 @@ export PGPASSFILE=/secure/path/beaconhs-backup.pgpass
 export PGSSLMODE=verify-full
 export PGSSLROOTCERT=/secure/path/postgres-ca.pem
 export BACKUP_AGE_RECIPIENT='age1...'
+export BACKUP_SIGNING_KEY=/secure/path/backup-signing-key
 scripts/cluster/backup.sh /secure/off-host-staging/beaconhs
 ```
 
@@ -249,8 +254,9 @@ it starts the dump.
 
 The command uses a serializable, deferrable snapshot; writes a compressed
 custom-format archive; parses the archive table of contents; encrypts it; and
-writes SHA-256 and row/schema-count manifests. Upload the resulting `.age`,
-`.sha256`, and `.manifest.tsv` files together. Storage lifecycle policy owns
+writes SHA-256 and row/schema-count manifests; and signs the checksums. Upload the
+resulting `.age`, `.sha256`, `.sha256.sig`, and `.manifest.tsv` files together. Without a
+signing key the backup still completes, with a warning. Storage lifecycle policy owns
 retention; the script never deletes old backups.
 
 Plaintext is blocked by default. `BACKUP_ALLOW_PLAINTEXT=true` is only for a
@@ -269,13 +275,18 @@ export PGUSER=postgres
 export PGPASSWORD='...'
 export PGDATABASE=postgres
 export BACKUP_AGE_IDENTITY=/secure/path/backup-identity.txt
+export BACKUP_SIGNER_PUBLIC_KEY=/secure/path/backup-signing-key.pub
 scripts/cluster/restore-verify.sh /backups/beaconhs-YYYYMMDDTHHMMSSZ.dump.age
 ```
 
-The drill verifies the encrypted-file checksum, restores atomically into a
+The drill verifies the signature and checksums before it opens the archive. Backups made
+before signing was set up need `RESTORE_ALLOW_UNSIGNED=true`; use it only for a file whose
+origin you know. The drill then restores atomically into a
 uniquely named disposable database, checks table/view/RLS/policy/migration and
 key row counts against the manifest, checks FK validation and object ownership,
-then drops the database. Set `KEEP_RESTORE_DB=true` only when an operator needs
+then drops the database. `PGUSER` creates the database and a temporary login; the
+archive itself is loaded and read by that login, which is not a superuser, because
+SQL inside a dump runs during the restore. Set `KEEP_RESTORE_DB=true` only when an operator needs
 to inspect the restored copy, and drop it manually afterward.
 
 Record every drill date, archive timestamp, restore duration, and result in the

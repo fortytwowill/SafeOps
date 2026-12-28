@@ -33,7 +33,6 @@ const MODULE_FLOW_ADAPTERS: Record<string, ModuleFlowAdapterFactory> = {
   incidents: createIncidentFlowAdapter,
   'corrective-actions': createCorrectiveActionFlowAdapter,
   inspections: createInspectionFlowAdapter,
-  training: createTrainingFlowAdapter,
   'training-classes': createTrainingClassFlowAdapter,
   equipment: createEquipmentFlowAdapter,
   'equipment-assets': createEquipmentAssetFlowAdapter,
@@ -50,8 +49,13 @@ export function buildFlowAdapter(
   subjectType: 'form_template' | 'module',
   subjectKey: string | null,
   subjectId: string,
+  /** Set when ctx is a signed-in person who will read the values, never for a flow run. */
+  forViewer = false,
 ): FlowSubjectAdapter | null {
   if (subjectType === 'form_template') return createFormFlowAdapter(ctx, subjectId)
+  if (subjectType === 'module' && subjectKey === 'training') {
+    return createTrainingFlowAdapter(ctx, subjectId, forViewer)
+  }
   if (subjectType === 'module' && subjectKey) {
     return MODULE_FLOW_ADAPTERS[subjectKey]?.(ctx, subjectId) ?? null
   }

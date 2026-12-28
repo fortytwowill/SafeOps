@@ -62,6 +62,7 @@ export default async function PlatformAiPage() {
                 baseUrl: platform.baseUrl,
                 hasKey: platform.hasKey,
                 mode: platform.mode,
+                monthlyTokenBudget: platform.monthlyTokenBudget,
               }}
             />
             <div className="flex items-end justify-between border-t border-slate-100 pt-4 dark:border-slate-800">

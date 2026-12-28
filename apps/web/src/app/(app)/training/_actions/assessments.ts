@@ -25,6 +25,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { recordAuditInTransaction } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
 import { createAssessmentAttempt } from '../_lib/assessment-attempts'
+import { attemptStartFailure, type AttemptStartFailure } from '../_lib/assessment-attempt-policy'
 import { dateIsoInTimeZone } from '@/lib/datetime'
 import { addMonthsIso } from '../_lib/dates'
 import {
@@ -68,7 +69,7 @@ function canProctorAssessments(ctx: RequestContext): boolean {
  * `training_assessment_results` shell per question (so the candidate view
  * can render directly off those rows).
  */
-export async function startAssessmentAttempt(formData: FormData) {
+export async function startAssessmentAttempt(formData: FormData): Promise<AttemptStartFailure> {
   const ctx = await requireRequestContext()
   if (!ctx.tenantId) throw new Error('No active tenant')
   const tenantId: string = ctx.tenantId
@@ -92,63 +93,67 @@ export async function startAssessmentAttempt(formData: FormData) {
   // Shared creation path (also used by lesson quizzes). Standalone attempts
   // must come from the live catalogue: soft-deleted or deactivated types are
   // rejected server-side — the New-attempt page only filters options in the UI.
-  const result = await ctx.db(async (tx) => {
-    if (complianceObligationId) {
-      const [requirement] = await tx
-        .select()
-        .from(complianceObligations)
-        .where(
-          and(
-            eq(complianceObligations.tenantId, tenantId),
-            eq(complianceObligations.id, complianceObligationId),
-            eq(complianceObligations.status, 'active'),
-            inArray(complianceObligations.sourceModule, ['training', 'cert_requirement']),
-            isNull(complianceObligations.deletedAt),
-          ),
-        )
-        .limit(1)
-      if (!requirement || requirement.targetRef?.assessmentTypeId !== typeId) {
-        throw new Error('That assessment does not match the active compliance requirement')
+  const result = await ctx
+    .db(async (tx) => {
+      if (complianceObligationId) {
+        const [requirement] = await tx
+          .select()
+          .from(complianceObligations)
+          .where(
+            and(
+              eq(complianceObligations.tenantId, tenantId),
+              eq(complianceObligations.id, complianceObligationId),
+              eq(complianceObligations.status, 'active'),
+              inArray(complianceObligations.sourceModule, ['training', 'cert_requirement']),
+              isNull(complianceObligations.deletedAt),
+            ),
+          )
+          .limit(1)
+        if (!requirement || requirement.targetRef?.assessmentTypeId !== typeId) {
+          throw new Error('That assessment does not match the active compliance requirement')
+        }
+
+        const [outstanding] = await tx
+          .select({ id: complianceStatus.id })
+          .from(complianceStatus)
+          .where(
+            and(
+              eq(complianceStatus.tenantId, tenantId),
+              eq(complianceStatus.obligationId, complianceObligationId),
+              eq(complianceStatus.personId, personId),
+              inArray(complianceStatus.status, ['pending', 'in_progress', 'overdue', 'expiring']),
+            ),
+          )
+          .limit(1)
+        if (!outstanding) {
+          throw new Error('That person does not have this outstanding compliance requirement')
+        }
       }
 
-      const [outstanding] = await tx
-        .select({ id: complianceStatus.id })
-        .from(complianceStatus)
-        .where(
-          and(
-            eq(complianceStatus.tenantId, tenantId),
-            eq(complianceStatus.obligationId, complianceObligationId),
-            eq(complianceStatus.personId, personId),
-            inArray(complianceStatus.status, ['pending', 'in_progress', 'overdue', 'expiring']),
-          ),
-        )
-        .limit(1)
-      if (!outstanding) {
-        throw new Error('That person does not have this outstanding compliance requirement')
-      }
-    }
-
-    const attempt = await createAssessmentAttempt(tx, {
-      tenantId,
-      typeId,
-      personId,
-      complianceObligationId,
-      requireActive: true,
-    })
-    if (attempt.created) {
-      await recordAuditInTransaction(tx, ctx, {
-        entityType: 'training_assessment',
-        entityId: attempt.attempt.id,
-        action: 'create',
-        summary: `Started assessment ${attempt.attempt.id}`,
-        after: { typeId, personId, complianceObligationId },
+      const attempt = await createAssessmentAttempt(tx, {
+        tenantId,
+        typeId,
+        personId,
+        complianceObligationId,
+        requireActive: true,
+        selfStarted: !canProctorAssessments(ctx),
       })
-    }
-    await materializeEvidenceTargetsObligations(tx, tenantId, [
-      { sourceModule: 'training', targetRef: { assessmentTypeId: typeId } },
-    ])
-    return attempt
-  })
+      if (attempt.created) {
+        await recordAuditInTransaction(tx, ctx, {
+          entityType: 'training_assessment',
+          entityId: attempt.attempt.id,
+          action: 'create',
+          summary: `Started assessment ${attempt.attempt.id}`,
+          after: { typeId, personId, complianceObligationId },
+        })
+      }
+      await materializeEvidenceTargetsObligations(tx, tenantId, [
+        { sourceModule: 'training', targetRef: { assessmentTypeId: typeId } },
+      ])
+      return attempt
+    })
+    .catch(attemptStartFailure)
+  if ('error' in result) return result
   redirect(`/training/assessments/${result.attempt.id}`)
 }
 

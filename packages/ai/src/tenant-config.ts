@@ -27,7 +27,15 @@ export type StoredAiSettings = {
   monthlyTokenBudget?: number
 }
 
-export type StoredPlatformAiSettings = StoredAiSettings & { mode?: AiPolicyMode }
+export type StoredPlatformAiSettings = StoredAiSettings & {
+  mode?: AiPolicyMode
+  /** Cap per tenant and calendar month (UTC) on use of the platform's own key. */
+  tenantMonthlyTokenBudget?: number
+}
+
+function tokenLimit(value: unknown): number | null {
+  return typeof value === 'number' && value > 0 ? Math.floor(value) : null
+}
 
 export type TenantAiResolution = {
   config: AiConfig | null
@@ -137,7 +145,8 @@ export function tenantAiUsageSink(tenantId: string, tenantUserId: string | null)
  * Resolve the AI config every tenant consumer uses:
  *   disabled        → null (platform kill switch)
  *   global_only     → the platform provider (tenant settings ignored)
- *   tenant_optional → the tenant provider, else the platform default, else null
+ *   tenant_optional → null when the tenant switched AI off, else the tenant
+ *                     provider, else the platform default, else null
  * A reached monthly budget also yields null. The tenant org name travels with
  * the config for prompt grounding; calls are metered against the tenant.
  */
@@ -147,19 +156,25 @@ export async function resolveTenantAi(
 ): Promise<TenantAiResolution> {
   const now = opts.now ?? new Date()
   const { tenant, platform, orgName } = await readStoredAiSettings(tenantId)
-  const limit =
-    typeof tenant.monthlyTokenBudget === 'number' && tenant.monthlyTokenBudget > 0
-      ? Math.floor(tenant.monthlyTokenBudget)
-      : null
+  const mode: AiPolicyMode = platform.mode ?? 'tenant_optional'
+  const org = orgName ? { name: orgName } : null
+  const own = mode === 'tenant_optional' ? buildAiConfig(tenant, org) : null
+  // shortcut: usage events do not say whose key was used, so a tenant that changes
+  // from its own key to the platform's in mid-month starts with that usage counted.
+  const limits = [
+    tokenLimit(tenant.monthlyTokenBudget),
+    own ? null : tokenLimit(platform.tenantMonthlyTokenBudget),
+  ].filter((value) => value !== null)
+  const limit = limits.length > 0 ? Math.min(...limits) : null
   const { resetsAt } = monthBounds(now)
   const used = limit === null ? 0 : await monthTokenUsage(tenantId, now)
   const budget = { limit, used, resetsAt }
 
-  const mode: AiPolicyMode = platform.mode ?? 'tenant_optional'
   if (mode === 'disabled') return { config: null, reason: 'disabled', budget }
-  const org = orgName ? { name: orgName } : null
-  const config =
-    (mode !== 'global_only' ? buildAiConfig(tenant, org) : null) ?? buildAiConfig(platform, org)
+  // The tenant's own switch also covers the platform provider: its records stay here.
+  if (mode === 'tenant_optional' && tenant.enabled === false)
+    return { config: null, reason: 'disabled', budget }
+  const config = own ?? buildAiConfig(platform, org)
   if (!config) return { config: null, reason: 'unconfigured', budget }
   if (limit !== null && used >= limit) return { config: null, reason: 'budget_reached', budget }
   return {

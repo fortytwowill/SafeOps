@@ -10,6 +10,7 @@ umask 077
 output_dir=${1:-backups}
 recipient=${BACKUP_AGE_RECIPIENT:-}
 allow_plaintext=${BACKUP_ALLOW_PLAINTEXT:-false}
+signing_key=${BACKUP_SIGNING_KEY:-}
 
 if [ -z "$recipient" ] && [ "$allow_plaintext" != 'true' ]; then
   echo 'Refusing to write an unencrypted database backup. Set BACKUP_AGE_RECIPIENT or explicitly set BACKUP_ALLOW_PLAINTEXT=true for a disposable local drill.' >&2
@@ -17,6 +18,11 @@ if [ -z "$recipient" ] && [ "$allow_plaintext" != 'true' ]; then
 fi
 if [ -n "$recipient" ] && ! command -v age >/dev/null 2>&1; then
   echo 'BACKUP_AGE_RECIPIENT is set, but the age command is unavailable.' >&2
+  exit 1
+fi
+
+if [ -n "$signing_key" ] && ! command -v ssh-keygen >/dev/null 2>&1; then
+  echo 'BACKUP_SIGNING_KEY is set, but the ssh-keygen command is unavailable.' >&2
   exit 1
 fi
 
@@ -95,14 +101,20 @@ else
   mv "$archive_tmp" "$final"
 fi
 
+mv "$manifest_tmp" "$final.manifest.tsv"
 final_dir=$(dirname "$final")
 final_name=$(basename "$final")
 if command -v sha256sum >/dev/null 2>&1; then
-  (cd "$final_dir" && sha256sum "$final_name" >"$final_name.sha256")
+  (cd "$final_dir" && sha256sum "$final_name" "$final_name.manifest.tsv" >"$final_name.sha256")
 else
-  (cd "$final_dir" && shasum -a 256 "$final_name" >"$final_name.sha256")
+  (cd "$final_dir" && shasum -a 256 "$final_name" "$final_name.manifest.tsv" >"$final_name.sha256")
 fi
-mv "$manifest_tmp" "$final.manifest.tsv"
+# Encryption and checksums do not prove who made a backup: both need no secret.
+if [ -n "$signing_key" ]; then
+  ssh-keygen -q -Y sign -f "$signing_key" -n beaconhs-backup "$final.sha256"
+else
+  echo 'WARNING: BACKUP_SIGNING_KEY is not set, so this backup is not signed and the restore drill will refuse it.' >&2
+fi
 
 trap - EXIT HUP INT TERM
 cleanup
