@@ -10,27 +10,7 @@ import type { RequestContext } from '@beaconhs/tenant'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { isUuid } from '@/lib/list-params'
 import { formatDateTime } from '@/lib/datetime'
-import { TELEMETRY_HEALTH_LABELS, telemetryHealthSql } from './telemetry'
-
-type Asset = typeof assets.$inferSelect
-
-/**
- * The tracker as its linked equipment may show it. A position from before the
- * link belongs to whatever the tracker was on then, like in the GPS history.
- */
-export function trackerSinceLinked(asset: Asset): Asset {
-  if (!asset.boundAt || !asset.locationObservedAt || asset.locationObservedAt >= asset.boundAt)
-    return asset
-  return {
-    ...asset,
-    latitude: null,
-    longitude: null,
-    locationObservedAt: null,
-    speedKph: null,
-    engineOn: null,
-    address: null,
-  }
-}
+import { positionSinceBinding, TELEMETRY_HEALTH_LABELS, telemetryHealthSql } from './telemetry'
 
 /** Shared tenant/scoped, paginated tracker query for the map and dashboard. */
 export async function loadEquipmentMap(
@@ -109,7 +89,7 @@ export async function loadEquipmentMap(
       .where(visible)
       .orderBy(asc(syncConnections.name))
     return {
-      rows: rows.map((row) => ({ ...row, asset: trackerSinceLinked(row.asset) })),
+      rows: rows.map((row) => ({ ...row, asset: positionSinceBinding(row.asset) })),
       sources,
       total: Number(total?.count ?? 0),
     }
