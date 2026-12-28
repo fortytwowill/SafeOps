@@ -21,6 +21,8 @@ import {
   formResponseSteps,
   formTemplates,
   formTemplateVersions,
+  roleAssignments,
+  roles,
   storageObjectDeletionOutbox,
   tenants,
   tenantUsers,
@@ -30,7 +32,7 @@ import {
 import { createFormFlowAdapter } from '@/app/(app)/apps/_lib/form-flow-adapter'
 import { saveAppRecordEdits } from '@/app/(app)/apps/_lib/record-edits'
 import { advanceWorkflowStep, rejectWorkflowStep } from './_actions'
-import { reopenResponse } from './_lifecycle-actions'
+import { lockResponse, reopenResponse, unlockResponse } from './_lifecycle-actions'
 
 const url = process.env.DATABASE_URL
 const adminUrl = process.env.SUPERADMIN_DATABASE_URL
@@ -320,4 +322,45 @@ it('keeps a signature that never covered the section being filled in', async () 
   await sign('supervisor', 1)
   await fill('note', 'rewritten', 'signed text')
   expect(await signedSteps()).toEqual([])
+})
+
+it('lets a lock role lock and unlock only records it may see', async () => {
+  const [role] = await admin.db
+    .insert(roles)
+    .values({ tenantId, key: 'locker', name: 'Locker', permissions: [] })
+    .returning()
+  await admin.db.insert(roleAssignments).values({
+    tenantId,
+    tenantUserId: user.member,
+    roleId: role!.id,
+    scope: { type: 'self' },
+  })
+  await setLocking({ enabled: true, lockRoles: ['locker'], unlockRoles: ['locker'] })
+  const form = new FormData()
+  form.set('responseId', responseId)
+  const own = auth.context!
+  const as = (...permissions: string[]) => {
+    auth.context = { ...own, permissions: new Set(['forms.response.create', ...permissions]) }
+  }
+  const set = (values: Partial<typeof formResponses.$inferInsert>) =>
+    admin.db.update(formResponses).set(values).where(eq(formResponses.id, responseId))
+  try {
+    await set({ submittedBy: null })
+    as()
+    await lockResponse(form)
+    expect((await response()).locked).toBe(false)
+    as('forms.response.read.all')
+    await lockResponse(form)
+    expect((await response()).locked).toBe(true)
+
+    as()
+    await unlockResponse(form)
+    await reopenResponse(form)
+    expect((await response()).locked).toBe(true)
+    await set({ submittedBy: user.member })
+    await unlockResponse(form)
+    expect((await response()).locked).toBe(false)
+  } finally {
+    auth.context = own
+  }
 })
