@@ -4,6 +4,7 @@
 // client queue (transport.ts) can classify the answer.
 
 import { NextResponse } from 'next/server'
+import { consumeRateLimit } from '@beaconhs/jobs/rate-limit'
 import type { RequestContext } from '@beaconhs/tenant'
 import { getRequestContext } from '@/lib/auth'
 import { draftScopeKey } from './model'
@@ -36,6 +37,25 @@ function failure(reason: DraftSaveFailureReason, error: string): NextResponse {
   })
 }
 
+// A page saves at most every second or so; a queue that comes back online sends
+// one request per record. The device keeps and retries whatever is refused.
+const REQUESTS_PER_MINUTE = 300
+
+async function withinSyncBudget(ctx: RequestContext): Promise<boolean> {
+  try {
+    const rate = await consumeRateLimit({
+      key: `record-sync:${ctx.tenantId}:${ctx.impersonation?.actor.userId ?? ctx.userId}`,
+      limit: REQUESTS_PER_MINUTE,
+      windowSeconds: 60,
+    })
+    return rate.allowed
+  } catch (error) {
+    // Losing the limiter must not stop field work from being saved.
+    console.error('[sync] rate limiter unavailable', error)
+    return true
+  }
+}
+
 export async function handleSyncRequest(
   req: Request,
   run: (ctx: RequestContext, body: unknown) => Promise<{ ok: true } | SyncFailure>,
@@ -49,6 +69,8 @@ export async function handleSyncRequest(
 
   const ctx = await getRequestContext()
   if (!ctx) return failure('unauthorized', 'Sign in again to sync your changes.')
+
+  if (!(await withinSyncBudget(ctx))) return failure('unavailable', 'Unable to save right now.')
 
   let body: unknown
   try {
