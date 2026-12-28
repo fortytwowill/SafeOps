@@ -74,6 +74,9 @@ it.each(['briefs.read', 'briefs.manage', 'reports.schedule'])(
 it.each(['reports.read', 'reports.builder'])('runs reports for %s', async (permission) => {
   const ctx = member(permission)
   await expect(list()).resolves.toBeDefined()
+  // The page looks the report up, so its links in the list work for this member.
+  await expect(open()).rejects.toThrow('not found')
+  expect(mocks.definition).toHaveBeenCalled()
   // Past the gate: the fake database is reached and its error is reported as a result.
   expect((await runReportForViewer(ctx, {} as never)).error).toBe('ran the report')
 })
