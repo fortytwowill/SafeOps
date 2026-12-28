@@ -17,6 +17,7 @@ const tx = {
   update: () => ({ set: () => ({ where: async () => undefined }) }),
 }
 vi.mock('@beaconhs/db', () => ({
+  activeTenantsWhere: () => undefined,
   db: {},
   withTenant: async (_db: unknown, _id: string, run: (t: unknown) => Promise<unknown>) => run(tx),
   withSuperAdmin: async (_db: unknown, run: (t: unknown) => Promise<unknown>) => run(tx),
