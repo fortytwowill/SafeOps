@@ -205,24 +205,21 @@ const RUN_TIMEOUT_SECONDS = 600
 
 async function withBriefRunSlot<T>(tenantId: string, run: () => Promise<T>): Promise<T> {
   const key = `api-brief-run:${tenantId}`
-  let slot: string | null
-  let retryAfter = 10
-  try {
-    slot = await takeSlot(key, { slots: RUNS_AT_ONCE, seconds: RUN_TIMEOUT_SECONDS })
-    if (slot) {
-      const rate = await consumeRateLimit({ key, limit: RUNS_PER_HOUR, windowSeconds: 3600 })
-      if (!rate.allowed) {
-        await freeSlot(key, slot)
-        slot = null
-        retryAfter = Math.ceil((rate.resetAt.getTime() - Date.now()) / 1000)
-      }
-    }
-  } catch (error) {
+  const unavailable = (error: unknown): never => {
     console.error('[api/v1] brief run limiter unavailable', error)
     throw ApiError.unavailable('API rate limiter is unavailable')
   }
-  if (!slot) throw ApiError.rateLimited(retryAfter)
+  const slot = await takeSlot(key, { slots: RUNS_AT_ONCE, seconds: RUN_TIMEOUT_SECONDS }).catch(
+    unavailable,
+  )
+  if (!slot) throw ApiError.rateLimited(10)
   try {
+    const rate = await consumeRateLimit({ key, limit: RUNS_PER_HOUR, windowSeconds: 3600 }).catch(
+      unavailable,
+    )
+    if (!rate.allowed) {
+      throw ApiError.rateLimited(Math.ceil((rate.resetAt.getTime() - Date.now()) / 1000))
+    }
     return await run()
   } finally {
     await freeSlot(key, slot).catch(() => undefined)
