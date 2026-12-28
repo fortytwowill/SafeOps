@@ -4,7 +4,7 @@ import { LogoMark } from '@/components/brand-logo'
 // A token belongs to either a course certificate (training_certificates) or
 // a skill certificate (training_skill_certificates) — try both.
 
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { Card, CardContent } from '@beaconhs/ui'
 import { db, withSuperAdmin, storedTokenIs } from '@beaconhs/db'
 import {
@@ -18,6 +18,7 @@ import {
   trainingSkillCertificates,
   trainingSkillTypes,
 } from '@beaconhs/db/schema'
+import { activeTenantPredicate } from '@/lib/active-tenant'
 
 export const dynamic = 'force-dynamic'
 
@@ -52,10 +53,14 @@ async function resolveToken(token: string): Promise<Resolved | null> {
       .innerJoin(people, eq(people.id, trainingRecords.personId))
       .innerJoin(tenants, eq(tenants.id, trainingCertificates.tenantId))
       .where(
-        storedTokenIs(
-          trainingCertificates.verifyToken,
-          trainingCertificates.verifyTokenHash,
-          token,
+        and(
+          storedTokenIs(
+            trainingCertificates.verifyToken,
+            trainingCertificates.verifyTokenHash,
+            token,
+          ),
+          activeTenantPredicate(),
+          isNull(people.deletedAt),
         ),
       )
       .limit(1)
@@ -98,10 +103,14 @@ async function resolveToken(token: string): Promise<Resolved | null> {
       .innerJoin(people, eq(people.id, trainingSkillAssignments.personId))
       .innerJoin(tenants, eq(tenants.id, trainingSkillCertificates.tenantId))
       .where(
-        storedTokenIs(
-          trainingSkillCertificates.verifyToken,
-          trainingSkillCertificates.verifyTokenHash,
-          token,
+        and(
+          storedTokenIs(
+            trainingSkillCertificates.verifyToken,
+            trainingSkillCertificates.verifyTokenHash,
+            token,
+          ),
+          activeTenantPredicate(),
+          isNull(people.deletedAt),
         ),
       )
       .limit(1)
