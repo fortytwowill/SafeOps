@@ -223,6 +223,11 @@ export async function withdrawAttempt(key: string): Promise<void> {
   await (await rateLimitClient()).eval(WITHDRAW_ATTEMPT, 2, ...attemptKeys(key))
 }
 
+/** Forget all attempts and end the wait. */
+export async function clearAttempts(key: string): Promise<void> {
+  await (await rateLimitClient()).del(...attemptKeys(key))
+}
+
 export async function rememberKey(key: string, seconds: number): Promise<void> {
   await (await rateLimitClient()).set(`remembered:${key}`, '1', 'EX', seconds)
 }

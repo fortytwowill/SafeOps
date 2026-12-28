@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { configuredSecret } from '@beaconhs/crypto'
 import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
@@ -173,7 +173,11 @@ function createAuth() {
       requireEmailVerification: false,
       // A reset is how someone takes their account back, so it signs out every device.
       revokeSessionsOnPasswordReset: true,
-      onPasswordReset: ({ user }) => deletePushSubscriptions(user.id),
+      onPasswordReset: async ({ user }, request) => {
+        await deletePushSubscriptions(user.id)
+        const browser = /known_browser=([0-9a-f-]{36})/.exec(request?.headers.get('cookie') ?? '')
+        await endSignInWait(user.email, browser?.[1])
+      },
       minPasswordLength: 8,
       autoSignIn: true,
       password: {
@@ -269,22 +273,32 @@ function createAuth() {
           })
         },
       }),
+      {
+        id: 'known-browser',
+        hooks: {
+          after: [
+            {
+              matcher: ({ path }) => path === '/sign-in/email' || path === '/magic-link/verify',
+              handler: createAuthMiddleware(async (ctx) => {
+                const email = ctx.context.newSession?.user.email
+                if (email) await acceptSignIn(ctx, email)
+              }),
+            },
+          ],
+        },
+      },
       nextCookies(),
     ],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path === '/sign-in/email') await countSignInAttempt(ctx.body?.email, ctx.request)
+        if (ctx.path === '/sign-in/email') await countSignInAttempt(ctx)
       }),
       after: async (rawCtx) => {
         const ctx = rawCtx as unknown as {
           path?: string
           query?: { callbackURL?: unknown }
-          body?: { revokeOtherSessions?: unknown; email?: unknown }
+          body?: { revokeOtherSessions?: unknown }
           context: { newSession?: { user: { id: string } } | null }
-        }
-        if (ctx.path === '/sign-in/email') {
-          if (ctx.context.newSession) await withdrawSignInAttempt(ctx.body?.email)
-          return {}
         }
         if (ctx.path === '/change-password') {
           // A new session exists only when the change succeeded and revoked the others.
@@ -355,17 +369,42 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;')
 }
 
-/** A person can still sign in by email link while strangers keep their account waiting. */
+/** Wrong passwords for one account, or from one browser its owner used before. */
 const SIGN_IN_BACKOFF = {
   freeAttempts: 10,
   baseSeconds: 30,
   maxSeconds: 15 * 60,
   memorySeconds: 60 * 60,
 }
+const KNOWN_BROWSER_SECONDS = 90 * 24 * 60 * 60
+
+type AuthHookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0]
 
 function signInAttemptKey(email: unknown): string {
   const account = String(email).trim().toLowerCase()
   return `sign-in:${createHash('sha256').update(account).digest('hex')}`
+}
+
+function knownBrowserCookie(ctx: AuthHookContext) {
+  return ctx.context.createAuthCookie('known_browser', { maxAge: KNOWN_BROWSER_SECONDS })
+}
+
+/** The random id this browser got at an earlier sign-in, to whatever account. */
+function browserId(ctx: AuthHookContext): string | null {
+  const id = ctx.getCookie(knownBrowserCookie(ctx).name)
+  return id && /^[0-9a-f-]{36}$/.test(id) ? id : null
+}
+
+/**
+ * The key that counts this sign-in. A browser that signed in to this account
+ * before has its own, so strangers guessing elsewhere cannot keep the owner out.
+ */
+async function signInKey(ctx: AuthHookContext, email: unknown): Promise<string> {
+  const { isKeyRemembered } = await import('@beaconhs/jobs/rate-limit')
+  const account = signInAttemptKey(email)
+  const browser = browserId(ctx)
+  const known = browser && `${account}:${browser}`
+  return known && (await isKeyRemembered(known)) ? known : account
 }
 
 /**
@@ -374,26 +413,47 @@ function signInAttemptKey(email: unknown): string {
  * unknown emails, so the answer does not tell who has an account. Without Redis
  * people can still sign in, under the limit per address.
  */
-async function countSignInAttempt(email: unknown, request?: Request): Promise<void> {
-  const { beginAttempt } = await import('@beaconhs/jobs/rate-limit')
+async function countSignInAttempt(ctx: AuthHookContext): Promise<void> {
   try {
-    const { allowed } = await beginAttempt(signInAttemptKey(email), SIGN_IN_BACKOFF)
+    const { beginAttempt } = await import('@beaconhs/jobs/rate-limit')
+    const key = await signInKey(ctx, ctx.body?.email)
+    const { allowed } = await beginAttempt(key, SIGN_IN_BACKOFF)
     if (allowed) return
   } catch (error) {
     console.error('[auth] sign-in attempt limit unavailable', error)
     return
   }
-  const t = createSystemTranslator(localeFromRequest(request))
+  const t = createSystemTranslator(localeFromRequest(ctx.request))
   throw new APIError('TOO_MANY_REQUESTS', {
     message: t('Too many sign-in attempts. Wait a few minutes, or sign in with an email link.'),
   })
 }
 
-async function withdrawSignInAttempt(email: unknown): Promise<void> {
-  const { withdrawAttempt } = await import('@beaconhs/jobs/rate-limit')
-  await withdrawAttempt(signInAttemptKey(email)).catch((error: unknown) =>
-    console.error('[auth] sign-in attempt could not be withdrawn', error),
-  )
+/** Stop counting a sign-in that worked, and know this browser next time. */
+async function acceptSignIn(ctx: AuthHookContext, email: string): Promise<void> {
+  try {
+    const { rememberKey, withdrawAttempt } = await import('@beaconhs/jobs/rate-limit')
+    if (ctx.path === '/sign-in/email') await withdrawAttempt(await signInKey(ctx, email))
+    else await endSignInWait(email, browserId(ctx))
+    const browser = browserId(ctx) ?? randomUUID()
+    await rememberKey(`${signInAttemptKey(email)}:${browser}`, KNOWN_BROWSER_SECONDS)
+    const cookie = knownBrowserCookie(ctx)
+    ctx.setCookie(cookie.name, browser, cookie.attributes)
+  } catch (error) {
+    console.error('[auth] sign-in could not be taken off the attempt limit', error)
+  }
+}
+
+/** The owner proved who they are by email, whoever was guessing before. */
+async function endSignInWait(email: string, browser?: string | null): Promise<void> {
+  try {
+    const { clearAttempts } = await import('@beaconhs/jobs/rate-limit')
+    const account = signInAttemptKey(email)
+    await clearAttempts(account)
+    if (browser) await clearAttempts(`${account}:${browser}`)
+  } catch (error) {
+    console.error('[auth] sign-in wait could not be ended', error)
+  }
 }
 
 const PUBLIC_RESET_EMAILS_PER_HOUR = 5
