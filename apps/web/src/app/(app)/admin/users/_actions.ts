@@ -131,7 +131,7 @@ export async function inviteUser(formData: FormData): Promise<void> {
   }
 
   if (!(await accountEmailAllowed(ctx.tenantId, email))) {
-    redirect(`/admin/users/invite?error=${encodeURIComponent(ACCOUNT_EMAIL_LIMIT_ERROR)}`)
+    redirect(`/admin/users/invite?error=${pageMessageParam(ACCOUNT_EMAIL_LIMIT_ERROR)}`)
   }
   const result = await ctx.db(async (tx) => {
     const [tenant] = await tx

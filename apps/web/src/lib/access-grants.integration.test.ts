@@ -63,6 +63,7 @@ import {
   startImpersonation,
   updateMemberDisplayName,
 } from '@/app/(app)/admin/users/_actions'
+import { readPageMessage } from './page-message'
 import { sendMembershipInviteEmail } from '@/lib/invite-email'
 import { actorMayImpersonate } from '@/lib/impersonation'
 
@@ -709,7 +710,9 @@ describe('membership actions that lock rows or touch sessions', () => {
     await expect(resendInvite(form({ membershipId }))).rejects.toThrow(LIMIT)
     // The link already in the inbox keeps working.
     expect(await invitedAt()).toEqual(newest)
-    await expect(inviteUser(form({ email }))).rejects.toThrow(LIMIT)
+    const refused = await inviteUser(form({ email })).catch((error: Error) => error.message)
+    // The invite page shows only a message this app signed.
+    expect(readPageMessage(String(refused).split('?error=')[1])).toContain(LIMIT)
     await admin.db
       .update(tenantUsers)
       .set({ status: 'active' })
