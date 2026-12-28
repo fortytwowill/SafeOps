@@ -29,6 +29,7 @@ import {
 import { attachmentUrl } from '@/lib/attachment-url'
 import type { Database } from '@beaconhs/db'
 import { can, type RequestContext } from '@beaconhs/tenant'
+import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { templateAccessWhere } from '@/app/(app)/apps/_lib/access'
 import { getEffectiveRoleKeys } from '@/lib/effective-roles'
 import { getAuthorPersonId, htmlToText, snippetOf } from '../journals/_lib'
@@ -59,6 +60,14 @@ export function moduleScope(
     return ctx.membership?.id ? eq(actorCol, ctx.membership.id) : sql`false`
   }
   return 'none'
+}
+
+function hazidScopeWhere(ctx: RequestContext, tx: Database) {
+  return moduleScopeWhere(ctx, tx, {
+    prefix: 'hazid',
+    ownerCols: [hazidAssessments.reportedByTenantUserId],
+    siteCol: hazidAssessments.siteOrgUnitId,
+  })
 }
 
 function whereAll(...parts: (SQL | undefined)[]): SQL | undefined {
@@ -260,11 +269,7 @@ export async function getFeed(
     }
 
     // ---- Hazard assessments (logged) ----
-    // Unlike incidents / CAs / forms, hazard assessments have no
-    // .read.all/.site/.self permission tier — the module (nav + list) is gated
-    // by tenant RLS alone, so the whole tenant sees every assessment. The feed
-    // mirrors that: tenant-wide rows, no extra row-scope. (Routing through
-    // moduleScope with a non-existent base would wrongly exclude the source.)
+    // Same rows as the hazard assessment list: the hazid read tier plus your own.
     if (want('hazard_assessment')) {
       const reporter = alias(tenantUsers, 'feed_hazid_reporter')
       const rows = await tx
@@ -288,6 +293,7 @@ export async function getFeed(
         .where(
           whereAll(
             isNull(hazidAssessments.deletedAt),
+            await hazidScopeWhere(ctx, tx),
             cursor ? lt(hazidAssessments.createdAt, cursor) : undefined,
           ),
         )
@@ -464,7 +470,7 @@ export async function getFeedSummary(ctx: RequestContext): Promise<FeedSummary> 
       }
     }
 
-    // ---- Hazard assessments (logged) — tenant-wide (RLS-only), see getFeed. ----
+    // ---- Hazard assessments (logged) ----
     {
       const rows = await tx
         .select({
@@ -472,7 +478,13 @@ export async function getFeedSummary(ctx: RequestContext): Promise<FeedSummary> 
           day: sql<number>`count(*) filter (where ${hazidAssessments.createdAt} >= ${dayIso}::timestamptz)`,
         })
         .from(hazidAssessments)
-        .where(whereAll(isNull(hazidAssessments.deletedAt), gte(hazidAssessments.createdAt, week)))
+        .where(
+          whereAll(
+            isNull(hazidAssessments.deletedAt),
+            await hazidScopeWhere(ctx, tx),
+            gte(hazidAssessments.createdAt, week),
+          ),
+        )
       byKind.hazard_assessment = Number(rows[0]?.wk ?? 0)
       today += Number(rows[0]?.day ?? 0)
     }

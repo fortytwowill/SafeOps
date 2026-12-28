@@ -261,6 +261,21 @@ describe('evaluateFormulaTree', () => {
     ).toBe(0)
   })
 
+  it('concat stops at the long-text limit however often a value repeats', () => {
+    let reads = 0
+    const values = {
+      get note() {
+        reads += 1
+        return 'x'.repeat(60_000)
+      },
+    }
+    const note = { kind: 'field_ref' as const, fieldKey: 'note' }
+    const row = { kind: 'concat' as const, of: Array.from({ length: 100 }, () => note) }
+    const text = evaluateFormulaTree({ kind: 'concat', of: [row, row, row] }, { values, rows: {} })
+    expect(text).toHaveLength(100_000)
+    expect(reads).toBeLessThan(20)
+  })
+
   it('concat joins values with separator', () => {
     const ctx = makeCtx({ values: { first: 'Alice', last: 'Smith' } })
     expect(

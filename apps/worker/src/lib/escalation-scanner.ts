@@ -7,10 +7,11 @@
 
 import { and, asc, eq, gt, inArray, isNotNull, or, sql } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
-import { db, withSuperAdmin, withTenant } from '@beaconhs/db'
+import { activeTenantsWhere, db, withSuperAdmin, withTenant } from '@beaconhs/db'
 import {
   complianceObligations,
   complianceStatus,
+  MAX_ESCALATION_STEPS,
   notifications,
   roleAssignments,
   roles,
@@ -25,7 +26,9 @@ const OVERDUE_PAGE_SIZE = 500
 
 export async function scanEscalations(): Promise<EscalationScanResult> {
   const result: EscalationScanResult = { tenants: 0, escalated: 0 }
-  const tenantRows = await withSuperAdmin(db, (tx) => tx.select({ id: tenants.id }).from(tenants))
+  const tenantRows = await withSuperAdmin(db, (tx) =>
+    tx.select({ id: tenants.id }).from(tenants).where(activeTenantsWhere()),
+  )
   const today = new Date().toISOString().slice(0, 10)
   const todayMs = Date.parse(today)
 
@@ -41,7 +44,7 @@ export async function scanEscalations(): Promise<EscalationScanResult> {
           ),
         )
         .limit(1)
-      const ladder = cfg?.escalation ?? []
+      const ladder = (cfg?.escalation ?? []).slice(0, MAX_ESCALATION_STEPS)
       if (ladder.length === 0) return
       result.tenants += 1
 

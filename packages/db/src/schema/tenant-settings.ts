@@ -39,6 +39,9 @@ export const tenantNotificationPolicy = pgTable(
   }),
 )
 
+/** Steps in one escalation ladder. The worker checks each for every overdue item. */
+export const MAX_ESCALATION_STEPS = 10
+
 // Per-(tenant, category) configuration for the automatic notification system,
 // surfaced in /admin/notifications. Drives both the event audience resolver
 // (enabled + roleKeys + userIds) and the worker reminder scans (reminderHours).

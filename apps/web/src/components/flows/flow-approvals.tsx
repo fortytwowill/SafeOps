@@ -13,6 +13,7 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, ShieldCheck, X } from 'lucide-react'
 import { Button } from '@beaconhs/ui'
+import { SignaturePad } from '@/components/signature-pad'
 import { toast } from '@/lib/toast'
 import { resolveFlowGate } from '@/lib/flows/gate-actions'
 import type { PendingFlowGate } from '@/lib/flows/gate-store'
@@ -24,12 +25,17 @@ export function FlowApprovals({ gates }: { gates: PendingFlowGate[] }) {
   const [pending, start] = useTransition()
   const [busyId, setBusyId] = useState<string | null>(null)
 
+  const [signatures, setSignatures] = useState<Record<string, string | null>>({})
   if (gates.length === 0) return null
 
   const act = (gateId: string, decision: 'approve' | 'reject') => {
     setBusyId(gateId)
     start(async () => {
-      const res = await resolveFlowGate({ gateId, decision })
+      const res = await resolveFlowGate({
+        gateId,
+        decision,
+        signatureDataUrl: signatures[gateId],
+      })
       setBusyId(null)
       if (!res.ok) {
         toast.error(tGeneratedValue(res.error))
@@ -96,7 +102,9 @@ export function FlowApprovals({ gates }: { gates: PendingFlowGate[] }) {
                       </Button>
                       <Button
                         size="sm"
-                        disabled={pending && busyId === g.id}
+                        disabled={
+                          (pending && busyId === g.id) || (g.signatureRequired && !signatures[g.id])
+                        }
                         onClick={() => act(g.id, 'approve')}
                       >
                         <Check size={14} /> <GeneratedText id="m_05194a49d7f46e" />
@@ -109,6 +117,18 @@ export function FlowApprovals({ gates }: { gates: PendingFlowGate[] }) {
                   )
                 }
               />
+              {g.canAct && g.signatureRequired ? (
+                <div className="w-full space-y-1.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <GeneratedText id="m_19c73bd900d9cc" />
+                  </p>
+                  <SignaturePad
+                    reuseOwnSignature
+                    value={signatures[g.id] ?? null}
+                    onChange={(value) => setSignatures((all) => ({ ...all, [g.id]: value }))}
+                  />
+                </div>
+              ) : null}
             </li>
           ))}
         />

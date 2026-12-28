@@ -4,7 +4,7 @@
 // scheduled read the same way.
 
 import { and, eq, isNull } from 'drizzle-orm'
-import { db, type Database } from '@beaconhs/db'
+import { activeTenantsWhere, db, type Database } from '@beaconhs/db'
 import { people, tenants, tenantUsers, users } from '@beaconhs/db/schema'
 import { resolveLocalePreferences } from '@beaconhs/i18n'
 import { makeTenantContext, resolveMembershipAccess, type RequestContext } from '@beaconhs/tenant'
@@ -59,9 +59,9 @@ export async function resolveRunAsContext(
       enabledLanguages: tenants.enabledLanguages,
     })
     .from(tenants)
-    .where(eq(tenants.id, tenantId))
+    .where(and(eq(tenants.id, tenantId), activeTenantsWhere()))
     .limit(1)
-  if (!tenantLocale) throw new Error(`${label} tenant no longer exists`)
+  if (!tenantLocale) throw new Error(`${label} tenant is no longer active`)
   const localePolicy = resolveLocalePreferences({
     defaultLocale: tenantLocale.defaultLanguage,
     enabledLocales: tenantLocale.enabledLanguages,

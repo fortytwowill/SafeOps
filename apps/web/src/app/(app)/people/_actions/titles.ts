@@ -18,6 +18,7 @@ import {
   personTitleAssignments,
   personTitles,
 } from '@beaconhs/db/schema'
+import { assertOwnAttestation } from '@/lib/attestation'
 import { requireRequestContext } from '@/lib/auth'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAuditInTransaction } from '@/lib/audit'
@@ -541,6 +542,7 @@ export async function reorderTitleTask(formData: FormData): Promise<void> {
 
 export async function acknowledgeTitleTask(formData: FormData): Promise<void> {
   const ctx = await requireRequestContext()
+  assertOwnAttestation(ctx)
   const taskId = String(formData.get('taskId') ?? '')
   const personId = String(formData.get('personId') ?? '')
   const signatureDataUrl = String(formData.get('signatureDataUrl') ?? '').trim() || null

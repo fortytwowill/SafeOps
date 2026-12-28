@@ -15,6 +15,10 @@
 type Token =
   { kind: 'tag'; raw: string; pseudo?: string } | { kind: 'text'; raw: string; text: string }
 
+// One edit applies everywhere it matches, so a common find string with a long
+// replacement could otherwise grow the document without bound.
+const MAX_INSERTED_CHARS = 5_000_000
+
 export type FodtEdit = { find: string; replace: string }
 export type FodtEditResult = { find: string; count: number }
 
@@ -155,6 +159,10 @@ function tokenize(fodt: string): Token[] {
   return tokens
 }
 
+function tokenText(token: Token): string {
+  return token.kind === 'text' ? token.text : (token.pseudo ?? '')
+}
+
 /**
  * Apply exact-match plain-text edits to a Flat ODT document. Every occurrence
  * of each `find` is replaced; the per-edit result carries the occurrence
@@ -164,8 +172,9 @@ export function replaceTextInFodt(
   fodt: string,
   edits: FodtEdit[],
 ): { fodt: string; results: FodtEditResult[] } {
-  let tokens = tokenize(fodt)
+  const tokens = tokenize(fodt)
   const results: FodtEditResult[] = []
+  let inserted = 0
 
   for (const edit of edits) {
     if (!edit.find) {
@@ -173,49 +182,44 @@ export function replaceTextInFodt(
       continue
     }
 
-    // Replace one occurrence at a time, recomputing the stream after each so
-    // offsets are always fresh; resume searching AFTER the replacement so a
-    // replacement containing the find string can't loop forever.
-    let count = 0
-    let searchFrom = 0
-    for (;;) {
-      // Plain-text stream + map of stream offsets → tokens.
-      let stream = ''
-      const spans: { token: number; start: number; end: number }[] = []
-      tokens.forEach((t, i) => {
-        const text = t.kind === 'text' ? t.text : (t.pseudo ?? '')
-        if (!text) return
-        spans.push({ token: i, start: stream.length, end: stream.length + text.length })
-        stream += text
-      })
-
-      const at = stream.indexOf(edit.find, searchFrom)
-      if (at === -1) break
-      const end = at + edit.find.length
-
-      let placed = false
-      for (const span of spans) {
-        if (span.end <= at || span.start >= end) continue
-        const t = tokens[span.token]!
-        const text = t.kind === 'text' ? t.text : (t.pseudo ?? '')
-        const cutStart = Math.max(0, at - span.start)
-        const cutEnd = Math.min(text.length, end - span.start)
-        const middle = placed ? '' : edit.replace
-        const nextText =
-          t.kind === 'text'
-            ? text.slice(0, cutStart) + middle + text.slice(cutEnd)
-            : // Whitespace pseudo-token covered by the match: drop the element,
-              // keeping any replacement text in its place.
-              middle
-        tokens[span.token] = { kind: 'text', raw: encodeEntities(nextText), text: nextText }
-        placed = true
+    const stream = tokens.map(tokenText).join('')
+    const matches: number[] = []
+    for (
+      let at = stream.indexOf(edit.find);
+      at !== -1;
+      at = stream.indexOf(edit.find, at + edit.find.length)
+    ) {
+      matches.push(at)
+      inserted += edit.replace.length
+      if (inserted > MAX_INSERTED_CHARS) {
+        throw new Error('These edits insert too much text. Use a longer, unique find string.')
       }
-
-      count += 1
-      searchFrom = at + edit.replace.length
-      tokens = tokenize(tokens.map((t) => t.raw).join(''))
     }
-    results.push({ find: edit.find, count })
+
+    // Walk the tokens and the matches together; both are in stream order.
+    let next = 0
+    let end = 0
+    for (let i = 0; i < tokens.length && next < matches.length; i++) {
+      const text = tokenText(tokens[i]!)
+      if (!text) continue
+      const start = end
+      end += text.length
+      let edited = ''
+      let kept = start
+      while (next < matches.length && matches[next]! < end) {
+        const at = matches[next]!
+        const matchEnd = at + edit.find.length
+        // The replacement goes into the first token the match covers.
+        if (at >= start) edited += stream.slice(kept, at) + edit.replace
+        kept = Math.min(matchEnd, end)
+        if (matchEnd > end) break
+        next += 1
+      }
+      if (kept === start) continue
+      edited += stream.slice(kept, end)
+      tokens[i] = { kind: 'text', raw: encodeEntities(edited), text: edited }
+    }
+    results.push({ find: edit.find, count: matches.length })
   }
 
   return { fodt: tokens.map((t) => t.raw).join(''), results }

@@ -40,6 +40,7 @@ import {
   type FormSchemaV1,
   type FormWorkflowStep,
 } from '@beaconhs/db/schema'
+import { attestationBlock } from '@/lib/attestation'
 import { requireRequestContext } from '@/lib/auth'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
 import { recordAudit } from '@/lib/audit'
@@ -302,6 +303,8 @@ export async function signWorkflowStep(args: {
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const ctx = await requireRequestContext()
   if (!ctx.tenantId) return { ok: false, error: 'Active tenant required' }
+  const blocked = attestationBlock(ctx)
+  if (blocked) return { ok: false, error: blocked }
   const { responseId, stepKey } = args
   if (!responseId || !stepKey) return { ok: false, error: 'Missing responseId or stepKey' }
   if (!args.signatureDataUrl?.startsWith('data:image/')) {
@@ -466,6 +469,8 @@ export async function advanceWorkflowStep(args: {
 > {
   const ctx = await requireRequestContext()
   if (!ctx.tenantId) return { ok: false, error: 'Active tenant required' }
+  const blocked = attestationBlock(ctx)
+  if (blocked) return { ok: false, error: blocked }
   const { responseId, currentStepKey } = args
   if (!responseId || !currentStepKey)
     return { ok: false, error: 'Missing responseId or currentStepKey' }

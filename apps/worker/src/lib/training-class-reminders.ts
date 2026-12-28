@@ -1,6 +1,6 @@
 import { and, eq, gt, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
-import { db, withSuperAdmin, withTenant } from '@beaconhs/db'
-import { trainingClasses, trainingClassAttendees, auditLog } from '@beaconhs/db/schema'
+import { activeTenantsWhere, db, withSuperAdmin, withTenant } from '@beaconhs/db'
+import { tenants, trainingClasses, trainingClassAttendees, auditLog } from '@beaconhs/db/schema'
 import { recordModuleFlowEvent } from '@beaconhs/events'
 
 /** Claims and records the reminder atomically; the existing outbox delivers it. */
@@ -9,8 +9,10 @@ export async function scanTrainingClassReminders(now = new Date()): Promise<numb
     tx
       .select({ id: trainingClasses.id, tenantId: trainingClasses.tenantId })
       .from(trainingClasses)
+      .innerJoin(tenants, eq(tenants.id, trainingClasses.tenantId))
       .where(
         and(
+          activeTenantsWhere(),
           isNotNull(trainingClasses.emailQueuedAt),
           isNotNull(trainingClasses.emailActor),
           isNotNull(trainingClasses.reminderHours),

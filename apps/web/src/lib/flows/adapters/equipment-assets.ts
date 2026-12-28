@@ -8,7 +8,8 @@ import 'server-only'
 // equipment_items has no created-by column, so `submitter` resolves to the
 // asset's current holder's linked login (if any) — the closest owning person.
 
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
+import { activePeopleWhere } from '@beaconhs/db'
 import {
   departments,
   equipmentCategories,
@@ -109,7 +110,7 @@ export function createEquipmentAssetFlowAdapter(
         tx
           .select({ email: people.email, userId: people.userId })
           .from(people)
-          .where(eq(people.id, e.holderPersonId!))
+          .where(and(eq(people.id, e.holderPersonId!), activePeopleWhere()))
           .limit(1),
       )
       return { tenantUserId: null, email: p?.email ?? null, userId: p?.userId ?? null }

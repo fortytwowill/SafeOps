@@ -7,6 +7,7 @@ import {
 
 const WEBHOOK_CONFIGURATION_DNS_TIMEOUT_MS = 5_000
 const MAX_SAFE_ERROR_LENGTH = 240
+const MAX_WEBHOOK_HOSTS = 25
 
 type FlowWebhookValidationResult = { ok: true } | { ok: false; error: string; nodeId: string }
 
@@ -57,23 +58,29 @@ export async function validateFlowWebhookConfiguration(
     }
   }
 
-  const results = await Promise.all(
-    Array.from(destinations.values(), async (destination) => {
-      try {
-        await resolvePublicHost(destination.hostname, {
-          timeoutMs: options.timeoutMs ?? WEBHOOK_CONFIGURATION_DNS_TIMEOUT_MS,
-          resolver: options.resolver,
-        })
-        return null
-      } catch (error) {
-        return {
-          ok: false as const,
-          nodeId: destination.nodeId,
-          error: `Webhook action ${destination.nodeId}: ${describeFlowWebhookError(error)}`,
-        }
-      }
-    }),
-  )
+  if (destinations.size > MAX_WEBHOOK_HOSTS) {
+    return {
+      ok: false,
+      nodeId: graph.nodes[0]!.id,
+      error: 'A flow can send webhooks to no more than 25 different hosts.',
+    }
+  }
 
-  return results.find((result) => result !== null) ?? { ok: true }
+  // One at a time, stopping at the first failure: a timed-out system lookup is abandoned, not
+  // cancelled, so parallel lookups would pile up behind a DNS server that never answers.
+  for (const { hostname, nodeId } of destinations.values()) {
+    try {
+      await resolvePublicHost(hostname, {
+        timeoutMs: options.timeoutMs ?? WEBHOOK_CONFIGURATION_DNS_TIMEOUT_MS,
+        resolver: options.resolver,
+      })
+    } catch (error) {
+      return {
+        ok: false,
+        nodeId,
+        error: `Webhook action ${nodeId}: ${describeFlowWebhookError(error)}`,
+      }
+    }
+  }
+  return { ok: true }
 }

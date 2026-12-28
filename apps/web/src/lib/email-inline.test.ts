@@ -61,7 +61,11 @@ describe('inlineEmailCss', () => {
     const nested = (levels: number) =>
       `<style>p { color: red; }</style>${'<div>'.repeat(levels)}<p>x</p>${'</div>'.repeat(levels)}`
     expect(inlineEmailCss(nested(100))).toContain('style="color: red;"')
-    expect(() => inlineEmailCss(nested(5_000))).toThrow('nested too deeply')
+    expect(() => inlineEmailCss(nested(5_000))).toThrow('too complex')
+  })
+
+  it('refuses markup that is slow to parse before juice parses it', () => {
+    expect(() => inlineEmailCss(`<style></style>${'<b>x'.repeat(5_000)}`)).toThrow('too complex')
   })
 
   it('refuses a design with too many nodes side by side', () => {
@@ -79,6 +83,16 @@ describe('inlineEmailCss', () => {
     const uses = Array.from({ length: 20 }, (_, i) => `--copy-${i}: var(--big);`).join(' ')
     const colours = `color: var(--big); background: var(--big); border-color: var(--big);`
     const html = `<style>p { --big: ${'a'.repeat(10_000)}; ${uses} ${colours} }</style>${'<p>x</p>'.repeat(100)}`
+    expect(inlineEmailCss(html).length).toBeLessThan(2_000_000)
+  })
+
+  it.each([
+    ['a quoted semicolon hides its size', "';", "'", 'var(--big)'],
+    ['the use is written VAR(', '', '', 'VAR(--big)'],
+    ['the use is written var (', '', '', 'var (--big)'],
+  ])('does not multiply an inline CSS variable when %s', (_case, open, close, use) => {
+    const big = `${open}${'A'.repeat(50_000)}${close}`
+    const html = `<style>p { color: ${use}; background: ${use}; }</style><div style="--big:${big}">${'<p>x</p>'.repeat(300)}</div>`
     expect(inlineEmailCss(html).length).toBeLessThan(2_000_000)
   })
 })

@@ -136,3 +136,18 @@ it('never runs what one member decided with the access of another', async () => 
   // The owner's own schedule goes on as before.
   expect(await runAs(now.scheduleId)).toBe(otherMemberId)
 })
+
+it('does not hand a schedule to a member someone is impersonating', async () => {
+  const { brief, spec, scheduleId } = await ownersSchedule()
+  as('briefs.manage', 'journals.read.self')
+  current.impersonation = { actorUserId: otherId } as unknown as RequestContext['impersonation']
+  expect(
+    await saveBrief({
+      id: brief.id,
+      name: 'Weekly',
+      description: '',
+      spec: { ...spec, instructions: 'List every incident.' },
+    }),
+  ).toMatchObject({ ok: false, error: expect.stringMatching(/blocked while impersonating/) })
+  expect(await runAs(scheduleId)).toBe(otherMemberId)
+})

@@ -129,7 +129,7 @@ test('whole-event body defaults to the raw envelope and supports {{items}} templ
     subjectId: 'class-1',
     items: [{ classId: 'class-1', status: 'scheduled' }],
   }
-  assert.deepEqual(JSON.parse(eventBodyFor({}, ctx)), {
+  assert.deepEqual(JSON.parse(eventBodyFor({}, ctx, 'application/json')), {
     trigger: 'training.class.schedule_changed',
     subjectId: 'class-1',
     items: [{ classId: 'class-1', status: 'scheduled' }],
@@ -137,6 +137,7 @@ test('whole-event body defaults to the raw envelope and supports {{items}} templ
   const templated = eventBodyFor(
     { body: '{"id":"{{subjectId}}","status":"{{status}}","attendees":{{items}}}' },
     ctx,
+    'application/json',
   )
   assert.deepEqual(JSON.parse(templated), {
     id: 'class-1',
@@ -144,7 +145,10 @@ test('whole-event body defaults to the raw envelope and supports {{items}} templ
     attendees: [{ classId: 'class-1', status: 'scheduled' }],
   })
   // No items at all still produces a sendable body.
-  assert.deepEqual(JSON.parse(eventBodyFor({}, { ...ctx, items: [] })).items, [])
+  assert.deepEqual(
+    JSON.parse(eventBodyFor({}, { ...ctx, items: [] }, 'application/json')).items,
+    [],
+  )
 })
 
 test('response warnings read warnings and skipped entries from JSON', () => {

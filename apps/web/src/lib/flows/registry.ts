@@ -69,7 +69,9 @@ export function canManageSubjectGates(
   subjectKey: string | null,
 ): boolean {
   if (ctx.isSuperAdmin) return true
-  if (subjectType === 'form_template') return can(ctx, 'forms.response.read.all')
+  // Seeing every response is a read permission; deciding for someone else is not.
+  if (subjectType === 'form_template')
+    return can(ctx, 'forms.response.read.all') && can(ctx, 'forms.template.create')
   if (subjectType === 'module' && subjectKey) return canManageModule(ctx, subjectKey)
   return false
 }

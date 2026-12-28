@@ -11,16 +11,15 @@ import 'server-only'
 //   that was taken off its record, and an image or file placed inside rich text
 //   (a lesson, a description, a document body), which has no owner row.
 //
-// Not looked up because nothing in the app writes or shows them: approval
-// signatures of module records (`flow_gates` rows that are not about a form
-// response) and `safe_distance_records.attachment_ids`.
+// Not looked up because nothing in the app writes or shows them:
+// `safe_distance_records.attachment_ids`.
 //
 // Every lookup goes through an index that starts with the tenant and the file.
 // Two are JSON lists, which row security keeps out of an index: inspection
 // answer photos use a partial index of the answers with photos, and form
 // answers use the table `form_response_files`.
 
-import { eq, sql, type AnyColumn, type SQL } from 'drizzle-orm'
+import { and, eq, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { unionAll } from 'drizzle-orm/pg-core'
 import type { Database } from '@beaconhs/db'
 import {
@@ -31,6 +30,7 @@ import {
   equipmentInspectionRecordCriteria,
   equipmentInspectionRecords,
   equipmentItems,
+  flowGates,
   hazidAssessmentPhotos,
   hazidAssessments,
   hazidAssessmentSignatures,
@@ -50,6 +50,7 @@ import {
 import { can, type RequestContext } from '@beaconhs/tenant'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
 import { canAccessPersonPrivateDetails } from '@/app/(app)/people/_lib/person-access'
+import { canSeeGateRecord } from '@/lib/flows/gate-visibility'
 import { hasOpenHazidSigningRequest } from '@/lib/hazid-signing-request'
 import { canManageModule } from '@/lib/module-admin/guard'
 import { canSeeOwningResponse } from './attachment-form-owners'
@@ -236,6 +237,16 @@ function personalFiles(tx: Database, attachmentId: string) {
   )
 }
 
+/** Module records approved with this signature; form responses are looked up apart. */
+function approvedRecords(tx: Database, attachmentId: string) {
+  return tx
+    .select({ subjectKey: flowGates.subjectKey, subjectId: flowGates.subjectId })
+    .from(flowGates)
+    .where(
+      and(eq(flowGates.signatureAttachmentId, attachmentId), eq(flowGates.subjectType, 'module')),
+    )
+}
+
 /** True when the caller may open the file; `tx` must be the caller's tenant transaction. */
 export async function canOpenAttachment(
   ctx: RequestContext,
@@ -244,16 +255,20 @@ export async function canOpenAttachment(
 ): Promise<boolean> {
   // The JSON lists hold ids in lower case.
   const attachmentId = id.toLowerCase()
-  const [files, records, scoped, response] = await Promise.all([
+  const [files, records, scoped, response, approved] = await Promise.all([
     personalFiles(tx, attachmentId),
     owningRecords(tx, attachmentId),
     scopedOwners(ctx, tx, attachmentId),
     canSeeOwningResponse(ctx, tx, attachmentId),
+    approvedRecords(tx, attachmentId),
   ])
-  if (response === null && files.length + records.length + scoped.length === 0) return true
+  const owners = files.length + records.length + scoped.length + approved.length
+  if (response === null && owners === 0) return true
   if (response) return true
   if (files.some((file) => canAccessPersonPrivateDetails(ctx, file.personId))) return true
   if (scoped.some((row) => row.visible)) return true
   for (const record of records) if (await canSeeOwningRecord(ctx, tx, record)) return true
+  for (const { subjectKey, subjectId } of approved)
+    if (await canSeeGateRecord(ctx, tx, subjectKey, subjectId)) return true
   return false
 }

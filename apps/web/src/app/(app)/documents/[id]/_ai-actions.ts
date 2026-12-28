@@ -16,7 +16,7 @@ import { assertCan } from '@beaconhs/tenant'
 import { getObject, newAttachmentKey, putObject } from '@beaconhs/storage'
 import { replaceTextInFodt, sofficeConvert } from '@beaconhs/office'
 import { runDocAgent, AIDisabledError, type DocChatMessage } from '@beaconhs/ai'
-import { sanitizeDocumentHtml } from '@beaconhs/forms-core'
+import { isRichTextTooCostly, sanitizeDocumentHtml } from '@beaconhs/forms-core'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { getTenantAiConfig } from '@/lib/ai-config'
@@ -338,6 +338,7 @@ export async function runDocumentAiTurn(
         },
         writeDocument: async (html) => {
           if (linksAtRisk) throw new Error(LINKS_WOULD_BE_LOST)
+          if (isRichTextTooCostly(html)) throw new Error('The HTML is too complex. Simplify it.')
           const safe = sanitizeDocumentHtml(html)
           const page = `<!doctype html><html><head><meta charset="utf-8"></head><body>${safe}</body></html>`
           const docx = await sofficeConvert(

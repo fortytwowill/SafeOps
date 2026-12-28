@@ -130,7 +130,11 @@ export function equipmentSetupSectionsError(
 
 function equipmentSetupMaintenanceError(value: EquipmentSetupInput): string | null {
   if (!value.maintenanceRequired) return null
-  const customMeters = value.maintenance.flatMap((p) => p.meters ?? [])
+  // This runs before the list limits, so each rule must find its counter without a scan.
+  const readings = new Map<string, number | null>()
+  for (const plan of value.maintenance)
+    for (const meter of plan.meters ?? [])
+      if (!readings.has(meter.id)) readings.set(meter.id, meter.value)
   for (const plan of value.maintenance)
     if (plan.isActive)
       for (const rule of plan.rules) {
@@ -142,7 +146,7 @@ function equipmentSetupMaintenanceError(value: EquipmentSetupInput): string | nu
             const field = rule.meter === 'engine_hours' ? 'currentHours' : 'currentOdometer'
             if (!value.fields[field]?.trim())
               return 'Enter the current equipment reading for each active usage condition.'
-          } else if (customMeters.find((m) => m.id === rule.meter)?.value == null)
+          } else if (readings.get(rule.meter) == null)
             return 'Enter the initial reading for each active custom counter.'
         }
       }

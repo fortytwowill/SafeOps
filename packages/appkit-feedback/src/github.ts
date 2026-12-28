@@ -30,6 +30,7 @@ export function createGithubIssuePublisher(options: GithubIssuePublisherOptions)
     'content-type': 'application/json',
   }
   const defaultLabels = [...(options.labels ?? [])]
+  const issuePrefix = `https://github.com/${owner}/${repo}/`.toLowerCase()
 
   async function githubJson(
     url: string,
@@ -58,9 +59,13 @@ export function createGithubIssuePublisher(options: GithubIssuePublisherOptions)
 
   return {
     async searchOpen(query) {
-      const cleaned = redactPii(query).text.replace(/"/g, '').trim()
-      if (!cleaned) return []
-      const url = `https://api.github.com/search/issues?q=${encodeURIComponent(`repo:${owner}/${repo} is:issue is:open ${cleaned}`)}&per_page=5`
+      // Only letters and digits stay: `repo:`, `-`, quotes and parentheses are search syntax, and
+      // so are the upper-case words OR, AND and NOT.
+      const terms = redactPii(query)
+        .text.toLowerCase()
+        .match(/[\p{L}\p{M}\p{N}_]+/gu)
+      if (!terms) return []
+      const url = `https://api.github.com/search/issues?q=${encodeURIComponent(`repo:${owner}/${repo} is:issue is:open ${terms.join(' ')}`)}&per_page=5`
       const response = await options.request({ url, method: 'GET', headers })
       if (response.status === 403 || response.status === 422) return []
       const body = readJson(response, 'GitHub issue search failed.')
@@ -72,6 +77,8 @@ export function createGithubIssuePublisher(options: GithubIssuePublisherOptions)
         const htmlUrl = typeof record.html_url === 'string' ? record.html_url : ''
         const title = typeof record.title === 'string' ? record.title : ''
         if (!Number.isInteger(number) || !htmlUrl || !title) return []
+        // The token may read other repositories, so never trust the query alone.
+        if (!htmlUrl.toLowerCase().startsWith(issuePrefix)) return []
         return [{ id: String(record.id ?? number), title, url: htmlUrl }]
       })
     },

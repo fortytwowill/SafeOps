@@ -18,7 +18,7 @@ import {
   type EmailTarget,
   type EvalContext,
 } from '@beaconhs/forms-core'
-import { db } from '@beaconhs/db'
+import { activePeopleWhere, db } from '@beaconhs/db'
 import {
   domainEventEffects,
   customerContacts,
@@ -103,10 +103,14 @@ export async function executeFlowPlan(
 
   // --- Lazy, cached resolvers (generic) ----------------------------------
 
-  let submitter: FlowActorRef | undefined
-  const getSubmitter = async () => {
-    if (!submitter) submitter = await adapter.resolveSubmitter()
-    return submitter
+  let recordedSubmitter: FlowActorRef | undefined
+  /** Who the record names, even after they left: only for finding their manager. */
+  const getRecordedSubmitter = async () => (recordedSubmitter ??= await adapter.resolveSubmitter())
+  /** The submitter as a recipient: nobody once their membership has ended. */
+  const getSubmitter = async (): Promise<FlowActorRef> => {
+    const found = await getRecordedSubmitter()
+    if (found.tenantUserId === null || (await verifyTenantUser(found.tenantUserId))) return found
+    return { tenantUserId: null, userId: null, email: null }
   }
 
   const roleCache = new Map<
@@ -136,12 +140,18 @@ export async function executeFlowPlan(
     return rows
   }
 
+  const activeMembership = and(
+    eq(tenantUsers.tenantId, ctx.tenantId),
+    eq(tenantUsers.status, 'active'),
+    isNull(tenantUsers.removedAt),
+  )
+
   const verifyTenantUser = async (id: string): Promise<string | null> => {
     const [r] = await ctx.db((tx) =>
       tx
         .select({ id: tenantUsers.id })
         .from(tenantUsers)
-        .where(and(eq(tenantUsers.id, id), eq(tenantUsers.tenantId, ctx.tenantId)))
+        .where(and(eq(tenantUsers.id, id), activeMembership))
         .limit(1),
     )
     return r?.id ?? null
@@ -149,31 +159,43 @@ export async function executeFlowPlan(
 
   // person id → best email (people.email, else the linked user's email). Some
   // subject fields of kind 'person' hold a tenant_users id instead (e.g. a
-  // record's owner/inspector), so miss falls through to that lookup.
+  // record's owner/inspector), so miss falls through to that lookup. People who
+  // left, and accounts that were suspended or removed, get nothing.
   const personEmail = async (personId: string): Promise<string | null> => {
     const [p] = await ctx.db((tx) =>
       tx
         .select({ email: people.email, userId: people.userId })
         .from(people)
-        .where(eq(people.id, personId))
+        .where(and(eq(people.id, personId), activePeopleWhere()))
         .limit(1),
     )
     if (p) {
-      if (p.email && p.email.includes('@')) return p.email.trim()
-      if (p.userId) {
-        const [u] = await ctx.db((tx) =>
-          tx.select({ email: users.email }).from(users).where(eq(users.id, p.userId!)).limit(1),
-        )
-        return u?.email ?? null
-      }
-      return null
+      const own = p.email?.includes('@') ? p.email.trim() : null
+      if (!p.userId) return own
+      const [member] = await ctx.db((tx) =>
+        tx
+          .select({ email: users.email, status: tenantUsers.status })
+          .from(tenantUsers)
+          .innerJoin(users, eq(users.id, tenantUsers.userId))
+          .where(
+            and(
+              eq(tenantUsers.tenantId, ctx.tenantId),
+              eq(tenantUsers.userId, p.userId!),
+              isNull(tenantUsers.removedAt),
+            ),
+          )
+          .limit(1),
+      )
+      // Someone invited keeps the mail they already got at their own address.
+      if (!member || member.status === 'suspended') return null
+      return own ?? (member.status === 'active' ? member.email : null)
     }
     const [tu] = await ctx.db((tx) =>
       tx
         .select({ email: users.email })
         .from(tenantUsers)
         .innerJoin(users, eq(users.id, tenantUsers.userId))
-        .where(and(eq(tenantUsers.id, personId), eq(tenantUsers.tenantId, ctx.tenantId)))
+        .where(and(eq(tenantUsers.id, personId), activeMembership))
         .limit(1),
     )
     return tu?.email ?? null
@@ -341,7 +363,7 @@ export async function executeFlowPlan(
       } else if (t.type === 'person') {
         add(await personEmail(t.personId))
       } else if (t.type === 'submitter_manager') {
-        const s = await getSubmitter()
+        const s = await getRecordedSubmitter()
         if (s.userId) {
           const [self] = await ctx.db((tx) =>
             tx
@@ -403,7 +425,11 @@ export async function executeFlowPlan(
   // Map a person to their linked Better-Auth user id (for non-email channels).
   const personUserId = async (personId: string): Promise<string | null> => {
     const [p] = await ctx.db((tx) =>
-      tx.select({ userId: people.userId }).from(people).where(eq(people.id, personId)).limit(1),
+      tx
+        .select({ userId: people.userId })
+        .from(people)
+        .where(and(eq(people.id, personId), activePeopleWhere()))
+        .limit(1),
     )
     return p?.userId ?? null
   }
@@ -424,12 +450,15 @@ export async function executeFlowPlan(
       } else if (t.type === 'person') {
         add(await personUserId(t.personId))
       } else if (t.type === 'field') {
-        for (const id of fieldIds(t.field)) add((await personIdentity(id))?.userId)
+        for (const id of fieldIds(t.field)) {
+          const identity = await personIdentity(id)
+          if (identity) add(await personUserId(identity.personId))
+        }
       } else if (t.type === 'person_group') {
         for (const u of await ctx.db((tx) => resolveGroupUserIds(tx, ctx.tenantId, [t.groupId])))
           add(u)
       } else if (t.type === 'submitter_manager') {
-        const s = await getSubmitter()
+        const s = await getRecordedSubmitter()
         if (s.userId) {
           const [self] = await ctx.db((tx) =>
             tx
@@ -462,7 +491,14 @@ export async function executeFlowPlan(
         }
       }
     }
-    return Array.from(out)
+    if (out.size === 0) return []
+    const active = await ctx.db((tx) =>
+      tx
+        .select({ userId: tenantUsers.userId })
+        .from(tenantUsers)
+        .where(and(inArray(tenantUsers.userId, [...out]), activeMembership)),
+    )
+    return active.map((member) => member.userId)
   }
 
   const resolveAssignee = async (t: AssigneeTarget): Promise<string | null> => {

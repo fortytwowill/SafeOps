@@ -12,7 +12,8 @@ export type RecipientOptions = {
     audience: Extract<EmailTarget, { type: 'audience_recipient' }>['audience']
     workerType: 'all' | 'employee' | 'contractor'
   }[]
-  spreadsheetTemplates: { id: string; name: string }[]
+  /** Loaded when an email step is opened; absent until then. */
+  spreadsheetTemplates?: { id: string; name: string }[]
 }
 
 /** JSONB key order and selector order do not change an audience's meaning. */

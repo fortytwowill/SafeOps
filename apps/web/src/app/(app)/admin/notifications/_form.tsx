@@ -22,9 +22,9 @@ import { type NotificationCategory } from './_catalog'
 import {
   saveNotificationConfiguration,
   type CategorySettingInput,
-  type EscalationStep,
   type PolicyInput,
 } from './_actions'
+import type { EscalationStep } from './_escalation'
 import {
   compileCron,
   decompileCron,

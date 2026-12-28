@@ -4,7 +4,8 @@
 //     "{{hours}}" → number and "{{department}}" → number|null. This is what SQL
 //     column maps and Sheets cells use.
 //   resolveText — pure-string interpolation for templates (HTTP/Slack/email
-//     bodies): every {{token}} becomes text, unknown tokens become ''.
+//     bodies): every {{token}} becomes text, unknown tokens become ''. Pass an
+//     encoder when the text is read as something else (JSON, a form, a URL).
 
 import type { Item, Scalar } from './types'
 
@@ -26,9 +27,57 @@ export function resolveValue(expr: unknown, item: Item): Scalar {
   return resolveText(expr, item)
 }
 
-export function resolveText(tpl: string, item: Item): string {
+export function resolveText(
+  tpl: string,
+  item: Item,
+  encode: (text: string) => string = (text) => text,
+): string {
   return tpl.replace(ANY, (_, k: string) => {
     const v = item[k]
-    return v === undefined || v === null ? '' : String(v)
+    return v === undefined || v === null ? '' : encode(String(v))
   })
+}
+
+const JSON_STRING_OR_TOKEN = /"(?:[^"\\]|\\[^])*"|\{\{\s*[\w.]+\s*\}\}/g
+
+/**
+ * Resolve a JSON template. Inside a string a value stays text. On its own it is one
+ * JSON value: a number, a list or table answer (stored as JSON text), null when the
+ * record has no value, else a string.
+ */
+export function resolveJson(tpl: string, item: Item): string {
+  return tpl.replace(JSON_STRING_OR_TOKEN, (part) =>
+    part.startsWith('"')
+      ? resolveText(part, item, (text) => JSON.stringify(text).slice(1, -1))
+      : resolveText(part, item, (text) => (isJson(text) ? text : JSON.stringify(text))) || 'null',
+  )
+}
+
+function isJson(text: string): boolean {
+  try {
+    JSON.parse(text)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Resolve an authored URL. A record value fills one path segment, query value or
+ * host label. It cannot add a segment, step up a folder or choose another host,
+ * because the request carries the connection's credential.
+ */
+export function resolveUrl(tpl: string, item: Item): string {
+  const authority = /^\s*[^/?#]*(?:\/\/[^/?#]*)?/.exec(tpl)?.[0] ?? ''
+  const origin = resolveText(authority, item, (text) => {
+    if (!/^[a-z0-9-]+$/i.test(text)) {
+      throw new Error('A record value cannot set the host of the request URL.')
+    }
+    return text
+  })
+  const rest = resolveText(tpl.slice(authority.length), item, encodeURIComponent)
+  if (/(?:^|\/)\.{1,2}(?:\/|$)/.test(rest.split(/[?#]/)[0]!)) {
+    throw new Error('A record value cannot change the path of the request URL.')
+  }
+  return origin + rest
 }

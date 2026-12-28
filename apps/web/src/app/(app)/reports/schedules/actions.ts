@@ -16,7 +16,7 @@ import {
   normalizeReportRuntimeFilters,
   validateBeaconReportRuntimeFilters,
 } from '@beaconhs/reports/server'
-import { assertCan } from '@beaconhs/tenant'
+import { assertCan, assertNotImpersonating } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { loadAuthorizedReportCatalogInTransaction } from '@/lib/report-catalog'
@@ -27,6 +27,7 @@ export async function saveSchedule(
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   try {
     const ctx = await requireRequestContext()
+    assertNotImpersonating(ctx, 'report schedules')
     assertCan(ctx, 'reports.schedule')
     if (!ctx.membership) throw new Error('An active tenant membership is required.')
     assertBoundedReportFilters(value.filters)
@@ -146,6 +147,7 @@ export async function deleteSchedule(id: string): Promise<void> {
 
 export async function setScheduleActive(id: string, active: boolean): Promise<void> {
   const ctx = await requireRequestContext()
+  assertNotImpersonating(ctx, 'report schedules')
   assertCan(ctx, 'reports.schedule')
   const schedule = await ctx.db(async (tx) => {
     const [current] = await tx
@@ -173,6 +175,7 @@ export async function setScheduleActive(id: string, active: boolean): Promise<vo
 
 export async function runScheduleNow(id: string): Promise<void> {
   const ctx = await requireRequestContext()
+  assertNotImpersonating(ctx, 'report schedules')
   assertCan(ctx, 'reports.schedule')
   if (!ctx.membership) throw new Error('An active tenant membership is required.')
   const runId = await ctx.db(async (tx) => {

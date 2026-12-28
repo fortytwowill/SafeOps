@@ -8,7 +8,7 @@
 // optional sealed auth header value carries a bearer token / API key.
 
 import { secureFetch } from '@beaconhs/sync'
-import { resolveText } from '../resolve'
+import { resolveJson, resolveText, resolveUrl } from '../resolve'
 import { deliveryRef } from '../idempotency'
 import type {
   DeliverContext,
@@ -97,10 +97,17 @@ function headersFor(
   return out
 }
 
-function bodyFor(mapping: Record<string, unknown>, item: Item): string {
+/** Fill a body template, writing record values as this content type needs them. */
+function resolveBody(tpl: string, item: Item, contentType: string): string {
+  if (/json/i.test(contentType)) return resolveJson(tpl, item)
+  if (/x-www-form-urlencoded/i.test(contentType)) return resolveText(tpl, item, encodeURIComponent)
+  return resolveText(tpl, item)
+}
+
+function bodyFor(mapping: Record<string, unknown>, item: Item, contentType: string): string {
   const tpl = String(mapping.body ?? '')
   if (!tpl.trim()) return JSON.stringify(item)
-  return resolveText(tpl, item)
+  return resolveBody(tpl, item, contentType)
 }
 
 /**
@@ -113,22 +120,22 @@ function bodyFor(mapping: Record<string, unknown>, item: Item): string {
 export function eventBodyFor(
   mapping: Record<string, unknown>,
   ctx: Pick<DeliverContext, 'triggerKey' | 'subjectId' | 'items'>,
+  contentType: string,
 ): string {
   const tpl = String(mapping.body ?? '')
   if (!tpl.trim()) {
     return JSON.stringify({ trigger: ctx.triggerKey, subjectId: ctx.subjectId, items: ctx.items })
   }
-  const first = ctx.items[0] ?? {}
-  // Park the event-level tokens behind sentinels so per-item resolution
-  // cannot blank them (or reach inside the substituted JSON afterwards).
-  const parked = tpl
-    .replace(/\{\{\s*items\s*\}\}/g, '\u0001items\u0001')
-    .replace(/\{\{\s*subjectId\s*\}\}/g, '\u0001subjectId\u0001')
-    .replace(/\{\{\s*triggerKey\s*\}\}/g, '\u0001triggerKey\u0001')
-  return resolveText(parked, first)
-    .replaceAll('\u0001items\u0001', JSON.stringify(ctx.items))
-    .replaceAll('\u0001subjectId\u0001', ctx.subjectId)
-    .replaceAll('\u0001triggerKey\u0001', ctx.triggerKey)
+  return resolveBody(
+    tpl,
+    {
+      ...ctx.items[0],
+      items: JSON.stringify(ctx.items),
+      subjectId: ctx.subjectId,
+      triggerKey: ctx.triggerKey,
+    },
+    contentType,
+  )
 }
 
 function warningText(entry: unknown): string | null {
@@ -220,10 +227,10 @@ async function deliver(ctx: DeliverContext): Promise<DeliverResult> {
     const sample = ctx.items[0] ?? {}
     const ref = deliveryRef('http-event', ctx.triggerKey, ctx.subjectId, 0)
     try {
-      const res = await secureFetch(resolveText(cfg.url, sample), {
+      const res = await secureFetch(resolveUrl(cfg.url, sample), {
         method: methodFor(cfg, sample),
         headers: headersFor(cfg, authValue, ctx.mapping, sample, ref),
-        body: eventBodyFor(ctx.mapping, ctx),
+        body: eventBodyFor(ctx.mapping, ctx, cfg.contentType),
         timeoutMs: TIMEOUT_MS,
         maxResponseBytes: 256 * 1024,
         maxRedirects: 2,
@@ -250,15 +257,15 @@ async function deliver(ctx: DeliverContext): Promise<DeliverResult> {
     const sample = ctx.items[0] as (typeof ctx.items)[number]
     const ref = deliveryRef('http-batch', ctx.triggerKey, ctx.subjectId, 0)
     const arr = ctx.items.map((it) => {
-      const raw = bodyFor(ctx.mapping, it)
       try {
-        return JSON.parse(raw) as unknown
+        return JSON.parse(bodyFor(ctx.mapping, it, 'application/json')) as unknown
       } catch {
-        return raw
+        // Not a JSON template: send its text as one array entry.
+        return bodyFor(ctx.mapping, it, 'text/plain')
       }
     })
     try {
-      const res = await secureFetch(resolveText(cfg.url, sample), {
+      const res = await secureFetch(resolveUrl(cfg.url, sample), {
         method: methodFor(cfg, sample),
         headers: headersFor(
           cfg,
@@ -296,12 +303,11 @@ async function deliver(ctx: DeliverContext): Promise<DeliverResult> {
       refs.push({ externalRef: ref })
       continue
     }
-    const url = resolveText(cfg.url, item)
     try {
-      const res = await secureFetch(url, {
+      const res = await secureFetch(resolveUrl(cfg.url, item), {
         method: methodFor(cfg, item),
         headers: headersFor(cfg, authValue, ctx.mapping, item, ctx.oncePerRecord ? ref : undefined),
-        body: bodyFor(ctx.mapping, item),
+        body: bodyFor(ctx.mapping, item, cfg.contentType),
         timeoutMs: TIMEOUT_MS,
         maxResponseBytes: 256 * 1024,
         maxRedirects: 2,
@@ -386,7 +392,7 @@ export const httpDestination: DestinationDef = {
       type: 'text',
       required: true,
       placeholder: 'https://api.example.com/events',
-      help: 'Must be public HTTPS. May contain {{tokens}}.',
+      help: 'Must be public HTTPS. May contain {{tokens}} for one path segment, query value or host label.',
     },
     {
       key: 'contentType',

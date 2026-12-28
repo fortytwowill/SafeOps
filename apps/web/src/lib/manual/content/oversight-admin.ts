@@ -512,7 +512,7 @@ Use **Download CSV** on the open card when you need the same live data in a spre
 
 ## Build or change a dashboard
 
-1. On a dashboard, click **Customise**.
+1. On a dashboard, click **Customise**. You can have up to 25 dashboards of your own.
 2. Click **Add content** to open the card library, then place cards on the grid.
 3. Drag and resize cards until the layout works.
 4. Click **Save**, then **Done**.
@@ -894,7 +894,7 @@ An invitation cannot reactivate a suspended member or a suspended workspace. Eac
 ## Limits on giving access
 
 - You cannot change your own roles, permissions, or person record. Ask another administrator.
-- You can give only roles, permissions, and API keys whose permissions you have yourself. A **Tenant Admin** can give any of them.
+- You can give only roles, permissions, and API keys whose permissions you have yourself, and only a data scope within your own. The same limit applies when you reactivate a member or use **View as user**. A **Tenant Admin** has no such limit.
 - You can always remove access.
 
 ## Change tenant access

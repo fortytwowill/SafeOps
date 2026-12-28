@@ -120,4 +120,27 @@ describe('replaceTextInFodt', () => {
     const { results } = replaceTextInFodt(fodt, [{ find: '', replace: 'x' }])
     expect(results[0]!.count).toBe(0)
   })
+
+  it('replaces a very common string in a large document without stalling', () => {
+    const fodt = wrap('<text:p>see the tree</text:p>'.repeat(20_000))
+    const started = performance.now()
+    const { fodt: out, results } = replaceTextInFodt(fodt, [{ find: 'e', replace: 'E' }])
+    expect(performance.now() - started).toBeLessThan(5_000)
+    expect(results[0]!.count).toBe(100_000)
+    expect(out).toBe(wrap('<text:p>sEE thE trEE</text:p>'.repeat(20_000)))
+  }, 20_000)
+
+  it('handles several matches that start, end and span in the same runs', () => {
+    const fodt = wrap('<text:p>ab<text:span>ab-a</text:span>b<text:s text:c="2"/>ab</text:p>')
+    const { fodt: out, results } = replaceTextInFodt(fodt, [{ find: 'ab', replace: 'X' }])
+    expect(results[0]!.count).toBe(4)
+    expect(out).toBe(wrap('<text:p>X<text:span>X-X</text:span><text:s text:c="2"/>X</text:p>'))
+  })
+
+  it('refuses edits that would multiply the document', () => {
+    const fodt = wrap(`<text:p>${'e'.repeat(10_000)}</text:p>`)
+    expect(() => replaceTextInFodt(fodt, [{ find: 'e', replace: 'x'.repeat(8_000) }])).toThrow(
+      'too much text',
+    )
+  })
 })

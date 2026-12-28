@@ -11,6 +11,7 @@ import { renderReportPdf } from '@beaconhs/forms-pdf'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
+import { csvRow } from '@/lib/csv'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isUuid } from '@/lib/list-params'
 import { loadDefinitionById } from '../../../_definitions'
@@ -162,17 +163,18 @@ function toCsv(result: Result): string {
     lines.push(csvRow([group.title]))
     lines.push(csvRow(group.columns.map((column) => column.label)))
     for (const row of group.rows) {
-      lines.push(csvRow(group.columns.map((column) => display(row[column.key]))))
+      lines.push(
+        csvRow(
+          group.columns.map((column) => {
+            const value = row[column.key]
+            return typeof value === 'number' ? value : display(value)
+          }),
+        ),
+      )
     }
     lines.push('')
   }
   return `\ufeff${lines.join('\r\n')}`
-}
-
-function csvRow(values: string[]): string {
-  return values
-    .map((value) => (/[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value))
-    .join(',')
 }
 
 async function toWorkbook(result: Result, reportName: string): Promise<ExcelJS.Buffer> {

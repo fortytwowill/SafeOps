@@ -15,46 +15,36 @@ import type { RequestContext } from '@beaconhs/tenant'
 import type { BhqlResult } from '@beaconhs/analytics'
 import { addTrustedSystemAppResponsesEntity, runBhql } from '@beaconhs/analytics/server'
 import { resolveAnalyticsAccess } from '@/lib/analytics-access'
+import { cachedCardResult, withCardSlot } from './_card-cache'
 import { applyParams } from './_params'
 import { canSeePublishedInsight, getInsightRoleKeys } from './_visibility'
 import { DEFAULT_INSIGHT_LAYOUT } from './_widgets'
 import type { CardRow } from './cards/_data'
 
-// Short-TTL in-memory cache for compiled card results. Keyed by tenant + the
-// FINAL (param-injected) query, so it's RLS-correct (a key is one tenant's view)
-// and parameter-aware. Dashboards re-render often (param tweaks, tab switches,
-// the homepage on every nav) and the same card recurs across boards — this keeps
-// a busy dashboard from recompiling identical queries. Per-process (fine for a
-// 60s window); the value is already the tenant-scoped result.
-const CARD_RESULT_CACHE = new Map<string, { at: number; result: BhqlResult }>()
-const CARD_RESULT_TTL_MS = 60_000
+type Access = Awaited<ReturnType<typeof resolveAnalyticsAccess>>
 
-async function runCardCached(
+function runCard(
   ctx: RequestContext,
+  access: Access,
   query: BhqlQuery,
-  key: string,
   trustedSystemCard: boolean,
 ): Promise<BhqlResult> {
-  return ctx.db(async (tx) => {
-    const access = await resolveAnalyticsAccess(ctx, tx)
-    const trustScope = trustedSystemCard ? 'system' : 'user'
-    const cacheKey = `${ctx.tenantId}:${access.scopeKey}:${trustScope}:${key}`
-    const now = Date.now()
-    const hit = CARD_RESULT_CACHE.get(cacheKey)
-    if (hit && now - hit.at < CARD_RESULT_TTL_MS) return hit.result
-    const result = await runBhql(tx, query, {
-      maxRows: 20_000,
-      entityMap: trustedSystemCard
-        ? addTrustedSystemAppResponsesEntity(access.entityMap)
-        : access.entityMap,
-    })
-    CARD_RESULT_CACHE.set(cacheKey, { at: now, result })
-    if (CARD_RESULT_CACHE.size > 2_000) {
-      for (const [k, v] of CARD_RESULT_CACHE)
-        if (now - v.at > CARD_RESULT_TTL_MS) CARD_RESULT_CACHE.delete(k)
-    }
-    return result
-  })
+  const trustScope = trustedSystemCard ? 'system' : 'user'
+  // Keyed by tenant + access + the FINAL (param-injected) query, so a key never
+  // crosses what RLS and the viewer's catalogue allow.
+  const key = `${ctx.tenantId}:${access.scopeKey}:${trustScope}:${JSON.stringify(query)}`
+  return cachedCardResult(key, () =>
+    withCardSlot(`${ctx.tenantId}:${ctx.userId}`, () =>
+      ctx.db((tx) =>
+        runBhql(tx, query, {
+          maxRows: 20_000,
+          entityMap: trustedSystemCard
+            ? addTrustedSystemAppResponsesEntity(access.entityMap)
+            : access.entityMap,
+        }),
+      ),
+    ),
+  )
 }
 
 /** A Card compiled for a dashboard cell (server-side, under RLS). */
@@ -90,6 +80,7 @@ export async function loadDashboardCardRenders(
   } = {},
 ): Promise<CardRender[]> {
   const { paramValues = {}, paramMap = {}, params = [] } = opts
+  let access: Promise<Access> | undefined
   return Promise.all(
     cards.map(async (c) => {
       const base = {
@@ -109,12 +100,8 @@ export async function loadDashboardCardRenders(
       }
       try {
         const query = applyParams(c.query, paramValues, paramMap, c.id, params)
-        const result = await runCardCached(
-          ctx,
-          query,
-          JSON.stringify(query),
-          c.trustedSystemCard === true,
-        )
+        access ??= ctx.db((tx) => resolveAnalyticsAccess(ctx, tx))
+        const result = await runCard(ctx, await access, query, c.trustedSystemCard === true)
         return { ...base, result, error: null }
       } catch (e) {
         return {

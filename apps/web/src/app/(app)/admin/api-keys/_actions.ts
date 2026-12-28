@@ -168,8 +168,15 @@ export async function updateApiKey(formData: FormData) {
         .limit(1)
       if (!before) throw new Error('API key not found.')
       if (before.revokedAt) return 'revoked'
-      const added = permissions.filter((permission) => !before.permissions.includes(permission))
-      if (!(await loadGrantCeiling(ctx, tx))(added)) {
+      // A longer life or another app widens every permission the key keeps, so
+      // then the whole set needs the ceiling, not only the added ones.
+      const widened =
+        (before.expiresAt !== null && (expiresAt === null || expiresAt > before.expiresAt)) ||
+        builderTemplateIds.some((templateId) => !before.builderTemplateIds.includes(templateId))
+      const granted = widened
+        ? permissions
+        : permissions.filter((permission) => !before.permissions.includes(permission))
+      if (!(await loadGrantCeiling(ctx, tx))(granted)) {
         throw new ApiKeyMutationError(GRANT_CEILING_ERROR)
       }
       await validateBuilderTemplateIds(tx, builderTemplateIds)

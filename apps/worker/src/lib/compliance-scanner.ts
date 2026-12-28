@@ -3,7 +3,7 @@
 // the tenant's reminder cadence. Pausing reminders never pauses evaluation.
 
 import { and, asc, eq, exists, inArray, isNull, notExists, sql } from 'drizzle-orm'
-import { db, withSuperAdmin, withTenant, type Database } from '@beaconhs/db'
+import { activeTenantsWhere, db, withSuperAdmin, withTenant, type Database } from '@beaconhs/db'
 import {
   complianceDispatches,
   complianceObligations,
@@ -309,6 +309,7 @@ export async function scanCompliance(
       })
       .from(tenants)
       .leftJoin(tenantNotificationPolicy, eq(tenantNotificationPolicy.tenantId, tenants.id))
+      .where(activeTenantsWhere())
     return tenantRows
   })
   const schedules = tenantRows.map((r) => ({

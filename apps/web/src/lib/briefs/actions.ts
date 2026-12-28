@@ -35,7 +35,7 @@ import {
   resolveBriefWindow,
 } from '@beaconhs/briefs'
 import { enqueueAiJob } from '@beaconhs/jobs'
-import type { RequestContext } from '@beaconhs/tenant'
+import { assertNotImpersonating, type RequestContext } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
@@ -175,10 +175,13 @@ export async function saveBrief(input: {
         })
         .where(eq(briefs.id, input.id))
       if (changed) {
-        await tx
+        const schedules = await tx
           .update(briefSchedules)
           .set({ ...runAsActor(ctx), updatedAt: new Date() })
           .where(eq(briefSchedules.briefId, input.id))
+          .returning({ id: briefSchedules.id })
+        // The schedules now run with this member's access, so an impersonator may not cause it.
+        if (schedules.length > 0) assertNotImpersonating(ctx, 'brief schedules')
       }
       return { specVersion, changed }
     })
@@ -343,6 +346,7 @@ export async function saveBriefSchedule(
 ): Promise<Result<{ id: string }>> {
   try {
     const ctx = await managerContext()
+    assertNotImpersonating(ctx, 'brief schedules')
     if (!isUuid(input.briefId)) throw new Error('Brief not found')
     if (input.id && !isUuid(input.id)) throw new Error('Schedule not found')
     validateCadence(input)
@@ -464,6 +468,7 @@ export async function setBriefScheduleActive(input: {
 }): Promise<Result> {
   try {
     const ctx = await managerContext()
+    assertNotImpersonating(ctx, 'brief schedules')
     if (!isUuid(input.id)) throw new Error('Schedule not found')
     const briefId = await ctx.db(async (tx) => {
       const [schedule] = await tx
@@ -537,6 +542,7 @@ export async function runBriefScheduleNow(input: {
 }): Promise<Result<{ runIds: string[] }>> {
   try {
     const ctx = await managerContext()
+    assertNotImpersonating(ctx, 'brief schedules')
     const requester = memberId(ctx)
     if (!isUuid(input.id)) throw new Error('Schedule not found')
     const now = new Date()

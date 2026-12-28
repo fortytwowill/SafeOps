@@ -33,6 +33,7 @@ import {
   tenantUsers,
   userPermissionOverrides,
   users,
+  type RoleScope,
 } from '@beaconhs/db/schema'
 import { createApiKey, updateApiKey } from '@/app/(app)/admin/api-keys/_actions'
 import {
@@ -56,9 +57,10 @@ import {
   startImpersonation,
 } from '@/app/(app)/admin/users/_actions'
 import { sendMembershipInviteEmail } from '@/lib/invite-email'
+import { actorMayImpersonate } from '@/lib/impersonation'
 
 const SELF = "You can't change your own access."
-const CEILING = 'You can only grant permissions that you have yourself.'
+const CEILING = 'You can only grant permissions and access scopes that you have yourself.'
 const SUPER_ADMIN = 'Only a super-admin can change a super-admin account.'
 const url = process.env.DATABASE_URL,
   adminUrl = process.env.SUPERADMIN_DATABASE_URL
@@ -79,7 +81,11 @@ const DELEGATE = [
   'documents.read',
 ]
 
-function signIn(permissions: string[], impersonating = false) {
+function signIn(
+  permissions: string[],
+  impersonating = false,
+  scopes: RoleScope[] = [{ type: 'tenant' }],
+) {
   auth.context = {
     tenantId,
     userId: actor.user,
@@ -87,7 +93,7 @@ function signIn(permissions: string[], impersonating = false) {
     personId: null,
     isSuperAdmin: false,
     permissions: new Set(permissions),
-    scopes: [],
+    scopes,
     timezone: 'America/Toronto',
     locale: 'en',
     defaultLocale: 'en',
@@ -323,6 +329,105 @@ describe('granting access to another member', () => {
   })
 })
 
+describe('the data scope of a grant', () => {
+  const site = randomUUID()
+  const scoped = (scope: RoleScope) => JSON.stringify(scope)
+  const narrow = () => signIn(DELEGATE, false, [{ type: 'sites', siteIds: [site] }])
+
+  it('stays within your own scopes in every tool that gives a role', async () => {
+    narrow()
+    const member = { membershipId: target.member, roleId: role.reader }
+    const members = { membershipIds: target.member, roleId: role.reader }
+    const email = `${randomUUID()}@example.test`
+    for (const scope of [
+      { type: 'tenant' },
+      { type: 'sites', siteIds: [site, randomUUID()] },
+      { type: 'people', personIds: [randomUUID()] },
+      { type: 'crews', crewIds: [randomUUID()] },
+      { type: 'team', departmentIds: [], groupIds: [randomUUID()] },
+    ] satisfies RoleScope[]) {
+      const wide = scoped(scope)
+      await expect(assignRole(form({ ...member, scope: wide }))).rejects.toThrow(CEILING)
+      await expect(addRoleMembers(form({ ...members, scope: wide }))).rejects.toThrow(CEILING)
+      await expect(
+        bulkUpdateRoleAssignments(form({ operation: 'add', ...members, scope: wide })),
+      ).rejects.toThrow(CEILING)
+      await expect(inviteUser(form({ email, roleId: role.reader, scope: wide }))).rejects.toThrow(
+        CEILING,
+      )
+    }
+    expect(await rolesOf(target.member)).toEqual([])
+
+    await assignRole(form({ ...member, scope: scoped({ type: 'sites', siteIds: [site] }) }))
+    const [assignment] = await admin.db
+      .select()
+      .from(roleAssignments)
+      .where(eq(roleAssignments.tenantUserId, target.member))
+    expect(assignment!.scope).toEqual({ type: 'sites', siteIds: [site] })
+    await expect(
+      updateRoleMemberScope(
+        form({ roleId: role.reader, assignmentId: assignment!.id, scope: everyone }),
+      ),
+    ).rejects.toThrow(CEILING)
+    await assignRole(form({ ...member, scope: scoped({ type: 'self' }) }))
+  })
+
+  it('also limits reactivating and viewing as a member', async () => {
+    const hold = (roleId: string, scope: RoleScope) =>
+      admin.db
+        .insert(roleAssignments)
+        .values({ tenantId, tenantUserId: target.member, roleId, scope })
+    const setStatus = (status: 'active' | 'suspended') =>
+      admin.db.update(tenantUsers).set({ status }).where(eq(tenantUsers.id, target.member))
+    const reactivate = () =>
+      setMemberStatus(form({ membershipId: target.member, status: 'active' }))
+    const viewAs = () => startImpersonation(form({ membershipId: target.member }))
+    const VIEW_AS = 'You can only view as a member whose access is within your own.'
+    try {
+      for (const [roleId, scope] of [
+        [role.powerful, { type: 'self' }],
+        [role.reader, { type: 'tenant' }],
+      ] as const) {
+        await admin.db.delete(roleAssignments).where(eq(roleAssignments.tenantId, tenantId))
+        await hold(roleId, scope)
+        signIn([...DELEGATE, 'admin.users.impersonate'], false, [{ type: 'self' }])
+        await expect(viewAs()).rejects.toThrow(VIEW_AS)
+        await setStatus('suspended')
+        await expect(reactivate()).rejects.toThrow(CEILING)
+        await setStatus('active')
+      }
+    } finally {
+      await setStatus('active')
+    }
+  })
+
+  it('ends a running view when the member gains more than the actor has', async () => {
+    const [support] = await admin.db
+      .insert(roles)
+      .values({
+        tenantId,
+        key: 'support',
+        name: 'Support',
+        permissions: ['admin.users.impersonate', 'documents.read'],
+      })
+      .returning()
+    await admin.db.insert(roleAssignments).values({
+      tenantId,
+      tenantUserId: actor.member,
+      roleId: support!.id,
+      scope: { type: 'self' },
+    })
+    const may = (permissions: string[], scopes: RoleScope[]) =>
+      actorMayImpersonate(admin.db, { id: actor.user, isSuperAdmin: false }, tenantId, {
+        permissions: new Set(permissions),
+        scopes,
+      })
+    expect(await may(['documents.read'], [{ type: 'self' }])).toBe(true)
+    expect(await may(['documents.manage'], [{ type: 'self' }])).toBe(false)
+    expect(await may(['documents.read'], [{ type: 'tenant' }])).toBe(false)
+  })
+})
+
 describe('editing roles', () => {
   it('adds only permissions you have and keeps the ones already there', async () => {
     const save = (permissions: string[]) =>
@@ -410,6 +515,46 @@ describe('API keys', () => {
     await expect(
       updateApiKey(key(['documents.read', 'admin.settings.manage'], created!.id)),
     ).rejects.toThrow(CEILING)
+  })
+})
+
+describe('an API key stronger than its editor', () => {
+  it('can be renamed or cut back, but not given a longer life or another app', async () => {
+    const insertKey = async (expiresAt: Date | null) => {
+      const [key] = await admin.db
+        .insert(apiKeys)
+        .values({
+          tenantId,
+          name: 'Strong',
+          keyHash: randomUUID(),
+          prefix: 'bhs_live_xxx',
+          permissions: ['admin.settings.manage'],
+          expiresAt,
+          createdBy: actor.user,
+        })
+        .returning()
+      return key!.id
+    }
+    const day = (date: Date) => date.toISOString().slice(0, 10)
+    const soon = new Date(Date.now() + 5 * 86_400_000)
+    const later = new Date(Date.now() + 90 * 86_400_000)
+    const id = await insertKey(soon)
+    const update = (values: Record<string, string>) =>
+      updateApiKey(form({ id, name: 'Strong', permissions: 'admin.settings.manage', ...values }))
+    await expect(update({ expiresAt: day(later) })).rejects.toThrow(CEILING)
+    await expect(update({ expiresAt: '' })).rejects.toThrow(CEILING)
+
+    const expiring = await insertKey(later)
+    await updateApiKey(
+      form({
+        id: expiring,
+        name: 'Shorter',
+        permissions: 'admin.settings.manage',
+        expiresAt: day(soon),
+      }),
+    )
+    const [shorter] = await admin.db.select().from(apiKeys).where(eq(apiKeys.id, expiring))
+    expect(shorter).toMatchObject({ name: 'Shorter' })
   })
 })
 

@@ -184,6 +184,7 @@ function createAuth() {
       // (`/api/auth/reset-password/<token>?callbackURL=/reset-password`), which
       // validates the token and forwards the user to our /reset-password page.
       sendResetPassword: async ({ user, url }, request) => {
+        if (!(await resetEmailAllowed(user.id))) return
         const t = createSystemTranslator(await authEmailLocale(user.id, request))
         const subject = t('Reset your {value0} password', { value0: PRODUCT_NAME })
         const intro = t('A password reset was requested for your {value0} account.', {
@@ -330,6 +331,24 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;')
+}
+
+const PUBLIC_RESET_EMAILS_PER_HOUR = 5
+
+/**
+ * Whether to send this account another reset email. Anyone can ask for one, so
+ * the sign-in page and the public auth endpoint share one allowance. A signed-in
+ * action, which carries an email context, must not be blocked by strangers.
+ */
+async function resetEmailAllowed(userId: string): Promise<boolean> {
+  if (authEmailContext.getStore()) return true
+  const { consumeRateLimit } = await import('@beaconhs/jobs/rate-limit')
+  const { allowed } = await consumeRateLimit({
+    key: `password-reset:account:${userId}`,
+    limit: PUBLIC_RESET_EMAILS_PER_HOUR,
+    windowSeconds: 60 * 60,
+  })
+  return allowed
 }
 
 // Shared sender for transactional auth emails (magic link, password reset).

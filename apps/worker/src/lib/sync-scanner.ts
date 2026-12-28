@@ -12,8 +12,8 @@
 // executing.
 
 import { and, eq, gte, inArray, isNull } from 'drizzle-orm'
-import { db, withSuperAdmin, withTenant } from '@beaconhs/db'
-import { syncConnections, syncRuns } from '@beaconhs/db/schema'
+import { activeTenantsWhere, db, withSuperAdmin, withTenant } from '@beaconhs/db'
+import { syncConnections, syncRuns, tenants } from '@beaconhs/db/schema'
 import { materializeTenant } from '@beaconhs/compliance'
 import { enqueueScheduled } from '@beaconhs/jobs'
 import { getConnector, type RunSyncResult, runSync } from '@beaconhs/sync'
@@ -45,7 +45,14 @@ export async function scanSyncConnections(now: Date = new Date()): Promise<SyncS
         lastRunAt: syncConnections.lastRunAt,
       })
       .from(syncConnections)
-      .where(and(eq(syncConnections.enabled, true), isNull(syncConnections.deletedAt))),
+      .innerJoin(tenants, eq(tenants.id, syncConnections.tenantId))
+      .where(
+        and(
+          eq(syncConnections.enabled, true),
+          isNull(syncConnections.deletedAt),
+          activeTenantsWhere(),
+        ),
+      ),
   )
   if (conns.length === 0) return result
 

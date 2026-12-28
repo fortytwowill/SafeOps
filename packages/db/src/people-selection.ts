@@ -1,11 +1,19 @@
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm'
-import { people, tenantUsers } from './schema'
+import { people, tenants, tenantUsers } from './schema'
 
 /** The same saved classification used by People and compliance. All includes unclassified people. */
 export function peopleWorkerTypeWhere(
   workerType: 'all' | 'employee' | 'contractor',
 ): SQL | undefined {
   return workerType === 'all' ? undefined : sql`${people.metadata}->>'personType' = ${workerType}`
+}
+
+/**
+ * A suspended or archived tenant cannot be used, and nothing scheduled runs for it. One
+ * exception, on purpose: a missed check-in of a lone worker still raises its alert.
+ */
+export function activeTenantsWhere(): SQL {
+  return eq(tenants.status, 'active')
 }
 
 /** New assignments must never offer retired or soft-deleted people. */
