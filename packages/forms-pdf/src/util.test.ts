@@ -159,6 +159,30 @@ describe('PDF resource policy', () => {
   })
 })
 
+it.each(['image/jpg', 'image/x-anything'])(
+  'limits the pixels of an image the server calls %s',
+  async (contentType) => {
+    const large = await sharp({
+      create: { width: 4_000, height: 3_000, channels: 3, background: '#123456' },
+    })
+      .png()
+      .toBuffer()
+    const { body } = await optimizePdfImageResource(large, contentType)
+    const { width } = await sharp(body).metadata()
+    expect(width).toBeLessThanOrEqual(PDF_RESOURCE_LIMITS.imageDimension)
+  },
+)
+
+it('refuses an image it cannot measure and leaves SVG alone', async () => {
+  await expect(
+    optimizePdfImageResource(Buffer.from('BM not an image'), 'image/bmp'),
+  ).rejects.toThrow()
+  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>')
+  expect(await optimizePdfImageResource(svg, 'image/svg+xml; charset=utf-8')).toMatchObject({
+    body: svg,
+  })
+})
+
 it('never asks the egress proxy for more than it will allow', () => {
   // secureFetch validates the requested ceiling and throws if it exceeds its
   // own, so requesting the full upload allowance broke every proxied fetch.

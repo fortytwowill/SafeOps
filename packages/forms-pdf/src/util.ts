@@ -147,23 +147,14 @@ type PdfResourceResponse = {
   body: Buffer
 }
 
-const OPTIMIZABLE_RASTER_TYPES = new Set([
-  'image/avif',
-  'image/gif',
-  'image/heic',
-  'image/heif',
-  'image/jpeg',
-  'image/png',
-  'image/tiff',
-  'image/webp',
-])
-
 export async function optimizePdfImageResource(
   body: Buffer,
   contentType: string,
 ): Promise<{ contentType: string; body: Buffer }> {
   const normalizedType = contentType.split(';', 1)[0]!.trim().toLowerCase()
-  if (!OPTIMIZABLE_RASTER_TYPES.has(normalizedType)) return { contentType, body }
+  if (normalizedType === 'image/svg+xml') return { contentType, body }
+  // Chromium decodes any other image by its bytes, so the declared type cannot
+  // exempt it: a 1 MB PNG can need gigabytes. What sharp cannot read is refused.
 
   const source = sharp(body, {
     animated: false,
