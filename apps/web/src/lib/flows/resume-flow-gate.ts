@@ -7,6 +7,7 @@ import type { RequestContext } from '@beaconhs/tenant'
 import { recordAudit } from '@/lib/audit'
 import { executeFlowPlan } from './execute-flow-plan'
 import { FROZEN_RECORD_ERROR } from './frozen-record'
+import { gateIsLive } from './gate-visibility'
 import { buildFlowAdapter } from './registry'
 
 export async function resumeFlowGateNow(
@@ -30,6 +31,16 @@ export async function resumeFlowGateNow(
       .limit(1),
   )
   if (!flow) throw new Error('Flow definition was not found')
+  if (!(await ctx.db((tx) => gateIsLive(tx, gate)))) {
+    await recordAudit(ctx, {
+      entityType: 'flow_gate',
+      entityId: gateId,
+      action: 'update',
+      dedupKey: `domain:${executionId}:gate-resume`,
+      summary: `Flow gate ${decision} branch not run: the flow is off or the record was deleted`,
+    })
+    return
+  }
   // A flow started by closing the record is meant to finish on the closed record.
   const startedByClosing = flow.graph.nodes.some(
     ({ data }) =>

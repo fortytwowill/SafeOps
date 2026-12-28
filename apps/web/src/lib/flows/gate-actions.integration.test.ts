@@ -18,6 +18,8 @@ vi.mock('@beaconhs/storage', async (importOriginal) => ({
   deleteObject: async ({ key }: { key: string }) => stored.delete(key),
 }))
 vi.mock('@/lib/audit', () => ({ recordAudit: vi.fn() }))
+const run = vi.hoisted(() => vi.fn(async () => ({ ran: [], failed: [] })))
+vi.mock('./execute-flow-plan', () => ({ executeFlowPlan: run }))
 import { eq, inArray } from 'drizzle-orm'
 import { createClient, withTenant } from '@beaconhs/db'
 import {
@@ -35,6 +37,8 @@ import {
   users,
 } from '@beaconhs/db/schema'
 import { resolveFlowGate } from './gate-actions'
+import { getPendingFlowGatesForSubject } from './gate-store'
+import { resumeFlowGateNow } from './resume-flow-gate'
 
 const url = process.env.DATABASE_URL
 const adminUrl = process.env.SUPERADMIN_DATABASE_URL
@@ -243,4 +247,48 @@ it('approves a gate that asks for a signature only with one, and keeps it', asyn
   expect(await resolveFlowGate({ gateId: await signed(), decision: 'reject' })).toEqual({
     ok: true,
   })
+})
+
+it('refuses a decision and runs no branch once the flow is off or the record is deleted', async () => {
+  const [ca] = await admin.db
+    .insert(correctiveActions)
+    .values({ tenantId, reference: 'CA-3', title: 'Hoist', ownerTenantUserId: otherMemberId })
+    .returning()
+  const pending = () =>
+    gate({
+      subjectType: 'module',
+      subjectKey: 'corrective-actions',
+      subjectId: ca!.id,
+      assignee: membershipId,
+    })
+  const setFlow = async (gateId: string, enabled: boolean) => {
+    const [row] = await admin.db.select().from(flowGates).where(eq(flowGates.id, gateId))
+    await admin.db
+      .update(formAutomations)
+      .set({ enabled })
+      .where(eq(formAutomations.id, row!.flowId))
+  }
+  const listed = async () =>
+    (await getPendingFlowGatesForSubject(current, 'module', ca!.id, false)).map((row) => row.id)
+  const notFound = { ok: false, error: 'Approval not found' }
+  as()
+
+  const switchedOff = await pending()
+  expect(await listed()).toEqual([switchedOff])
+  await setFlow(switchedOff, false)
+  expect(await approve(switchedOff)).toEqual(notFound)
+  expect(await listed()).toEqual([])
+
+  const decided = await pending()
+  expect(await approve(decided)).toEqual({ ok: true })
+  const archived = await pending()
+  await admin.db
+    .update(correctiveActions)
+    .set({ deletedAt: new Date() })
+    .where(eq(correctiveActions.id, ca!.id))
+  expect(await approve(archived)).toEqual(notFound)
+
+  run.mockClear()
+  await resumeFlowGateNow(current, decided, 'approve', randomUUID())
+  expect(run).not.toHaveBeenCalled()
 })
