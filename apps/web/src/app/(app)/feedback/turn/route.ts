@@ -146,6 +146,7 @@ export async function POST(req: Request): Promise<Response> {
       knowledge,
       publisher,
       defaultLabels: destination.labels,
+      redact: { denyList },
     }).send({
       text: request.text,
       context,
