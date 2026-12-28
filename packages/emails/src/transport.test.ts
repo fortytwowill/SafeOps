@@ -727,6 +727,7 @@ describe('sendVia (SMTP)', () => {
           contentType: 'text/plain',
         },
       ],
+      signal: expect.any(AbortSignal),
     })
   })
 
