@@ -26,4 +26,12 @@ describe('CSV export safety', () => {
       "'=cmd(),'+SUM(A1),'-2,'@link,-2,safe",
     )
   })
+
+  it('neutralizes a formula that starts a cell when the spreadsheet splits on semicolons', () => {
+    expect(csvRow(['Slip;=HYPERLINK("http://x")'])).toBe(`"Slip;'=HYPERLINK(""http://x"")"`)
+    expect(csvRow(['a\t+1', 'b\n@x', 'c; -2+3', '\n=1'])).toBe(
+      `"a\t'+1","b\n'@x","c; '-2+3","'\n'=1"`,
+    )
+    expect(csvRow(['Tools; ladder\n- rope'])).toBe('"Tools; ladder\n- rope"')
+  })
 })
