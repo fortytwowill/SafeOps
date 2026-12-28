@@ -3,6 +3,7 @@
 // worker runs on a schedule or on demand.
 
 export * from './types'
+export { keepStoredSecrets } from './stored-secrets'
 export { CONNECTORS, getConnector, listConnectors } from './registry'
 export { runSync } from './orchestrator'
 export type { RunSyncArgs, RunSyncResult } from './orchestrator'
