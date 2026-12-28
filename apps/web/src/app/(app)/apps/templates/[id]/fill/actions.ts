@@ -204,7 +204,10 @@ export async function draftSketchDiagram(args: {
     return { ok: false, error: 'Describe the diagram in a few sentences first.' }
   }
   const symbolNames = Array.isArray(args.symbolNames)
-    ? args.symbolNames.filter((name): name is string => typeof name === 'string').slice(0, 50)
+    ? args.symbolNames
+        .filter((name): name is string => typeof name === 'string')
+        .slice(0, 50)
+        .map((name) => name.slice(0, 80))
     : []
   const aiConfig = await getTenantAiConfig(ctx)
   if (!aiConfig) {
