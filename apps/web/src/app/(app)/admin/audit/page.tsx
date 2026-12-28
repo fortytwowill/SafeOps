@@ -1,7 +1,7 @@
 import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 import { getGeneratedTranslations } from '@/i18n/generated.server'
 import { redirect } from 'next/navigation'
-import { and, asc, count, desc, eq, ilike, or, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, exists, ilike, or, type SQL } from 'drizzle-orm'
 import {
   Badge,
   DetailHeader,
@@ -101,7 +101,18 @@ export default async function AuditLogPage({
       ? await tx
           .select({ id: user.id, name: user.name, email: user.email })
           .from(user)
-          .where(eq(user.id, actorFilter))
+          .where(
+            and(
+              eq(user.id, actorFilter),
+              // Accounts are global; name only people in this organization's log.
+              exists(
+                tx
+                  .select({ id: auditLog.id })
+                  .from(auditLog)
+                  .where(eq(auditLog.actorUserId, user.id)),
+              ),
+            ),
+          )
           .limit(1)
       : []
     return {
