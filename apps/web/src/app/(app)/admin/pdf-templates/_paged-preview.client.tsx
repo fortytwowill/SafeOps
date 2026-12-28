@@ -10,7 +10,7 @@ import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 // — a true print/PDF preview (Puppeteer prints the same @page CSS).
 
 import { useEffect, useRef, useState } from 'react'
-import { expandRepeatMarkers, renderTemplate } from '@beaconhs/email-render'
+import { expandRepeatMarkers, renderTemplate, sanitizeEmailHtml } from '@beaconhs/email-render'
 import { pdfPageCssContent } from '@/lib/pdf-page-content'
 import { loadPdfPreviewData } from './_actions'
 
@@ -136,7 +136,11 @@ export default function PagedPreview({
         if (cancelled) return
         // Real record data when available; else [placeholder] tokens.
         const sample = realData ?? buildSample(mergeFields, collections)
-        const rendered = renderTemplate(expandRepeatMarkers(html), sample, { escapeHtml: true })
+        // Rich-text tokens stay raw, so the filled page is sanitized: Paged.js
+        // puts it into this document, where a script in a record would run.
+        const rendered = sanitizeEmailHtml(
+          renderTemplate(expandRepeatMarkers(html), sample, { escapeHtml: true }),
+        )
         const css = buildPageCss(paperSize, orientation, marginMm, headerHtml, footerHtml, sample)
         const previewer = new Previewer()
         // CSS must go through the stylesheets argument — Paged.js's Polisher
