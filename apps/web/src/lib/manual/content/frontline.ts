@@ -20,7 +20,7 @@ export const FRONTLINE_ARTICLES: ManualArticle[] = [
 2. Enter **Issued by**. Add notes or photos of the completed paper form if needed.
 3. Choose **Complete external capture**. The app is marked complete, and the assessment and its PDF show the reference, issuer, and photo count.
 
-Choose **Fill in BeaconHS** when you are completing the app digitally. A copied assessment keeps the external capture mode and issuer, uses the new JSA reference, and does not copy paper-form photos.
+Choose **Fill in BeaconHS** when you are completing the app digitally. A copied assessment keeps the external capture mode and issuer, uses the new JSA reference, and does not copy paper-form photos. If the app needs a photo, no longer allows external forms, or you cannot complete apps, the copy leaves that app to be completed again.
 
 New Fall Protection Plans group anchorage, equipment inspection, and hierarchy checks under **Access & communication**. The **Rescue** section covers rescue equipment and the rescue plan.`,
   },

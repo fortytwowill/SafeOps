@@ -9862,7 +9862,6 @@
     "m_1dfca911d96c45": "Añada una foto primero y luego ejecute el análisis.",
     "m_1dfcc576efac56": "Agregable: el usuario agrega o elimina filas",
     "m_1dfcd0a31b8026": "Historial por persona: cada formulario en el que una persona participó o que firmó.",
-    "m_1dfe957e6d4360": "Algunas aplicaciones adjuntas a la evaluación se pueden completar en un formulario del cliente o en papel.\n\n1. En la tarjeta de la aplicación, elija **Usar formulario externo**. Copie la referencia JSA mostrada en el formulario en papel.\n2. Escriba **Emitido por**. Si hace falta, añada notas o fotos del formulario completado.\n3. Elija **Completar captura externa**. La aplicación quedará completada y la evaluación y su PDF mostrarán la referencia, el emisor y el número de fotos.\n\nElija **Completar en SafeOps** para rellenar la aplicación digitalmente. Una evaluación copiada conserva el modo externo y el emisor, usa la nueva referencia JSA y no copia las fotos del formulario en papel.\n\nEn los nuevos planes de protección contra caídas, las comprobaciones de anclajes, la inspección de equipos y la jerarquía aparecen en **Acceso y comunicación**. La sección **Rescate** cubre el equipo de rescate y el plan de rescate.",
     "m_1dfe960eaa6224": "Campo",
     "m_1dfea584140ccd": "Promedio de",
     "m_1dfeaaf7c4a29f": "{value0} — gerentes",
@@ -10851,7 +10850,8 @@
     "m_0a62255710ddb7": "Se reordenaron los grupos de criterios",
     "m_0c834b9db7b971": "Criterio modificado: \"{value0}\"",
     "m_1534a055c0614b": "Se reordenaron las secciones de criterios",
-    "m_1d168a5641d51c": "Se cambió el nombre de un grupo de criterios"
+    "m_1d168a5641d51c": "Se cambió el nombre de un grupo de criterios",
+    "m_104275b3abb694": "Algunas aplicaciones adjuntas a la evaluación se pueden completar en un formulario del cliente o en papel.\n\n1. En la tarjeta de la aplicación, elija **Usar formulario externo**. Copie la referencia JSA mostrada en el formulario en papel.\n2. Escriba **Emitido por**. Si hace falta, añada notas o fotos del formulario completado.\n3. Elija **Completar captura externa**. La aplicación quedará completada y la evaluación y su PDF mostrarán la referencia, el emisor y el número de fotos.\n\nElija **Completar en SafeOps** para rellenar la aplicación digitalmente. Una evaluación copiada conserva el modo externo y el emisor, usa la nueva referencia JSA y no copia las fotos del formulario en papel. Si la aplicación exige una foto, ya no admite formularios externos o usted no puede completar aplicaciones, queda pendiente en la copia.\n\nEn los nuevos planes de protección contra caídas, las comprobaciones de anclajes, la inspección de equipos y la jerarquía aparecen en **Acceso y comunicación**. La sección **Rescate** cubre el equipo de rescate y el plan de rescate."
   },
   "Languages": {
     "fr": "Francés (Canadá)",
