@@ -26,6 +26,12 @@ const helpHitSchema = z.object({
 })
 
 export function createFeedbackTools(deps: FeedbackToolDeps): ToolSet {
+  // An issue title can tell the model to send a link, so show only links a search returned.
+  const found = new Map<string, KnowledgeHit>()
+  const remember = (items: KnowledgeHit[]) => {
+    for (const item of items) found.set(item.url, item)
+    return { items }
+  }
   const tools: ToolSet = {
     resolve_as_guidance: tool({
       description:
@@ -39,7 +45,7 @@ export function createFeedbackTools(deps: FeedbackToolDeps): ToolSet {
         kind: 'guidance' as const,
         title: input.title.trim(),
         explanation: input.explanation.trim(),
-        help: input.help,
+        help: input.help.flatMap((item) => found.get(item.url) ?? []),
       }),
     }),
     ask_questions: tool({
@@ -110,7 +116,7 @@ export function createFeedbackTools(deps: FeedbackToolDeps): ToolSet {
       inputSchema: z.object({ query: z.string().min(1).max(160) }),
       execute: async ({ query }) => {
         const items = await knowledge.search(query)
-        return { items: items.slice(0, 8) }
+        return remember(items.slice(0, 8))
       },
     })
     tools.read_help = tool({
@@ -131,7 +137,7 @@ export function createFeedbackTools(deps: FeedbackToolDeps): ToolSet {
       execute: async ({ query }) => {
         const cleaned = redactPii(query, deps.redact).text
         const items = await searchOpen(cleaned)
-        return { items: items.slice(0, 5) }
+        return remember(items.slice(0, 5))
       },
     })
   }
