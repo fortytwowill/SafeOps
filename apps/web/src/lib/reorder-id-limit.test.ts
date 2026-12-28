@@ -5,6 +5,7 @@ const updates = vi.hoisted(() => vi.fn())
 vi.mock('server-only', () => ({}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/module-admin/guard', () => ({ assertCanManageModule: vi.fn() }))
+vi.mock('@/lib/audit', () => ({ recordAudit: vi.fn(), recordAuditInTransaction: vi.fn() }))
 vi.mock('@/lib/auth', () => ({
   requireRequestContext: async () => ({
     db: (run: (tx: unknown) => unknown) =>
