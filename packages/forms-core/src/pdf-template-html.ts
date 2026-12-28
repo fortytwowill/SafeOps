@@ -118,8 +118,11 @@ const PDF_COPY: Record<
   },
 }
 
+/** Author text for the template source: no markup, and no `{{` that would start a merge token. */
 function esc(s: string): string {
   return s
+    .replace(/\{{2,}/g, '{')
+    .replace(/\}{2,}/g, '}')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -341,7 +344,8 @@ export function generateFormPdfTemplate(
               f.id,
               columns.map((c) => ({
                 header: c.label || c.key,
-                cell: `{{${c.key}}}`,
+                // Any other key could not be a merge token, only markup.
+                cell: /^[\w-]+$/.test(c.key) ? `{{${c.key}}}` : '',
                 kind: formFieldColumnKind(c.type ?? 'text'),
               })),
             ),
