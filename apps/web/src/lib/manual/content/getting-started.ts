@@ -65,7 +65,7 @@ After your invitation is accepted:
 1. Open the site your company gave you and go to the sign-in page.
 2. Enter your work **Email**.
 3. Pick one of the two tabs at the top:
-   - **Password** — type your password, then tap **Sign in**. Tap **Forgot password?** if you need a reset.
+   - **Password** — type your password, then tap **Sign in**. Tap **Forgot password?** if you need a reset. BeaconHS sends at most 5 reset emails an hour to one address.
    - **Magic link** — tap **Send magic link**. Check your email and open the link. No password needed.
 4. You land on the **Dashboard**.
 
