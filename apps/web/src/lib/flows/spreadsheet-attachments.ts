@@ -4,6 +4,7 @@ import ExcelJS from 'exceljs'
 import { and, eq, inArray } from 'drizzle-orm'
 import { attachments } from '@beaconhs/db/schema'
 import type { EmailAttachment } from '@beaconhs/jobs'
+import { assertXlsxLoadable } from '@beaconhs/office'
 import { getObject } from '@beaconhs/storage'
 import type { RequestContext } from '@beaconhs/tenant'
 
@@ -95,6 +96,7 @@ async function fillWorkbook(
   if (bytes.length === 0 || bytes.length > MAX_TEMPLATE_BYTES) {
     throw new Error('Flow XLSX templates must be between 1 byte and 10 MiB.')
   }
+  await assertXlsxLoadable(bytes)
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.load(bytes as unknown as Parameters<typeof workbook.xlsx.load>[0])
   const signatures = signatureValues(values)
@@ -112,12 +114,19 @@ async function fillWorkbook(
       })
     })
     if (signatureNameRow !== null && signatures.length > 1) {
+      if (worksheet.columnCount * signatures.length > MAX_WORKBOOK_CELLS) {
+        throw new Error(`Flow XLSX templates may contain at most ${MAX_WORKBOOK_CELLS} cells.`)
+      }
       worksheet.duplicateRow(signatureNameRow, signatures.length - 1, true)
     }
 
     worksheet.eachRow((row) => {
       row.eachCell({ includeEmpty: false }, (cell) => {
-        visitedCells += 1
+        // A signature marker writes one cell for each signature.
+        visitedCells +=
+          typeof cell.value === 'string' && cell.value.startsWith('{{SIGNATURE-')
+            ? signatures.length || 1
+            : 1
         if (visitedCells > MAX_WORKBOOK_CELLS) {
           throw new Error(`Flow XLSX templates may contain at most ${MAX_WORKBOOK_CELLS} cells.`)
         }
