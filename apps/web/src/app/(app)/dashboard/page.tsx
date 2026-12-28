@@ -8,6 +8,7 @@ import { DashboardGrid } from './_dashboard-grid'
 import { WidgetCard } from './_widget-views'
 import { WIDGETS, WIDGET_CARD_KEY } from './_widget-registry'
 import { canSeeWidget } from './_widget-access'
+import { widgetData } from './_widget-data'
 import { DashboardHeader } from './_dashboard-header'
 import { loadCardsForPalette } from '../insights/cards/_data'
 import { loadDashboardCardRenders } from '../insights/_data'
@@ -103,7 +104,7 @@ export default async function DashboardPage({
         <WidgetCard
           key={w.id}
           widgetId={w.id}
-          data={data}
+          data={widgetData(w.id, data)}
           todayIso={todayIso}
           quickActions={layout.quickActions}
         />
