@@ -12,7 +12,12 @@ import { activePeopleWhere } from '@beaconhs/db'
 import { revalidatePath } from 'next/cache'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { INTL_LOCALE } from '@beaconhs/i18n'
-import { evaluateLogicRule, planAutomation, type AutomationPlan } from '@beaconhs/forms-core'
+import {
+  evaluateLogicRule,
+  planAutomation,
+  type ActionData,
+  type AutomationPlan,
+} from '@beaconhs/forms-core'
 import { formAutomations, formResponses, people } from '@beaconhs/db/schema'
 import { can } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
@@ -22,6 +27,22 @@ import { executeFlowPlan } from '@/app/(app)/apps/_lib/run-automations'
 import { createFormFlowAdapter } from '@/app/(app)/apps/_lib/form-flow-adapter'
 import { canAccessResponseTemplate } from '@/app/(app)/apps/_lib/access'
 import { isUuid } from '@/lib/list-params'
+
+/**
+ * Would these steps change the record itself? Sending an email, exporting, or
+ * creating a linked record leaves it as it is.
+ */
+function changesRecord(actions: readonly ActionData[], closed: boolean): boolean {
+  return actions.some(
+    (step) =>
+      step.action === 'set_field' ||
+      step.action === 'flag_non_compliant' ||
+      step.action === 'start_monitored_session' ||
+      (step.action === 'analyze_photos' && !!step.storeInField) ||
+      // Moving a closed record to another status is how a button reopens it.
+      (step.action === 'change_status' && !closed),
+  )
+}
 
 export async function runRecordAction(input: {
   responseId: string
@@ -78,6 +99,8 @@ export async function runRecordAction(input: {
           submittedBy: formResponses.submittedBy,
           subjectPersonId: formResponses.subjectPersonId,
           siteOrgUnitId: formResponses.siteOrgUnitId,
+          status: formResponses.status,
+          locked: formResponses.locked,
         })
         .from(formResponses)
         .where(and(eq(formResponses.id, input.responseId), isNull(formResponses.deletedAt)))
@@ -214,6 +237,17 @@ export async function runRecordAction(input: {
     }
     if (plan.actions.length === 0 && plan.gates.length === 0) {
       return { ok: false, error: 'This action has no steps configured' }
+    }
+    // Steps behind an approval run later, so they count as well.
+    const steps =
+      plan.gates.length === 0
+        ? plan.actions
+        : flow.graph.nodes.flatMap((n) => (n.data.kind === 'action' ? n.data.action : []))
+    if (target.locked && changesRecord(steps, false)) {
+      return { ok: false, error: 'This record is locked' }
+    }
+    if (target.status === 'closed' && changesRecord(steps, true)) {
+      return { ok: false, error: 'This record is closed. Reopen it to make changes.' }
     }
 
     const res = await executeFlowPlan(ctx, {
