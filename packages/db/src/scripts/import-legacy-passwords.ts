@@ -13,6 +13,11 @@
 // a password in the new app keeps it — re-running after a data reload only
 // fills in the accounts that are missing.
 //
+// The email is the only link between the two systems, so two kinds of account are
+// left to a password reset instead: platform administrators, and emails that hold
+// more than one password in the legacy data. Rows of closed legacy accounts are not
+// recognised here; remove them from the landing database before --apply.
+//
 // Run with:
 //   cd packages/db && bun --env-file=../../.env \
 //     src/scripts/import-legacy-passwords.ts [--apply]
@@ -26,6 +31,27 @@ import { createSuperClient } from '../client'
 const BCRYPT_PREFIX = /^\$2[axyb]\$/
 
 type LegacyRow = { email: string; password: string }
+
+type Target = { id: string; email: string; isSuperAdmin: boolean }
+
+export function planImport(legacyRows: readonly LegacyRow[], targets: readonly Target[]) {
+  // Legacy allowed case variants, so one email can hold the passwords of several people.
+  const hashesByEmail = new Map<string, Set<string>>()
+  for (const { email, password } of legacyRows) {
+    if (!BCRYPT_PREFIX.test(password)) continue
+    hashesByEmail.set(email, (hashesByEmail.get(email) ?? new Set()).add(password))
+  }
+  const toInsert: { userId: string; email: string; password: string }[] = []
+  const skipped: { email: string; reason: string }[] = []
+  for (const { id, email, isSuperAdmin } of targets) {
+    const [password, another] = hashesByEmail.get(email) ?? []
+    if (!password) skipped.push({ email, reason: 'no legacy hash' })
+    else if (another) skipped.push({ email, reason: 'several legacy passwords' })
+    else if (isSuperAdmin) skipped.push({ email, reason: 'platform administrator' })
+    else toInsert.push({ userId: id, email, password })
+  }
+  return { hashes: hashesByEmail.size, toInsert, skipped }
+}
 
 async function main() {
   const apply = process.argv.includes('--apply')
@@ -49,32 +75,22 @@ async function main() {
          and password like '$2%'
     `) as unknown as LegacyRow[]
 
-    // Last row wins on duplicate emails; legacy allowed case variants.
-    const hashByEmail = new Map<string, string>()
-    for (const row of legacyRows) {
-      if (BCRYPT_PREFIX.test(row.password)) hashByEmail.set(row.email, row.password)
-    }
-
     const targets = (await sql`
-      select u.id, lower(btrim(u.email)) as email
+      select u.id, lower(btrim(u.email)) as email, u."isSuperAdmin"
         from "user" u
        where not exists (
          select 1 from account a
           where a."userId" = u.id and a."providerId" = 'credential'
        )
-    `) as unknown as { id: string; email: string }[]
+    `) as unknown as Target[]
 
-    const toInsert = targets.flatMap((user) => {
-      const password = hashByEmail.get(user.email)
-      return password ? [{ userId: user.id, email: user.email, password }] : []
-    })
-    const unmatched = targets.filter((u) => !hashByEmail.has(u.email))
+    const { hashes, toInsert, skipped } = planImport(legacyRows, targets)
 
-    console.log(`legacy bcrypt hashes:      ${hashByEmail.size}`)
+    console.log(`legacy bcrypt hashes:      ${hashes}`)
     console.log(`users lacking a password:  ${targets.length}`)
     console.log(`  → will be given one:     ${toInsert.length}`)
-    console.log(`  → no legacy hash:        ${unmatched.length}`)
-    for (const u of unmatched) console.log(`      ${u.email}`)
+    console.log(`  → skipped:               ${skipped.length}`)
+    for (const { email, reason } of skipped) console.log(`      ${email} (${reason})`)
 
     if (!apply) {
       console.log('\nDRY RUN — pass --apply to write.')
@@ -101,7 +117,9 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error)
-  process.exitCode = 1
-})
+if (import.meta.main) {
+  main().catch((error) => {
+    console.error(error)
+    process.exitCode = 1
+  })
+}
