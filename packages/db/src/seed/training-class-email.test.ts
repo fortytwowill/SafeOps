@@ -102,8 +102,8 @@ describe('native training booking email default', () => {
     expect(email.html).not.toContain('<Wood>')
     expect(email.html).toContain('Attendees (2)')
     expect(email.html).not.toContain('{{')
-    expect(email.text).toContain('mackenzie@example.com')
-    expect(email.text).toContain('matt@example.com')
+    // Every attendee gets this list, so it must not hold the others' addresses.
+    expect(`${email.html} ${email.text}`).not.toContain('@example.com')
     expect(email.text).toContain('North Conference Room')
     expect(email.text).toContain('Acme Construction')
     expect(email.text).toContain('7:30 AM')
