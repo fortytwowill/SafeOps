@@ -9,7 +9,7 @@ export const MAX_DOCX_PART_BYTES = 64 * 1024 * 1024
 export const MAX_DOCX_READ_BYTES = 128 * 1024 * 1024
 
 // The central directory's declared size can lie, so count what comes out.
-function inflate(entry: JSZip.JSZipObject, limit: number): Promise<Buffer> {
+export function inflate(entry: JSZip.JSZipObject, limit: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = []
     let size = 0
@@ -31,7 +31,7 @@ function inflate(entry: JSZip.JSZipObject, limit: number): Promise<Buffer> {
 }
 
 // Word writes no extra fields; other ZIP tools add a few dozen bytes per part.
-const MAX_EXTRA_BYTES = 1024 * 1024
+export const MAX_EXTRA_BYTES = 1024 * 1024
 const DIRECTORY_RECORD = Buffer.from('PK\x01\x02', 'latin1')
 
 /**

@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm'
 import type { Database } from '@beaconhs/db'
 
-/** Number of site-level descendants under each root org unit. */
 export async function countSitesByRoot(
   tx: Database,
   rootIds: string[],

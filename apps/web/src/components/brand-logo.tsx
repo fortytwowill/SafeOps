@@ -5,7 +5,7 @@
 //   <LogoMark />    the tile alone
 //   <BrandSplash /> full-screen splash for route loading
 //
-// Pass `animated` (or `draw`) for a single fade-in; it is skipped under
+// Pass `animated` for a single fade-in; it is skipped under
 // prefers-reduced-motion. The mark's paths live in brand-mark.ts;
 // scripts/generate-brand-icons.mjs renders the same paths to the PNG/SVG icons.
 import { useId } from 'react'
@@ -30,8 +30,6 @@ const LOCKUP_W = WORD_X + WORD_WIDTH + 8
 type LogoProps = SVGProps<SVGSVGElement> & {
   /** Fade the logo in once. */
   animated?: boolean
-  /** Same as `animated`; kept for the splash call site. */
-  draw?: boolean
 }
 
 function MarkArt() {
@@ -44,13 +42,13 @@ function MarkArt() {
   )
 }
 
-export function LogoMark({ animated, draw, className, ...rest }: LogoProps) {
+export function LogoMark({ animated, className, ...rest }: LogoProps) {
   return (
     <svg
       viewBox="0 0 512 512"
       role="img"
       aria-label={PRODUCT_NAME}
-      className={cn('h-8 w-auto', (animated || draw) && 'brand-fade-in', className)}
+      className={cn('h-8 w-auto', animated && 'brand-fade-in', className)}
       {...rest}
     >
       <MarkArt />
@@ -58,14 +56,14 @@ export function LogoMark({ animated, draw, className, ...rest }: LogoProps) {
   )
 }
 
-export function Logo({ animated, draw, className, ...rest }: LogoProps) {
+export function Logo({ animated, className, ...rest }: LogoProps) {
   const gradientId = useId()
   return (
     <svg
       viewBox={`0 0 ${LOCKUP_W} 512`}
       role="img"
       aria-label={PRODUCT_NAME}
-      className={cn('h-8 w-auto', (animated || draw) && 'brand-fade-in', className)}
+      className={cn('h-8 w-auto', animated && 'brand-fade-in', className)}
       {...rest}
     >
       <defs>
@@ -104,7 +102,7 @@ export function Logo({ animated, draw, className, ...rest }: LogoProps) {
 export function BrandSplash() {
   return (
     <div className="flex h-dvh w-full items-center justify-center bg-slate-50 dark:bg-slate-950">
-      <Logo draw className="h-14 w-auto sm:h-[4.5rem]" />
+      <Logo animated className="h-14 w-auto sm:h-[4.5rem]" />
     </div>
   )
 }

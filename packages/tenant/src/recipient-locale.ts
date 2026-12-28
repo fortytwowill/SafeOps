@@ -3,8 +3,7 @@ import type { Database } from '@beaconhs/db'
 import { tenants, tenantUsers } from '@beaconhs/db/schema'
 import { resolveLocale, type AppLocale } from '@beaconhs/i18n'
 
-/** The tenant's default language, for one message that goes to many people. */
-export async function tenantDefaultLocale(tx: Database, tenantId: string): Promise<AppLocale> {
+async function localePolicy(tx: Database, tenantId: string) {
   const [tenant] = await tx
     .select({
       defaultLanguage: tenants.defaultLanguage,
@@ -13,10 +12,15 @@ export async function tenantDefaultLocale(tx: Database, tenantId: string): Promi
     .from(tenants)
     .where(eq(tenants.id, tenantId))
     .limit(1)
-  return resolveLocale({
+  return {
     defaultLocale: tenant?.defaultLanguage,
     enabledLocales: tenant?.enabledLanguages ?? [],
-  })
+  }
+}
+
+/** The tenant's default language, for one message that goes to many people. */
+export async function tenantDefaultLocale(tx: Database, tenantId: string): Promise<AppLocale> {
+  return resolveLocale(await localePolicy(tx, tenantId))
 }
 
 /**
@@ -28,18 +32,7 @@ export async function recipientLocales(
   tenantId: string,
   userIds: readonly string[],
 ): Promise<Map<string, AppLocale>> {
-  const [tenant] = await tx
-    .select({
-      defaultLanguage: tenants.defaultLanguage,
-      enabledLanguages: tenants.enabledLanguages,
-    })
-    .from(tenants)
-    .where(eq(tenants.id, tenantId))
-    .limit(1)
-  const policy = {
-    defaultLocale: tenant?.defaultLanguage,
-    enabledLocales: tenant?.enabledLanguages ?? [],
-  }
+  const policy = await localePolicy(tx, tenantId)
   const overrides = userIds.length
     ? await tx
         .select({ userId: tenantUsers.userId, localeOverride: tenantUsers.localeOverride })

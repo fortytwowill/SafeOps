@@ -125,7 +125,6 @@ export async function inviteUser(formData: FormData): Promise<void> {
       return { error: 'Invitations are disabled while this tenant is not active.' } as const
     }
 
-    // Optional initial role — only if the role belongs to this tenant.
     const [initialRole] = roleId
       ? await tx
           .select({ id: roles.id, permissions: roles.permissions })

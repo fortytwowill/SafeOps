@@ -1,9 +1,8 @@
 import { cookies, headers } from 'next/headers'
 import { getRequestConfig } from 'next-intl/server'
-import { localeFromAcceptLanguage, parseAppLocale } from '@beaconhs/i18n'
+import { PUBLIC_LOCALE_COOKIE, localeFromAcceptLanguage, parseAppLocale } from '@beaconhs/i18n'
 import { getRequestContext } from '@/lib/auth'
 import { getMessagesForLocale } from './messages'
-import { PUBLIC_LOCALE_COOKIE } from './public-locale-cookie'
 
 type Messages = ReturnType<typeof getMessagesForLocale>
 

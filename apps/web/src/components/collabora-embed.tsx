@@ -507,7 +507,7 @@ export const CollaboraEmbed = forwardRef<
           !loaded && !frameVisible ? (
             <div className="absolute inset-0 z-10 grid place-items-center bg-white dark:bg-slate-950">
               <div className="flex flex-col items-center gap-3">
-                <LogoMark draw animated className="h-16 w-16" />
+                <LogoMark animated className="h-16 w-16" />
                 <span className="text-xs text-slate-500 dark:text-slate-400">
                   <GeneratedValue
                     value={

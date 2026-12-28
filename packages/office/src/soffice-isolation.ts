@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import JSZip from 'jszip'
 import { SaxesParser } from 'saxes'
+import { chargeEntries, inflate, MAX_EXTRA_BYTES } from './docx-zip'
 
 const PASSED_ENV = [
   'PATH',
@@ -64,8 +65,6 @@ export async function writeSofficeProfile(workDir: string): Promise<string> {
 // for the document and everything nested in it. A large manual has a few hundred
 // parts, well under 1 MiB of relationships and a few hundred MiB of media.
 const MAX_ENTRIES = 10_000
-// Word writes no extra fields; other ZIP tools add a few dozen bytes per part.
-const MAX_EXTRA_BYTES = 1024 * 1024
 const MAX_PART_BYTES = 128 * 1024 * 1024
 const MAX_TOTAL_BYTES = 512 * 1024 * 1024
 const MAX_RELS_BYTES = 16 * 1024 * 1024
@@ -78,44 +77,6 @@ type Budget = {
   bytes: number
   relsBytes: number
   dropped: string[]
-}
-
-const DIRECTORY_RECORD = Buffer.from('PK\x01\x02', 'latin1')
-
-/**
- * Charge every directory record before JSZip parses the package. It allocates for
- * each one, repeated names included, and the count in the end record can lie.
- */
-function chargeEntries(data: Buffer, budget: { entries: number; extraBytes: number }): void {
-  let at = data.indexOf(DIRECTORY_RECORD)
-  while (at !== -1) {
-    if (--budget.entries < 0) throw new Error('Word document has too many parts')
-    // JSZip also allocates for each extra field, and one record can hold thousands.
-    if (at + 32 <= data.length) budget.extraBytes -= data.readUInt16LE(at + 30)
-    if (budget.extraBytes < 0) throw new Error('Word document has oversized part records')
-    at = data.indexOf(DIRECTORY_RECORD, at + DIRECTORY_RECORD.length)
-  }
-}
-
-function inflate(entry: JSZip.JSZipObject, limit: number): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = []
-    let size = 0
-    const stream = entry.nodeStream()
-    stream
-      .on('data', (chunk: Buffer) => {
-        size += chunk.length
-        if (size <= limit) {
-          chunks.push(chunk)
-          return
-        }
-        stream.pause()
-        reject(new Error(`Word document is too large once unpacked: ${entry.name}`))
-      })
-      .on('error', reject)
-      .on('end', () => resolve(Buffer.concat(chunks)))
-      .resume()
-  })
 }
 
 const OLE_SIGNATURE = Buffer.from('d0cf11e0a1b11ae1', 'hex')
