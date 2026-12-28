@@ -63,6 +63,7 @@ import {
   markInspectionInProgressIfDraft,
   parseAnswer,
   parseSeverity,
+  clearCustomerSignatureInTx,
   reconcileSubmittedInspectionInTx,
 } from './_lib'
 
@@ -99,6 +100,9 @@ type InspectionEdits = {
   /** An answer was recorded (a draft starts on its first answer). */
   startsWork: boolean
   criteriaChanged: boolean
+  /** What the customer signed for changed, not only who follows up a finding. */
+  signedContentChanged: boolean
+  foremenChanged: boolean
   occurredAtChanged: boolean
 }
 
@@ -207,6 +211,7 @@ function recordFieldOp(
         const previousText = record.foremanText
         await update({ foremanPersonIds: ids, foremanText: null })
         record.foremanPersonIds = ids
+        edits.foremenChanged = true
         record.foremanText = null
         audited('foremanPersonIds', before, ids)
         if (previousText) audited('foremanText', previousText, null)
@@ -320,6 +325,7 @@ function criterionFieldOp(
     Object.assign(criterion, patch)
     edits.audits.push(audit)
     edits.criteriaChanged = true
+    if (field !== 'assignment' && field !== 'correctedOn') edits.signedContentChanged = true
   }
   /** Finding fields only make sense on a failed criterion (clearing is always allowed). */
   const failOnly = (value: unknown, message: string) => {
@@ -606,6 +612,8 @@ export const inspectionRecordSaver = defineRecordSaver<InspectionEdits>('inspect
       audits: [],
       startsWork: false,
       criteriaChanged: false,
+      signedContentChanged: false,
+      foremenChanged: false,
       occurredAtChanged: false,
     }
   },
@@ -635,7 +643,10 @@ export const inspectionRecordSaver = defineRecordSaver<InspectionEdits>('inspect
       })
     }
     // An edit that removes required evidence returns a submitted record to in progress.
-    if (edits.criteriaChanged) await reconcileSubmittedInspectionInTx(tx, ctx, record)
+    if (edits.signedContentChanged) await clearCustomerSignatureInTx(tx, ctx, record)
+    if (edits.criteriaChanged || edits.foremenChanged) {
+      await reconcileSubmittedInspectionInTx(tx, ctx, record)
+    }
   },
   revalidate: (recordId) => [`/inspections/records/${recordId}`],
 })

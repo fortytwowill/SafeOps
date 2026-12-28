@@ -56,6 +56,36 @@ describe('uploaded image optimization', () => {
     expect(result.height).toBe(480)
   })
 
+  it.each(['jpeg', 'png', 'webp', 'avif'] as const)(
+    'removes the place and device from a small %s photo and keeps it upright',
+    async (format) => {
+      const original = await sharp({
+        create: { width: 64, height: 32, channels: 3, background: { r: 20, g: 40, b: 60 } },
+      })
+        .withExif({
+          IFD0: { Model: 'Phone 9' },
+          IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '45/1 25/1 0/1' },
+        })
+        .withMetadata({ orientation: 6 })
+        .toFormat(format)
+        .toBuffer()
+      expect((await sharp(original).metadata()).exif).toBeDefined()
+
+      const result = await optimizeUploadedImage({
+        body: original,
+        contentType: `image/${format}`,
+        filename: `site.${format}`,
+      })
+
+      const stored = await sharp(result.body).metadata()
+      expect(stored.exif).toBeUndefined()
+      expect(result).toMatchObject({ contentType: `image/${format}`, filename: `site.${format}` })
+      expect(result).toMatchObject({ optimized: true, width: stored.width, height: stored.height })
+      expect(result.sizeBytes).toBe(result.body.length)
+      if (format === 'jpeg') expect([stored.width, stored.height]).toEqual([32, 64])
+    },
+  )
+
   it('converts a large transparent image to webp', async () => {
     const original = await sharp({
       create: {

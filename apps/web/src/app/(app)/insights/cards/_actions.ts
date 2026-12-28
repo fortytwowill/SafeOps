@@ -18,7 +18,9 @@ import { aiRequestRefusal } from '@/lib/ai-request-limit'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { resolveAnalyticsAccess, runAuthorizedBhql } from '@/lib/analytics-access'
 import { canCreateInsights, canPublishInsights } from '../_access'
+import { cardErrorMessage } from '../_error'
 import { generateBhqlFromPrompt } from './_lib/ai-card'
+import { parseCardDisplay } from './_lib/card-display'
 import { isUuid } from '@/lib/list-params'
 import {
   INSIGHT_CARD_DESCRIPTION_MAX_LENGTH,
@@ -29,10 +31,6 @@ import {
 
 type Ok<T = {}> = { ok: true } & T
 type Err = { ok: false; error: string }
-
-function errMsg(e: unknown): string {
-  return e instanceof Error ? e.message : 'Something went wrong.'
-}
 
 function columnsForSuggest(result: BhqlResult): ResultColumn[] {
   return result.shape === 'flat'
@@ -64,7 +62,7 @@ export async function previewCard(payload: {
     )
     return { ok: true, result, suggestedViz }
   } catch (e) {
-    return { ok: false, error: errMsg(e) }
+    return { ok: false, error: cardErrorMessage(e) }
   }
 }
 
@@ -136,6 +134,8 @@ export async function createCard(input: {
     maxLength: INSIGHT_CARD_DESCRIPTION_MAX_LENGTH,
   })
   if (!parsedDescription.ok) return parsedDescription
+  const display = parseCardDisplay(input)
+  if (!display) return { ok: false, error: 'Invalid Card.' }
   try {
     const row = await ctx.db(async (tx) => {
       const access = await resolveAnalyticsAccess(ctx, tx, { authoring: true })
@@ -147,11 +147,11 @@ export async function createCard(input: {
           createdBy: ctx.userId,
           name: parsedName.value,
           description: parsedDescription.value,
-          kind: input.kind ?? 'question',
+          kind: display.kind,
           query,
-          vizType: input.vizType,
-          vizSettings: input.vizSettings ?? {},
-          config: input.config ?? null,
+          vizType: display.vizType,
+          vizSettings: display.vizSettings,
+          config: display.config,
         })
         .returning({ id: insightCards.id })
       if (!created) throw new Error('Could not create the Card.')
@@ -166,7 +166,7 @@ export async function createCard(input: {
     revalidatePath('/insights')
     return { ok: true, id: row.id }
   } catch (e) {
-    return { ok: false, error: errMsg(e) }
+    return { ok: false, error: cardErrorMessage(e, 'Could not create the Card.') }
   }
 }
 
@@ -175,17 +175,24 @@ export async function createCard(input: {
 async function ownedCard(
   ctx: Awaited<ReturnType<typeof requireRequestContext>>,
   id: string,
-): Promise<{ name: string } | null> {
+): Promise<Pick<typeof insightCards.$inferSelect, 'name' | 'status'> | null> {
   const [row] = await ctx.db((tx) =>
     tx
-      .select({ createdBy: insightCards.createdBy, name: insightCards.name })
+      .select({
+        createdBy: insightCards.createdBy,
+        name: insightCards.name,
+        status: insightCards.status,
+      })
       .from(insightCards)
       .where(and(eq(insightCards.id, id), isNull(insightCards.deletedAt)))
       .limit(1),
   )
   if (!row) return null
-  return ctx.isSuperAdmin || row.createdBy === ctx.userId ? { name: row.name } : null
+  return ctx.isSuperAdmin || row.createdBy === ctx.userId ? row : null
 }
+
+/** Other people see a published card, so changing one needs the publish permission. */
+const PUBLISHED_REFUSAL = 'You can’t change a published Card.'
 
 export async function updateCard(input: {
   id: string
@@ -212,15 +219,20 @@ export async function updateCard(input: {
     maxLength: INSIGHT_CARD_DESCRIPTION_MAX_LENGTH,
   })
   if (!parsedDescription.ok) return parsedDescription
+  const display = parseCardDisplay(input)
+  if (!display) return { ok: false, error: 'Invalid Card.' }
   try {
     const updated = await ctx.db(async (tx) => {
       const [card] = await tx
-        .select({ createdBy: insightCards.createdBy })
+        .select({ createdBy: insightCards.createdBy, status: insightCards.status })
         .from(insightCards)
         .where(and(eq(insightCards.id, input.id), isNull(insightCards.deletedAt)))
         .limit(1)
         .for('update')
       if (!card || (!ctx.isSuperAdmin && card.createdBy !== ctx.userId)) return false
+      if (card.status === 'published' && !canPublishInsights(ctx)) {
+        throw new Error(PUBLISHED_REFUSAL)
+      }
 
       const access = await resolveAnalyticsAccess(ctx, tx, { authoring: true })
       const query = parseBhqlQuery(input.query, access.entityMap)
@@ -230,11 +242,11 @@ export async function updateCard(input: {
         .set({
           name,
           description: parsedDescription.value,
-          kind: input.kind ?? 'question',
+          kind: display.kind,
           query,
-          vizType: input.vizType,
-          vizSettings: input.vizSettings ?? {},
-          config: input.config ?? null,
+          vizType: display.vizType,
+          vizSettings: display.vizSettings,
+          config: display.config,
         })
         .where(and(eq(insightCards.id, input.id), isNull(insightCards.deletedAt)))
         .returning({ id: insightCards.id })
@@ -249,7 +261,7 @@ export async function updateCard(input: {
     })
     if (!updated) return { ok: false, error: 'Card not found.' }
   } catch (e) {
-    return { ok: false, error: errMsg(e) }
+    return { ok: false, error: cardErrorMessage(e, 'Could not save the Card.') }
   }
   revalidatePath('/insights')
   return { ok: true }
@@ -260,6 +272,9 @@ export async function deleteCard(id: string): Promise<Ok | Err> {
   if (!canCreateInsights(ctx)) return { ok: false, error: 'You can’t delete Cards.' }
   const card = await ownedCard(ctx, id)
   if (!card) return { ok: false, error: 'Card not found.' }
+  if (card.status === 'published' && !canPublishInsights(ctx)) {
+    return { ok: false, error: PUBLISHED_REFUSAL }
+  }
   await ctx.db((tx) =>
     tx.update(insightCards).set({ deletedAt: new Date() }).where(eq(insightCards.id, id)),
   )

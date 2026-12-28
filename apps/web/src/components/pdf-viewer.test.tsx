@@ -110,3 +110,22 @@ it('destroys the loading task when the reader closes', async () => {
   await act(async () => root.render(null))
   expect(pdf.destroy).toHaveBeenCalled()
 })
+it('mounts the pages of a very long file in steps, as the reader scrolls', async () => {
+  pdf.load.mockReturnValue({ promise: Promise.resolve({ numPages: 120 }), destroy: pdf.destroy })
+  const mounted = () => document.querySelectorAll('[data-page]').length
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800)
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => mounted() * 500)
+  await open()
+  expect(mounted()).toBe(50)
+  const viewport = document.querySelector<HTMLElement>('.app-scroll')!
+  const scroll = async (top: number) => {
+    viewport.scrollTop = top
+    await act(async () => void viewport.dispatchEvent(new Event('scroll')))
+  }
+  await scroll(10_000)
+  expect(mounted()).toBe(50)
+  await scroll(24_200)
+  expect(mounted()).toBe(100)
+  await scroll(49_200)
+  expect(mounted()).toBe(120)
+})

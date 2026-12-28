@@ -1,4 +1,4 @@
-import JSZip from 'jszip'
+import { openDocx } from './docx-zip'
 
 // Legacy-imported masters LINK their images instead of embedding them: the
 // relationship points at an https URL on the old Beacon's Azure Blob store.
@@ -17,7 +17,8 @@ export type ExternalImageRef = {
 
 export type FetchedImage = { bytes: Buffer; contentType?: string | null }
 
-const RELATIONSHIP = /<Relationship\b[^>]*\/>/g
+// Tag patterns stop at the next `<`, so unclosed tags cannot make each one scan the whole part.
+const RELATIONSHIP = /<Relationship\b[^<>]*\/>/g
 const IMAGE_TYPE = /\/image$/
 const CONTENT_TYPES_PATH = '[Content_Types].xml'
 
@@ -52,13 +53,12 @@ function isExternalImageRelationship(tag: string): { id: string; url: string } |
 
 /** Every external (linked, not embedded) image relationship in the package. */
 export async function findExternalImages(bytes: Buffer): Promise<ExternalImageRef[]> {
-  const zip = await JSZip.loadAsync(bytes)
+  const { zip, read } = await openDocx(bytes)
   const refs: ExternalImageRef[] = []
   for (const path of Object.keys(zip.files)) {
     if (!path.endsWith('.rels')) continue
-    const entry = zip.file(path)
-    if (!entry) continue
-    const xml = await entry.async('string')
+    const xml = await read(path)
+    if (xml === null) continue
     for (const tag of xml.match(RELATIONSHIP) ?? []) {
       const found = isExternalImageRelationship(tag)
       if (found) refs.push({ relsPath: path, ...found })
@@ -101,7 +101,7 @@ function extensionFor(url: string, contentType?: string | null): string {
 }
 
 function ensureContentType(contentTypesXml: string, ext: string): string {
-  if (new RegExp(`<Default\\b[^>]*\\bExtension="${ext}"`, 'i').test(contentTypesXml)) {
+  if (new RegExp(`<Default\\b[^<>]*\\bExtension="${ext}"`, 'i').test(contentTypesXml)) {
     return contentTypesXml
   }
   const type = CONTENT_TYPE_BY_EXT[ext] ?? 'image/png'
@@ -116,7 +116,7 @@ function sourcePartPath(relsPath: string): string {
   return relsPath.replace(/\/_rels\//, '/').replace(/\.rels$/, '')
 }
 
-const BLIP = /<(?:[A-Za-z0-9]+:)?blip\b[^>]*>/g
+const BLIP = /<(?:[A-Za-z0-9]+:)?blip\b[^<>]*>/g
 
 /**
  * A DrawingML picture LINKS its image with `r:link` and EMBEDS it with
@@ -190,7 +190,9 @@ function imagePixelSize(bytes: Buffer): { width: number; height: number } | null
   return null
 }
 
-const DRAWING = /<w:drawing>[\s\S]*?<\/w:drawing>/g
+const DRAWING = /<w:drawing>(?:(?!<w:drawing>)[\s\S])*?<\/w:drawing>/g
+const EXTENT = /<wp:extent\b[^<>]*>/
+const SHAPE_EXTENT = /<a:ext\b[^<>]*>/g
 // Letter page inside default margins; pictures larger than this are scaled down.
 const MAX_CX = 5_943_600
 const MAX_CY = 8_229_600
@@ -201,43 +203,55 @@ const MAX_CY = 8_229_600
  * ratio from its image: keep the authored width (within the page), derive
  * the height. Pictures already within 2% of their image's shape are untouched.
  */
+function embeddedMediaPath(drawing: string, targets: ReadonlyMap<string, string>) {
+  for (const blip of drawing.match(BLIP) ?? []) {
+    const id = /\s[A-Za-z0-9]+:embed="([^"]*)"/.exec(blip)?.[1]
+    if (id) return targets.get(id)
+  }
+  return undefined
+}
+
 async function fitPictureExtents(
-  zip: JSZip,
+  docx: Awaited<ReturnType<typeof openDocx>>,
   xml: string,
   targets: ReadonlyMap<string, string>,
 ): Promise<{ xml: string; changed: number }> {
   const sizes = new Map<string, { width: number; height: number } | null>()
-  let changed = 0
-  let next = xml
   for (const drawing of xml.match(DRAWING) ?? []) {
-    const embed = /<(?:[A-Za-z0-9]+:)?blip\b[^>]*\s[A-Za-z0-9]+:embed="([^"]*)"/.exec(drawing)?.[1]
-    const mediaPath = embed ? targets.get(embed) : undefined
-    if (!mediaPath) continue
-    if (!sizes.has(mediaPath)) {
-      const media = zip.file(mediaPath)
-      sizes.set(mediaPath, media ? imagePixelSize(await media.async('nodebuffer')) : null)
+    const mediaPath = embeddedMediaPath(drawing, targets)
+    if (!mediaPath || sizes.has(mediaPath)) continue
+    const media = await docx.readBytes(mediaPath)
+    sizes.set(mediaPath, media ? imagePixelSize(media) : null)
+  }
+  let changed = 0
+  const next = xml.replace(DRAWING, (drawing) => {
+    const size = sizes.get(embeddedMediaPath(drawing, targets) ?? '')
+    const extent = EXTENT.exec(drawing)?.[0] ?? ''
+    let cx = Number(attr(extent, 'cx') ?? 0)
+    let cy = Number(attr(extent, 'cy') ?? 0)
+    if (!size || size.width <= 0 || size.height <= 0 || !(cx > 0) || Number.isNaN(cy)) {
+      return drawing
     }
-    const size = sizes.get(mediaPath)
-    const extent = /<wp:extent\b[^>]*\bcx="(\d+)"[^>]*\bcy="(\d+)"/.exec(drawing)
-    if (!size || !extent || size.width <= 0 || size.height <= 0) continue
-    let cx = Number(extent[1])
-    let cy = Number(extent[2])
     const ratio = size.height / size.width
-    if (cx <= 0 || Math.abs(cy / cx - ratio) / ratio <= 0.02) continue
+    if (Math.abs(cy / cx - ratio) / ratio <= 0.02) return drawing
     cx = Math.min(cx, MAX_CX)
     cy = Math.round(cx * ratio)
     if (cy > MAX_CY) {
       cx = Math.round((cx * MAX_CY) / cy)
       cy = MAX_CY
     }
-    const fitted = drawing
-      .replace(/(<wp:extent\b[^>]*\bcx=")\d+("[^>]*\bcy=")\d+"/, `$1${cx}$2${cy}"`)
-      .replace(/(<a:ext\b[^>]*\bcx=")\d+("[^>]*\bcy=")\d+"/, `$1${cx}$2${cy}"`)
-    if (fitted !== drawing) {
-      next = next.replace(drawing, () => fitted)
-      changed++
-    }
-  }
+    const resize = (tag: string) =>
+      tag.replace(/\bcx="\d+"/, `cx="${cx}"`).replace(/\bcy="\d+"/, `cy="${cy}"`)
+    let resized = false
+    const fitted = drawing.replace(EXTENT, resize).replace(SHAPE_EXTENT, (tag) => {
+      // Extension lists use the same element without a size.
+      if (resized || attr(tag, 'cx') === null) return tag
+      resized = true
+      return resize(tag)
+    })
+    if (fitted !== drawing) changed++
+    return fitted
+  })
   return { xml: next, changed }
 }
 
@@ -249,20 +263,20 @@ async function fitPictureExtents(
 export async function repairLinkedEmbeddedImages(
   bytes: Buffer,
 ): Promise<{ bytes: Buffer; repaired: number }> {
-  const zip = await JSZip.loadAsync(bytes)
+  const docx = await openDocx(bytes)
+  const { zip, read } = docx
   let repaired = 0
   for (const relsPath of Object.keys(zip.files)) {
     if (!relsPath.endsWith('.rels')) continue
-    const relsXml = await zip.file(relsPath)?.async('string')
+    const relsXml = await read(relsPath)
     if (!relsXml) continue
     const targets = internalImageTargets(relsPath, relsXml)
     if (targets.size === 0) continue
     const partPath = sourcePartPath(relsPath)
-    const part = zip.file(partPath)
-    if (!part) continue
-    const original = await part.async('string')
+    const original = await read(partPath)
+    if (original === null) continue
     const relinked = linksToEmbeds(original, new Set(targets.keys()))
-    const fitted = await fitPictureExtents(zip, relinked.xml, targets)
+    const fitted = await fitPictureExtents(docx, relinked.xml, targets)
     if (fitted.xml === original) continue
     repaired += Math.max(relinked.changed, fitted.changed)
     zip.file(partPath, fitted.xml)
@@ -298,7 +312,8 @@ export async function embedExternalImages(
   const refs = await findExternalImages(bytes)
   if (refs.length === 0) return { bytes, embedded: [], failed: [] }
 
-  const zip = await JSZip.loadAsync(bytes)
+  const docx = await openDocx(bytes)
+  const { zip, read } = docx
   const usedNames = new Set(Object.keys(zip.files))
   // One download per URL even when several slides/pages link the same image,
   // and one media part per URL (relationships in different parts can share it).
@@ -351,9 +366,8 @@ export async function embedExternalImages(
   if (embedded.length === 0) return { bytes, embedded, failed }
 
   for (const [relsPath, changes] of relsChanges) {
-    const entry = zip.file(relsPath)
-    if (!entry) continue
-    const xml = await entry.async('string')
+    const xml = await read(relsPath)
+    if (xml === null) continue
     const next = xml.replace(RELATIONSHIP, (tag) => {
       const found = isExternalImageRelationship(tag)
       if (!found) return tag
@@ -362,12 +376,11 @@ export async function embedExternalImages(
     })
     if (next !== xml) zip.file(relsPath, next)
     const partPath = sourcePartPath(relsPath)
-    const part = zip.file(partPath)
-    if (part) {
-      const original = await part.async('string')
+    const original = await read(partPath)
+    if (original !== null) {
       const relinked = linksToEmbeds(original, new Set(changes.keys()))
       const fitted = await fitPictureExtents(
-        zip,
+        docx,
         relinked.xml,
         internalImageTargets(relsPath, next),
       )
@@ -375,9 +388,8 @@ export async function embedExternalImages(
     }
   }
 
-  const contentTypes = zip.file(CONTENT_TYPES_PATH)
-  if (contentTypes) {
-    let xml = await contentTypes.async('string')
+  let xml = await read(CONTENT_TYPES_PATH)
+  if (xml !== null) {
     for (const ext of extensions) xml = ensureContentType(xml, ext)
     zip.file(CONTENT_TYPES_PATH, xml)
   }

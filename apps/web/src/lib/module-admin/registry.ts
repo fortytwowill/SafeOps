@@ -25,6 +25,8 @@ type AdminSection = {
   iconKey: string
   /** Optional finer-grained gate; defaults to the module's `permission`. */
   permission?: string
+  /** Optional second permission the page needs as well. */
+  alsoPermission?: string
 }
 
 export type ModuleAdminTab = {
@@ -76,6 +78,7 @@ export const MODULE_ADMIN: ModuleAdmin[] = [
         label: 'Tags',
         href: '/journals/tags',
         iconKey: 'tag',
+        alsoPermission: 'journals.read.all',
       },
       {
         group: 'Automations',

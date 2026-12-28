@@ -1,14 +1,14 @@
 'use server'
 
 // Server actions behind the Journals → Tags admin page. Each is gated on
-// journals.assign, records an audit row, revalidates the workspace + this page,
+// journals.assign plus journals.read.all, records an audit row, revalidates the workspace + this page,
 // and revalidates the URL-driven list so the client can refresh its current page.
 
 import { revalidatePath } from 'next/cache'
-import { can } from '@beaconhs/tenant'
 import type { RequestContext } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
+import { canManageJournalTags } from '../_mutation-policy'
 import { isTagColor } from '../_tag-colors'
 import { deleteTag, managedTagExists, mergeTags, renameTag, upsertTagMeta } from './_data'
 
@@ -16,7 +16,7 @@ export type TagActionResult = { ok: true } | { ok: false; error: string }
 
 async function gate(): Promise<RequestContext | null> {
   const ctx = await requireRequestContext()
-  if (!ctx.isSuperAdmin && !can(ctx, 'journals.assign')) return null
+  if (!canManageJournalTags(ctx)) return null
   return ctx
 }
 

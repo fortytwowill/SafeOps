@@ -112,3 +112,35 @@ it('keeps the choices of a dashboard filter for viewers who may not build on its
   expect(await keys()).not.toContain(source)
   expect(await keys({ authoring: false })).toContain(source)
 })
+
+it('refuses a card whose display settings its viewers cannot render', async () => {
+  as('insights.create', 'incidents.read.all')
+  const card = { name: 'Broken', query, vizType: 'table' }
+  expect(await createCard({ ...card, vizSettings: { conditionalFormats: 'x' } })).toEqual({
+    ok: false,
+    error: 'Invalid Card.',
+  })
+})
+
+it('never shows the text of a database error', async () => {
+  as('insights.create', 'incidents.read.all')
+  const bad = {
+    ...query,
+    stages: [
+      {
+        ...query.stages[0],
+        filter: {
+          combinator: 'and',
+          rules: [{ field: 'occurred_at', op: 'gte', value: 'not-a-date' }],
+        },
+      },
+    ],
+  }
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  expect(await previewCard({ query: bad })).toEqual({
+    ok: false,
+    error: 'Could not run this card.',
+  })
+  expect(log).toHaveBeenCalledOnce()
+  log.mockRestore()
+})

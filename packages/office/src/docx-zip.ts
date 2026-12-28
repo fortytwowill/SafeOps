@@ -54,12 +54,13 @@ export async function openDocx(bytes: Buffer) {
   chargeEntries(bytes, { entries: MAX_DOCX_ENTRIES, extraBytes: MAX_EXTRA_BYTES })
   const zip = await JSZip.loadAsync(bytes)
   let budget = MAX_DOCX_READ_BYTES
-  const read = async (path: string): Promise<string | null> => {
+  const readBytes = async (path: string): Promise<Buffer | null> => {
     const entry = zip.file(path)
     if (!entry) return null
     const data = await inflate(entry, Math.min(MAX_DOCX_PART_BYTES, budget))
     budget -= data.length
-    return data.toString('utf8')
+    return data
   }
-  return { zip, read }
+  const read = async (path: string) => (await readBytes(path))?.toString('utf8') ?? null
+  return { zip, read, readBytes }
 }

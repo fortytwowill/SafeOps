@@ -15,7 +15,7 @@ vi.mock('@/lib/attachment-linking', () => ({ answerFileError: vi.fn() }))
 vi.mock('@/lib/audit', () => ({ recordAudit: vi.fn() }))
 vi.mock('./access', () => ({ canEditResponsePayload: () => true }))
 vi.mock('./draft-persistence', () => ({ canFillResponse: async () => true }))
-vi.mock('./score-router', () => ({ computeFormScore: vi.fn() }))
+vi.mock('./score-router', () => ({ rescoreEditedResponse: vi.fn(() => ({})) }))
 
 import type { RequestContext } from '@beaconhs/tenant'
 import { saveAppRecordEdits } from './record-edits'

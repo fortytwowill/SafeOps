@@ -485,7 +485,7 @@ A card is one saved chart or table. The fastest way to build one is to describe 
 4. Click **Ask AI**. It sets up the data and chart for you.
 5. Adjust anything in the side panel (data, filters, grouping, chart type), then click **Save card**. List fields — status, course, department, group, person — use a picker, not free-typed IDs. Use **is any of** to pick several values.
 
-You can also build a card by hand using the same side panel, without asking AI. The data-source list only includes Builder apps you can currently open. If an app is a draft, archived, or restricted to another active role, its records cannot be used by your cards.
+You can also build a card by hand using the same side panel, without asking AI. The data-source list only includes Builder apps you can currently open. If an app is a draft, archived, or restricted to another active role, its records cannot be used by your cards. Deleted records are left out unless the card filters or groups by the deleted date.
 
 For a custom grouping or measure, open **ƒ Fields & functions**. If the data source has many columns, type a field or related-table name in **Search fields or related tables…**. The search covers the complete available schema; no field is dropped after the first page of columns.
 
@@ -985,7 +985,7 @@ Open [Admin](/admin) from the sidebar. You only see the tiles your permissions a
 
 ## Workspace
 
-- **Tenant settings** — branding, languages, regulatory terminology, and hierarchy. In **Branding**, **Primary color (hex)** sets the colour for individual document headers and document books. Press **Save settings**, then regenerate the draft PDF or publish the next version to use it. Already published PDFs keep their saved colour. In **People kiosk**, a new **Kiosk PIN** needs 6 to 12 digits; a shorter PIN set earlier works until you change it. Risk matrices are configured in each module's own **Manage** area.
+- **Tenant settings** — branding, languages, regulatory terminology, and hierarchy. In **Branding**, **Primary color (hex)** sets the colour for individual document headers and document books. Press **Save settings**, then regenerate the draft PDF or publish the next version to use it. Already published PDFs keep their saved colour. In **People kiosk**, a new **Kiosk PIN** needs 6 to 12 digits; a shorter PIN set earlier works until you change it. If a kiosk at a new address must wait because of too many wrong PINs, enter the PIN here again and save to end the wait. Risk matrices are configured in each module's own **Manage** area.
 - **Notifications** — who gets automatic alerts and how often reminders repeat. **Journal emails** sets who gets a copy when someone emails a journal entry. **AI briefs** sets how brief alerts reach their recipients.
 - **Navigation** — reorder the sidebar and pin forms as modules.
 - **Data sources** — reference lists and live data your apps bind to. Search by name, key, or description and filter by **Reference** or **Live responses**. Click **New data source** to create a reference list or a live source from an app; the form opens in a side panel. Inside a reference source, search its row values and its Builder references separately.

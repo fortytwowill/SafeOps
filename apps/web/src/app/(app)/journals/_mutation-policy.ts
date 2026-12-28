@@ -1,4 +1,5 @@
 import { can, type RequestContext } from '@beaconhs/tenant'
+import { journalCanReadAll } from '@beaconhs/tenant/journal-scope'
 
 export type JournalMutation = 'edit' | 'submit'
 type JournalMutationScope = 'read_scope' | 'self' | 'none'
@@ -16,6 +17,11 @@ export function journalMutationScope(
   if (mutation === 'edit' && can(ctx, 'journals.update.own')) return 'self'
   if (mutation === 'submit' && can(ctx, 'journals.submit')) return 'self'
   return 'none'
+}
+
+/** Tags are listed, renamed and deleted across every entry, so this needs the full read tier. */
+export function canManageJournalTags(ctx: RequestContext): boolean {
+  return journalCanReadAll(ctx) && (ctx.isSuperAdmin || can(ctx, 'journals.assign'))
 }
 
 export function canCreateJournal(ctx: RequestContext): boolean {

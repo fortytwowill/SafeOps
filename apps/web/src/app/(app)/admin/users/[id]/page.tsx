@@ -122,7 +122,11 @@ export default async function AdminUserDetailPage({
   const personLink = await loadPersonLinkData(ctx, member.account.id)
   const activity = await recentActivityForEntity(ctx, 'tenant_user', id)
 
-  const displayName = member.membership.displayName ?? member.account.name
+  // An account can exist before this organization invites it. Its own name stays
+  // private until the person accepts.
+  const accountName =
+    member.membership.status === 'invited' ? member.account.email : member.account.name
+  const displayName = member.membership.displayName ?? accountName
   const canEditPersonLink = ctx.isSuperAdmin || !member.account.isSuperAdmin
   // "View as": needs the impersonate permission, access that covers theirs, an active non-super-admin
   // target that isn't yourself, and that you're not already impersonating.
@@ -225,7 +229,7 @@ export default async function AdminUserDetailPage({
                           <GeneratedText id="m_12397e5dea0794" />
                         </dt>
                         <dd className="col-span-2 text-slate-900 dark:text-slate-100">
-                          <GeneratedValue value={member.account.name} />
+                          <GeneratedValue value={accountName} />
                         </dd>
                         <dt className="text-slate-500 dark:text-slate-400">
                           <GeneratedText id="m_00a0ba9938bdff" />
@@ -268,7 +272,7 @@ export default async function AdminUserDetailPage({
                             id="displayName"
                             name="displayName"
                             defaultValue={member.membership.displayName ?? ''}
-                            placeholder={tGeneratedValue(member.account.name)}
+                            placeholder={tGeneratedValue(accountName)}
                           />
                           <Button type="submit" variant="outline">
                             <GeneratedText id="m_19e6bff894c3c7" />

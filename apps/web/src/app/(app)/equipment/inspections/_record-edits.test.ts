@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   lockCriterion: vi.fn(),
   markInProgress: vi.fn(async () => false),
 }))
+vi.mock('server-only', () => ({}))
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }))
 vi.mock('@/lib/audit', () => ({ recordAuditInTransaction: mocks.recordAuditInTransaction }))
 vi.mock('./_lib', async (importOriginal) => ({

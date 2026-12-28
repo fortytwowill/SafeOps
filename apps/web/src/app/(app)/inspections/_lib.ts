@@ -7,11 +7,12 @@
 
 import { randomUUID } from 'node:crypto'
 import { and, eq, isNull, sql } from 'drizzle-orm'
-import { assertCan, type RequestContext } from '@beaconhs/tenant'
+import { assertCan, can, type RequestContext } from '@beaconhs/tenant'
 import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
 import { moduleFlowCommand, recordDomainEvent, recordModuleFlowEvent } from '@beaconhs/events'
 import { correctiveActionCreatedEvent } from '@beaconhs/integrations'
 import {
+  attachments,
   correctiveActions,
   inspectionRecordCriteria,
   inspectionRecords,
@@ -20,6 +21,7 @@ import {
   inspectionTypes,
 } from '@beaconhs/db/schema'
 import { recordAuditInTransaction } from '@/lib/audit'
+import { canDeleteOwnRecord } from '@/lib/own-record-policy'
 import { nextReference } from '@/lib/reference'
 import { dateIsoInTimeZone } from '@/lib/datetime'
 import {
@@ -87,6 +89,19 @@ export function inspectionRecordIsImmutable(
   record: Pick<typeof inspectionRecords.$inferSelect, 'locked' | 'status'>,
 ): boolean {
   return record.locked || record.status === 'closed'
+}
+
+/** Locked and closed records are evidence: only someone who may reopen one may delete their own. */
+export function canDeleteInspection(
+  ctx: RequestContext,
+  record: Pick<
+    typeof inspectionRecords.$inferSelect,
+    'locked' | 'status' | 'inspectorTenantUserId'
+  >,
+): boolean {
+  if (ctx.isSuperAdmin || can(ctx, 'inspections.manage')) return true
+  if (!canDeleteOwnRecord(ctx, 'inspections.delete.own', record.inspectorTenantUserId)) return false
+  return !inspectionRecordIsImmutable(record) || can(ctx, 'inspections.update')
 }
 
 export const INSPECTION_RECORD_LOCKED_MESSAGE =
@@ -337,17 +352,18 @@ async function syncCorrectiveActionForCriterionInTx(
       if (existing.locked || existing.status === 'closed' || existing.status === 'cancelled') {
         return { caId: existing.id, created: false }
       }
+      const visible = await canSeeRecord(ctx, tx, {
+        prefix: 'ca',
+        ownerIds: [existing.ownerTenantUserId],
+        siteId: existing.siteOrgUnitId,
+      })
       if (row.c.correctedOn || existing.status === 'pending_verification') {
         assertCan(ctx, 'ca.update')
-        if (
-          !(await canSeeRecord(ctx, tx, {
-            prefix: 'ca',
-            ownerIds: [existing.ownerTenantUserId],
-            siteId: existing.siteOrgUnitId,
-          }))
-        ) {
-          throw new Error('Corrective action not found.')
-        }
+        if (!visible) throw new Error('Corrective action not found.')
+      } else if (!visible || !can(ctx, 'ca.update')) {
+        // Many inspectors may not edit actions. They can still resubmit the inspection; the
+        // action stays as the people who manage it left it.
+        return { caId: existing.id, created: false }
       }
       const ownerTenantUserId = row.c.assignedToTenantUserId ?? existing.ownerTenantUserId
       const changed =
@@ -571,6 +587,75 @@ async function findIncompleteCriteriaInTx(
   return missing
 }
 
+/** What the inspection type asks for beyond its checklist, or null when it is all there. */
+async function missingTypeRequirementInTx(
+  tx: InspectionTx,
+  tenantId: string,
+  record: typeof inspectionRecords.$inferSelect,
+): Promise<string | null> {
+  const [type] = await tx
+    .select({
+      requiresCustomerSignature: inspectionTypes.requiresCustomerSignature,
+      requiresForeman: inspectionTypes.requiresForeman,
+    })
+    .from(inspectionTypes)
+    .where(and(eq(inspectionTypes.tenantId, tenantId), eq(inspectionTypes.id, record.typeId)))
+    .limit(1)
+  if (!type) return 'Inspection type no longer exists'
+  if (type.requiresCustomerSignature && !record.customerSignatureAttachmentId) {
+    return 'Cannot submit: this inspection type requires a customer signature.'
+  }
+  if (type.requiresForeman && record.foremanPersonIds.length === 0) {
+    return 'Cannot submit: select at least one foreman from People for this inspection.'
+  }
+  return null
+}
+
+/**
+ * The customer signed the answers as they were. Call when one changes, before
+ * `reconcileSubmittedInspectionInTx`, so the record never shows a signature under other
+ * answers. Caller must already hold the inspection parent row lock.
+ */
+export async function clearCustomerSignatureInTx(
+  tx: InspectionTx,
+  ctx: RequestContext,
+  record: typeof inspectionRecords.$inferSelect,
+): Promise<void> {
+  const signature = record.customerSignatureAttachmentId
+  if (!signature) return
+  const before = {
+    customerSignerName: record.customerSignerName,
+    signedAt: record.customerSignedAt,
+  }
+  const cleared = {
+    customerSignatureAttachmentId: null,
+    customerSignerName: null,
+    customerSignedAt: null,
+  }
+  await tx
+    .update(inspectionRecords)
+    .set(cleared)
+    .where(and(eq(inspectionRecords.tenantId, ctx.tenantId), eq(inspectionRecords.id, record.id)))
+  await tx
+    .delete(attachments)
+    .where(
+      and(
+        eq(attachments.tenantId, ctx.tenantId),
+        eq(attachments.id, signature),
+        eq(attachments.kind, 'signature'),
+      ),
+    )
+  Object.assign(record, cleared)
+  await recordAuditInTransaction(tx, ctx, {
+    entityType: 'inspection_record',
+    entityId: record.id,
+    action: 'update',
+    summary: 'Cleared the customer signature because the inspection changed after signing',
+    before: { customerSignatureAttachmentId: signature, ...before },
+    after: cleared,
+  })
+}
+
 /**
  * Submitted inspections remain editable until they are closed. If an edit
  * removes required evidence, atomically return the record to in-progress so a
@@ -584,6 +669,8 @@ export async function reconcileSubmittedInspectionInTx(
 ): Promise<boolean> {
   if (record.status !== 'submitted') return false
   const missing = await findIncompleteCriteriaInTx(tx, ctx.tenantId, record.id)
+  const requirement = await missingTypeRequirementInTx(tx, ctx.tenantId, record)
+  if (requirement) missing.push(requirement)
   if (missing.length === 0) return false
 
   const patch = inspectionStatusMilestonePatch(
@@ -677,25 +764,8 @@ export async function assertInspectionStatusTransitionInTx(
   }
   if (!submitting) return
 
-  const [type] = await tx
-    .select({
-      requiresCustomerSignature: inspectionTypes.requiresCustomerSignature,
-      requiresForeman: inspectionTypes.requiresForeman,
-    })
-    .from(inspectionTypes)
-    .where(and(eq(inspectionTypes.tenantId, tenantId), eq(inspectionTypes.id, record.typeId)))
-    .limit(1)
-  if (!type) throw new InspectionTransitionError('Inspection type no longer exists')
-  if (type.requiresCustomerSignature && !record.customerSignatureAttachmentId) {
-    throw new InspectionTransitionError(
-      'Cannot submit: this inspection type requires a customer signature.',
-    )
-  }
-  if (type.requiresForeman && record.foremanPersonIds.length === 0) {
-    throw new InspectionTransitionError(
-      'Cannot submit: select at least one foreman from People for this inspection.',
-    )
-  }
+  const requirement = await missingTypeRequirementInTx(tx, tenantId, record)
+  if (requirement) throw new InspectionTransitionError(requirement)
 }
 
 export async function validateInspectionPhotoAttachmentIdsInTx(

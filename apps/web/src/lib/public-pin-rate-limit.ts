@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { headers } from 'next/headers'
 import {
   beginAttempt,
+  clearAttempts,
+  consumeRateLimit,
   isKeyRemembered,
   rememberKey,
   withdrawAttempt,
@@ -21,6 +23,8 @@ const KNOWN_CLIENT_POLICY = {
 }
 const KNOWN_CLIENT_SECONDS = 7 * 24 * 60 * 60
 
+type PublicPinScope = 'people-kiosk' | 'equipment-kiosk'
+
 type PublicPinRateLimitHandle = {
   client: string
   /** Null for a known client, whose attempts do not count towards the tenant. */
@@ -35,6 +39,10 @@ function waitMessage(retryAfterMs: number) {
   return `Too many PIN attempts. Try again in ${wait}.`
 }
 
+function tenantAttemptsKey(scope: PublicPinScope, tenantId: string) {
+  return `public-pin:${scope}:tenant:${tenantId.toLowerCase()}`
+}
+
 /**
  * Count a PIN attempt before the PIN is checked. Wrong PINs make first the
  * address and then the whole tenant wait, twice as long after every further
@@ -43,7 +51,7 @@ function waitMessage(retryAfterMs: number) {
  * cannot close the kiosk for the crew.
  */
 export async function guardPublicPinRateLimit(
-  scope: 'people-kiosk' | 'equipment-kiosk',
+  scope: PublicPinScope,
   tenantId: string,
 ): Promise<{ ok: true; handle: PublicPinRateLimitHandle } | { ok: false; error: string }> {
   // A uuid matches in Postgres in either letter case; Redis keys do not.
@@ -61,7 +69,7 @@ export async function guardPublicPinRateLimit(
     if (!own.allowed) return { ok: false, error: waitMessage(own.retryAfterMs) }
     if (known) return { ok: true, handle: { client, tenant: null } }
 
-    const tenant = `public-pin:${scope}:tenant:${tenantKey}`
+    const tenant = tenantAttemptsKey(scope, tenantId)
     const shared = await beginAttempt(tenant, { ...BACKOFF, freeAttempts: TENANT_ATTEMPTS })
     if (shared.allowed) return { ok: true, handle: { client, tenant } }
     await withdrawAttempt(client)
@@ -85,5 +93,41 @@ export async function acceptPublicPin({ client, tenant }: PublicPinRateLimitHand
     ])
   } catch (error) {
     console.error('Public PIN rate limit reset unavailable', error)
+  }
+}
+
+/** An administrator saved the PIN: let a kiosk at a new address in, whoever was guessing before. */
+export async function endPublicPinWait(scope: PublicPinScope, tenantId: string) {
+  try {
+    await clearAttempts(tenantAttemptsKey(scope, tenantId))
+  } catch (error) {
+    console.error('Public PIN rate limit reset unavailable', error)
+  }
+}
+
+// The whole crew knows the PIN, so a right PIN must not mean unlimited records.
+// The workspace limit leaves room for a large site at shift change.
+const SCANS_PER_PERSON_PER_HOUR = 20
+const SCANS_PER_TENANT_PER_HOUR = 5_000
+
+/** Why this person cannot be signed in or out again now, or null when they can. */
+export async function refusePeopleKioskScan(
+  tenantId: string,
+  personId: string,
+): Promise<string | null> {
+  const key = `people-kiosk-scan:${tenantId.toLowerCase()}`
+  const windowSeconds = 60 * 60
+  try {
+    const person = await consumeRateLimit({
+      key: `${key}:${personId.toLowerCase()}`,
+      limit: SCANS_PER_PERSON_PER_HOUR,
+      windowSeconds,
+    })
+    if (!person.allowed) return 'This person was signed in or out many times. Try again later.'
+    const tenant = await consumeRateLimit({ key, limit: SCANS_PER_TENANT_PER_HOUR, windowSeconds })
+    return tenant.allowed ? null : 'The kiosk recorded too many scans. Try again later.'
+  } catch (error) {
+    console.error('Kiosk scan limit unavailable', error)
+    return 'Kiosk temporarily unavailable. Try again in a minute.'
   }
 }

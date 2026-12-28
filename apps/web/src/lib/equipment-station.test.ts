@@ -195,4 +195,23 @@ describe('station code lookup', () => {
     expect(tx.insert).not.toHaveBeenCalled()
     expect(tx.update).not.toHaveBeenCalled()
   })
+
+  it('does not match people on their email address', async () => {
+    const conditions: import('drizzle-orm').SQL[] = []
+    const chain = {
+      from: () => chain,
+      leftJoin: () => chain,
+      where: (condition: import('drizzle-orm').SQL) => {
+        conditions.push(condition)
+        return chain
+      },
+      orderBy: () => chain,
+      limit: async () => [],
+    }
+    await searchStationCore({ select: () => chain } as unknown as Database, 'casey@example.test')
+    const { PgDialect } = await import('drizzle-orm/pg-core')
+    const { sql } = new PgDialect().sqlToQuery(conditions[1]!)
+    expect(sql).toContain('"people"."last_name" ilike')
+    expect(sql).not.toContain('email')
+  })
 })

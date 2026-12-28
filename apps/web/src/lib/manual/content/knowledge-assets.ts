@@ -329,7 +329,7 @@ Online and external certificate courses do not show the content builder — thei
 4. Drag modules or lessons to change their order. If the course header shows **Order not saved — retry**, tap it before you leave.
 5. Use **Preview as learner** to see the course as a worker sees it. **Play** presents the whole course full-screen.
 
-Use the **Completion** menu to decide how a lesson is finished. For **Minimum time**, enter **Minimum time (min)**. The timer starts when the worker opens the lesson, and BeaconHS will not mark it complete early.
+Use the **Completion** menu to decide how a lesson is finished. For **Minimum time**, enter **Minimum time (min)**. The timer runs while the lesson is the open one. Opening another lesson pauses it and keeps the time already spent. BeaconHS will not mark the lesson complete early.
 
 **Embedded page** and **Video URL** lessons accept credential-free HTTPS links to external public sites. Links cannot point back to BeaconHS or the document editor. YouTube and Vimeo links are converted to their official players. Other embedded pages run without forms, pop-ups, or top-window navigation; some providers still refuse to be embedded. Use **Preview as learner** and choose an uploaded file when a provider does not work in the frame.
 
@@ -1054,7 +1054,7 @@ Finish or clear pending items before switching modes. **Instant scanning** still
 1. Open the station and select **Station settings**.
 2. Search **Default check-in location** and choose where returned units go.
 3. Under **Locations that count as “checked in”**, search or filter the location list. Use **Prev** and **Next** to move through every match. Selecting a base checkbox saves it immediately without clearing base locations on other pages.
-4. Choose the scan behaviour, holder requirement, condition prompt, sound setting, and optional kiosk PIN. A new PIN needs 6 to 12 digits. A shorter PIN set earlier works until you change it.
+4. Choose the scan behaviour, holder requirement, condition prompt, sound setting, and optional kiosk PIN. A new PIN needs 6 to 12 digits. A shorter PIN set earlier works until you change it. If a kiosk at a new address must wait because of too many wrong PINs, enter the PIN here again and save to end the wait.
 5. Select **Save settings**. Base-location checkboxes are already saved separately.
 
 ## Print QR tag labels (managers)

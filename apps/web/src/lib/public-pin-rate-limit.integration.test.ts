@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const request = vi.hoisted(() => ({ headers: new Headers() }))
 vi.mock('next/headers', () => ({ headers: async () => request.headers }))
-import { acceptPublicPin, guardPublicPinRateLimit } from './public-pin-rate-limit'
+import { acceptPublicPin, endPublicPinWait, guardPublicPinRateLimit } from './public-pin-rate-limit'
 
 if (!['localhost', '127.0.0.1'].includes(new URL(process.env.REDIS_URL ?? '').hostname))
   throw new Error('PIN limit tests require an isolated localhost Redis')
@@ -80,6 +80,17 @@ describe('kiosk PIN attempts', () => {
     from(address())
     expect((await attempt()).ok).toBe(false)
     from(kiosk)
+    expect((await attempt()).ok).toBe(true)
+  })
+
+  it('lets a new address in again after an administrator saves the PIN', async () => {
+    for (let index = 0; index < 30; index++) {
+      from(address())
+      await failures(1)
+    }
+    from(address())
+    expect((await attempt()).ok).toBe(false)
+    await endPublicPinWait('people-kiosk', tenant)
     expect((await attempt()).ok).toBe(true)
   })
 

@@ -16,6 +16,7 @@ import type { BhqlResult } from '@beaconhs/analytics'
 import { runBhql } from '@beaconhs/analytics/server'
 import { resolveAnalyticsAccess, systemCardEntityMap } from '@/lib/analytics-access'
 import { cachedCardResult, withCardSlot } from './_card-cache'
+import { cardErrorMessage } from './_error'
 import { applyParams } from './_params'
 import { canSeePublishedInsight, getInsightRoleKeys } from './_visibility'
 import { DEFAULT_INSIGHT_LAYOUT } from './_widgets'
@@ -99,13 +100,16 @@ export async function loadDashboardCardRenders(
       try {
         const query = applyParams(c.query, paramValues, paramMap, c.id, params)
         access ??= ctx.db((tx) => resolveAnalyticsAccess(ctx, tx))
-        const result = await runCard(ctx, await access, query, c.trustedSystemCard === true)
+        // A system card may read organisation-wide figures because its query is fixed. With a
+        // filter someone chose it is an ordinary query, limited to what the viewer may read.
+        const trusted = c.trustedSystemCard === true && query === c.query
+        const result = await runCard(ctx, await access, query, trusted)
         return { ...base, result, error: null }
       } catch (e) {
         return {
           ...base,
           result: null,
-          error: e instanceof Error ? e.message : 'Could not run this card.',
+          error: cardErrorMessage(e),
         }
       }
     }),

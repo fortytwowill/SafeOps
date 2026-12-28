@@ -171,3 +171,34 @@ describe('repairLinkedEmbeddedImages', () => {
     expect(again.repaired).toBe(0)
   })
 })
+
+describe('hostile packages', () => {
+  const RELS = 'word/_rels/document.xml.rels'
+  async function pack(parts: Record<string, string>): Promise<Buffer> {
+    const zip = new JSZip()
+    for (const [path, xml] of Object.entries(parts)) zip.file(path, xml)
+    return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
+  }
+
+  it('stops at the unpacked size limit', async () => {
+    const bomb = await pack({ [RELS]: ' '.repeat(65 * 1024 * 1024) })
+    expect(bomb.length).toBeLessThan(200_000)
+    await expect(findExternalImages(bomb)).rejects.toThrow('too large once unpacked')
+    await expect(repairLinkedEmbeddedImages(bomb)).rejects.toThrow('too large once unpacked')
+  }, 20_000)
+
+  it('reads unclosed tags in linear time', async () => {
+    const unclosed = await pack({
+      [RELS]: `<Relationship Id="rId2" Type="${IMAGE_TYPE}" Target="media/a.png"/>${'<Relationship '.repeat(200_000)}`,
+      'word/media/a.png': 'x',
+      'word/document.xml':
+        '<w:drawing>'.repeat(200_000) +
+        '<a:blip '.repeat(200_000) +
+        `<w:drawing><a:blip r:embed="rId2"/><wp:extent ${'cx="1" '.repeat(100_000)}</w:drawing>`,
+    })
+    const start = performance.now()
+    expect(await findExternalImages(unclosed)).toEqual([])
+    expect((await repairLinkedEmbeddedImages(unclosed)).repaired).toBe(0)
+    expect(performance.now() - start).toBeLessThan(3_000)
+  }, 20_000)
+})

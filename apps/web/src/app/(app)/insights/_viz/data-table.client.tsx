@@ -16,8 +16,8 @@ import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsUpDown } from 'lucide-react'
 import { Select, cn } from '@beaconhs/ui'
 import {
+  conditionalRules,
   resolveCellStyle,
-  type CfRule,
   type FlatResult,
   type ResultColumn,
   type VizSettings,
@@ -49,7 +49,7 @@ export function DataTable({
   const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(null)
   const [pagination, setPagination] = useState({ rows: result.rows, page: 0 })
   const [pageSize, setPageSize] = useState(25)
-  const rules = (settings.conditionalFormats as CfRule[] | undefined) ?? []
+  const rules = useMemo(() => conditionalRules(settings), [settings])
 
   const sorted = useMemo(() => {
     if (!sort) return result.rows

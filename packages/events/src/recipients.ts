@@ -17,6 +17,8 @@ import {
   tenantUsers,
   users,
 } from '@beaconhs/db/schema'
+import { resolveMembershipAccess } from '@beaconhs/tenant'
+import { canSeeRecord } from '@beaconhs/tenant/visibility'
 import { resolveComplianceReminderPolicy, type ResolvedMember } from '@beaconhs/compliance'
 
 export const DEFAULT_ROLES_BY_CATEGORY: Readonly<Record<string, string[]>> = {
@@ -54,13 +56,15 @@ export async function isNotificationCategoryEnabled(
 /**
  * Canonical automatic-notification audience resolver. A saved category row is
  * authoritative; a missing row uses the built-in roles. Every returned user is
- * an active member of this tenant.
+ * an active member of this tenant. With a record, people reached only through their role
+ * must be able to open it; users and groups the workspace chose by name are kept.
  */
 export async function resolveNotificationAudienceUserIds(
   tx: Database,
   tenantId: string,
   category: string,
   extraUserIds: string[] = [],
+  record?: { prefix: string; siteId: string | null },
 ): Promise<string[]> {
   const [settings] = await tx
     .select()
@@ -85,8 +89,13 @@ export async function resolveNotificationAudienceUserIds(
     : (DEFAULT_ROLES_BY_CATEGORY[category] ?? ['tenant_admin'])
   if (roleKeys.length > 0) {
     const members = await tx
-      .select({ userId: tenantUsers.userId })
+      .selectDistinct({
+        userId: tenantUsers.userId,
+        membershipId: tenantUsers.id,
+        isSuperAdmin: users.isSuperAdmin,
+      })
       .from(tenantUsers)
+      .innerJoin(users, eq(users.id, tenantUsers.userId))
       .innerJoin(roleAssignments, eq(roleAssignments.tenantUserId, tenantUsers.id))
       .innerJoin(roles, eq(roles.id, roleAssignments.roleId))
       .where(
@@ -96,7 +105,15 @@ export async function resolveNotificationAudienceUserIds(
           inArray(roles.key, roleKeys),
         ),
       )
-    for (const member of members) candidates.add(member.userId)
+    for (const { userId, membershipId, isSuperAdmin } of members) {
+      if (candidates.has(userId)) continue
+      if (record) {
+        const { permissions, scopes } = await resolveMembershipAccess(tx, membershipId)
+        const viewer = { isSuperAdmin, permissions, scopes, membership: null, personId: null }
+        if (!(await canSeeRecord(viewer, tx, record))) continue
+      }
+      candidates.add(userId)
+    }
   }
   if (candidates.size === 0) return []
 

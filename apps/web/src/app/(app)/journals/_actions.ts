@@ -25,6 +25,7 @@ import { AI_VISION_LIMITS, describePhoto, extractEntryMeta } from '@beaconhs/ai'
 import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
 import { getObject, headObject } from '@beaconhs/storage'
 import type { RequestContext } from '@beaconhs/tenant'
+import { consumeRateLimit } from '@beaconhs/jobs/rate-limit'
 import { requireRequestContext } from '@/lib/auth'
 import { getTenantAiConfig, getTenantAutoJournalAi } from '@/lib/ai-config'
 import { aiRequestRefusal } from '@/lib/ai-request-limit'
@@ -627,12 +628,23 @@ export async function describeJournalPhoto(
   }
   if (!insight) return { ok: false, error: 'No insight produced.' }
 
-  await ctx.db((tx) =>
-    tx
+  // The entry may have been submitted while the model was working.
+  const saved = await ctx.db(async (tx) => {
+    const [entry] = await tx
+      .select({ id: journalEntries.id })
+      .from(journalEntries)
+      .where(where)
+      .limit(1)
+      .for('update')
+    if (!entry) return false
+    const rows = await tx
       .update(journalEntryPhotos)
       .set({ caption: insight.caption })
-      .where(eq(journalEntryPhotos.id, photoId)),
-  )
+      .where(eq(journalEntryPhotos.id, photoId))
+      .returning({ id: journalEntryPhotos.id })
+    return rows.length > 0
+  })
+  if (!saved) return { ok: false, error: 'Photo not found.' }
   await recordAudit(ctx, {
     entityType: 'journal_entry',
     entityId: photo.entryId,
@@ -740,6 +752,15 @@ export async function emailEntry(id: string): Promise<ActionOk<{ sent: number }>
     tx.select({ id: journalEntries.id }).from(journalEntries).where(where).limit(1),
   )
   if (!visible) return { ok: false, error: 'Entry not found.' }
+  const person = ctx.impersonation?.actor.userId ?? ctx.userId
+  for (const { key, limit } of [
+    { key: `journal-email-entry:${ctx.tenantId}:${id}`, limit: 3 },
+    { key: `journal-email-person:${ctx.tenantId}:${person}`, limit: 30 },
+  ]) {
+    const { allowed } = await consumeRateLimit({ key, limit, windowSeconds: 3600 })
+    if (!allowed)
+      return { ok: false, error: 'You have sent many emails in the last hour. Try again later.' }
+  }
   const sent = await sendJournalEntryEmail(ctx, id)
   if (sent === 0) {
     return {

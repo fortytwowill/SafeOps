@@ -11,7 +11,11 @@ import { authenticateApiKey } from '@/lib/api/auth'
 import { BUILDER_APP_READ_PERMISSION, listBuilderAppOpenApiEntities } from '@/lib/api/builder-apps'
 import { ApiError, errorResponse, noStore } from '@/lib/api/errors'
 import { buildOpenApiDocument } from '@/lib/api/openapi'
-import { keyHasPermission, PUBLIC_API_ENTITIES } from '@/lib/api/permissions'
+import {
+  keyHasPermission,
+  PUBLIC_API_ENTITIES,
+  readPermissionForEntity,
+} from '@/lib/api/permissions'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -34,6 +38,7 @@ export async function GET(req: Request): Promise<NextResponse> {
     const customColumns = await ctx.db(async (tx) => {
       const out: Record<string, ReportEntityColumn[]> = {}
       for (const entity of PUBLIC_API_ENTITIES) {
+        if (!keyHasPermission(key.permissions, readPermissionForEntity(entity))) continue
         const cols = await loadBeaconCustomReportColumns(tx, entity.table)
         if (cols.length) out[entity.key] = cols
       }
