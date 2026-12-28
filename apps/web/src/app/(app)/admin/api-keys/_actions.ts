@@ -2,12 +2,14 @@ import { createHash, randomBytes } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import type { Database } from '@beaconhs/db'
 import { apiKeys, formTemplates } from '@beaconhs/db/schema'
-import { assertNotImpersonating } from '@beaconhs/tenant'
+import { assertNotImpersonating, type RequestContext } from '@beaconhs/tenant'
+import { templateAccessWhere } from '@/app/(app)/apps/_lib/access'
 import { GRANT_CEILING_ERROR, loadGrantCeiling } from '@/lib/access-grants'
 import { recordAuditInTransaction } from '@/lib/audit'
+import { getEffectiveRoleKeys } from '@/lib/effective-roles'
 import { requireApiKeyAdmin } from './_guard'
 import {
   readApiKeyExpiresAt,
@@ -28,14 +30,22 @@ async function requireApiKeyWriter() {
 
 class ApiKeyMutationError extends Error {}
 
-async function validateBuilderTemplateIds(tx: Database, requested: string[]): Promise<void> {
+/** A key reads and writes an app's records, so its author must be able to open the app. */
+async function validateBuilderTemplateIds(
+  ctx: RequestContext,
+  tx: Database,
+  requested: string[],
+  alreadyGranted: string[] = [],
+): Promise<void> {
   if (requested.length === 0) return
+  const access = templateAccessWhere(ctx, await getEffectiveRoleKeys(ctx, tx), 'operate')
   const rows = await tx
     .select({ id: formTemplates.id })
     .from(formTemplates)
     .where(
       and(
         inArray(formTemplates.id, requested),
+        or(inArray(formTemplates.id, alreadyGranted), access),
         eq(formTemplates.status, 'published'),
         isNull(formTemplates.deletedAt),
       ),
@@ -89,7 +99,7 @@ export async function createApiKey(formData: FormData) {
       if (!(await loadGrantCeiling(ctx, tx))(permissions)) {
         throw new ApiKeyMutationError(GRANT_CEILING_ERROR)
       }
-      await validateBuilderTemplateIds(tx, builderTemplateIds)
+      await validateBuilderTemplateIds(ctx, tx, builderTemplateIds)
       const [created] = await tx
         .insert(apiKeys)
         .values({
@@ -179,7 +189,7 @@ export async function updateApiKey(formData: FormData) {
       if (!(await loadGrantCeiling(ctx, tx))(granted)) {
         throw new ApiKeyMutationError(GRANT_CEILING_ERROR)
       }
-      await validateBuilderTemplateIds(tx, builderTemplateIds)
+      await validateBuilderTemplateIds(ctx, tx, builderTemplateIds, before.builderTemplateIds)
 
       if (
         before.name === name &&

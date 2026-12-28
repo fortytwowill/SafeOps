@@ -52,6 +52,8 @@ import { parseListParams, pickString } from '@/lib/list-params'
 import { permissionGroupLabel } from '@/lib/permissions-meta'
 import { PermissionMatrix } from '../roles/_components/permission-matrix'
 import { createApiKey, dismissReveal, revokeApiKey } from './_actions'
+import { templateAccessWhere } from '@/app/(app)/apps/_lib/access'
+import { getEffectiveRoleKeys } from '@/lib/effective-roles'
 import { requireApiKeyAdmin } from './_guard'
 import { apiKeyIdFromRevealCookie } from './_reveal-cookie'
 
@@ -184,11 +186,11 @@ export default async function ApiKeysPage({
         },
       }
     }),
-    ctx.db((tx) =>
+    ctx.db(async (tx) =>
       tx
         .select({ id: formTemplates.id, name: formTemplates.name })
         .from(formTemplates)
-        .where(and(eq(formTemplates.status, 'published'), isNull(formTemplates.deletedAt)))
+        .where(templateAccessWhere(ctx, await getEffectiveRoleKeys(ctx, tx), 'operate'))
         .orderBy(asc(formTemplates.name)),
     ),
   ])

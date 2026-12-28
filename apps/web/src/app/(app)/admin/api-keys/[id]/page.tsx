@@ -2,7 +2,7 @@ import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/
 
 import { GeneratedText, GeneratedValue, useGeneratedValueTranslations } from '@/i18n/generated'
 import { notFound } from 'next/navigation'
-import { and, asc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, isNull, or, sql } from 'drizzle-orm'
 import {
   Badge,
   Button,
@@ -21,6 +21,8 @@ import { isUuid } from '@/lib/list-params'
 import { PERMISSION_GROUPS } from '@/lib/permissions-meta'
 import { PermissionMatrix } from '../../roles/_components/permission-matrix'
 import { revokeApiKey, updateApiKey } from '../_actions'
+import { templateAccessWhere } from '@/app/(app)/apps/_lib/access'
+import { getEffectiveRoleKeys } from '@/lib/effective-roles'
 import { requireApiKeyAdmin } from '../_guard'
 
 export async function generateMetadata() {
@@ -104,11 +106,24 @@ export default async function ApiKeyEditPage({
         .limit(1)
       return row ?? null
     }),
-    ctx.db((tx) =>
+    ctx.db(async (tx) =>
       tx
         .select({ id: formTemplates.id, name: formTemplates.name })
         .from(formTemplates)
-        .where(and(eq(formTemplates.status, 'published'), isNull(formTemplates.deletedAt)))
+        .where(
+          and(
+            eq(formTemplates.status, 'published'),
+            isNull(formTemplates.deletedAt),
+            or(
+              templateAccessWhere(ctx, await getEffectiveRoleKeys(ctx, tx), 'operate'),
+              // Apps the key already has stay listed, or saving would drop them.
+              sql`${formTemplates.id}::text in (
+                select jsonb_array_elements_text(${apiKeys.builderTemplateIds})
+                from ${apiKeys} where ${apiKeys.id} = ${id}
+              )`,
+            ),
+          ),
+        )
         .orderBy(asc(formTemplates.name)),
     ),
   ])
