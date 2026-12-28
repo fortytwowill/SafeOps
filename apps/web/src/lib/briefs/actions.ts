@@ -175,10 +175,13 @@ export async function saveBrief(input: {
         })
         .where(eq(briefs.id, input.id))
       if (changed) {
-        await tx
+        const schedules = await tx
           .update(briefSchedules)
           .set({ ...runAsActor(ctx), updatedAt: new Date() })
           .where(eq(briefSchedules.briefId, input.id))
+          .returning({ id: briefSchedules.id })
+        // The schedules now run with this member's access, so an impersonator may not cause it.
+        if (schedules.length > 0) assertNotImpersonating(ctx, 'brief schedules')
       }
       return { specVersion, changed }
     })
