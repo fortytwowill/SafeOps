@@ -65,6 +65,13 @@ describe('record search independent of visible table columns', () => {
     expect(query.sql).not.toContain('emergency_contact')
   })
 
+  it('finds people at the equipment station by name or number, never by email address', () => {
+    const query = compile('station_people', 'casey@example.test')
+    expect(query.sql).toContain('"people"."last_name" ilike')
+    expect(query.sql).toContain('"people"."employee_no" ilike')
+    expect(query.sql).not.toContain('email')
+  })
+
   it('matches document keys/descriptions, hazard scope/location and corrective-action resolution details', () => {
     expect(compile('documents', 'DOC-001').sql).toContain('"documents"."key" ilike')
     expect(compile('documents', 'fall protection').sql).toContain('"documents"."description" ilike')

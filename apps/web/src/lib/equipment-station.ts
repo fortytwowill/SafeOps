@@ -215,7 +215,7 @@ export async function searchStationCore(
     .where(
       and(
         activePeopleWhere(),
-        match === 'code' ? eq(people.employeeNo, q) : recordSearchWhere('people', q),
+        match === 'code' ? eq(people.employeeNo, q) : recordSearchWhere('station_people', q),
       ),
     )
     .orderBy(people.lastName, people.firstName)
