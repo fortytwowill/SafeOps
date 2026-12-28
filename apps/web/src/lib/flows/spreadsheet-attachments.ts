@@ -4,12 +4,17 @@ import ExcelJS from 'exceljs'
 import { and, eq, inArray } from 'drizzle-orm'
 import { attachments } from '@beaconhs/db/schema'
 import type { EmailAttachment } from '@beaconhs/jobs'
+import { assertXlsxLoadable } from '@beaconhs/office'
 import { getObject } from '@beaconhs/storage'
 import type { RequestContext } from '@beaconhs/tenant'
 
 const XLSX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 const MAX_TEMPLATE_BYTES = 10 * 1024 * 1024
 const MAX_WORKBOOK_CELLS = 250_000
+// ExcelJS visits every position up to the last cell of each row, and every row
+// up to the last one, whether or not it holds anything.
+const MAX_WORKBOOK_POSITIONS = 5_000_000
+const MAX_ROWS = 1_048_576
 
 type SpreadsheetAttachmentConfig = {
   templateAttachmentId: string
@@ -87,6 +92,56 @@ async function loadSignatureImages(
   return result
 }
 
+type Reconcile = (model: { definedNames?: { ranges: string[] }[] }, options: unknown) => void
+type CellMatrix = {
+  addCell(ref: string): void
+  addCellEx(address: { top?: number; left: number; bottom: number; right: number }): void
+}
+
+/** Load a template, refusing one that would hold up or exhaust the process. */
+async function loadTemplate(bytes: Buffer): Promise<ExcelJS.Workbook> {
+  await assertXlsxLoadable(bytes)
+  const workbook = new ExcelJS.Workbook()
+  // ExcelJS makes an object for every cell a defined name covers. This runs once
+  // it has read the names and set the print areas aside, before it expands them,
+  // and lets ExcelJS decode each reference so that both see the same range.
+  const xlsx = workbook.xlsx as unknown as { reconcile: Reconcile }
+  const names = workbook.definedNames as unknown as { getMatrix(name: string): CellMatrix }
+  const reconcile = xlsx.reconcile.bind(xlsx)
+  xlsx.reconcile = (model, options) => {
+    reconcile(model, options)
+    let named = 0
+    const matrix = names.getMatrix('')
+    matrix.addCellEx = ({ top, left, bottom, right }) => {
+      // A single cell or whole columns have no top, and whole rows no left or
+      // right: ExcelJS then makes no cells, but still steps through the rows.
+      const width = right - left + 1 || 1 / 1_000
+      named += top ? (bottom - top + 1) * width : 1
+      // Past the last row ExcelJS could step forever.
+      if (named > MAX_WORKBOOK_CELLS || bottom > MAX_ROWS) {
+        throw new Error('Spreadsheet has defined names that cover too many cells.')
+      }
+    }
+    for (const { ranges } of model.definedNames ?? []) {
+      for (const range of ranges) matrix.addCell(range)
+    }
+  }
+  await workbook.xlsx.load(bytes as unknown as Parameters<typeof workbook.xlsx.load>[0])
+
+  // Rows are looked up one by one because eachRow() already makes that visit.
+  let positions = 0
+  for (const worksheet of workbook.worksheets) {
+    const { rowCount } = worksheet
+    for (let number = 1; number <= rowCount; number++) {
+      positions += 1 + (worksheet.findRow(number)?.cellCount ?? 0)
+      if (positions > MAX_WORKBOOK_POSITIONS) {
+        throw new Error('Spreadsheet has cells too far to the right or too far down.')
+      }
+    }
+  }
+  return workbook
+}
+
 async function fillWorkbook(
   ctx: RequestContext,
   bytes: Buffer,
@@ -95,8 +150,7 @@ async function fillWorkbook(
   if (bytes.length === 0 || bytes.length > MAX_TEMPLATE_BYTES) {
     throw new Error('Flow XLSX templates must be between 1 byte and 10 MiB.')
   }
-  const workbook = new ExcelJS.Workbook()
-  await workbook.xlsx.load(bytes as unknown as Parameters<typeof workbook.xlsx.load>[0])
+  const workbook = await loadTemplate(bytes)
   const signatures = signatureValues(values)
   const signatureImages = await loadSignatureImages(ctx, signatures)
   const additional = additionalInformation(values)
@@ -112,12 +166,19 @@ async function fillWorkbook(
       })
     })
     if (signatureNameRow !== null && signatures.length > 1) {
+      if (worksheet.columnCount * signatures.length > MAX_WORKBOOK_CELLS) {
+        throw new Error(`Flow XLSX templates may contain at most ${MAX_WORKBOOK_CELLS} cells.`)
+      }
       worksheet.duplicateRow(signatureNameRow, signatures.length - 1, true)
     }
 
     worksheet.eachRow((row) => {
       row.eachCell({ includeEmpty: false }, (cell) => {
-        visitedCells += 1
+        // A signature marker writes one cell for each signature.
+        visitedCells +=
+          typeof cell.value === 'string' && cell.value.startsWith('{{SIGNATURE-')
+            ? signatures.length || 1
+            : 1
         if (visitedCells > MAX_WORKBOOK_CELLS) {
           throw new Error(`Flow XLSX templates may contain at most ${MAX_WORKBOOK_CELLS} cells.`)
         }
