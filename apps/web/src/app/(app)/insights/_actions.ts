@@ -47,10 +47,14 @@ const LayoutSchema = z.object({
 async function ownedDashboard(
   ctx: RequestContext,
   id: string,
-): Promise<{ name: string; layout: InsightDashboardLayout } | null> {
+): Promise<Pick<typeof insightDashboards.$inferSelect, 'name' | 'layout' | 'status'> | null> {
   const [d] = await ctx.db((tx) =>
     tx
-      .select({ name: insightDashboards.name, layout: insightDashboards.layout })
+      .select({
+        name: insightDashboards.name,
+        layout: insightDashboards.layout,
+        status: insightDashboards.status,
+      })
       .from(insightDashboards)
       .where(
         and(
@@ -62,6 +66,13 @@ async function ownedDashboard(
       .limit(1),
   )
   return d ?? null
+}
+
+/** Other people see a published dashboard, so changing one needs the publish permission. */
+function publishedRefusal(ctx: RequestContext, dashboard: { status: string }): Err | null {
+  return dashboard.status === 'published' && !canPublishInsights(ctx)
+    ? { ok: false, error: 'You can’t change a published dashboard.' }
+    : null
 }
 
 export async function createDashboard(name: string): Promise<Ok<{ id: string }> | Err> {
@@ -122,6 +133,8 @@ export async function renameDashboard(
   if (!parsedName.ok) return parsedName
   const dashboard = await ownedDashboard(ctx, id)
   if (!dashboard) return { ok: false, error: 'Dashboard not found.' }
+  const refusal = publishedRefusal(ctx, dashboard)
+  if (refusal) return refusal
   if (dashboard.name === parsedName.value) return { ok: true, name: parsedName.value }
   const [renamed] = await ctx.db((tx) =>
     tx
@@ -154,6 +167,8 @@ export async function deleteDashboard(id: string): Promise<Ok | Err> {
   if (!canViewInsights(ctx)) return { ok: false, error: 'You don’t have access to Insights.' }
   const dashboard = await ownedDashboard(ctx, id)
   if (!dashboard) return { ok: false, error: 'Dashboard not found.' }
+  const refusal = publishedRefusal(ctx, dashboard)
+  if (refusal) return refusal
   // Soft delete — insight_dashboards carries deletedAt and every reader filters
   // on it, matching the cards' delete model.
   await ctx.db((tx) =>
@@ -175,7 +190,10 @@ export async function saveDashboardLayout(input: {
 }): Promise<Ok | Err> {
   const ctx = await requireRequestContext()
   if (!canViewInsights(ctx)) return { ok: false, error: 'You don’t have access to Insights.' }
-  if (!(await ownedDashboard(ctx, input.id))) return { ok: false, error: 'Dashboard not found.' }
+  const dashboard = await ownedDashboard(ctx, input.id)
+  if (!dashboard) return { ok: false, error: 'Dashboard not found.' }
+  const refusal = publishedRefusal(ctx, dashboard)
+  if (refusal) return refusal
   const parsed = LayoutSchema.safeParse(input.layout)
   if (!parsed.success) return { ok: false, error: 'Invalid layout.' }
   const widgets = parsed.data.widgets.filter(
@@ -222,7 +240,10 @@ export async function saveDashboardParams(input: {
 }): Promise<Ok | Err> {
   const ctx = await requireRequestContext()
   if (!canViewInsights(ctx)) return { ok: false, error: 'You don’t have access to Insights.' }
-  if (!(await ownedDashboard(ctx, input.id))) return { ok: false, error: 'Dashboard not found.' }
+  const dashboard = await ownedDashboard(ctx, input.id)
+  if (!dashboard) return { ok: false, error: 'Dashboard not found.' }
+  const refusal = publishedRefusal(ctx, dashboard)
+  if (refusal) return refusal
 
   const parsed = ParamsSchema.safeParse({ params: input.params, paramMap: input.paramMap })
   if (!parsed.success) return { ok: false, error: 'Invalid parameters.' }

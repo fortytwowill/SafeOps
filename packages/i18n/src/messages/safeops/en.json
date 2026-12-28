@@ -1774,7 +1774,9 @@
     "m_0c834b9db7b971": "Updated criterion: \"{value0}\"",
     "m_1534a055c0614b": "Reordered the criteria sections",
     "m_1d168a5641d51c": "Renamed a criteria group",
-    "m_073faa7ca1dbc5": "Could not save the Card."
+    "m_073faa7ca1dbc5": "Could not save the Card.",
+    "m_0663a983d16047": "You can’t change a published Card.",
+    "m_08a108a75847b7": "You can’t change a published dashboard."
   },
   "Languages": {
     "fr": "French (Canada)",
