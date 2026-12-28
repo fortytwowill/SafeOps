@@ -1,5 +1,5 @@
 // Tiny CSV emitter for list-page exports. RFC 4180-style: comma separator,
-// CRLF terminators, fields containing comma/quote/newline are quoted with
+// CRLF terminators, fields containing a separator, quote or newline are quoted with
 // internal quotes doubled. String fields starting with a formula trigger
 // (=, +, -, @, tab, CR) are prefixed with an apostrophe so Excel/Sheets treat
 // user-entered text as a literal instead of executing it.
@@ -40,9 +40,15 @@ export function csvRow(values: (string | number | null | undefined)[]): string {
       if (v === null || v === undefined) return ''
       let s = String(v)
       // Formula-injection hardening. Real numbers pass through untouched so
-      // negative values stay numeric; only text fields are neutralised.
-      if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`
-      if (/[",\r\n]/.test(s)) {
+      // negative values stay numeric; only text fields are neutralised. A
+      // spreadsheet set to split on ';' or tab (common in French and Spanish)
+      // ignores quotes in the middle of its cell, so a formula after such a
+      // separator or a line break is neutralised too.
+      if (typeof v === 'string') {
+        if (/^[=+\-@\t\r\n]/.test(s)) s = `'${s}`
+        s = s.replace(/[;\t\r\n]\s*(?=[=+@]|-\S)/g, "$&'")
+      }
+      if (/[",;\t\r\n]/.test(s)) {
         return `"${s.replace(/"/g, '""')}"`
       }
       return s
