@@ -11,6 +11,7 @@ import type { BhqlResult } from '@beaconhs/analytics'
 import { runAuthorizedBhql } from '@/lib/analytics-access'
 import { requireRequestContext } from '@/lib/auth'
 import { canPublishInsights, canViewInsights } from '../../_access'
+import { cardErrorMessage } from '../../_error'
 import { loadInsightRoleOptions } from '../../_visibility'
 import { loadCard } from '../_data'
 import { VizRenderer } from '../../_viz/viz-renderer.client'
@@ -85,7 +86,7 @@ export default async function CardPage({
         trustedSystemCard: isTrustedSystemCard(card),
       })
     } catch (e) {
-      error = e instanceof Error ? e.message : 'Could not run this card.'
+      error = cardErrorMessage(e)
     }
   }
 
