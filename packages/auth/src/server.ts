@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { configuredSecret } from '@beaconhs/crypto'
 import { betterAuth } from 'better-auth'
-import { createAuthMiddleware } from 'better-auth/api'
+import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { magicLink } from 'better-auth/plugins'
 import { nextCookies } from 'better-auth/next-js'
 import { and, asc, eq } from 'drizzle-orm'
@@ -32,6 +32,8 @@ export type AuthEmailContext = {
 }
 
 const authEmailContext = new AsyncLocalStorage<AuthEmailContext>()
+/** Longest name a person can give their own account. */
+export const ACCOUNT_NAME_MAX_LENGTH = 200
 const SIGN_IN_LINK_TTL_SECONDS = 15 * 60
 let authPool: Pool | undefined
 
@@ -275,6 +277,9 @@ function createAuth() {
       // The cookie cache may answer a session read only. Other endpoints look the
       // session up, so a revoked one cannot act or have its cached copy re-signed.
       before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === '/update-user' && ctx.body?.name?.length > ACCOUNT_NAME_MAX_LENGTH) {
+          throw new APIError('BAD_REQUEST', { message: 'Name must be 200 characters or fewer.' })
+        }
         // `/account-info` already looks it up and rejects unknown query keys.
         if (ctx.path === '/get-session' || ctx.path === '/account-info') return
         return { context: { query: { ...ctx.query, disableCookieCache: true } } }
