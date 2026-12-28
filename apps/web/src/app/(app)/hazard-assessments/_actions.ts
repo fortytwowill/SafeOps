@@ -83,7 +83,7 @@ import {
 } from './_assessment-rules'
 import { copyAssessmentInTransaction } from './_copy-assessment'
 import { withCopiedAttachments } from '@/lib/copy-attachments'
-import { nullableText, postedFlag } from './_assessment-inputs'
+import { boundedText, nullableText, postedFlag } from './_assessment-inputs'
 
 // All HazID server actions assume a tenant is active (see HazidCtx).
 async function ctxWithTenant(): Promise<HazidCtx> {
@@ -171,6 +171,8 @@ async function createAssessment(formData: FormData): Promise<{ id: string }> {
   const siteOrgUnitId = String(formData.get('siteOrgUnitId') ?? '').trim() || null
   const projectOrgUnitId = String(formData.get('projectOrgUnitId') ?? '').trim() || null
   const locationOnSite = String(formData.get('locationOnSite') ?? '').trim() || null
+  if (locationOnSite && locationOnSite.length > 500)
+    throw new Error('Specific location is too long.')
   const occurredAtRaw = String(formData.get('occurredAt') ?? '')
   const supervisorPersonId = String(formData.get('supervisorPersonId') ?? '').trim() || null
   // jobScope is rich-text HTML; sanitize it and treat an empty editor
@@ -1174,7 +1176,7 @@ export async function updateHazard(formData: FormData) {
   // same parse rules and the same row writer).
   const updates: AssessmentHazardUpdate = {}
   if (formData.has('specificControls'))
-    updates.specificControls = nullableText(formData.get('specificControls'))
+    updates.specificControls = boundedText(formData.get('specificControls'), 'Controls')
   if (formData.has('applicable')) updates.applicable = postedFlag(formData.get('applicable'))
   if (formData.has('standardControls'))
     updates.standardControls = nullableText(formData.get('standardControls'))
@@ -1998,7 +2000,7 @@ export async function createAssessmentType(formData: FormData) {
 function nullableRichText(v: FormDataEntryValue | null): string | null {
   const raw = nullableText(v)
   if (!raw) return null
-  if (isRichTextTooCostly(raw)) throw new Error('Content too large')
+  if (raw.length > 200_000 || isRichTextTooCostly(raw)) throw new Error('Content too large')
   const clean = sanitizeDocumentHtml(raw)
   return htmlToText(clean) ? clean : null
 }
