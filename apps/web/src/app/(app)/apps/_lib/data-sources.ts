@@ -25,6 +25,7 @@ import {
   formResponses,
   formResponseStatus,
   formTemplates,
+  formTemplateVersions,
   type DataSource,
   type DataSourceColumn,
 } from '@beaconhs/db/schema'
@@ -33,7 +34,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { getEffectiveRoleKeys } from '@/lib/effective-roles'
 import { isUuid } from '@/lib/list-params'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
-import { templateAccessWhere } from './access'
+import { isTemplateBuilder, templateAccessWhere } from './access'
 import {
   DataSourceQueryInputError,
   assertDataSourceColumn,
@@ -316,6 +317,37 @@ async function resolveSource(tx: Database, sourceKey: string): Promise<DataSourc
   return source ?? null
 }
 
+/**
+ * Reference rows have no audience of their own: a member reads them through an
+ * app that uses the source. People who build apps may use every source.
+ */
+async function mayReadReferenceSource(
+  ctx: RequestContext,
+  tx: Database,
+  sourceKey: string,
+  templateId: string,
+): Promise<boolean> {
+  if (isTemplateBuilder(ctx)) return true
+  if (!isUuid(templateId)) return false
+  const [app] = await tx
+    .select({ id: formTemplates.id })
+    .from(formTemplates)
+    .innerJoin(formTemplateVersions, eq(formTemplateVersions.templateId, formTemplates.id))
+    .where(
+      and(
+        eq(formTemplates.id, templateId),
+        templateAccessWhere(ctx, await getEffectiveRoleKeys(ctx, tx), 'operate'),
+        sql`jsonb_path_exists(
+          ${formTemplateVersions.schema},
+          '$.**.sourceKey ? (@ == $key)',
+          jsonb_build_object('key', ${sourceKey}::text)
+        )`,
+      ),
+    )
+    .limit(1)
+  return !!app
+}
+
 function emptyQueryResult(page: number, pageSize: number): DataQueryResult {
   return { columns: [], rows: [], total: 0, page, pageSize, selectedRow: null }
 }
@@ -353,6 +385,8 @@ export async function listDataSources(): Promise<DataSourceSummary[]> {
  */
 export async function queryDataSource(args: {
   sourceKey: string
+  /** The app whose field shows the source. */
+  templateId: string
   where?: WhereClause[]
   filterColumn?: string
   filterValue?: unknown
@@ -382,6 +416,9 @@ export async function queryDataSource(args: {
       : '__rowId'
 
     if (source.kind === 'reference') {
+      if (!(await mayReadReferenceSource(ctx, tx, sourceKey, args.templateId))) {
+        return emptyQueryResult(page, pageSize)
+      }
       const predicates = filterPredicates(filters, referenceText, referenceJson)
       const filteredWhere = and(
         eq(dataSourceRows.dataSourceId, source.id),
@@ -474,6 +511,7 @@ export async function queryDataSource(args: {
  */
 export async function aggregateDataSource(args: {
   sourceKey: string
+  templateId: string
   fn: AggregateFn
   column?: string
   groupBy?: string
@@ -503,6 +541,9 @@ export async function aggregateDataSource(args: {
     const groupLimit = groupBy ? normalizeDataSourceGroupLimit(args.groupLimit) : undefined
 
     if (source.kind === 'reference') {
+      if (!(await mayReadReferenceSource(ctx, tx, sourceKey, args.templateId))) {
+        return { value: null, total: 0 }
+      }
       const where = and(
         eq(dataSourceRows.dataSourceId, source.id),
         isNull(dataSourceRows.deletedAt),
