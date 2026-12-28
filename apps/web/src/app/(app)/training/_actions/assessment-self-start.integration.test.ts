@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { createClient, withTenant } from '@beaconhs/db'
 import {
@@ -11,11 +11,12 @@ import {
   trainingCourseModules,
   trainingCourses,
   trainingEnrollments,
+  trainingLessonProgress,
   trainingLessons,
   users,
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
-import { startLessonQuiz } from '../learn/_actions'
+import { markLessonComplete, startLesson, startLessonQuiz } from '../learn/_actions'
 import { startAssessmentAttempt, submitAssessmentAttempt } from './assessments'
 
 vi.mock('server-only', () => ({}))
@@ -176,4 +177,49 @@ it('issues no course record for a lesson quiz taken outside the course', async (
 
 it('still issues the record for an assessment that is not a lesson quiz', async () => {
   expect(await passSelfStarted(plainTypeId)).toBeTruthy()
+})
+
+it('counts the minimum time of one lesson at a time and keeps it across visits', async () => {
+  const [first, second] = [randomUUID(), randomUUID()]
+  await ctx.db((tx) =>
+    tx.insert(trainingLessons).values(
+      [first, second].map((id) => ({
+        id,
+        tenantId,
+        courseId,
+        moduleId,
+        title: 'Timed',
+        kind: 'rich' as const,
+        completionRule: 'min_time' as const,
+        minTimeSeconds: 600,
+      })),
+    ),
+  )
+  /** Let time pass by moving every running clock back. */
+  const wait = (seconds: number) =>
+    admin.sql`update training_lesson_progress
+      set started_at = started_at - make_interval(secs => ${seconds}) where tenant_id = ${tenantId}`
+  try {
+    await startLesson(enrollmentId, first)
+    await startLesson(enrollmentId, second)
+    await wait(601)
+    await expect(markLessonComplete(enrollmentId, first)).rejects.toThrow('10 more minutes')
+    await startLesson(enrollmentId, first)
+    await wait(400)
+    await startLesson(enrollmentId, second)
+    await wait(5)
+    await expect(markLessonComplete(enrollmentId, first)).rejects.toThrow('4 more minutes')
+    await startLesson(enrollmentId, first)
+    await wait(200)
+    await markLessonComplete(enrollmentId, first)
+    await markLessonComplete(enrollmentId, second)
+  } finally {
+    await admin.db
+      .delete(trainingLessonProgress)
+      .where(eq(trainingLessonProgress.enrollmentId, enrollmentId))
+    await admin.db
+      .update(trainingLessons)
+      .set({ deletedAt: new Date() })
+      .where(inArray(trainingLessons.id, [first, second]))
+  }
 })
