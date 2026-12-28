@@ -1,4 +1,5 @@
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto'
+import { configuredSecret } from '@beaconhs/crypto'
 import { and, eq, isNull } from 'drizzle-orm'
 import { db, withSuperAdmin, type Database } from '@beaconhs/db'
 import { auditLog, tenants, tenantUsers, users } from '@beaconhs/db/schema'
@@ -52,7 +53,7 @@ type InviteInspection = {
 }
 
 function sourceSecret(): string {
-  const secret = process.env.BETTER_AUTH_SECRET
+  const secret = configuredSecret('BETTER_AUTH_SECRET')
   if (secret) return secret
   if (process.env.NODE_ENV !== 'test') {
     throw new Error('[auth] BETTER_AUTH_SECRET is required to sign invite grants.')

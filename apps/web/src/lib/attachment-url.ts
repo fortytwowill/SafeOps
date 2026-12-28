@@ -1,7 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { configuredSecret } from '@beaconhs/crypto'
 
 function capabilitySecret(): string {
-  const secret = process.env.ATTACHMENT_CAPABILITY_SECRET
+  const secret = configuredSecret('ATTACHMENT_CAPABILITY_SECRET')
   if (secret && secret.length >= 32) return secret
   if (process.env.NODE_ENV === 'test') return 'beaconhs-local-attachment-capability-secret'
   throw new Error('ATTACHMENT_CAPABILITY_SECRET must be configured with at least 32 characters')
