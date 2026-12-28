@@ -230,7 +230,7 @@ function formatFrom(name?: string, email?: string): string | null {
 
 /** RFC 5322 display name. Unquoted, a comma in a person's name starts a second address. */
 function quoteDisplayName(name: string): string {
-  return /[()[\]:;@\\,."]/.test(name) ? `"${name.replace(/["\\]/g, '\\$&')}"` : name
+  return /[()<>[\]:;@\\,."]/.test(name) ? `"${name.replace(/["\\]/g, '\\$&')}"` : name
 }
 
 /** Build a transport from already-plaintext config, or null when incomplete. */
