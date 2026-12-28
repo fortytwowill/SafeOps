@@ -16,10 +16,26 @@ const MAX_NODES = 20_000
 class EmailDesignTooLargeError extends Error {}
 
 type Declaration = { name: string; value: string }
-type JuiceUtils = { utils: { parseCSS(css: string): [string, Declaration[]][] } }
+type JuiceUtils = {
+  utils: { parseCSS(css: string, options?: { strict: boolean }): [string, Declaration[]][] }
+}
 // juice's index.d.ts leaves out `utils`, which holds the parser juice itself uses.
 const untypedJuice: unknown = juice
 const { utils } = untypedJuice as JuiceUtils
+
+/** Every spelling juice accepts: `VAR(` and `var (` are substituted too. */
+const VAR_CALL = /var\s*\(/gi
+
+/** The declarations juice reads from a style attribute, which can hold quoted semicolons. */
+function styleAttributeDeclarations(style: string | undefined): Declaration[] {
+  if (!style || !/--|var/i.test(style)) return []
+  try {
+    return utils.parseCSS(`* { ${style} } `, { strict: true })[0]?.[1] ?? []
+  } catch {
+    // juice copies an attribute it cannot parse as it is, without substituting anything.
+    return []
+  }
+}
 
 /** Throw when the document is too deep or too big. Walks by level, before any selector runs. */
 function checkTreeSize($: Parameters<typeof juice.juiceDocument>[0]): void {
@@ -61,25 +77,20 @@ function checkInlinedSize($: Parameters<typeof juice.juiceDocument>[0]): boolean
     .map((style: unknown) => $(style).text())
     .join('\n')
   const rules = utils.parseCSS(css)
-  const inline: Declaration[] = elements.flatMap(({ attribs }) =>
-    (attribs.style ?? '').split(';').map((text) => {
-      const colon = text.indexOf(':')
-      return { name: text.slice(0, colon).trim(), value: text.slice(colon + 1) }
-    }),
-  )
+  const inline = elements.flatMap(({ attribs }) => styleAttributeDeclarations(attribs.style))
 
   // One var() becomes at most the longest custom property, unless those refer to each other.
   let longest = 0
   for (const declarations of [inline, ...new Set(rules.map((rule) => rule[1]))]) {
     for (const { name, value } of declarations) {
       if (!name.startsWith('--')) continue
-      longest = Math.max(longest, value.includes('var(') ? MAX_VAR_GROWTH : value.length)
+      longest = Math.max(longest, value.search(VAR_CALL) >= 0 ? MAX_VAR_GROWTH : value.length)
     }
   }
   const growth = (declarations: Declaration[]) =>
     declarations.reduce((sum, { name, value }) => {
       if (name.startsWith('--')) return sum
-      return sum + Math.min(MAX_VAR_GROWTH, (value.split('var(').length - 1) * longest)
+      return sum + Math.min(MAX_VAR_GROWTH, (value.match(VAR_CALL)?.length ?? 0) * longest)
     }, 0)
 
   const sizes = new Map<Declaration[], { size: number; extra: number }>()
