@@ -83,4 +83,19 @@ describe('manual search', () => {
     const results = searchManualArticles(ctx, 'SafeOps')
     expect(results.map((hit) => hit.article.slug)).toContain('getting-started')
   })
+
+  it('ignores repeated words and stays fast on a query that fills the URL', () => {
+    expect(slugs('widget widget widget library')).toEqual(slugs('widget library'))
+
+    const words = Array.from({ length: 4_000 }, (_, i) => `q${i.toString(36)}`).join(' ')
+    const time = (query: string) => {
+      const started = performance.now()
+      searchManualArticles(ctx, query)
+      return performance.now() - started
+    }
+    time('widget library')
+    const normal = Math.max(1, time('how do I add a widget to my dashboard and share it'))
+    // Unbounded, 4,000 terms cost hundreds of times a normal question.
+    expect(time(words)).toBeLessThan(normal * 60)
+  })
 })
