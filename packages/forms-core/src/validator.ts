@@ -38,6 +38,10 @@ const MAX_RICH_TEXT_TAGS = 5_000
 const MAX_RESPONSE_RICH_TEXT_TAGS = 10_000
 const MAX_RICH_TEXT_ATTRIBUTES = 5_000
 const MAX_RESPONSE_RICH_TEXT_ATTRIBUTES = 10_000
+// Tags, attributes, and the formatting elements every later block re-creates when
+// they are left unclosed. The editor closes its marks, so it stays below this.
+const MAX_RICH_TEXT_WORK = 20_000
+const MAX_RESPONSE_RICH_TEXT_WORK = 40_000
 // The editor cannot produce these, and they change how the markup scan must read
 // what follows: foreign content nests differently, and raw text hides tags and
 // comment openers.
@@ -45,14 +49,14 @@ const UNSUPPORTED_TAG =
   /<(?:svg|math|textarea|title|style|script|xmp|iframe|noembed|noframes|noscript|plaintext)(?=[\t\n\f\r />]|$)/i
 
 /** What parsing this answer costs, or null when it is too costly to parse. */
-function richTextCost(html: string): { tags: number; attributes: number } | null {
+function richTextCost(html: string): { tags: number; attributes: number; work: number } | null {
   if (html.length > MAX_RICH_TEXT_HTML_LENGTH || UNSUPPORTED_TAG.test(html)) return null
   const tags = countTags(html)
   if (tags > MAX_RICH_TEXT_TAGS) return null
-  const attributes = scanMarkup(html)?.attributes
-  return attributes === undefined || attributes > MAX_RICH_TEXT_ATTRIBUTES
+  const cost = scanMarkup(html)
+  return !cost || cost.attributes > MAX_RICH_TEXT_ATTRIBUTES || cost.work > MAX_RICH_TEXT_WORK
     ? null
-    : { tags, attributes }
+    : { tags, ...cost }
 }
 const MAX_NUMERIC_ABS = 1_000_000_000
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -151,14 +155,17 @@ export function validateResponse(
 
   let richTextTags = 0
   let richTextAttributes = 0
+  let richTextWork = 0
   const validateAnswer = (field: FormField, value: unknown, fieldStage: 'draft' | 'submit') => {
     if (field.type === 'rich_text' && typeof value === 'string') {
       const cost = richTextCost(value)
       richTextTags += cost?.tags ?? 0
       richTextAttributes += cost?.attributes ?? 0
+      richTextWork += cost?.work ?? 0
       if (
         richTextTags > MAX_RESPONSE_RICH_TEXT_TAGS ||
-        richTextAttributes > MAX_RESPONSE_RICH_TEXT_ATTRIBUTES
+        richTextAttributes > MAX_RESPONSE_RICH_TEXT_ATTRIBUTES ||
+        richTextWork > MAX_RESPONSE_RICH_TEXT_WORK
       ) {
         return field.validation?.message ?? t('Text is too long')
       }
