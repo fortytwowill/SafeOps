@@ -1,5 +1,6 @@
 import { Worker } from 'bullmq'
 import './instrument'
+import { scrubText } from '@beaconhs/safeops-brand/monitoring'
 import { closeJobConnections, getBlockingConnection } from '@beaconhs/jobs'
 import { processEmail } from './workers/email'
 import { processPdf } from './workers/pdf'
@@ -33,11 +34,11 @@ for (const w of workers) {
       jobId: job?.id,
       jobName: job?.name,
     })
-    console.error(`✗ ${w.name}#${job?.id} ${job?.name}: ${err.message}`)
+    console.error(`✗ ${w.name}#${job?.id} ${job?.name}: ${scrubText(err.message)}`)
   })
   w.on('error', (err) => {
     captureWorkerFailure(err, { queue: w.name })
-    console.error(`! ${w.name}: ${err.message}`)
+    console.error(`! ${w.name}: ${scrubText(err.message)}`)
   })
 }
 
