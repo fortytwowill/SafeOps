@@ -42,6 +42,7 @@ const PERMISSION_LABELS: Record<string, string> = {
   'forms.response.read.self': 'View own responses',
   'forms.response.create': 'Submit responses',
   'forms.response.update.own': 'Edit own responses',
+  'forms.response.update': 'Edit all responses',
   'forms.response.delete': 'Delete responses',
   'forms.response.delete.own': 'Delete own unlocked responses',
 

@@ -576,7 +576,7 @@ export default async function FormResponsePage({
   const canCreateIncident = canOperateApp && can(ctx, 'incidents.create')
   const canManageRecord =
     canOperateApp &&
-    (ctx.isSuperAdmin || ctx.permissions.has('*') || can(ctx, 'forms.response.read.all') || isOwner)
+    (ctx.isSuperAdmin || ctx.permissions.has('*') || can(ctx, 'forms.response.update') || isOwner)
   const canDeleteResponse =
     !locked &&
     canOperateApp &&

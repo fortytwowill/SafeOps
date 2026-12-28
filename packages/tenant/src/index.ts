@@ -166,7 +166,7 @@ export function canEditResponsePayload(
   return (
     ctx.isSuperAdmin ||
     ctx.permissions.has('*') ||
-    can(ctx, 'forms.response.read.all') ||
+    can(ctx, 'forms.response.update') ||
     (isOwner && (can(ctx, 'forms.response.update.own') || canWorkDraft)) ||
     (response.submittedBy === null && canWorkDraft)
   )

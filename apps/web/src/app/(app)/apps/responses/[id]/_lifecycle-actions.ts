@@ -53,7 +53,7 @@ function canManageRecord(ctx: Ctx, ownerId: string | null): boolean {
   return (
     ctx.isSuperAdmin ||
     ctx.permissions.has('*') ||
-    can(ctx, 'forms.response.read.all') ||
+    can(ctx, 'forms.response.update') ||
     (ownerId != null && ownerId === (ctx.membership?.id ?? null))
   )
 }

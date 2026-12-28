@@ -37,7 +37,7 @@ function canManageSession(ctx: Ctx, session: LoadedSession): boolean {
   return (
     ctx.isSuperAdmin ||
     ctx.permissions.has('*') ||
-    can(ctx, 'forms.response.read.all') ||
+    can(ctx, 'forms.response.update') ||
     ownsSession(ctx, session)
   )
 }
