@@ -276,7 +276,7 @@ Hazard-based types include a **Risk matrix ratings** setting. Turn it off to run
 
 ## Safety review
 
-People with permission to review hazard assessments can record an advisory decision. Open an assessment, tap **Safety review** in the header, and use the flyout to add an optional note. Then tap **Approve** or **Reject**. The decision does not lock the assessment or stop field work. Use the **Safety review** filter on the list to find pending, approved, or rejected assessments.
+People with permission to review hazard assessments can record an advisory decision. Open an assessment, tap **Safety review** in the header, and use the flyout to add an optional note. Then tap **Approve** or **Reject**. The decision does not lock the assessment or stop field work. If the assessment changed while you were reading it, refresh and read it again before you decide. Later changes to the content set the review back to pending. Use the **Safety review** filter on the list to find pending, approved, or rejected assessments.
 
 ## Finishing up
 

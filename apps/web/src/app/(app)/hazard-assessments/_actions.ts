@@ -44,6 +44,7 @@ import {
 import { canManageModule, assertCanManageModule } from '@/lib/module-admin/guard'
 import {
   freezeHazidSigning,
+  hazidContentVersion,
   setHazidAppsLocked as setLinkedAssessmentAppsLocked,
 } from '@/lib/hazid-signing'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
@@ -796,7 +797,12 @@ export async function reviewAssessment(formData: FormData) {
   }
   await assertCanSeeAssessment(ctx, id)
   await ctx.db(async (tx) => {
-    await lockVisibleAssessment(ctx, tx, id)
+    const assessment = await lockVisibleAssessment(ctx, tx, id)
+    if (formData.get('version') !== (await hazidContentVersion(ctx, tx, assessment))) {
+      throw new Error('The assessment changed. Refresh and read it again before you decide.')
+    }
+    // Once frozen, the next content change resets this decision to pending.
+    await freezeHazidSigning(ctx, tx, assessment)
     const reviewedAt = new Date()
     await tx
       .update(hazidAssessments)
