@@ -158,3 +158,41 @@ it.each([
   await deleteEntity(keyContext([read]), entity, id)
   expect((await row(entity)).deletedAt).toBeInstanceOf(Date)
 })
+
+it('waits for a close in progress and then refuses to edit or archive the incident', async () => {
+  const [incident] = await admin.db
+    .insert(incidents)
+    .values({
+      tenantId,
+      reference: 'INC-9',
+      type: 'injury',
+      severity: 'no_injury',
+      title: 'Open',
+      occurredAt: new Date(),
+    })
+    .returning()
+  const id = incident!.id
+  const writes = await admin.db.transaction(async (tx) => {
+    await tx.update(incidents).set({ locked: true }).where(eq(incidents.id, id))
+    const pending = Promise.allSettled([
+      patchEntity(keyContext(['incidents.read.all']), 'incidents', id, { title: 'Changed' }),
+      deleteEntity(keyContext(['incidents.read.all']), 'incidents', id),
+    ])
+    // Commit only once both writes wait for this lock.
+    for (let i = 0; i < 100; i++) {
+      const [waiting] = await admin.sql`select count(*)::int as n from pg_locks l
+        join pg_stat_activity a using (pid) where not l.granted and a.query ilike '%incidents%'`
+      if (waiting!.n >= 2) break
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+    return { pending }
+  })
+  for (const result of await writes.pending) {
+    expect(result).toMatchObject({
+      status: 'rejected',
+      reason: { message: expect.stringContaining('locked') },
+    })
+  }
+  const [after] = await admin.db.select().from(incidents).where(eq(incidents.id, id))
+  expect(after).toMatchObject({ title: 'Open', deletedAt: null })
+})
