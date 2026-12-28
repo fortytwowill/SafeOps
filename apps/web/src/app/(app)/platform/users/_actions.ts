@@ -26,6 +26,7 @@ import { db, withSuperAdmin, type Database } from '@beaconhs/db'
 import { auditLog, roles, tenantUsers, tenants, users } from '@beaconhs/db/schema'
 import { assertNotImpersonating } from '@beaconhs/tenant'
 import { materializeUserIdentityAudienceObligations } from '@beaconhs/compliance'
+import { revokeInviteLinks } from '@beaconhs/auth'
 import { nextInviteGenerationDate } from '@beaconhs/auth/invites'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
@@ -399,6 +400,7 @@ export async function removeMembership(formData: FormData): Promise<void> {
   })
 
   if (!result.ok) backToUser(userId, { error: result.error })
+  await revokeInviteLinks(membershipId)
   revalidatePath(userPath(userId))
   revalidatePath('/platform/users')
   revalidatePath('/people')
