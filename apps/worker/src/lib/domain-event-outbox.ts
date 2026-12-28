@@ -1,4 +1,4 @@
-import { and, asc, eq, lte, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, lte, or, sql } from 'drizzle-orm'
 import { db, withSuperAdmin, withTenant, type Database } from '@beaconhs/db'
 import { domainEventOutbox } from '@beaconhs/db/schema'
 import { assertDomainEventIdentity, deliverDomainNotification } from '@beaconhs/events'
@@ -61,21 +61,26 @@ export async function drainDomainEventOutbox(
 ): Promise<DomainEventOutboxScanResult> {
   const result: DomainEventOutboxScanResult = { claimed: 0, published: 0, retried: 0 }
   const staleBefore = new Date(now.getTime() - CLAIM_TIMEOUT_MS)
+  const due = or(
+    and(eq(domainEventOutbox.status, 'pending'), lte(domainEventOutbox.availableAt, now)),
+    and(eq(domainEventOutbox.status, 'publishing'), lte(domainEventOutbox.claimedAt, staleBefore)),
+  )
   const claimed = await withSuperAdmin(db, async (tx) => {
+    // Tenants take turns, so one tenant's failing backlog cannot fill the shared batch.
+    // Within a tenant, a retried event queues behind the events that became due before it.
+    const turn = sql`row_number() over (partition by ${domainEventOutbox.tenantId} order by ${domainEventOutbox.availableAt}, ${domainEventOutbox.id})`
+    const batch = tx
+      .select({ id: domainEventOutbox.id })
+      .from(domainEventOutbox)
+      .where(due)
+      .orderBy(turn, asc(domainEventOutbox.availableAt))
+      .limit(BATCH_SIZE)
     const rows = await tx
       .select()
       .from(domainEventOutbox)
-      .where(
-        or(
-          and(eq(domainEventOutbox.status, 'pending'), lte(domainEventOutbox.availableAt, now)),
-          and(
-            eq(domainEventOutbox.status, 'publishing'),
-            lte(domainEventOutbox.claimedAt, staleBefore),
-          ),
-        ),
-      )
-      .orderBy(asc(domainEventOutbox.createdAt))
-      .limit(BATCH_SIZE)
+      // Checked again here: another worker may have claimed a row since the batch was read.
+      .where(and(inArray(domainEventOutbox.id, batch), due))
+      .orderBy(asc(domainEventOutbox.availableAt), asc(domainEventOutbox.id))
       .for('update', { skipLocked: true })
     for (const row of rows) {
       await tx
