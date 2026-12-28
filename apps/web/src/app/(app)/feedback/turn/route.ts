@@ -158,6 +158,7 @@ export async function POST(req: Request): Promise<Response> {
       publisher,
       defaultLabels: destination.labels,
       unavailableMessage: t('unavailableBody'),
+      redact: { denyList },
     }).send({
       text: request.text,
       context,
