@@ -10,9 +10,10 @@ import {
   type ReportRunResult,
 } from '@beaconhs/reports'
 import { runBeaconReport } from '@beaconhs/reports/server'
-import type { RequestContext } from '@beaconhs/tenant'
+import { ForbiddenError, type RequestContext } from '@beaconhs/tenant'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { loadAuthorizedReportCatalogInTransaction } from '@/lib/report-catalog'
+import { canOpenReports } from './_access'
 import type { ReportDefinitionRow } from './_definitions'
 
 export const DOCUMENT_PREVIEW_MAX_ROWS = 5_000
@@ -41,6 +42,7 @@ export async function runReportForViewer(
     sort?: { column: string; direction: 'asc' | 'desc' } | null
   } = {},
 ): Promise<{ result: ReportRunResult; error: string | null }> {
+  if (!canOpenReports(ctx)) throw new ForbiddenError('reports.read')
   try {
     const result = await ctx.db(async (tx) => {
       const catalog = await loadAuthorizedReportCatalogInTransaction(ctx, tx)

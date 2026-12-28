@@ -1,10 +1,11 @@
 import { notFound } from 'next/navigation'
-import { can } from '@beaconhs/tenant'
+import { can, ForbiddenError } from '@beaconhs/tenant'
 import { PageContainer } from '@/components/page-layout'
 import { getGeneratedTranslations } from '@/i18n/generated.server'
 import { requireRequestContext } from '@/lib/auth'
 import { isUuid } from '@/lib/list-params'
 import { loadAuthorizedReportCatalog } from '@/lib/report-catalog'
+import { canOpenReports } from '../../_access'
 import { ReportsBackLink } from '../../_back-link'
 import { loadDefinitionById } from '../../_definitions'
 import { loadTenantBranding, runReportForViewer } from '../../_run'
@@ -15,6 +16,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   if (!isUuid(id)) notFound()
   const tGenerated = await getGeneratedTranslations()
   const ctx = await requireRequestContext()
+  if (!canOpenReports(ctx)) throw new ForbiddenError('reports.read')
   const definition = await loadDefinitionById(ctx.tenantId!, id)
   if (!definition) notFound()
   const [{ result, error }, branding, catalog] = await Promise.all([

@@ -21,6 +21,7 @@ import { TableToolbar } from '@/components/table-toolbar'
 import { GeneratedText } from '@/i18n/generated'
 import { getGeneratedTranslations, getEnumLabels } from '@/i18n/generated.server'
 import { requireRequestContext } from '@/lib/auth'
+import { requireReportList } from './_access'
 import { DeleteReportButton } from './_delete-report-button.client'
 import { loadVisibleDefinitions } from './_definitions'
 import { ReportsSubNav } from './_nav'
@@ -36,6 +37,7 @@ export default async function ReportsPage({
   const tEnum = await getEnumLabels()
   const tGenerated = await getGeneratedTranslations()
   const ctx = await requireRequestContext()
+  requireReportList(ctx)
   const intlTag = INTL_LOCALE[ctx.locale]
   const params = await searchParams
   const query = typeof params.q === 'string' ? params.q.trim().toLowerCase() : ''
