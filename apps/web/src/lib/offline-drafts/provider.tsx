@@ -27,10 +27,10 @@ import {
   type ReactNode,
 } from 'react'
 import { useGeneratedTranslations } from '@/i18n/generated'
-import { confirmDialog } from '@/lib/confirm'
 import { toast } from '@/lib/toast'
 import { getDraftSyncEngine } from './engine'
 import { draftScopeKey, type DraftScope } from './model'
+import { discardDeviceDrafts } from './sign-out'
 
 const DRAIN_INTERVAL_MS = 30_000
 // Let a form on the page claim its own draft before the background queue runs.
@@ -132,19 +132,7 @@ export function OfflineDraftsProvider({
     ])
     // Signing out while viewing as someone else ends the admin's own session too.
     const users = actorUserId && actorUserId !== userId ? [userId, actorUserId] : [userId]
-    let pending = 0
-    for (const user of users) pending += await engine.pendingCountForUser(user)
-    if (pending > 0) {
-      const confirmed = await confirmDialog({
-        title: tGenerated('m_11a2fd169e0cf3'),
-        message: tGenerated('m_1e550c8aff934b', { value0: pending }),
-        confirmLabel: tGenerated('m_0f08243456ca7a'),
-        tone: 'danger',
-      })
-      if (!confirmed) return false
-    }
-    for (const user of users) await engine.purgeUser(user)
-    return true
+    return discardDeviceDrafts(users, tGenerated)
   }, [actorUserId, scopeKey, userId])
 
   const scope = useMemo(() => ({ tenantId, userId, actorUserId }), [actorUserId, tenantId, userId])
