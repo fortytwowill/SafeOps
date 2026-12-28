@@ -164,7 +164,7 @@ On **Certificates**, **People: Active only** shows certificates for active emplo
 
 On **Assessments**, search by person, assessment, or course. The person, assessment type, course, status, and date controls narrow the same list; no filter option is hidden after the first few values. Select an assessment title or use **Continue**, **Review**, or **View** to open the record. Completed and cancelled assessments open read-only. Historical imported assessments show their recorded dates without inventing an attempt duration that the old system did not preserve.
 
-To start one, click **New assessment**. In the flyout, choose the person, then choose an active assessment type. BeaconHS creates the assessment and immediately opens the same record page used to answer, submit, review, or cancel it.
+To start one, click **New assessment**. In the flyout, choose the person, then choose an active assessment type. BeaconHS creates the assessment and immediately opens the same record page used to answer, submit, review, or cancel it. You can start the same assessment up to 5 times in 24 hours, including attempts you cancelled. Training staff can start another one for you. An assessment that is a quiz inside a course issues the course record only when you finish the course.
 
 ## Answer an assessment
 
@@ -178,7 +178,7 @@ To start one, click **New assessment**. In the flyout, choose the person, then c
 
 Your answers save as you go, to this device first, so you can answer with no signal and come back later. **Submit for grading** and **Complete assessment** need signal. BeaconHS sends your saved answers first, then grades them.
 
-Use **Actions → Print / PDF** in the assessment header for a paper copy in the same question order as the page, including every answer choice and your selected answer. Results use a green check for correct answers and a red cross for incorrect answers. Training staff can also see the correct answer after submission. A passed assessment also offers **Certificate**.
+Use **Actions → Print / PDF** in the assessment header for a paper copy in the same question order as the page, including every answer choice and your selected answer. Results use a green check for correct answers and a red cross for incorrect answers. Training staff can also see the correct answer after submission. A passed assessment also offers **Certificate**. Until you pass, the page and PDF show your score but not which answers were right, because you can try again.
 
 ## Manage an assessment attempt
 

@@ -18,7 +18,8 @@ function context(permissions: string[]) {
       .mockResolvedValueOnce([
         {
           prompt: 'First step?',
-          kind: 'text',
+          kind: 'single_choice',
+          correct: false,
           options: null,
           answer: 'Run',
           correctAnswer: 'Stop',
@@ -41,5 +42,27 @@ describe('training assessment answer key', () => {
   it('is given to a signed-in proctor and withheld from the candidate', async () => {
     expect(await correctAnswer(['training.record.create'], true)).toBe('Stop')
     expect(await correctAnswer(['training.read.self'], true)).toBe('')
+  })
+})
+
+describe('training assessment question marks', () => {
+  async function marks(permissions: string[]) {
+    const adapter = buildFlowAdapter(context(permissions), 'module', 'training', 'id', true)
+    const { questions } = (await adapter!.loadValues()) as {
+      questions: { result: string; is_incorrect: boolean; points: string }[]
+    }
+    return questions[0]!
+  }
+
+  it('are hidden from a candidate who has not passed and shown to staff', async () => {
+    expect(await marks(['training.read.self'])).toMatchObject({
+      result: 'Not shown',
+      is_incorrect: false,
+      points: '',
+    })
+    expect(await marks(['training.record.create'])).toMatchObject({
+      result: 'Incorrect',
+      is_incorrect: true,
+    })
   })
 })

@@ -3,7 +3,7 @@
 // question). Used by the proctor "New assessment" flow and the LMS lesson-quiz
 // launcher so the attempt shape can never drift between the two paths.
 
-import { and, asc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gt, isNull, sql } from 'drizzle-orm'
 import { activePeopleWhere, type Database } from '@beaconhs/db'
 import {
   people,
@@ -11,11 +11,64 @@ import {
   trainingAssessmentTypeQuestions,
   trainingAssessmentTypes,
   trainingAssessments,
+  trainingLessons,
 } from '@beaconhs/db/schema'
 import {
+  AttemptLimitError,
+  SELF_STARTED_ATTEMPTS_PER_DAY,
   assessmentAttemptRecordCourseId,
   type AssessmentAttemptSource,
 } from './assessment-attempt-policy'
+
+/**
+ * Repeating an assessment while changing one answer at a time finds every right
+ * answer. Cancelled and deleted attempts count, so dropping one gains nothing.
+ */
+async function assertAttemptsLeft(
+  tx: Database,
+  args: { tenantId: string; typeId: string; personId: string },
+): Promise<void> {
+  // Two starts at once must not both see the last free attempt.
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${`assessment:${args.personId}:${args.typeId}`}))`,
+  )
+  const [recent] = await tx
+    .select({ n: count() })
+    .from(trainingAssessments)
+    .where(
+      and(
+        eq(trainingAssessments.tenantId, args.tenantId),
+        eq(trainingAssessments.personId, args.personId),
+        eq(trainingAssessments.typeId, args.typeId),
+        gt(trainingAssessments.createdAt, sql`now() - interval '24 hours'`),
+      ),
+    )
+  if (recent!.n >= SELF_STARTED_ATTEMPTS_PER_DAY)
+    throw new AttemptLimitError(
+      'You have used all your attempts for today. Try again tomorrow, or ask training staff to start one for you.',
+    )
+}
+
+/** Whether a live lesson of the linked course uses this assessment as its quiz. */
+async function isCourseQuiz(
+  tx: Database,
+  type: { id: string; courseId: string | null },
+): Promise<boolean> {
+  if (!type.courseId) return false
+  const [lesson] = await tx
+    .select({ id: trainingLessons.id })
+    .from(trainingLessons)
+    .where(
+      and(
+        eq(trainingLessons.courseId, type.courseId),
+        eq(trainingLessons.assessmentTypeId, type.id),
+        eq(trainingLessons.kind, 'quiz'),
+        isNull(trainingLessons.deletedAt),
+      ),
+    )
+    .limit(1)
+  return Boolean(lesson)
+}
 
 /**
  * Create an in-progress attempt with per-question result shells. Soft-deleted
@@ -37,6 +90,8 @@ export async function createAssessmentAttempt(
     complianceObligationId?: string | null
     requireActive?: boolean
     source?: AssessmentAttemptSource
+    /** The candidate started it alone, without training staff. */
+    selfStarted?: boolean
   },
 ): Promise<{ attempt: typeof trainingAssessments.$inferSelect; created: boolean }> {
   const [type] = await tx
@@ -76,6 +131,8 @@ export async function createAssessmentAttempt(
     .limit(1)
   if (!person) throw new Error('Choose an active person for this assessment')
 
+  if (args.selfStarted) await assertAttemptsLeft(tx, args)
+
   const questions = await tx
     .select()
     .from(trainingAssessmentTypeQuestions)
@@ -95,7 +152,12 @@ export async function createAssessmentAttempt(
       tenantId: args.tenantId,
       typeId: type.id,
       personId: args.personId,
-      courseId: assessmentAttemptRecordCourseId(type.courseId, args.source ?? 'standalone'),
+      courseId: assessmentAttemptRecordCourseId(
+        type.courseId,
+        args.selfStarted && (await isCourseQuiz(tx, type))
+          ? 'lesson_quiz'
+          : (args.source ?? 'standalone'),
+      ),
       graded: type.graded,
       complianceObligationId: args.complianceObligationId ?? null,
       passingScore: type.passingScore,
