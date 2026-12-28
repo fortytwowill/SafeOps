@@ -37,6 +37,7 @@ import {
 } from '@beaconhs/compliance'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
+import { ACCOUNT_EMAIL_LIMIT_ERROR, accountEmailAllowed } from '@/lib/account-email-limit'
 import { GRANT_CEILING_ERROR, loadGrantCeiling, OWN_ACCESS_ERROR } from '@/lib/access-grants'
 import { IMPERSONATION_CEILING_ERROR, IMPERSONATION_TTL_MS } from '@/lib/impersonation'
 import { sendMembershipInviteEmail } from '@/lib/invite-email'
@@ -116,6 +117,9 @@ export async function inviteUser(formData: FormData): Promise<void> {
     redirect(`/admin/users/invite?error=${encodeURIComponent('Enter a valid email address.')}`)
   }
 
+  if (!(await accountEmailAllowed(ctx.tenantId, email))) {
+    redirect(`/admin/users/invite?error=${encodeURIComponent(ACCOUNT_EMAIL_LIMIT_ERROR)}`)
+  }
   const result = await ctx.db(async (tx) => {
     const [tenant] = await tx
       .select({ id: tenants.id, name: tenants.name, status: tenants.status })
@@ -293,6 +297,9 @@ export async function resendInvite(formData: FormData): Promise<void> {
       return { error: 'Invitations are disabled while this tenant is not active.' } as const
     }
 
+    if (!(await accountEmailAllowed(ctx.tenantId, row.account.email))) {
+      return { error: ACCOUNT_EMAIL_LIMIT_ERROR } as const
+    }
     // Lock + monotonic rotation makes the newest email the only valid invite,
     // even when administrators click resend concurrently in the same ms.
     const invitedAt = nextInviteGenerationDate(row.membership.invitedAt)
@@ -343,6 +350,9 @@ export async function sendMemberPasswordReset(formData: FormData): Promise<void>
   }
   if (member.membership.status !== 'active') {
     backToDetail(membershipId, 'Password reset is available only for active members.')
+  }
+  if (!(await accountEmailAllowed(ctx.tenantId, member.account.email))) {
+    backToDetail(membershipId, ACCOUNT_EMAIL_LIMIT_ERROR)
   }
 
   try {
