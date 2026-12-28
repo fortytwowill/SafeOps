@@ -627,12 +627,23 @@ export async function describeJournalPhoto(
   }
   if (!insight) return { ok: false, error: 'No insight produced.' }
 
-  await ctx.db((tx) =>
-    tx
+  // The entry may have been submitted while the model was working.
+  const saved = await ctx.db(async (tx) => {
+    const [entry] = await tx
+      .select({ id: journalEntries.id })
+      .from(journalEntries)
+      .where(where)
+      .limit(1)
+      .for('update')
+    if (!entry) return false
+    const rows = await tx
       .update(journalEntryPhotos)
       .set({ caption: insight.caption })
-      .where(eq(journalEntryPhotos.id, photoId)),
-  )
+      .where(eq(journalEntryPhotos.id, photoId))
+      .returning({ id: journalEntryPhotos.id })
+    return rows.length > 0
+  })
+  if (!saved) return { ok: false, error: 'Photo not found.' }
   await recordAudit(ctx, {
     entityType: 'journal_entry',
     entityId: photo.entryId,
