@@ -10730,6 +10730,7 @@
     "m_0882d816dcd9f9": "Agregue un conductor y un vehículo activos para empezar a registrar.",
     "m_1bf452694ad652": "Elija un conductor y un vehículo para empezar a registrar.",
     "m_054ebe46c3232d": "Pegue o suba un CSV de personas, ubicaciones o equipos. Las columnas se asocian automáticamente a los campos; al volver a importar se actualizan los registros existentes.",
+    "m_0a720a02287ffd": "El correo del flujo omitió {value0} dirección(es) escrita(s): demasiadas en una hora",
     "m_066c1f455ff7eb": "Conecte fuentes SaaS mediante Nango: NetSuite, QuickBooks, Xero, Workday y más. Los clientes autorizan su propia cuenta; los registros se sincronizan a través de su proyecto de Nango.",
     "m_19e56aa71b7101": "Se guarda cifrada. Es obligatoria salvo que haya una NANGO_SECRET_KEY configurada para la plataforma.",
     "m_0f60fa7ba68c63": "Sincronice empleados y ubicaciones desde NetSuite mediante la API REST/SuiteQL. Usa autenticación por token; las credenciales se guardan cifradas por conexión.",
