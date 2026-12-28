@@ -44,6 +44,17 @@ describe('queue payload validation', () => {
     ).toThrow(/serialized bytes/)
   })
 
+  it('cuts a long notification title instead of refusing the alert', () => {
+    const { title } = normalizeNotifyJobData({
+      tenantId: TENANT_ID,
+      userIds: ['user-one'],
+      category: 'equipment',
+      type: 'equipment.reminder_due',
+      title: `${'x'.repeat(500)} is due`,
+    })
+    expect(title).toBe('x'.repeat(500))
+  })
+
   it('binds outbound payload identity and size to its dispatch', () => {
     expect(() =>
       assertOutboundDispatchJob({

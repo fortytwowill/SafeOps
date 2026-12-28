@@ -397,6 +397,11 @@ export async function renderPdfOnDemand(
       throw new Error(`PDF job ${job.id} completed without a generated PDF artifact`)
     }
     return result
+  } catch (error) {
+    // Nobody waits for this PDF any more. A job that already started cannot be
+    // removed, and one that failed keeps its record.
+    if (await job.isWaiting().catch(() => false)) await job.remove().catch(() => undefined)
+    throw error
   } finally {
     await events.close()
   }

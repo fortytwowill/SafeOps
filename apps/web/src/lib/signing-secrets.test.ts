@@ -43,10 +43,13 @@ describe.each(Object.entries(USES))('%s', (_name, use) => {
     },
   )
 
-  it('work in development with the values from .env.example', async () => {
+  it('accept the old .env.example placeholders in development only', async () => {
     vi.stubEnv('NODE_ENV', 'development')
     vi.stubEnv('BETTER_AUTH_SECRET', 'change-me-to-a-long-random-string')
     vi.stubEnv('ATTACHMENT_CAPABILITY_SECRET', 'change-me-to-a-separate-long-random-string')
     await expect(use()).resolves.toBeTruthy()
+    vi.resetModules()
+    vi.stubEnv('NODE_ENV', 'production')
+    await expect(use()).rejects.toThrow('public placeholder')
   })
 })

@@ -51,7 +51,7 @@ export async function previewCard(payload: {
   if (!payload || typeof payload !== 'object') return { ok: false, error: 'Invalid query.' }
   try {
     const result = await ctx.db(async (tx) => {
-      const access = await resolveAnalyticsAccess(ctx, tx)
+      const access = await resolveAnalyticsAccess(ctx, tx, { authoring: true })
       const query = parseBhqlQuery(payload.query, access.entityMap)
       return runBhql(tx, query, { maxRows: 1000, entityMap: access.entityMap })
     })
@@ -97,7 +97,7 @@ export async function generateCard(
   // live preview re-suggests once the query is hydrated.
   let suggestedViz: VizKey = 'table'
   try {
-    const result = await runAuthorizedBhql(ctx, query, { maxRows: 1000 })
+    const result = await runAuthorizedBhql(ctx, query, { maxRows: 1000, authoring: true })
     const cols = columnsForSuggest(result)
     suggestedViz = suggestViz(
       resultShapeOf(result),
@@ -134,7 +134,7 @@ export async function createCard(input: {
   if (!parsedDescription.ok) return parsedDescription
   try {
     const row = await ctx.db(async (tx) => {
-      const access = await resolveAnalyticsAccess(ctx, tx)
+      const access = await resolveAnalyticsAccess(ctx, tx, { authoring: true })
       const query = parseBhqlQuery(input.query, access.entityMap)
       const [created] = await tx
         .insert(insightCards)
@@ -218,7 +218,7 @@ export async function updateCard(input: {
         .for('update')
       if (!card || (!ctx.isSuperAdmin && card.createdBy !== ctx.userId)) return false
 
-      const access = await resolveAnalyticsAccess(ctx, tx)
+      const access = await resolveAnalyticsAccess(ctx, tx, { authoring: true })
       const query = parseBhqlQuery(input.query, access.entityMap)
       const name = parsedName.value
       const [row] = await tx

@@ -502,6 +502,7 @@ export async function removeMember(formData: FormData): Promise<void> {
       entityId: membershipId,
       action: 'delete',
       summary: `Removed ${member.account.email} from tenant`,
+      metadata: { revokedApiKeys: removed.revokedApiKeys },
     })
     return { ok: true } as const
   })

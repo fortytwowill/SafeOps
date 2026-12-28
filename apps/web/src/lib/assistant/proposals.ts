@@ -4,10 +4,11 @@
 // approach as lib/crypto.ts) — no new env var, no secret in the DB.
 
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto'
+import { configuredSecret } from '@beaconhs/crypto'
 import type { RequestContext } from '@beaconhs/tenant'
 
 function key(): Buffer {
-  const secret = process.env.BETTER_AUTH_SECRET
+  const secret = configuredSecret('BETTER_AUTH_SECRET')
   if (!secret && process.env.NODE_ENV !== 'test') {
     throw new Error('BETTER_AUTH_SECRET is required to sign assistant proposals')
   }

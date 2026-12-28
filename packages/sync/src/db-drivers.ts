@@ -3,6 +3,7 @@
 // (and never eagerly bundled). Each adapter exposes the same three operations:
 // browse tables, browse columns, run a read query.
 
+import type Postgres from 'postgres'
 import { connect as connectTcp, isIP } from 'node:net'
 import type { IntrospectColumn, IntrospectTable } from './types'
 import { normalizeOutboundHostname, resolvePublicHost, type ResolvedPublicHost } from './egress'
@@ -87,6 +88,9 @@ export const DB_MAX_ROWS = 200_000
 export const DB_MAX_BYTES = 128 * 1024 * 1024
 // One column value, or one MySQL row packet. PostgreSQL has no such driver setting.
 const DB_MAX_VALUE_BYTES = 16 * 1024 * 1024
+// The PostgreSQL driver holds a whole message before it reports a row, so received bytes
+// are limited too. Text on the wire can be larger than the row it becomes.
+const POSTGRES_MAX_RECEIVED_BYTES = 2 * DB_MAX_BYTES
 
 // Approximate in-memory size; strings count their length.
 function rowBytes(row: unknown): number {
@@ -220,9 +224,25 @@ async function connectPostgres(
   resolved: ResolvedPublicHost,
 ): Promise<DbConn> {
   const postgres = (await import('postgres')).default
+  let oversized: Error | undefined
+  const port = cfg.port ?? DEFAULT_PORT.postgres
   const client = postgres({
     host: resolved.address,
-    port: cfg.port ?? DEFAULT_PORT.postgres,
+    port,
+    socket: async () => {
+      const socket = await connectPinnedTcp(resolved, port)
+      // The driver upgrades this socket to TLS and reads it itself, so it is watched.
+      const watch = setInterval(() => {
+        if (socket.bytesRead <= POSTGRES_MAX_RECEIVED_BYTES) return
+        oversized = new Error(
+          `The database sent more than ${POSTGRES_MAX_RECEIVED_BYTES / 1024 / 1024} MB. Narrow the query.`,
+        )
+        socket.destroy()
+      }, 50)
+      socket.once('close', () => clearInterval(watch))
+      // Node's overloads of `end` do not match the driver's narrower type.
+      return socket as unknown as Postgres.SocketLike
+    },
     database: cfg.database,
     username: cfg.username,
     password: cfg.password,
@@ -243,6 +263,15 @@ async function connectPostgres(
   const run = async (q: string): Promise<Record<string, unknown>[]> => {
     const rows: Record<string, unknown>[] = []
     let exceeded: unknown
+    const stop = (error: unknown) => {
+      exceeded = error
+      void client.end({ timeout: 0 })
+    }
+    // statement_timeout is only a request to the server, which may ignore it.
+    const timer = setTimeout(
+      () => stop(new Error(`Query timed out after ${QUERY_TIMEOUT_MS / 1000} seconds.`)),
+      QUERY_TIMEOUT_MS,
+    )
     try {
       await client.unsafe(q).forEach((row) => {
         if (exceeded) return
@@ -250,12 +279,13 @@ async function connectPostgres(
           take(row)
           rows.push(row)
         } catch (error) {
-          exceeded = error
-          void client.end({ timeout: 0 })
+          stop(error)
         }
       })
     } catch (error) {
-      throw exceeded ?? error
+      throw exceeded ?? oversized ?? error
+    } finally {
+      clearTimeout(timer)
     }
     if (exceeded) throw exceeded
     return rows

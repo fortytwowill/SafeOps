@@ -11,6 +11,7 @@
 // deployments sharing the secret verify each other's tokens.
 
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto'
+import { configuredSecret } from '@beaconhs/crypto'
 
 const TEST_SECRET = 'beaconhs-dev-insecure-secret'
 const HKDF_INFO = 'beaconhs.wopi.v2'
@@ -19,7 +20,7 @@ const MAX_WOPI_TOKEN_LENGTH = 4096
 const CLOCK_SKEW_MS = 60_000
 
 function sourceSecret(): string {
-  const secret = process.env.BETTER_AUTH_SECRET
+  const secret = configuredSecret('BETTER_AUTH_SECRET')
   if (secret) return secret
   if (process.env.NODE_ENV !== 'test') {
     throw new Error('[wopi] BETTER_AUTH_SECRET is required to sign WOPI tokens.')

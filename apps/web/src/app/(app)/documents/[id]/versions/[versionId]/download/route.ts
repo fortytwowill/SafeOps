@@ -63,7 +63,7 @@ export async function GET(
   if (!att) return new NextResponse('Not found', { status: 404 })
 
   if (kind === 'pdf') {
-    const response = await renderOnDemandPdfResponse({
+    const response = await renderOnDemandPdfResponse(ctx, {
       kind: 'document_version_pdf',
       tenantId: ctx.tenantId,
       documentId: id,

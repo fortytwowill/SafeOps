@@ -382,8 +382,8 @@ export async function removeMembership(formData: FormData): Promise<void> {
       return { ok: false, error: "Manage your own membership from the tenant's Users page." }
     }
     // Preserve the actor identity referenced by historical records while revoking access.
-    if (!(await removeTenantMembership(tx, row.tenant.id, membershipId)))
-      return { ok: false, error: 'Membership no longer exists.' }
+    const removed = await removeTenantMembership(tx, row.tenant.id, membershipId)
+    if (!removed) return { ok: false, error: 'Membership no longer exists.' }
     await materializeUserIdentityAudienceObligations(tx, row.tenant.id, [row.account.id])
     await tx.insert(auditLog).values({
       tenantId: row.tenant.id,
@@ -392,7 +392,7 @@ export async function removeMembership(formData: FormData): Promise<void> {
       entityId: membershipId,
       action: 'delete',
       summary: `Removed ${row.account.email} from ${row.tenant.name} (platform)`,
-      metadata: { via: 'platform' },
+      metadata: { via: 'platform', revokedApiKeys: removed.revokedApiKeys },
     })
     return { ok: true, notice: `Removed from ${row.tenant.name}.` }
   })

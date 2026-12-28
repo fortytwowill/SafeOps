@@ -34,6 +34,7 @@ let notifyQueue: Queue<NotifyJobData> | undefined
 const MAX_USERS_PER_JOB = 250
 const MAX_USERS_PER_ENQUEUE = 100_000
 const MAX_JOBS_PER_ADD_BULK = 40
+const MAX_TITLE_CHARS = 500
 const CHANNELS = new Set<NonNullable<NotifyJobData['channels']>[number]>([
   'in_app',
   'email',
@@ -53,7 +54,10 @@ export function normalizeNotifyJobData(data: NotifyJobData): NotifyJobData {
   for (const id of userIds) assertString(id, 'Notification userId', { min: 1, max: 200 })
   assertIdentifier(data.category, 'Notification category', 100)
   assertIdentifier(data.type, 'Notification type', 150)
-  assertString(data.title, 'Notification title', { min: 1, max: 500 })
+  assertString(data.title, 'Notification title', { min: 1, max: 20_000 })
+  // Titles wrap text people typed, so a long one is cut. Refusing it would make a durable
+  // publisher retry the same alert forever.
+  const title = data.title.slice(0, MAX_TITLE_CHARS)
   assertOptionalString(data.body, 'Notification body', 20_000)
   if (data.i18n) {
     assertString(data.i18n.title.source, 'Notification i18n title', { min: 1, max: 20_000 })
@@ -73,7 +77,12 @@ export function normalizeNotifyJobData(data: NotifyJobData): NotifyJobData {
       throw new Error('Notification channels are invalid.')
     }
   }
-  return { ...data, userIds, channels: data.channels ? [...new Set(data.channels)] : undefined }
+  return {
+    ...data,
+    title,
+    userIds,
+    channels: data.channels ? [...new Set(data.channels)] : undefined,
+  }
 }
 
 function getNotifyQueue(): Queue<NotifyJobData> {

@@ -83,6 +83,32 @@ export async function savePushSubscription(input: unknown) {
   return { ok: true as const }
 }
 
+/** Whether the server still delivers to this browser. A password reset removes the row. */
+export async function isPushSubscriptionSaved(input: unknown): Promise<boolean> {
+  const ctx = await requireRequestContext()
+  const parsed = RemoveSchema.safeParse(input)
+  if (!parsed.success) return false
+  let endpoint: string
+  try {
+    endpoint = validateWebPushEndpoint(parsed.data.endpoint)
+  } catch {
+    return false
+  }
+  const rows = await ctx.db((tx) =>
+    tx
+      .select({ id: webpushSubscriptions.id })
+      .from(webpushSubscriptions)
+      .where(
+        and(
+          eq(webpushSubscriptions.endpoint, endpoint),
+          eq(webpushSubscriptions.userId, ctx.userId),
+        ),
+      )
+      .limit(1),
+  )
+  return rows.length > 0
+}
+
 const RemoveSchema = z.object({ endpoint: z.string().url().max(2048) })
 
 export async function removePushSubscription(input: unknown) {

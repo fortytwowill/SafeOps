@@ -1,9 +1,10 @@
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto'
+import { configuredSecret } from '@beaconhs/crypto'
 
 const MAX_CLOCK_SKEW_MS = 5 * 60_000
 
 function signingKey(): Buffer {
-  const secret = process.env.BETTER_AUTH_SECRET
+  const secret = configuredSecret('BETTER_AUTH_SECRET')
   if (!secret && process.env.NODE_ENV !== 'test') {
     throw new Error('BETTER_AUTH_SECRET is required for internal domain-event dispatch')
   }

@@ -38,4 +38,39 @@ describe('analytics relationship discovery', () => {
     expect(keys).not.toContain('api_keys')
     expect(keys).not.toContain('api_idempotency_keys')
   })
+
+  it('does not expose private messages, access rules, integration settings or AI output', () => {
+    const keys = discoverEntities().map((entity) => entity.key)
+
+    for (const key of [
+      'sms_log',
+      'brief_runs',
+      'user_permission_overrides',
+      'tenant_integrations',
+      'sync_record_changes',
+      'person_files',
+    ])
+      expect(keys).not.toContain(key)
+  })
+
+  it('keeps private person details and imported source rows out of the catalogue', () => {
+    const people = discoverEntityMap().people!
+    const keys = people.columns.map((column) => column.key)
+
+    expect(keys).toContain('status')
+    for (const hidden of [
+      'metadata',
+      'notes',
+      'date_of_birth',
+      'hire_date',
+      'termination_date',
+      'external_employee_id',
+      'badge_token',
+      'badge_token_hash',
+      'emergency_contact_name',
+      'emergency_contact_phone',
+    ])
+      expect(keys, hidden).not.toContain(hidden)
+    expect(people.relations?.map(({ via }) => via)).not.toContain('signature_attachment_id')
+  })
 })

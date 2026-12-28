@@ -8,7 +8,10 @@
 
 import type { Job } from 'bullmq'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
-import { discoverEntitiesWithScopedApps } from '@beaconhs/analytics/server'
+import {
+  discoverEntitiesWithScopedApps,
+  readableAnalyticsEntities,
+} from '@beaconhs/analytics/server'
 import { db, withTenant, withSuperAdmin, type Database } from '@beaconhs/db'
 import {
   attachments,
@@ -492,9 +495,12 @@ async function resolveScheduledReportContext(
   const accessibleApps = templates.filter((template) =>
     canAccessTemplate(requestCtx, template, roleKeys, 'operate'),
   )
-  const sources = await discoverEntitiesWithScopedApps(
-    tx,
-    accessibleApps.map(({ id, name }) => ({ id, name })),
+  const sources = readableAnalyticsEntities(
+    await discoverEntitiesWithScopedApps(
+      tx,
+      accessibleApps.map(({ id, name }) => ({ id, name })),
+    ),
+    (permission) => can(requestCtx, permission),
   )
 
   return {

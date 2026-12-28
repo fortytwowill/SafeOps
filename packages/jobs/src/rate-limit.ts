@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { Redis } from 'ioredis'
 import { getRedisUrl } from './config'
 import { redisReconnectOnError } from './connection'
@@ -106,6 +107,46 @@ export async function consumeRateLimit(input: RateLimitInput): Promise<RateLimit
   }
 }
 
+const TAKE_SLOT = `
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])
+if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[2]) then return 0 end
+redis.call('ZADD', KEYS[1], ARGV[3], ARGV[4])
+redis.call('PEXPIREAT', KEYS[1], ARGV[3])
+return 1
+`
+
+function slotsKey(key: string): string {
+  return `slots:${Buffer.from(key).toString('base64url')}`
+}
+
+/**
+ * Take one of a fixed number of slots for work that runs now. Null means all
+ * are taken. Pass the result to `freeSlot`; a slot that is never freed, for
+ * example after a crash, ends by itself after `seconds`.
+ */
+export async function takeSlot(
+  key: string,
+  limit: { slots: number; seconds: number },
+): Promise<string | null> {
+  const redis = await rateLimitClient()
+  const now = Date.now()
+  const slot = randomUUID()
+  const taken = await redis.eval(
+    TAKE_SLOT,
+    1,
+    slotsKey(key),
+    now,
+    limit.slots,
+    now + limit.seconds * 1_000,
+    slot,
+  )
+  return Number(taken) === 1 ? slot : null
+}
+
+export async function freeSlot(key: string, slot: string): Promise<void> {
+  await (await rateLimitClient()).zrem(slotsKey(key), slot)
+}
+
 export async function resetRateLimit(input: Pick<RateLimitInput, 'key' | 'windowSeconds'>) {
   assertRateLimitWindow(input)
   await (await rateLimitClient()).del(redisKey(input.key, input.windowSeconds))
@@ -119,13 +160,15 @@ type BackoffPolicy = {
   maxSeconds: number
   /** Attempts are forgotten this long after the last one. */
   memorySeconds: number
+  /** Forget them this long after the first one instead, however many follow. */
+  fromFirst?: boolean
 }
 
 const BEGIN_ATTEMPT = `
 local wait = redis.call('PTTL', KEYS[2])
 if wait > 0 then return wait end
 local count = redis.call('INCR', KEYS[1])
-redis.call('EXPIRE', KEYS[1], ARGV[4])
+if count == 1 or ARGV[5] ~= '1' then redis.call('EXPIRE', KEYS[1], ARGV[4]) end
 local over = count - tonumber(ARGV[1])
 if over >= 0 then
   local seconds = math.min(tonumber(ARGV[3]), tonumber(ARGV[2]) * 2 ^ math.min(over, 30))
@@ -147,7 +190,7 @@ function attemptKeys(key: string): [count: string, wait: string] {
 
 /**
  * Count an attempt before its outcome is known, so simultaneous guesses cannot
- * share one allowance. Call `withdrawAttempt` or `clearAttempts` on success.
+ * share one allowance. Call `withdrawAttempt` on success.
  */
 export async function beginAttempt(
   key: string,
@@ -163,6 +206,7 @@ export async function beginAttempt(
       policy.baseSeconds,
       policy.maxSeconds,
       policy.memorySeconds,
+      policy.fromFirst ? '1' : '0',
     ),
   )
   return { allowed: wait === 0, retryAfterMs: wait }
@@ -171,10 +215,6 @@ export async function beginAttempt(
 /** Take back the latest attempt and the wait it may have started. */
 export async function withdrawAttempt(key: string): Promise<void> {
   await (await rateLimitClient()).eval(WITHDRAW_ATTEMPT, 2, ...attemptKeys(key))
-}
-
-export async function clearAttempts(key: string): Promise<void> {
-  await (await rateLimitClient()).del(...attemptKeys(key))
 }
 
 export async function rememberKey(key: string, seconds: number): Promise<void> {

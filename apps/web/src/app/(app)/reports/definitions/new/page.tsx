@@ -20,7 +20,7 @@ export default async function NewReportPage() {
   assertCan(ctx, 'reports.builder')
   const [branding, catalog] = await Promise.all([
     loadTenantBranding(ctx),
-    loadAuthorizedReportCatalog(ctx),
+    loadAuthorizedReportCatalog(ctx, { authoring: true }),
   ])
   const defaultBaseName = tGenerated('m_017ca81c89345d')
   const existingDefaults = await ctx.db((tx) =>

@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { parseBhqlQuery, type AnalyticsEntity } from '@beaconhs/analytics'
-import { discoverEntityMap, runBhql } from '@beaconhs/analytics/server'
+import { discoverEntities, discoverEntityMap, runBhql } from '@beaconhs/analytics/server'
 import type { Database } from '@beaconhs/db'
 import { REPORT_ENTITY_MAP } from '@beaconhs/reports'
 import { runBeaconReport } from '@beaconhs/reports/server'
+import { BUILTIN_ROLES } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
 import {
   accessibleAnalyticsTemplates,
   analyticsAccessScopeKey,
+  authorableEntities,
   removeRawBuilderEntities,
 } from './analytics-access-policy'
 
@@ -241,18 +243,61 @@ describe('analytics Builder authorization policy', () => {
       activeRoleId: 'worker-role',
       effectiveRoleKeys: new Set(['worker']),
       templateIds: [ALLOWED_ID],
+      entities: [INCIDENTS],
     })
     const manager = analyticsAccessScopeKey({
       activeRoleId: 'manager-role',
       effectiveRoleKeys: new Set(['manager']),
       templateIds: [ALLOWED_ID],
+      entities: [INCIDENTS],
     })
     const revoked = analyticsAccessScopeKey({
       activeRoleId: 'worker-role',
       effectiveRoleKeys: new Set(['worker']),
       templateIds: [],
+      entities: [INCIDENTS],
     })
     expect(worker).not.toBe(manager)
     expect(worker).not.toBe(revoked)
+    expect(worker).not.toBe(
+      analyticsAccessScopeKey({
+        activeRoleId: 'worker-role',
+        effectiveRoleKeys: new Set(['worker']),
+        templateIds: [ALLOWED_ID],
+        entities: [],
+      }),
+    )
+  })
+})
+
+describe('building a query', () => {
+  const as = (...permissions: string[]) => ({ ...context(), permissions: new Set(permissions) })
+  const tables = (ctx: RequestContext) =>
+    authorableEntities(ctx, [...discoverEntities(), formEntity(ALLOWED_ID)]).map((e) => e.table)
+
+  it('needs the permission that shows every record of the module', () => {
+    const own = tables(as('insights.create', 'incidents.read.site', 'incidents.read.self'))
+    expect(own).toContain('people')
+    for (const table of ['incidents', 'incident_injuries', 'form_responses', 'journal_entries'])
+      expect(own).not.toContain(table)
+
+    const all = tables(as('insights.create', 'incidents.read.all'))
+    expect(all).toContain('incidents')
+    expect(all).toContain('incident_injuries')
+    expect(all).not.toContain('corrective_actions')
+  })
+
+  it('does not lead to a refused table through a relation', () => {
+    const allowed = authorableEntities(as('ca.read.all'), discoverEntities())
+    const keys = new Set(allowed.map((entity) => entity.key))
+    for (const entity of allowed)
+      for (const relation of entity.relations ?? []) expect(keys).toContain(relation.target)
+  })
+
+  it('leaves the built-in safety manager every table but the private people records', () => {
+    const missing = new Set(discoverEntities().map((entity) => entity.table))
+    for (const table of tables(as(...BUILTIN_ROLES.safety_manager!.permissions)))
+      missing.delete(table)
+    expect([...missing].sort()).toEqual(['job_title_task_acknowledgments', 'person_work_days'])
   })
 })

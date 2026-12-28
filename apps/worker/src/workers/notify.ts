@@ -57,7 +57,7 @@ export async function processNotification(job: Job<NotifyJobData>): Promise<void
   let localeByUser: Map<string, AppLocale> | undefined
   const localeFor = (userId: string) => localeByUser?.get(userId) ?? 'en'
   const titleFor = (userId: string) =>
-    d.i18n ? renderSystemCopy(localeFor(userId), d.i18n.title) : d.title
+    d.i18n ? renderSystemCopy(localeFor(userId), d.i18n.title).slice(0, 500) : d.title
   const bodyFor = (userId: string) =>
     d.i18n?.body ? renderSystemCopy(localeFor(userId), d.i18n.body) : d.body
   const plan = await withTenant(db, d.tenantId, async (tx) => {

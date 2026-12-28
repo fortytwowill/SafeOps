@@ -17,7 +17,12 @@ import { useEffect, useState } from 'react'
 import { BellOff, BellRing, Check, Loader2, RotateCw, Send, Share, Smartphone } from 'lucide-react'
 import { Button } from '@beaconhs/ui'
 import { toast } from '@/lib/toast'
-import { removePushSubscription, savePushSubscription, sendTestPush } from './push-actions'
+import {
+  isPushSubscriptionSaved,
+  removePushSubscription,
+  savePushSubscription,
+  sendTestPush,
+} from './push-actions'
 
 type Status = 'loading' | 'unsupported' | 'ios-install' | 'blocked' | 'idle' | 'subscribed'
 
@@ -73,7 +78,8 @@ export function PushToggle({ vapidPublicKey }: { vapidPublicKey: string | null }
       try {
         const reg = await navigator.serviceWorker.ready
         const sub = await reg.pushManager.getSubscription()
-        if (!cancelled) setStatus(sub ? 'subscribed' : 'idle')
+        const saved = sub ? await isPushSubscriptionSaved({ endpoint: sub.endpoint }) : false
+        if (!cancelled) setStatus(saved ? 'subscribed' : 'idle')
       } catch {
         if (!cancelled) setStatus('idle')
       }

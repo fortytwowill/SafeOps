@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { BhqlExpr, BhqlQuery } from '@beaconhs/db/schema'
 import { parseBhqlQuery } from '../ast-schema'
 import { compileBhql } from './compile'
-import { discoverEntityMap } from './discover'
+import { discoverEntityMap, scopedFormAppEntity } from './discover'
 
 const entityMap = discoverEntityMap()
 
@@ -305,4 +305,59 @@ describe('expression result types', () => {
       expect(type('quantity')).toBe('number')
     },
   )
+})
+
+describe('spine sources', () => {
+  it('keeps a Builder app source inside that app, as a dimension and as a fact', () => {
+    const app = scopedFormAppEntity('11111111-1111-4111-8111-111111111111')!
+    const other = scopedFormAppEntity('22222222-2222-4222-8222-222222222222')!
+    const entities = { ...entityMap, [app.key]: app, [other.key]: other }
+    const parsed = parseBhqlQuery(
+      {
+        version: 'bhql/1',
+        display: 'table',
+        pivot: null,
+        stages: [
+          {
+            source: 'people',
+            spine: {
+              dimensions: [
+                { alias: 'p', source: 'people' },
+                {
+                  alias: 'a',
+                  source: app.key,
+                  filter: {
+                    combinator: 'or',
+                    rules: [
+                      { field: 'status', op: 'eq', value: 'submitted' },
+                      { field: 'status', op: 'eq', value: 'closed' },
+                    ],
+                  },
+                },
+              ],
+              facts: [
+                {
+                  alias: 'f',
+                  source: other.key,
+                  on: [{ field: 'subject_person_id', equals: 'p.id' }],
+                },
+              ],
+            },
+            breakouts: [{ alias: 'status', field: 'a.status' }],
+            aggregations: [{ fn: 'count', alias: 'responses' }],
+          },
+        ],
+      },
+      entities,
+    )
+    const query = dialect.sqlToQuery(compileBhql(parsed, { entityMap: entities }).sql)
+    const scope = (alias: string) =>
+      query.params[
+        Number(new RegExp(`"${alias}"."template_id"[^$]*\\$(\\d+)`).exec(query.sql)?.[1]) - 1
+      ]
+    expect(scope('a')).toBe('11111111-1111-4111-8111-111111111111')
+    expect(scope('f_src')).toBe('22222222-2222-4222-8222-222222222222')
+    // The caller's OR must not reach around the scope.
+    expect(query.sql).toMatch(/"a"\."template_id"[^)]*\)+ AND \(/)
+  })
 })

@@ -127,10 +127,14 @@ export async function loadCardsForPalette(ctx: RequestContext): Promise<CardRow[
  *  template), so each app is its own data source instead of a single "Builder
  *  apps" bucket. The scope rides in the entity key (`form_responses:<templateId>`),
  *  so a saved card re-renders with no tenant lookup. Shared with the Reports
- *  studio via @beaconhs/analytics/server. */
-export async function loadStudioEntities(ctx: RequestContext): Promise<AnalyticsEntity[]> {
+ *  studio via @beaconhs/analytics/server. A dashboard only shows published cards, so
+ *  its filters pass `authoring: false`. */
+export async function loadStudioEntities(
+  ctx: RequestContext,
+  opts: { authoring: boolean } = { authoring: true },
+): Promise<AnalyticsEntity[]> {
   return ctx.db(async (tx) => {
-    const access = await resolveAnalyticsAccess(ctx, tx)
+    const access = await resolveAnalyticsAccess(ctx, tx, opts)
     const catalog = await loadBeaconReportCatalog(tx, access.entities)
     return attachReportFilterOptions(access.entities, catalog)
   })
