@@ -112,6 +112,13 @@ export default async function VerifyPersonSkillPage({
             eq(attachments.contentType, 'application/pdf'),
             ilike(attachments.contentType, 'image/%'),
           ),
+          // Anyone with the badge can open this page, so notes and photos stay private.
+          or(
+            eq(trainingSkillAssignmentFiles.kind, 'certificate'),
+            skill.assignment.evidenceAttachmentId
+              ? eq(attachments.id, skill.assignment.evidenceAttachmentId)
+              : undefined,
+          ),
         ),
       )
       .orderBy(
@@ -133,7 +140,7 @@ export default async function VerifyPersonSkillPage({
     format: 'wallet',
   })
   if (data.viewSource === 'evidence' || !output) {
-    if (data.evidenceKey)
+    if (data.viewSource === 'evidence' && data.evidenceKey)
       redirect(await presignGet({ key: data.evidenceKey, expiresInSeconds: 300 }))
     return <PublicCardNotFound backHref={backHref} />
   }
