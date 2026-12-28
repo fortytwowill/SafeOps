@@ -13,7 +13,7 @@ export class RecordEmailLimitError extends Error {
 /**
  * Ask before queueing an email whose recipients and text a person typed. The
  * mail leaves from the organisation's own address, so one person has a budget
- * of recipients per hour across all modules.
+ * of recipients per hour across all modules, test sends included.
  */
 export async function assertRecordEmailAllowed(
   ctx: Pick<RequestContext, 'tenantId' | 'userId' | 'impersonation'>,
