@@ -49,12 +49,14 @@ export function buildFlowAdapter(
   subjectType: 'form_template' | 'module',
   subjectKey: string | null,
   subjectId: string,
-  /** Set when ctx is a signed-in person who will read the values, never for a flow run. */
-  forViewer = false,
+  options: NonNullable<Parameters<typeof createFormFlowAdapter>[2]> & {
+    /** Set when ctx is a signed-in person who will read the values, never for a flow run. */
+    forViewer?: boolean
+  } = {},
 ): FlowSubjectAdapter | null {
-  if (subjectType === 'form_template') return createFormFlowAdapter(ctx, subjectId)
+  if (subjectType === 'form_template') return createFormFlowAdapter(ctx, subjectId, options)
   if (subjectType === 'module' && subjectKey === 'training') {
-    return createTrainingFlowAdapter(ctx, subjectId, forViewer)
+    return createTrainingFlowAdapter(ctx, subjectId, options.forViewer)
   }
   if (subjectType === 'module' && subjectKey) {
     return MODULE_FLOW_ADAPTERS[subjectKey]?.(ctx, subjectId) ?? null

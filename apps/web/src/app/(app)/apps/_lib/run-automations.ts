@@ -27,9 +27,12 @@ export async function executeFlowPlan(
     plan: AutomationPlan
     values: Record<string, unknown>
     executionId?: string
+    refuseFrozen?: boolean
   },
 ): Promise<{ ran: string[]; failed: string[] }> {
-  const adapter = createFormFlowAdapter(ctx, params.responseId)
+  const adapter = createFormFlowAdapter(ctx, params.responseId, {
+    refuseFrozen: params.refuseFrozen,
+  })
   return executeGenericFlowPlan(ctx, adapter, {
     flowId: params.flowId,
     plan: params.plan,

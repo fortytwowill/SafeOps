@@ -29,7 +29,7 @@ function context(permissions: string[]) {
 }
 
 async function correctAnswer(permissions: string[], forViewer?: boolean) {
-  const adapter = buildFlowAdapter(context(permissions), 'module', 'training', 'id', forViewer)
+  const adapter = buildFlowAdapter(context(permissions), 'module', 'training', 'id', { forViewer })
   const { questions } = (await adapter!.loadValues()) as { questions: { correct_answer: string }[] }
   return questions[0]!.correct_answer
 }
@@ -47,7 +47,7 @@ describe('training assessment answer key', () => {
 
 describe('training assessment question marks', () => {
   async function marks(permissions: string[]) {
-    const adapter = buildFlowAdapter(context(permissions), 'module', 'training', 'id', true)
+    const adapter = buildFlowAdapter(context(permissions), 'module', 'training', 'id', { forViewer: true })
     const { questions } = (await adapter!.loadValues()) as {
       questions: { result: string; is_incorrect: boolean; points: string }[]
     }

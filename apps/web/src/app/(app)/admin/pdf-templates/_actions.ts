@@ -270,7 +270,7 @@ export async function loadPdfPreviewData(
     tpl.recordSubjectType as 'module' | 'form_template',
     tpl.recordSubjectKey,
     sampleId,
-    true,
+    { forViewer: true },
   )
   if (!adapter) return { values: null, sampleRef: null }
 
