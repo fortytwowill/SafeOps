@@ -67,6 +67,17 @@ function record(url: string, pathname: string, title: string | null): void {
   for (const cb of listeners) cb()
 }
 
+/** Page titles can hold names, so the trail must not outlive the session. */
+export function clearNavHistory(): void {
+  stack = []
+  try {
+    window.sessionStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // No storage, so nothing was kept.
+  }
+  for (const cb of listeners) cb()
+}
+
 /** Records each in-app navigation. Renders nothing; mount once in the shell. */
 export function NavHistoryTracker() {
   const pathname = usePathname()

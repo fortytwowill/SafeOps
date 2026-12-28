@@ -1,9 +1,11 @@
 import { signOut } from '@beaconhs/auth/client'
+import { clearNavHistory } from '@/components/nav-history'
 
 /**
  * End the session, and stop push on this device first: notifications for the
  * person leaving must not appear for whoever uses the device next. The push
  * service then reports the endpoint gone and the worker deletes its row.
+ * The pages visited go too, because their titles can name people.
  */
 export async function signOutOfDevice(): Promise<void> {
   try {
@@ -16,4 +18,5 @@ export async function signOutOfDevice(): Promise<void> {
     console.warn('[pwa] push unsubscribe at sign-out failed:', error)
   }
   await signOut()
+  clearNavHistory()
 }
