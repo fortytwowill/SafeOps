@@ -157,6 +157,7 @@ export async function generateAppDraft(
 ): Promise<{ ok: boolean; templateId?: string; error?: string; warnings?: string[] }> {
   const ctx = await requireRequestContext()
   assertCan(ctx, 'forms.ai.generate')
+  assertCan(ctx, 'forms.template.create')
   if (typeof prompt !== 'string' || prompt.length > MAX_AI_PROMPT_LENGTH) {
     return { ok: false, error: 'The request is invalid or too large.' }
   }
