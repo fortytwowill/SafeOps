@@ -376,6 +376,7 @@ async function updateIncident(ctx: RequestContext, id: string, raw: unknown): Pr
       .from(incidents)
       .where(and(eq(incidents.id, id), vis))
       .limit(1)
+      .for('update')
     if (!before || before.deletedAt) throw ApiError.notFound(`No incidents with id ${id}`)
     if (before.locked) throw ApiError.invalid('Incident is locked and cannot be updated')
 
@@ -470,6 +471,7 @@ async function deleteIncident(ctx: RequestContext, id: string): Promise<WriteRes
       .from(incidents)
       .where(and(eq(incidents.id, id), vis))
       .limit(1)
+      .for('update')
     if (!before || before.deletedAt) throw ApiError.notFound(`No incidents with id ${id}`)
     if (before.locked) throw ApiError.invalid('Incident is locked and cannot be archived')
     const deletedAt = new Date()
