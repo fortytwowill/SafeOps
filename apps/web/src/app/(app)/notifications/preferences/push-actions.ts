@@ -5,7 +5,7 @@
 // grants notification permission; these actions persist and remove it so the
 // notify worker (apps/worker/src/workers/notify.ts) can fan pushes out to it.
 
-import { and, eq } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { webpushSubscriptions } from '@beaconhs/db/schema'
 import { openText, sealText } from '@beaconhs/crypto'
@@ -16,10 +16,15 @@ import {
   validateWebPushSubscriptionForPersistence,
   vapidDetailsFromEnv,
 } from '@beaconhs/jobs/web-push'
+import { consumeRateLimit } from '@beaconhs/jobs/rate-limit'
 import { assertNotImpersonating } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
+
+/** Every notification goes to each device, so forgotten ones make room for new ones. */
+const MAX_DEVICES = 10
+const TESTS_PER_MINUTE = 5
 
 const SaveSchema = z.object({
   endpoint: z.string().url().max(2048),
@@ -54,8 +59,8 @@ export async function savePushSubscription(input: unknown) {
   // browser only ever has one live subscription.
   const sealed = { p256dh: sealText(keys.p256dh), auth: sealText(keys.auth) }
   try {
-    await ctx.db((tx) =>
-      tx
+    await ctx.db(async (tx) => {
+      await tx
         .insert(webpushSubscriptions)
         .values({
           tenantId: ctx.tenantId,
@@ -73,8 +78,22 @@ export async function savePushSubscription(input: unknown) {
             userAgent,
             updatedAt: new Date(),
           },
-        }),
-    )
+        })
+      const forgotten = await tx
+        .select({ id: webpushSubscriptions.id })
+        .from(webpushSubscriptions)
+        .where(eq(webpushSubscriptions.userId, ctx.userId))
+        .orderBy(desc(webpushSubscriptions.updatedAt))
+        .offset(MAX_DEVICES)
+      if (forgotten.length > 0) {
+        await tx.delete(webpushSubscriptions).where(
+          inArray(
+            webpushSubscriptions.id,
+            forgotten.map((device) => device.id),
+          ),
+        )
+      }
+    })
   } catch {
     console.warn('[push] failed to save subscription')
     return { ok: false as const, error: 'Could not save the subscription.' }
@@ -151,6 +170,15 @@ export async function sendTestPush() {
   const vapid = vapidDetailsFromEnv()
   if (!vapid) {
     return { ok: false as const, error: t('Push is not configured on this server.') }
+  }
+
+  const { allowed } = await consumeRateLimit({
+    key: `push-test:${ctx.tenantId}:${ctx.userId}`,
+    limit: TESTS_PER_MINUTE,
+    windowSeconds: 60,
+  })
+  if (!allowed) {
+    return { ok: false as const, error: t('Too many test notifications. Try again in a minute.') }
   }
 
   const subs = await ctx.db((tx) =>

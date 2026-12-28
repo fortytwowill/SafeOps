@@ -10865,7 +10865,8 @@
     "m_0663a983d16047": "No puede cambiar una tarjeta publicada.",
     "m_08a108a75847b7": "No puede cambiar un panel publicado.",
     "m_10c769ecffdf7c": "Esta persona registró su entrada o salida muchas veces. Vuelva a intentarlo más tarde.",
-    "m_0995624d746fe8": "El quiosco registró demasiados pases. Vuelva a intentarlo más tarde."
+    "m_0995624d746fe8": "El quiosco registró demasiados pases. Vuelva a intentarlo más tarde.",
+    "m_1eb893e93b05f1": "Demasiadas notificaciones de prueba. Vuelva a intentarlo en un minuto."
   },
   "Languages": {
     "fr": "Francés (Canadá)",
