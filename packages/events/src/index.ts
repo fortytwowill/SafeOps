@@ -99,6 +99,7 @@ async function resolveAudience(
   tenantId: string,
   category: string,
   extra: (string | null | undefined)[] = [],
+  record?: { prefix: string; siteId: string | null },
 ): Promise<string[]> {
   return ctx.db((tx) =>
     resolveNotificationAudienceUserIds(
@@ -106,6 +107,7 @@ async function resolveAudience(
       tenantId,
       category,
       extra.filter((userId): userId is string => Boolean(userId)),
+      record,
     ),
   )
 }
@@ -266,7 +268,10 @@ export async function deliverDomainNotification(
       const reporter = incident.reportedByTenantUserId
         ? await tenantUserToUserId(ctx, tenantId, incident.reportedByTenantUserId)
         : null
-      const audience = await resolveAudience(ctx, tenantId, 'incident', [reporter])
+      const audience = await resolveAudience(ctx, tenantId, 'incident', [reporter], {
+        prefix: 'incidents',
+        siteId: incident.siteOrgUnitId,
+      })
       if (audience.length === 0) return
       const linkPath = `/incidents/${incident.id}`
       await enqueueNotification(
@@ -312,7 +317,10 @@ export async function deliverDomainNotification(
       const investigator = incident.assignedInvestigatorTenantUserId
         ? await tenantUserToUserId(ctx, tenantId, incident.assignedInvestigatorTenantUserId)
         : null
-      const audience = await resolveAudience(ctx, tenantId, 'incident', [reporter, investigator])
+      const audience = await resolveAudience(ctx, tenantId, 'incident', [reporter, investigator], {
+        prefix: 'incidents',
+        siteId: incident.siteOrgUnitId,
+      })
       if (audience.length === 0) return
       await enqueueNotification(
         {
@@ -450,7 +458,10 @@ export async function deliverDomainNotification(
       const verifier = ca.verifiedByTenantUserId
         ? await tenantUserToUserId(ctx, tenantId, ca.verifiedByTenantUserId)
         : null
-      const audience = await resolveAudience(ctx, tenantId, 'ca', [assigner, owner, verifier])
+      const audience = await resolveAudience(ctx, tenantId, 'ca', [assigner, owner, verifier], {
+        prefix: 'ca',
+        siteId: ca.siteOrgUnitId,
+      })
       if (audience.length === 0) return
       const linkPath = `/corrective-actions/${ca.id}`
       await enqueueNotification(

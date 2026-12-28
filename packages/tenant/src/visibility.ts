@@ -115,23 +115,29 @@ export async function recordVisibilityWhere(
 
 type VisibilityTier = 'all' | 'site' | 'self'
 
+/** What decides the tier; jobs build this for a member who made no request. */
+type RecordViewer = Pick<
+  RequestContext,
+  'isSuperAdmin' | 'permissions' | 'scopes' | 'membership' | 'personId'
+>
+
 /**
  * The record-visibility tier this context holds for a module, from its tiered
  * read permissions: `<prefix>.read.all` (or super-admin) → all; `.read.site` →
  * site; otherwise self (the safe default — a role with no read tier still only
  * ever sees its own records, never the whole tenant).
  */
-function resolveVisibilityTier(ctx: RequestContext, prefix: string): VisibilityTier {
+function resolveVisibilityTier(ctx: RecordViewer, prefix: string): VisibilityTier {
   if (ctx.isSuperAdmin || can(ctx, `${prefix}.read.all`)) return 'all'
   if (can(ctx, `${prefix}.read.site`)) return 'site'
   return 'self'
 }
 
-function mySiteIds(ctx: RequestContext): string[] {
+function mySiteIds(ctx: RecordViewer): string[] {
   return ctx.scopes.flatMap((s) => (s.type === 'sites' ? s.siteIds : []))
 }
 
-function myTenantUserId(ctx: RequestContext): string | null {
+function myTenantUserId(ctx: RecordViewer): string | null {
   return ctx.membership?.id ?? null
 }
 
@@ -198,7 +204,7 @@ type RecordOwnership = {
  * all → always; site → record at one of my sites (or mine); self → mine only.
  */
 export async function canSeeRecord(
-  ctx: RequestContext,
+  ctx: RecordViewer,
   _tx: Database,
   rec: RecordOwnership,
 ): Promise<boolean> {
