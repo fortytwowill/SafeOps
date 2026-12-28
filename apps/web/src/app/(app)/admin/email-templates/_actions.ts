@@ -15,6 +15,7 @@ import { renderEmail } from '@beaconhs/email-render'
 import { enqueueEmail } from '@beaconhs/jobs'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
+import { assertRecordEmailAllowed, RecordEmailLimitError } from '@/lib/record-email-limit'
 import { loadTenantEmailTemplate, slugifyTemplateKey } from '@/lib/email-templates'
 import { compileBuilderHtml } from '@/lib/template-builder-compile'
 import { inlineEmailCss } from '@/lib/email-inline'
@@ -360,6 +361,7 @@ export async function sendTestEmailTemplate(input: {
     sample,
   )
   try {
+    await assertRecordEmailAllowed(ctx, [to])
     await enqueueEmail({
       to,
       subject: `[Test] ${subject}`,
@@ -367,7 +369,8 @@ export async function sendTestEmailTemplate(input: {
       text,
       meta: { tenantId: ctx.tenantId, category: 'email_template_test' },
     })
-  } catch {
+  } catch (error) {
+    if (error instanceof RecordEmailLimitError) return { ok: false, error: error.message }
     return { ok: false, error: 'Could not queue the test email.' }
   }
   await recordAudit(ctx, {
