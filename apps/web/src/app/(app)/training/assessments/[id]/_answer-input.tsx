@@ -9,7 +9,7 @@ import { Input, Select, Textarea } from '@beaconhs/ui'
 import { GeneratedText, useGeneratedTranslations } from '@/i18n/generated'
 import { SaveDot } from '@/components/live-field'
 import { useRecordField } from '@/lib/offline-drafts/offline-record'
-import type { DraftAnswerWire } from '../../_lib/grading'
+import { MAX_ANSWER_LENGTH, type DraftAnswerWire } from '../../_lib/grading'
 
 type Choice = { value: string; label: string }
 
@@ -45,6 +45,7 @@ export function AssessmentAnswerInput({
       <div className="space-y-1">
         <Textarea
           rows={3}
+          maxLength={MAX_ANSWER_LENGTH}
           value={text}
           disabled={off}
           required={mandatory}
