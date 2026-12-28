@@ -41,8 +41,8 @@ function transaction(existing: Partial<Member> | null, mutationRows: Partial<Mem
 describe('tenant membership removal and fresh access', () => {
   it('retains historical identity, suspends access and revokes both kinds of grants in the tenant', async () => {
     const { tx, queries } = transaction(null, [{ id: 'member', userId: 'account' }])
-    expect(await removeTenantMembership(tx, 'tenant', 'member')).toBe(true)
-    expect(queries).toHaveLength(4)
+    expect(await removeTenantMembership(tx, 'tenant', 'member')).not.toBeNull()
+    expect(queries).toHaveLength(5)
     expect(queries[0]!.sql).toContain('update "tenant_users" set')
     expect(queries[0]!.params).toContain('suspended')
     expect(queries[0]!.sql).toContain('"tenant_users"."removed_at" is null')
@@ -53,12 +53,13 @@ describe('tenant membership removal and fresh access', () => {
     expect(queries[1]!.sql).toContain('"people"."user_id" =')
     expect(queries[2]!.sql).toContain('delete from "role_assignments"')
     expect(queries[3]!.sql).toContain('delete from "user_permission_overrides"')
+    expect(queries[4]!.sql).toContain('update "api_keys" set')
     expect(queries.every((query) => query.params.includes('tenant'))).toBe(true)
     expect(queries.some((query) => query.sql.startsWith('delete from "tenant_users"'))).toBe(false)
   })
   it('leaves grants untouched when the member was already removed or is outside the tenant', async () => {
     const { tx, queries } = transaction(null)
-    expect(await removeTenantMembership(tx, 'tenant', 'member')).toBe(false)
+    expect(await removeTenantMembership(tx, 'tenant', 'member')).toBeNull()
     expect(queries).toHaveLength(1)
   })
   it('reuses a removed identity with fresh invite generation and no old permissions', async () => {

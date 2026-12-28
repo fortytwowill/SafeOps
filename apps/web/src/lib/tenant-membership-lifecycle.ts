@@ -1,8 +1,18 @@
 import { and, eq, isNotNull, isNull } from 'drizzle-orm'
 import type { Database } from '@beaconhs/db'
-import { people, roleAssignments, tenantUsers, userPermissionOverrides } from '@beaconhs/db/schema'
+import {
+  apiKeys,
+  people,
+  roleAssignments,
+  tenantUsers,
+  userPermissionOverrides,
+} from '@beaconhs/db/schema'
 
-/** Caller holds the membership row lock; preserve the identity referenced by safety history. */
+/**
+ * Caller holds the membership row lock; preserve the identity referenced by safety history.
+ * Also revokes the API keys the member created, because they have seen those secrets. Returns
+ * the names of those keys, or null when there was no membership to remove.
+ */
 export async function removeTenantMembership(tx: Database, tenantId: string, membershipId: string) {
   const [removed] = await tx
     .update(tenantUsers)
@@ -15,10 +25,21 @@ export async function removeTenantMembership(tx: Database, tenantId: string, mem
       ),
     )
     .returning({ id: tenantUsers.id, userId: tenantUsers.userId })
-  if (!removed) return false
+  if (!removed) return null
   await releasePersonLink(tx, tenantId, removed.userId)
   await clearMembershipGrants(tx, tenantId, membershipId)
-  return true
+  const revoked = await tx
+    .update(apiKeys)
+    .set({ revokedAt: new Date(), updatedAt: new Date() })
+    .where(
+      and(
+        eq(apiKeys.tenantId, tenantId),
+        eq(apiKeys.createdBy, removed.userId),
+        isNull(apiKeys.revokedAt),
+      ),
+    )
+    .returning({ name: apiKeys.name })
+  return { revokedApiKeys: revoked.map((key) => key.name) }
 }
 
 async function releasePersonLink(tx: Database, tenantId: string, userId: string) {
