@@ -16,6 +16,7 @@ import {
 } from '@beaconhs/briefs'
 import type { RequestContext } from '@beaconhs/tenant'
 import { recordAudit } from '@/lib/audit'
+import { consumeRateLimit, freeSlot, takeSlot } from '@beaconhs/jobs/rate-limit'
 import { generateBriefRunNow } from '@/lib/briefs/generate'
 import { isUuid } from '@/lib/list-params'
 import { ApiError } from './errors'
@@ -196,6 +197,38 @@ const generateBody = z
   })
   .strict()
 
+// Every run calls the AI model while the request waits, and the token budget is
+// read before those calls, so it cannot hold back runs that start together.
+const RUNS_AT_ONCE = 2
+const RUNS_PER_HOUR = 60
+const RUN_TIMEOUT_SECONDS = 600
+
+async function withBriefRunSlot<T>(tenantId: string, run: () => Promise<T>): Promise<T> {
+  const key = `api-brief-run:${tenantId}`
+  let slot: string | null
+  let retryAfter = 10
+  try {
+    slot = await takeSlot(key, { slots: RUNS_AT_ONCE, seconds: RUN_TIMEOUT_SECONDS })
+    if (slot) {
+      const rate = await consumeRateLimit({ key, limit: RUNS_PER_HOUR, windowSeconds: 3600 })
+      if (!rate.allowed) {
+        await freeSlot(key, slot)
+        slot = null
+        retryAfter = Math.ceil((rate.resetAt.getTime() - Date.now()) / 1000)
+      }
+    }
+  } catch (error) {
+    console.error('[api/v1] brief run limiter unavailable', error)
+    throw ApiError.unavailable('API rate limiter is unavailable')
+  }
+  if (!slot) throw ApiError.rateLimited(retryAfter)
+  try {
+    return await run()
+  } finally {
+    await freeSlot(key, slot).catch(() => undefined)
+  }
+}
+
 export async function generateBriefRunApi(
   ctx: RequestContext,
   apiKeyId: string,
@@ -236,15 +269,17 @@ export async function generateBriefRunApi(
   } catch (error) {
     throw ApiError.invalid(error instanceof Error ? error.message : 'Invalid request')
   }
-  const run = await generateBriefRunNow({
-    ctx,
-    brief: { id: brief.id, name: brief.name, specVersion: brief.specVersion },
-    spec,
-    window,
-    departmentId: input.departmentId ?? null,
-    trigger: 'api',
-    apiKeyId,
-  })
+  const run = await withBriefRunSlot(ctx.tenantId, () =>
+    generateBriefRunNow({
+      ctx,
+      brief: { id: brief.id, name: brief.name, specVersion: brief.specVersion },
+      spec,
+      window,
+      departmentId: input.departmentId ?? null,
+      trigger: 'api',
+      apiKeyId,
+    }),
+  )
   await recordAudit(ctx, {
     entityType: 'brief_run',
     entityId: run.runId,
