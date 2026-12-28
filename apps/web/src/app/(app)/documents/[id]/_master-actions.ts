@@ -16,6 +16,7 @@ import { deleteObject, getObject, newAttachmentKey, putObject } from '@beaconhs/
 import { enqueueDocumentVersionRender } from '@beaconhs/jobs'
 import { DOCX_MIME_TYPE, MAX_DOCX_CONVERSION_BYTES } from '@beaconhs/office/limits'
 import { assertCanLinkAttachments } from '@/lib/attachment-linking'
+import { attachmentIsUsed } from '@/lib/attachment-use'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -228,6 +229,10 @@ export async function importDocumentMaster(documentId: string, attachmentId: str
     if (!att) throw new Error('Uploaded file not found')
     await assertCanLinkAttachments(ctx, tx, [attachmentId], 'Uploaded file not found')
     assertDocumentMasterAttachment(att)
+    // The editor saves over the working file, so it may not be another record's file.
+    if (await attachmentIsUsed(tx, attachmentId, { table: 'documents', id: documentId })) {
+      throw new Error('Another record uses this file. Upload a copy of it instead.')
+    }
     await tx
       .update(documents)
       .set({ sourceAttachmentId: attachmentId })

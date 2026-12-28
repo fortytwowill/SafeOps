@@ -38,7 +38,7 @@ describe('people sync canonical title cutover', () => {
   })
 
   it('uses the last persisted sync result as the manual-wins drift baseline', () => {
-    const snapshot = functionSource('selectPreviousPersonSnapshot', 'personScalarValuesMatch')
+    const snapshot = functionSource('selectPreviousSnapshot', 'isLinkedRowConflict')
 
     assert.match(snapshot, /eq\(syncRecordChanges\.dryRun, false\)/)
     assert.match(snapshot, /inArray\(syncRecordChanges\.action, \['created', 'updated'\]\)/)

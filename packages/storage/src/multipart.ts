@@ -17,3 +17,9 @@ export function multipartPartCount(
   }
   return Math.ceil(sizeBytes / partSizeBytes)
 }
+
+/** The exact size of one part; the last one holds what remains. */
+export function multipartPartSize(sizeBytes: number, partNumber: number): number {
+  const start = (partNumber - 1) * MULTIPART_UPLOAD_PART_SIZE_BYTES
+  return Math.min(MULTIPART_UPLOAD_PART_SIZE_BYTES, sizeBytes - start)
+}

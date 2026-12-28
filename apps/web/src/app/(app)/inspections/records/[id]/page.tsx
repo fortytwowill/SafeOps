@@ -33,6 +33,7 @@ import {
 } from '@beaconhs/db/schema'
 import { attachmentUrl } from '@/lib/attachment-url'
 import { parsePhotoEdits } from '@/lib/photo-edits'
+import { SHARED_PHOTO_ERROR, orSharedPhotoError, savePhotoMarkup } from '@/lib/photo-markup'
 import { assertCan, can } from '@beaconhs/tenant'
 import { recordModuleFlowEvent } from '@beaconhs/events'
 import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
@@ -360,24 +361,15 @@ async function updateCriterionPhoto(
   assertCan(ctx, 'inspections.update')
   if (!isUuid(attachmentId)) return { ok: false, error: 'Photo not found.' }
   const edits = parsePhotoEdits(input)
-  const changed = await withLockedCriterionMutation(
-    ctx,
-    recordId,
-    rowId,
-    async (tx, _record, criterion) => {
+  const changed = await orSharedPhotoError(
+    withLockedCriterionMutation(ctx, recordId, rowId, async (tx, _record, criterion) => {
       if (!(criterion.photoAttachmentIds ?? []).includes(attachmentId)) return false
-      const [updated] = await tx
-        .update(attachments)
-        .set({ caption: edits.caption, annotations: edits.annotations })
-        .where(
-          and(
-            eq(attachments.tenantId, ctx.tenantId),
-            eq(attachments.id, attachmentId),
-            eq(attachments.kind, 'image'),
-          ),
-        )
-        .returning({ id: attachments.id })
-      if (!updated) return false
+      await savePhotoMarkup(
+        tx,
+        attachmentId,
+        { table: 'inspection_record_criteria', id: rowId },
+        edits,
+      )
       await recordAuditInTransaction(tx, ctx, {
         entityType: 'inspection_record',
         entityId: recordId,
@@ -386,8 +378,9 @@ async function updateCriterionPhoto(
         metadata: { rowId, attachmentId, annotationCount: edits.annotations?.length ?? 0 },
       })
       return true
-    },
+    }),
   )
+  if (changed === SHARED_PHOTO_ERROR) return { ok: false, error: changed }
   if (!changed) return { ok: false, error: 'Photo not found.' }
   revalidatePath(`/inspections/records/${recordId}`)
   return { ok: true }
@@ -733,50 +726,49 @@ async function updateRecordPhoto(
   assertCan(ctx, 'inspections.update')
   if (!isUuid(recordId) || !isUuid(photoId)) return { ok: false, error: 'Photo not found.' }
   const edits = parsePhotoEdits(input)
-  const changed = await ctx.db(async (tx) => {
-    await lockVisibleInspectionRecordForMutation(tx, ctx, recordId)
-    const [photo] = await tx
-      .select({ attachmentId: inspectionRecordAttachments.attachmentId })
-      .from(inspectionRecordAttachments)
-      .where(
-        and(
-          eq(inspectionRecordAttachments.tenantId, ctx.tenantId),
-          eq(inspectionRecordAttachments.recordId, recordId),
-          eq(inspectionRecordAttachments.id, photoId),
-        ),
+  const changed = await orSharedPhotoError(
+    ctx.db(async (tx) => {
+      await lockVisibleInspectionRecordForMutation(tx, ctx, recordId)
+      const [photo] = await tx
+        .select({ attachmentId: inspectionRecordAttachments.attachmentId })
+        .from(inspectionRecordAttachments)
+        .where(
+          and(
+            eq(inspectionRecordAttachments.tenantId, ctx.tenantId),
+            eq(inspectionRecordAttachments.recordId, recordId),
+            eq(inspectionRecordAttachments.id, photoId),
+          ),
+        )
+        .limit(1)
+        .for('update')
+      if (!photo) return false
+      await tx
+        .update(inspectionRecordAttachments)
+        .set({ caption: edits.caption })
+        .where(
+          and(
+            eq(inspectionRecordAttachments.tenantId, ctx.tenantId),
+            eq(inspectionRecordAttachments.recordId, recordId),
+            eq(inspectionRecordAttachments.id, photoId),
+          ),
+        )
+      await savePhotoMarkup(
+        tx,
+        photo.attachmentId,
+        { table: 'inspection_record_attachments', id: photoId },
+        { annotations: edits.annotations },
       )
-      .limit(1)
-      .for('update')
-    if (!photo) return false
-    await tx
-      .update(inspectionRecordAttachments)
-      .set({ caption: edits.caption })
-      .where(
-        and(
-          eq(inspectionRecordAttachments.tenantId, ctx.tenantId),
-          eq(inspectionRecordAttachments.recordId, recordId),
-          eq(inspectionRecordAttachments.id, photoId),
-        ),
-      )
-    await tx
-      .update(attachments)
-      .set({ annotations: edits.annotations })
-      .where(
-        and(
-          eq(attachments.tenantId, ctx.tenantId),
-          eq(attachments.id, photo.attachmentId),
-          eq(attachments.kind, 'image'),
-        ),
-      )
-    await recordAuditInTransaction(tx, ctx, {
-      entityType: 'inspection_record',
-      entityId: recordId,
-      action: 'update',
-      summary: 'Updated photo caption and markup',
-      metadata: { photoId, annotationCount: edits.annotations?.length ?? 0 },
-    })
-    return true
-  })
+      await recordAuditInTransaction(tx, ctx, {
+        entityType: 'inspection_record',
+        entityId: recordId,
+        action: 'update',
+        summary: 'Updated photo caption and markup',
+        metadata: { photoId, annotationCount: edits.annotations?.length ?? 0 },
+      })
+      return true
+    }),
+  )
+  if (changed === SHARED_PHOTO_ERROR) return { ok: false, error: changed }
   if (!changed) return { ok: false, error: 'Photo not found.' }
   revalidatePath(`/inspections/records/${recordId}`)
   return { ok: true }

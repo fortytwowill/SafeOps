@@ -1,12 +1,17 @@
 import 'server-only'
 import { and, count, desc, eq, ilike, isNotNull, isNull, lt, inArray } from 'drizzle-orm'
+import type { Database } from '@beaconhs/db'
 import {
+  formTemplates,
   hazidAssessments,
   hazidAssessmentSignatures,
   hazidSigningRounds,
+  type HazidSigningSnapshot,
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
+import { canAccessTemplate } from '@/app/(app)/apps/_lib/access'
+import { getEffectiveRoleKeys } from './effective-roles'
 import { parsePrefixedListParams } from './list-params'
 import { attachmentUrl } from './attachment-url'
 export async function loadSigningHistory(
@@ -90,6 +95,36 @@ export async function loadSigningHistory(
     }
   })
 }
+/** The snapshot without the plans whose app is limited to roles the caller does not have. */
+async function visibleSnapshot(ctx: RequestContext, tx: Database, snapshot: HazidSigningSnapshot) {
+  if (snapshot.apps.length === 0) return { snapshot, hiddenApps: 0 }
+  const roles = await getEffectiveRoleKeys(ctx, tx)
+  const templates = await tx
+    .select({ id: formTemplates.id, allowedRoles: formTemplates.allowedRoles })
+    .from(formTemplates)
+    .where(
+      inArray(
+        formTemplates.id,
+        snapshot.apps.map((app) => app.templateId),
+      ),
+    )
+  // Only the audience counts: an app that was archived later stays part of what the crew signed.
+  const readable = new Set(
+    templates
+      .filter(({ allowedRoles }) =>
+        canAccessTemplate(
+          ctx,
+          { status: 'published', deletedAt: null, allowedRoles },
+          roles,
+          'browse-records',
+        ),
+      )
+      .map((template) => template.id),
+  )
+  const apps = snapshot.apps.filter((app) => readable.has(app.templateId))
+  return { snapshot: { ...snapshot, apps }, hiddenApps: snapshot.apps.length - apps.length }
+}
+
 export async function loadSignedVersion(ctx: RequestContext, id: string, revision: number) {
   return ctx.db(async (tx) => {
     const [row] = await tx
@@ -120,6 +155,6 @@ export async function loadSignedVersion(ctx: RequestContext, id: string, revisio
       }))
     )
       return null
-    return row
+    return { ...row, ...(await visibleSnapshot(ctx, tx, row.round.snapshot)) }
   })
 }

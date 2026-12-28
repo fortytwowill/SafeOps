@@ -156,15 +156,17 @@ for (const conflictPolicy of ['source_wins', 'manual_wins']) {
       await withConnection(async ({ sync, geofence }) => {
         await sync('H,H,\nA,A,H')
         // H under itself can never apply; H under A cannot while A stays under H.
-        for (const [rows, meters] of [
-          ['H,H,H\nA,A,H', 50],
-          ['H,H,A\nA,A,H', 75],
+        // Under manual_wins the second change of the source meets the first edit.
+        const second = conflictPolicy === 'manual_wins' ? 'partial' : 'success'
+        for (const [rows, meters, status] of [
+          ['H,H,H\nA,A,H', 50, 'success'],
+          ['H,H,A\nA,A,H', 75, second],
         ] as const) {
           await sync(rows)
           await geofence('H', meters)
           for (let again = 0; again < 2; again++) {
             assert.deepEqual(await sync(rows), {
-              status: 'success',
+              status,
               parents: { H: null, A: 'H' },
             })
             assert.equal(await geofence('H'), meters)

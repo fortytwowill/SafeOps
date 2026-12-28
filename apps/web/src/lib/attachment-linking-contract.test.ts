@@ -10,7 +10,7 @@ const ACTIONS: [file: string, action: string, write: string][] = [
   ['documents/[id]/_actions.ts', 'attachFileVersion', '.insert(documentVersions)'],
   ['documents/[id]/_master-actions.ts', 'importDocumentMaster', '.update(documents)'],
   ['equipment/_actions.ts', 'setEquipmentPhoto', '.update(equipmentItems)'],
-  ['equipment/[id]/page.tsx', 'attachEquipmentFile', '.update(attachments)'],
+  ['equipment/[id]/_file-actions.ts', 'attachEquipmentFile', '.update(attachments)'],
   [
     'equipment/inspections/_actions.ts',
     'addCriterionPhotos',

@@ -8,6 +8,7 @@
 
 import { datePart, hashRow } from '../transform'
 import type { CanonicalRecord, Connector, ConnectorRunContext, SyncEntityKey } from '../types'
+import { createRowBudget } from '../db-drivers'
 import { secureFetch } from '../egress'
 
 interface NangoConfig {
@@ -257,6 +258,7 @@ export const nangoConnector: Connector = {
     if (entities.length === 0) throw new Error('No Nango models are configured for sync.')
     if (!ctx.secrets.secretKey) await checkConnection(ctx, connectionId, integrationId)
     const out: CanonicalRecord[] = []
+    const take = createRowBudget('Nango')
     let truncated = false
     for (const entity of entities) {
       const model = models[entity]
@@ -275,6 +277,7 @@ export const nangoConnector: Connector = {
           next_cursor?: string | null
         }
         for (const r of json.records ?? []) {
+          take(r)
           const rec = mapNango(entity, r, cfg.fieldMaps?.[entity])
           if (rec) out.push(rec)
         }

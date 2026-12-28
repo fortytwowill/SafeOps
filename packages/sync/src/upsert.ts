@@ -331,7 +331,8 @@ interface PersonFields {
   phone: string | null
   jobTitle: string | null
   hireDate: string | null
-  status: 'active' | 'inactive' | 'terminated'
+  /** Undefined when the source does not say; an existing record then keeps its own. */
+  status: 'active' | 'inactive' | 'terminated' | undefined
   departmentId: string | null
   tradeId: string | null
 }
@@ -427,9 +428,11 @@ async function selectPersonTitleRelationshipState(
   return { primary: primaryRows[0] ?? null, sourceOwned: sourceRows[0] ?? null }
 }
 
-async function selectPreviousPersonSnapshot(
+/** The values the last applied sync left on this record. */
+async function selectPreviousSnapshot(
   tx: Database,
   ctx: UpsertCtx,
+  entity: SyncEntityKey,
   externalId: string,
 ): Promise<JsonRecord | null> {
   const [row] = await tx
@@ -439,7 +442,7 @@ async function selectPreviousPersonSnapshot(
       and(
         eq(syncRecordChanges.tenantId, ctx.tenantId),
         eq(syncRecordChanges.connectionId, ctx.connectionId),
-        eq(syncRecordChanges.entity, 'people'),
+        eq(syncRecordChanges.entity, entity),
         eq(syncRecordChanges.externalId, externalId),
         eq(syncRecordChanges.dryRun, false),
         inArray(syncRecordChanges.action, ['created', 'updated']),
@@ -451,6 +454,34 @@ async function selectPreviousPersonSnapshot(
   return row?.after ?? null
 }
 
+/**
+ * Whether someone edited a linked row since the last applied sync. An unchanged run
+ * also moves `lastSyncedAt`, so the time alone would forget an older edit.
+ */
+async function isLinkedRowConflict(
+  tx: Database,
+  ctx: UpsertCtx,
+  entity: SyncEntityKey,
+  externalId: string,
+  row: { updatedAt?: Date | string | null },
+  fields: object,
+  link: { lastSyncedAt: Date | string },
+): Promise<boolean> {
+  if (ctx.ownershipMode !== 'manual_wins') return false
+  const previous = await selectPreviousSnapshot(tx, ctx, entity, externalId)
+  if (!previous) return isManualConflict(ctx, row, link)
+  const current = snap(row)
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+  // Only a value this sync would overwrite: not one the source leaves out or already agrees with.
+  return Object.entries(fields).some(
+    ([key, incoming]) =>
+      incoming !== undefined &&
+      key in previous &&
+      !same(current?.[key], incoming) &&
+      !same(current?.[key], previous[key]),
+  )
+}
+
 function personScalarValuesMatch(
   row: Awaited<ReturnType<typeof selectPerson>>,
   fields: PersonFields,
@@ -458,6 +489,7 @@ function personScalarValuesMatch(
 ): boolean {
   if (!row) return false
   for (const key of PERSON_SYNC_SCALAR_KEYS) {
+    if (fields[key] === undefined) continue
     if (JSON.stringify(row[key]) !== JSON.stringify(fields[key])) return false
   }
   const currentMetadata =
@@ -837,6 +869,7 @@ function personAfter(
   return {
     id: before?.id,
     ...fields,
+    status: fields.status ?? before?.status,
     metadata: metadataMerge(before, metadata),
   }
 }
@@ -907,10 +940,11 @@ async function createPerson(
   tx: Database,
   ctx: UpsertCtx,
   externalId: string,
-  fields: PersonFields,
+  sourceFields: PersonFields,
   rowHash: string,
   metadata?: JsonRecord,
 ): Promise<UpsertResult> {
+  const fields = { ...sourceFields, status: sourceFields.status ?? 'active' }
   if (ctx.dryRun) {
     const after = { ...fields, metadata: metadata ?? {} }
     return { action: 'created', rowHash, before: null, after, diff: diff(null, after) }
@@ -1061,7 +1095,7 @@ async function upsertPerson(
     phone: data.phone ?? null,
     jobTitle: normalizedJobTitle,
     hireDate: data.hireDate ?? null,
-    status: data.status ?? 'active',
+    status: data.status,
     departmentId: await resolvePersonDepartment(tx, ctx, data.departmentName),
     tradeId: data.tradeName
       ? (ctx.lookups.tradeByName.get(
@@ -1098,7 +1132,7 @@ async function upsertPerson(
     const sourceChanged = link.rowHash !== rowHash
     const previousSnapshot =
       sourceChanged && ctx.ownershipMode === 'manual_wins'
-        ? await selectPreviousPersonSnapshot(tx, ctx, externalId)
+        ? await selectPreviousSnapshot(tx, ctx, 'people', externalId)
         : null
     const decision = decidePersonSync({
       ownershipMode: ctx.ownershipMode ?? 'source_wins',
@@ -1503,6 +1537,7 @@ async function upsertOrgUnit(
     id?: string
     parentId: string | null
     code: string | null
+    level: OrgUnitFields['level']
   }): Promise<OrgUnitFields> => {
     const incoming = data.code ?? null
     const keep = existing?.code ?? null
@@ -1511,7 +1546,7 @@ async function upsertOrgUnit(
         ? await orgUnitCodeTakenByOther(tx, ctx, incoming, existing?.id)
         : false
     return {
-      level: data.level ?? 'site',
+      level: data.level ?? existing?.level ?? 'site',
       name: data.name,
       code: incomingTaken ? keep : (incoming ?? keep),
       parentId: resolvedParent ?? existing?.parentId ?? null,
@@ -1549,7 +1584,7 @@ async function upsertOrgUnit(
       }
       return { action: 'unchanged', canonicalId: link.canonicalId, rowHash }
     }
-    if (isManualConflict(ctx, beforeRow, link)) {
+    if (await isLinkedRowConflict(tx, ctx, 'org_unit', externalId, beforeRow, linkedFields, link)) {
       const before = snap(beforeRow)
       const after = { ...orgUnitAfter(linkedFields, before, metadata), id: link.canonicalId }
       return {
@@ -1601,7 +1636,8 @@ interface EquipFields {
   name: string
   serialNumber: string | null
   description: string | null
-  status: 'in_service' | 'out_of_service' | 'in_repair' | 'lost' | 'retired'
+  /** Undefined when the source does not say; an existing record then keeps its own. */
+  status: 'in_service' | 'out_of_service' | 'in_repair' | 'lost' | 'retired' | undefined
   typeId: string | null
 }
 
@@ -1667,6 +1703,7 @@ function equipmentAfter(
   return {
     id: before?.id,
     ...fields,
+    status: fields.status ?? before?.status,
     metadata: metadataMerge(before, metadata),
   }
 }
@@ -1675,10 +1712,11 @@ async function createEquipment(
   tx: Database,
   ctx: UpsertCtx,
   externalId: string,
-  fields: EquipFields,
+  sourceFields: EquipFields,
   rowHash: string,
   metadata?: JsonRecord,
 ): Promise<UpsertResult> {
+  const fields = { ...sourceFields, status: sourceFields.status ?? 'in_service' }
   const after = { ...fields, metadata: metadata ?? {} }
   if (ctx.dryRun)
     return { action: 'created', rowHash, before: null, after, diff: diff(null, after) }
@@ -1793,7 +1831,7 @@ async function upsertEquipment(
     name: data.name || data.assetTag,
     serialNumber: data.serialNumber ?? null,
     description: data.description ?? null,
-    status: data.status ?? 'in_service',
+    status: data.status,
     typeId: data.typeName
       ? (ctx.lookups.equipTypeByName.get(data.typeName.toLowerCase()) ?? null)
       : null,
@@ -1824,7 +1862,7 @@ async function upsertEquipment(
       await touchCrosswalk(tx, ctx, link.id)
       return { action: 'unchanged', canonicalId: link.canonicalId, rowHash }
     }
-    if (isManualConflict(ctx, beforeRow, link)) {
+    if (await isLinkedRowConflict(tx, ctx, 'equipment', externalId, beforeRow, fields, link)) {
       const before = snap(beforeRow)
       const after = { ...equipmentAfter(fields, before, metadata), id: link.canonicalId }
       return {

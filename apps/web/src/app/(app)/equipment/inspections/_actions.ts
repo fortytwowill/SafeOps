@@ -32,6 +32,7 @@ import { isDailyOrPreUseInspection, formatInterval } from '@/lib/equipment/inter
 import { isUuid } from '@/lib/list-params'
 import { sanitizeFrom } from '@/lib/back-nav'
 import { parsePhotoEdits } from '@/lib/photo-edits'
+import { SHARED_PHOTO_ERROR, orSharedPhotoError, savePhotoMarkup } from '@/lib/photo-markup'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
 import {
   equipmentInspectionPdfAttachmentJoin,
@@ -390,24 +391,15 @@ export async function updateCriterionPhoto(
   assertCan(ctx, 'equipment.inspect')
   if (!isUuid(attachmentId)) return { ok: false, error: 'Photo not found.' }
   const edits = parsePhotoEdits(input)
-  const changed = await withLockedCriterionMutation(
-    ctx,
-    recordId,
-    rowId,
-    async (tx, _record, criterion) => {
+  const changed = await orSharedPhotoError(
+    withLockedCriterionMutation(ctx, recordId, rowId, async (tx, _record, criterion) => {
       if (!(criterion.photoAttachmentIds ?? []).includes(attachmentId)) return false
-      const [updated] = await tx
-        .update(attachments)
-        .set({ caption: edits.caption, annotations: edits.annotations })
-        .where(
-          and(
-            eq(attachments.tenantId, ctx.tenantId),
-            eq(attachments.id, attachmentId),
-            eq(attachments.kind, 'image'),
-          ),
-        )
-        .returning({ id: attachments.id })
-      if (!updated) return false
+      await savePhotoMarkup(
+        tx,
+        attachmentId,
+        { table: 'equipment_inspection_record_criteria', id: rowId },
+        edits,
+      )
       await recordAuditInTransaction(tx, ctx, {
         entityType: 'equipment_inspection_record',
         entityId: recordId,
@@ -416,8 +408,9 @@ export async function updateCriterionPhoto(
         metadata: { rowId, attachmentId, annotationCount: edits.annotations?.length ?? 0 },
       })
       return true
-    },
+    }),
   )
+  if (changed === SHARED_PHOTO_ERROR) return { ok: false, error: changed }
   if (!changed) return { ok: false, error: 'Photo not found.' }
   revalidateRecord(recordId)
   return { ok: true }
@@ -532,57 +525,56 @@ export async function updateRecordPhoto(
   assertCan(ctx, 'equipment.inspect')
   if (!isUuid(photoId)) return { ok: false, error: 'Photo not found.' }
   const edits = parsePhotoEdits(input)
-  const changed = await withLockedRecordMutation(ctx, recordId, async (tx) => {
-    const [photo] = await tx
-      .select({ attachmentId: equipmentInspectionRecordAttachments.attachmentId })
-      .from(equipmentInspectionRecordAttachments)
-      .where(
-        and(
-          eq(equipmentInspectionRecordAttachments.tenantId, ctx.tenantId),
-          eq(equipmentInspectionRecordAttachments.recordId, recordId),
-          eq(equipmentInspectionRecordAttachments.id, photoId),
-          inArray(
-            equipmentInspectionRecordAttachments.attachmentId,
-            recordPhotoAttachmentIds(tx, ctx.tenantId),
+  const changed = await orSharedPhotoError(
+    withLockedRecordMutation(ctx, recordId, async (tx) => {
+      const [photo] = await tx
+        .select({ attachmentId: equipmentInspectionRecordAttachments.attachmentId })
+        .from(equipmentInspectionRecordAttachments)
+        .where(
+          and(
+            eq(equipmentInspectionRecordAttachments.tenantId, ctx.tenantId),
+            eq(equipmentInspectionRecordAttachments.recordId, recordId),
+            eq(equipmentInspectionRecordAttachments.id, photoId),
+            inArray(
+              equipmentInspectionRecordAttachments.attachmentId,
+              recordPhotoAttachmentIds(tx, ctx.tenantId),
+            ),
           ),
-        ),
-      )
-      .limit(1)
-      .for('update')
-    if (!photo) return false
-    await tx
-      .update(equipmentInspectionRecordAttachments)
-      .set({ caption: edits.caption })
-      .where(
-        and(
-          eq(equipmentInspectionRecordAttachments.tenantId, ctx.tenantId),
-          eq(equipmentInspectionRecordAttachments.recordId, recordId),
-          eq(equipmentInspectionRecordAttachments.id, photoId),
-          inArray(
-            equipmentInspectionRecordAttachments.attachmentId,
-            recordPhotoAttachmentIds(tx, ctx.tenantId),
+        )
+        .limit(1)
+        .for('update')
+      if (!photo) return false
+      await tx
+        .update(equipmentInspectionRecordAttachments)
+        .set({ caption: edits.caption })
+        .where(
+          and(
+            eq(equipmentInspectionRecordAttachments.tenantId, ctx.tenantId),
+            eq(equipmentInspectionRecordAttachments.recordId, recordId),
+            eq(equipmentInspectionRecordAttachments.id, photoId),
+            inArray(
+              equipmentInspectionRecordAttachments.attachmentId,
+              recordPhotoAttachmentIds(tx, ctx.tenantId),
+            ),
           ),
-        ),
+        )
+      await savePhotoMarkup(
+        tx,
+        photo.attachmentId,
+        { table: 'equipment_inspection_record_attachments', id: photoId },
+        { annotations: edits.annotations },
       )
-    await tx
-      .update(attachments)
-      .set({ annotations: edits.annotations })
-      .where(
-        and(
-          eq(attachments.tenantId, ctx.tenantId),
-          eq(attachments.id, photo.attachmentId),
-          eq(attachments.kind, 'image'),
-        ),
-      )
-    await recordAuditInTransaction(tx, ctx, {
-      entityType: 'equipment_inspection_record',
-      entityId: recordId,
-      action: 'update',
-      summary: 'Updated photo caption and markup',
-      metadata: { photoId, annotationCount: edits.annotations?.length ?? 0 },
-    })
-    return true
-  })
+      await recordAuditInTransaction(tx, ctx, {
+        entityType: 'equipment_inspection_record',
+        entityId: recordId,
+        action: 'update',
+        summary: 'Updated photo caption and markup',
+        metadata: { photoId, annotationCount: edits.annotations?.length ?? 0 },
+      })
+      return true
+    }),
+  )
+  if (changed === SHARED_PHOTO_ERROR) return { ok: false, error: changed }
   if (!changed) return { ok: false, error: 'Photo not found.' }
   revalidateRecord(recordId)
   return { ok: true }

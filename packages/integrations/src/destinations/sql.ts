@@ -167,7 +167,10 @@ function lit(dbKind: DbKind, v: Scalar): string {
   if (dbKind === 'mysql' || dbKind === 'mariadb')
     return `_utf8mb4 X'${Buffer.from(v, 'utf8').toString('hex')}'`
   const s = v.replace(/'/g, "''")
-  return dbKind === 'mssql' ? `N'${s}'` : `'${s}'`
+  if (dbKind === 'mssql') return `N'${s}'`
+  // A plain literal reads backslash as an escape when standard_conforming_strings is off.
+  // The E form always does, so doubling works with either setting.
+  return s.includes('\\') ? `E'${s.replace(/\\/g, '\\\\')}'` : `'${s}'`
 }
 function firstVal(rows: Record<string, unknown>[]): string | null {
   const row = rows[0]

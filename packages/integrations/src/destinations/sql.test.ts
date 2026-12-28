@@ -48,7 +48,11 @@ for (const dbKind of ['mysql', 'mariadb']) {
   })
 }
 
-test('postgres and SQL Server keep quoted literals, where backslash is ordinary', async () => {
-  assert.ok((await deliver('postgres', "a\\'b"))[1]?.includes("('a\\''b')"))
+test('postgres escapes backslashes whatever standard_conforming_strings is', async () => {
+  assert.ok((await deliver('postgres', "a\\'b"))[1]?.includes("(E'a\\\\''b')"))
+  assert.ok((await deliver('postgres', "a'b"))[1]?.includes("('a''b')"))
+})
+
+test('SQL Server keeps quoted literals, where backslash is ordinary', async () => {
   assert.ok((await deliver('mssql', "a\\'b"))[1]?.includes("(N'a\\''b')"))
 })

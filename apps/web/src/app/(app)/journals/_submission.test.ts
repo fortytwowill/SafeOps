@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   compliance: vi.fn(),
   ai: vi.fn(),
 }))
+vi.mock('server-only', () => ({}))
 vi.mock('@/lib/attachment-linking', () => ({
   canLinkAttachments: vi.fn(async () => true),
   assertCanLinkAttachments: vi.fn(),

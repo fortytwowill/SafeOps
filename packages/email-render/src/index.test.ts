@@ -380,6 +380,26 @@ describe('renderer resource limits', () => {
     ).toThrow(/loop iterations/)
   })
 
+  it('bounds render work that never reaches the output', () => {
+    const rows = Array.from({ length: 2_000 }, () => 1)
+    expect(() =>
+      renderTemplate(`{{#each rows}}${'{{missing}}'.repeat(300)}{{/each}}`, { rows }),
+    ).toThrow(/render steps/)
+
+    const tagsOnly = '<b></b>'.repeat(20_000)
+    const tokens = '{{x}}'.repeat(100)
+    expect(() => renderTemplate(tokens, { x: tagsOnly })).toThrow(/merge values exceeded/)
+    expect(() => interpolate(tokens, { x: tagsOnly })).toThrow(/merge values exceeded/)
+    // A long table of ordinary values stays inside both budgets.
+    const table = Array.from({ length: 5_000 }, (_, id) => ({ id, name: 'Harness' }))
+    const html = renderTemplate(
+      `{{#each table}}<tr>${'<td>{{id}} {{name}}</td>'.repeat(10)}</tr>{{/each}}`,
+      { table },
+      { escapeHtml: true },
+    )
+    expect(html).toContain('<td>4999 Harness</td>')
+  })
+
   it('rejects structurally invalid block templates instead of silently dropping markers', () => {
     expect(() => renderTemplate('{{#if x}}yes{{/each}}', { x: true })).toThrow(/expected/)
     expect(() => renderTemplate('{{else}}no', {})).toThrow(/unexpected/)

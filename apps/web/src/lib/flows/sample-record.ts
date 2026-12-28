@@ -20,10 +20,12 @@ import {
   trainingAssessments,
   truckLogEntries,
 } from '@beaconhs/db/schema'
-import type { RequestContext } from '@beaconhs/tenant'
+import { can, type RequestContext } from '@beaconhs/tenant'
+import { canAccessTemplateById } from '@/app/(app)/apps/_lib/access'
 
 type SampleTable = PgTable & { id: PgColumn; tenantId: PgColumn; createdAt: PgColumn }
-type SampleSource = { table: SampleTable; liveWhere?: SQL }
+/** `readAll` lets a member read every record of the module, whoever owns it. */
+type SampleSource = { table: SampleTable; readAll: string; liveWhere?: SQL }
 
 async function latestId(ctx: RequestContext, source: SampleSource): Promise<string | null> {
   const rows = await ctx.db((tx) =>
@@ -39,35 +41,60 @@ async function latestId(ctx: RequestContext, source: SampleSource): Promise<stri
 
 // moduleKey → the table whose latest row is a representative preview record.
 const MODULE_SAMPLE_TABLE: Record<string, SampleSource> = {
-  journals: { table: journalEntries, liveWhere: isNull(journalEntries.deletedAt) },
-  hazid: { table: hazidAssessments, liveWhere: isNull(hazidAssessments.deletedAt) },
-  incidents: { table: incidents, liveWhere: isNull(incidents.deletedAt) },
+  journals: {
+    readAll: 'journals.read.all',
+    table: journalEntries,
+    liveWhere: isNull(journalEntries.deletedAt),
+  },
+  hazid: {
+    readAll: 'hazid.read.all',
+    table: hazidAssessments,
+    liveWhere: isNull(hazidAssessments.deletedAt),
+  },
+  incidents: {
+    readAll: 'incidents.read.all',
+    table: incidents,
+    liveWhere: isNull(incidents.deletedAt),
+  },
   'corrective-actions': {
+    readAll: 'ca.read.all',
     table: correctiveActions,
     liveWhere: isNull(correctiveActions.deletedAt),
   },
   inspections: {
+    readAll: 'inspections.read.all',
     table: inspectionRecords,
     liveWhere: isNull(inspectionRecords.deletedAt),
   },
-  training: { table: trainingAssessments, liveWhere: isNull(trainingAssessments.deletedAt) },
-  equipment: { table: equipmentWorkOrders },
+  training: {
+    readAll: 'training.read.all',
+    table: trainingAssessments,
+    liveWhere: isNull(trainingAssessments.deletedAt),
+  },
+  equipment: { readAll: 'equipment.read.all', table: equipmentWorkOrders },
   'equipment-assets': {
+    readAll: 'equipment.read.all',
     table: equipmentItems,
     liveWhere: isNull(equipmentItems.deletedAt),
   },
   'equipment-inspections': {
+    readAll: 'equipment.read.all',
     table: equipmentInspectionRecords,
     liveWhere: isNull(equipmentInspectionRecords.deletedAt),
   },
-  'vehicle-log': { table: truckLogEntries },
+  'vehicle-log': { readAll: 'equipment.manage', table: truckLogEntries },
   documents: {
+    readAll: 'documents.manage',
     table: documentManagementReviews,
     liveWhere: isNull(documentManagementReviews.deletedAt),
   },
 }
 
-/** The most recent record id for a subject, or null if the tenant has none. */
+/**
+ * The most recent record id for a subject, or null if the tenant has none. Also
+ * null when the caller may not read every record of the subject: the sample is
+ * whichever record is newest, not one the caller chose or owns.
+ */
 export async function findSampleSubjectId(
   ctx: RequestContext,
   subjectType: string | null,
@@ -76,9 +103,11 @@ export async function findSampleSubjectId(
   if (!subjectType || !subjectKey) return null
   if (subjectType === 'module') {
     const table = MODULE_SAMPLE_TABLE[subjectKey]
-    return table ? latestId(ctx, table) : null
+    return table && can(ctx, table.readAll) ? latestId(ctx, table) : null
   }
   if (subjectType === 'form_template') {
+    if (!can(ctx, 'forms.response.read.all')) return null
+    if (!(await canAccessTemplateById(ctx, subjectKey, 'browse-records'))) return null
     const rows = await ctx.db((tx) =>
       tx
         .select({ id: formResponses.id })

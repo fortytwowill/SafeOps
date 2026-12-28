@@ -45,6 +45,8 @@ function typeOf(value: string): string {
 }
 
 export function uploadContentTypeError(kind: UploadKind, contentType: string): string | null {
+  // Browsers read a comma as the start of another type and use the last one.
+  if (contentType.includes(',')) return 'This file type is not allowed'
   const type = typeOf(contentType)
   if (!type || ACTIVE_CONTENT_TYPES.has(type)) return 'This file type is not allowed'
   if (kind === 'image' && !IMAGE_TYPES.has(type)) return 'Image type is not supported'

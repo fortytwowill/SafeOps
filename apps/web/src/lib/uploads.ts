@@ -10,11 +10,11 @@ import {
   createMultipartUpload,
   deleteObject,
   ensureBucket,
-  getObject,
   getObjectRange,
   headObject,
   MULTIPART_UPLOAD_PART_SIZE_BYTES,
   multipartPartCount,
+  multipartPartSize,
   newAttachmentKey,
   newPendingUploadKey,
   presignMultipartPart,
@@ -73,6 +73,8 @@ const requestSchema = z
   .refine((value) => uploadContentTypeError(value.kind, value.contentType) === null, {
     message: 'File type is not allowed for this upload',
   })
+  // Sign, store and serve the type that was checked, without its parameters.
+  .transform((value) => ({ ...value, contentType: normalizedContentType(value.contentType) }))
 
 const finalizeSchema = z.object({
   uploadId: z.string().uuid(),
@@ -209,6 +211,7 @@ export async function requestUpload(input: z.infer<typeof requestSchema>): Promi
               key: stagingKey,
               uploadId: multipartUploadId,
               partNumber,
+              sizeBytes: multipartPartSize(parsed.data.sizeBytes, partNumber),
               expiresInSeconds: 3600,
             }),
           )
@@ -225,6 +228,7 @@ export async function requestUpload(input: z.infer<typeof requestSchema>): Promi
       const putUrl = await presignPut({
         key: stagingKey,
         contentType: parsed.data.contentType,
+        sizeBytes: parsed.data.sizeBytes,
         uploadToken,
         expiresInSeconds: 300,
       })
@@ -355,7 +359,13 @@ export async function finalizeUpload(input: z.infer<typeof finalizeSchema>): Pro
 
       let image: Awaited<ReturnType<typeof optimizeUploadedImage>> | null = null
       if (reservation.kind === 'image') {
-        const imageBody = await getObject({ key: reservation.stagingKey })
+        // The upload link still works, so read only the verified version and never past its size.
+        const imageBody = await getObjectRange({
+          key: reservation.stagingKey,
+          start: 0,
+          end: reservation.sizeBytes - 1,
+          ifMatch: staged.etag,
+        })
         if (imageBody.length !== reservation.sizeBytes) {
           throw new Error('Uploaded image size changed during finalization')
         }
@@ -368,7 +378,7 @@ export async function finalizeUpload(input: z.infer<typeof finalizeSchema>): Pro
       if (image && image.body.length !== image.sizeBytes) {
         throw new Error('Optimized image size did not match its storage metadata')
       }
-      const finalContentType = image?.contentType ?? reservation.contentType
+      const finalContentType = image?.contentType ?? normalizedContentType(reservation.contentType)
       const finalFilename = image?.filename ?? reservation.filename
       const finalSizeBytes = image?.sizeBytes ?? reservation.sizeBytes
       const contentDisposition = uploadContentDisposition(reservation.kind, finalContentType)

@@ -24,13 +24,16 @@ import {
   dataSources,
   formResponses,
   formResponseStatus,
+  formTemplates,
   type DataSource,
   type DataSourceColumn,
 } from '@beaconhs/db/schema'
-import { can } from '@beaconhs/tenant'
+import { can, type RequestContext } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
+import { getEffectiveRoleKeys } from '@/lib/effective-roles'
 import { isUuid } from '@/lib/list-params'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
+import { templateAccessWhere } from './access'
 import {
   DataSourceQueryInputError,
   assertDataSourceColumn,
@@ -254,6 +257,34 @@ function responseTemplatePredicate(source: DataSource): SQL {
   return eq(formResponses.templateId, templateId)
 }
 
+/**
+ * The submitted responses behind a source that the caller could also open as
+ * records: within their read tier, and only from apps they may browse.
+ */
+async function responseSourceWhere(
+  ctx: RequestContext,
+  tx: Database,
+  source: DataSource,
+): Promise<SQL | undefined> {
+  const browsable = tx
+    .select({ id: formTemplates.id })
+    .from(formTemplates)
+    .where(templateAccessWhere(ctx, await getEffectiveRoleKeys(ctx, tx), 'browse-records'))
+  return and(
+    responseTemplatePredicate(source),
+    inArray(formResponses.templateId, browsable),
+    isNotNull(formResponses.submittedAt),
+    isNull(formResponses.deletedAt),
+    responseStatusPredicate(source),
+    await moduleScopeWhere(ctx, tx, {
+      prefix: 'forms.response',
+      ownerCols: [formResponses.submittedBy],
+      personCol: formResponses.subjectPersonId,
+      siteCol: formResponses.siteOrgUnitId,
+    }),
+  )
+}
+
 function aggregateExpression(
   fn: AggregateFn,
   number: SQL<number | null> | null,
@@ -391,22 +422,9 @@ export async function queryDataSource(args: {
       }
     }
 
-    const visibility = await moduleScopeWhere(ctx, tx, {
-      prefix: 'forms.response',
-      ownerCols: [formResponses.submittedBy],
-      personCol: formResponses.subjectPersonId,
-      siteCol: formResponses.siteOrgUnitId,
-    })
+    const visibleResponses = await responseSourceWhere(ctx, tx, source)
     const predicates = filterPredicates(filters, responseText, responseJson)
-    const filteredWhere = and(
-      responseTemplatePredicate(source),
-      isNotNull(formResponses.submittedAt),
-      isNull(formResponses.deletedAt),
-      responseStatusPredicate(source),
-      visibility,
-      matchesNone ? sql`false` : undefined,
-      ...predicates,
-    )
+    const filteredWhere = and(visibleResponses, matchesNone ? sql`false` : undefined, ...predicates)
     const where = and(filteredWhere, searchPredicate(search, policy, responseText, responseJson))
     const [totalRow] = await tx.select({ total: count() }).from(formResponses).where(where)
     const rawRows = await tx
@@ -527,18 +545,9 @@ export async function aggregateDataSource(args: {
       return { value: finiteNumber(row?.value), total: Number(row?.total ?? 0) }
     }
 
-    const visibility = await moduleScopeWhere(ctx, tx, {
-      prefix: 'forms.response',
-      ownerCols: [formResponses.submittedBy],
-      personCol: formResponses.subjectPersonId,
-      siteCol: formResponses.siteOrgUnitId,
-    })
+    const visibleResponses = await responseSourceWhere(ctx, tx, source)
     const where = and(
-      responseTemplatePredicate(source),
-      isNotNull(formResponses.submittedAt),
-      isNull(formResponses.deletedAt),
-      responseStatusPredicate(source),
-      visibility,
+      visibleResponses,
       matchesNone ? sql`false` : undefined,
       ...filterPredicates(filters, responseText, responseJson),
     )
