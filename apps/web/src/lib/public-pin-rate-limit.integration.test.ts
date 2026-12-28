@@ -97,6 +97,22 @@ describe('kiosk PIN attempts', () => {
     expect((await upper()).ok).toBe(false)
   })
 
+  it('keeps counting wrong PINs when others at the same address use the right one', async () => {
+    from(address())
+    const accept = async () => {
+      const accepted = await attempt()
+      if (accepted.ok) await acceptPublicPin(accepted.handle)
+      return accepted.ok
+    }
+    expect(await accept()).toBe(true)
+    for (let index = 0; index < 29; index++) {
+      await failures(1)
+      expect(await accept()).toBe(true)
+    }
+    await failures(1)
+    expect((await attempt()).ok).toBe(false)
+  })
+
   it('does not count accepted PINs', async () => {
     from(address())
     for (let index = 0; index < 40; index++) {

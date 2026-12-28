@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto'
 import { headers } from 'next/headers'
 import {
   beginAttempt,
-  clearAttempts,
   isKeyRemembered,
   rememberKey,
   withdrawAttempt,
@@ -12,6 +11,14 @@ import { clientAddress } from './client-address'
 const BACKOFF = { baseSeconds: 60, maxSeconds: 60 * 60, memorySeconds: 24 * 60 * 60 }
 const CLIENT_ATTEMPTS = 8
 const TENANT_ATTEMPTS = 30
+/** Wrong PINs a known kiosk may see per hour. Counted from the first one, because a busy kiosk is
+ * never idle long enough to forget its crew's typing mistakes. */
+const KNOWN_CLIENT_POLICY = {
+  ...BACKOFF,
+  freeAttempts: TENANT_ATTEMPTS,
+  memorySeconds: 60 * 60,
+  fromFirst: true,
+}
 const KNOWN_CLIENT_SECONDS = 7 * 24 * 60 * 60
 
 type PublicPinRateLimitHandle = {
@@ -47,10 +54,10 @@ export async function guardPublicPinRateLimit(
       .digest('hex')
     const client = `public-pin:${scope}:client:${tenantKey}:${address}`
     const known = await isKeyRemembered(client)
-    const own = await beginAttempt(client, {
-      ...BACKOFF,
-      freeAttempts: known ? TENANT_ATTEMPTS : CLIENT_ATTEMPTS,
-    })
+    const own = await beginAttempt(
+      client,
+      known ? KNOWN_CLIENT_POLICY : { ...BACKOFF, freeAttempts: CLIENT_ATTEMPTS },
+    )
     if (!own.allowed) return { ok: false, error: waitMessage(own.retryAfterMs) }
     if (known) return { ok: true, handle: { client, tenant: null } }
 
@@ -65,11 +72,14 @@ export async function guardPublicPinRateLimit(
   }
 }
 
-/** The PIN was right: stop counting this attempt and remember the address. */
+/**
+ * The PIN was right: stop counting this attempt and remember the address. Wrong
+ * PINs stay counted, because other people may share the kiosk's address.
+ */
 export async function acceptPublicPin({ client, tenant }: PublicPinRateLimitHandle) {
   try {
     await Promise.all([
-      clearAttempts(client),
+      withdrawAttempt(client),
       rememberKey(client, KNOWN_CLIENT_SECONDS),
       ...(tenant ? [withdrawAttempt(tenant)] : []),
     ])
