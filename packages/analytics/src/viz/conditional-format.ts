@@ -5,28 +5,46 @@
 // The default RAG palette reproduces the hand-built training-matrix colors, so a
 // pivot over `coverage_status` lights up green/amber/red/grey out of the box.
 
-export type CfColorToken = 'green' | 'amber' | 'red' | 'grey' | 'teal' | 'blue' | 'slate'
+import { z } from 'zod'
 
-export type CfRule =
-  | {
-      type: 'threshold'
-      column: string
-      op: 'gt' | 'gte' | 'lt' | 'lte' | 'eq' | 'between'
-      value: number
-      value2?: number
-      color: CfColorToken
-    }
-  | {
-      type: 'colorScale'
-      column: string
-      min: number
-      max: number
-      mid?: number
-      minColor: CfColorToken
-      midColor?: CfColorToken
-      maxColor: CfColorToken
-    }
-  | { type: 'discrete'; column: string; map: Record<string, CfColorToken> }
+const zColor = z.enum(['green', 'amber', 'red', 'grey', 'teal', 'blue', 'slate'])
+export type CfColorToken = z.infer<typeof zColor>
+const zRule = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('threshold'),
+    column: z.string(),
+    op: z.enum(['gt', 'gte', 'lt', 'lte', 'eq', 'between']),
+    value: z.number(),
+    value2: z.number().optional(),
+    color: zColor,
+  }),
+  z.object({
+    type: z.literal('colorScale'),
+    column: z.string(),
+    min: z.number(),
+    max: z.number(),
+    mid: z.number().optional(),
+    minColor: zColor,
+    midColor: zColor.optional(),
+    maxColor: zColor,
+  }),
+  z.object({
+    type: z.literal('discrete'),
+    column: z.string(),
+    map: z.record(z.string(), zColor),
+  }),
+])
+export type CfRule = z.infer<typeof zRule>
+
+/** The usable rules of a card. Its settings are stored as sent, so broken rules are left out. */
+export function conditionalRules(settings: Record<string, unknown>): CfRule[] {
+  const stored = settings.conditionalFormats
+  if (!Array.isArray(stored)) return []
+  return stored.flatMap((rule) => {
+    const parsed = zRule.safeParse(rule)
+    return parsed.success ? [parsed.data] : []
+  })
+}
 
 export type CfStyle = {
   /** Named palette token when a discrete or threshold rule matched. */
