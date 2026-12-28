@@ -1,6 +1,5 @@
 import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 import { getGeneratedTranslations, getEnumLabels } from '@/i18n/generated.server'
-import { eq } from 'drizzle-orm'
 import {
   Alert,
   AlertDescription,
@@ -11,11 +10,12 @@ import {
   Select,
   Textarea,
 } from '@beaconhs/ui'
-import { correctiveActionSeverity, correctiveActionSource, incidents } from '@beaconhs/db/schema'
+import { correctiveActionSeverity, correctiveActionSource } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { isUuid } from '@/lib/list-params'
 import { RemoteSelectField } from '@/components/remote-search-select'
 import { createCorrectiveAction } from './_actions'
+import { findVisibleIncident } from './_source-incident'
 
 /**
  * Body of the "New corrective action" UrlDrawer on the list page. A source
@@ -37,12 +37,7 @@ export async function NewCorrectiveActionDrawer({
 
   const sourceIncident = await ctx.db(async (tx) => {
     if (presetSourceType !== 'incident' || !presetSourceId || !isUuid(presetSourceId)) return null
-    const [i] = await tx
-      .select({ reference: incidents.reference, title: incidents.title })
-      .from(incidents)
-      .where(eq(incidents.id, presetSourceId))
-      .limit(1)
-    return i ?? null
+    return findVisibleIncident(tx, ctx, presetSourceId)
   })
 
   return (

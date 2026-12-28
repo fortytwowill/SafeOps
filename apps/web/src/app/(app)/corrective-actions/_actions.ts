@@ -24,7 +24,6 @@ import {
   correctiveActionSource,
   correctiveActions,
   formResponses,
-  incidents,
   orgUnits,
   tenantUsers,
   users as user,
@@ -53,6 +52,7 @@ import {
   ATTACHMENT_NOT_FOUND,
   validateTenantImageAttachmentIdsInTx,
 } from '@/lib/attachment-validation'
+import { findVisibleIncident } from './_source-incident'
 import { isUuid } from '@/lib/list-params'
 import { renderCorrectiveActionSummaryEmail } from '@/lib/corrective-action-email'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
@@ -161,24 +161,8 @@ export async function createCorrectiveAction(formData: FormData): Promise<void> 
     }
     if (sourceEntityId) {
       if (sourceEntityType === 'incident') {
-        const [incident] = await tx
-          .select({
-            id: incidents.id,
-            reportedByTenantUserId: incidents.reportedByTenantUserId,
-            assignedInvestigatorTenantUserId: incidents.assignedInvestigatorTenantUserId,
-            siteOrgUnitId: incidents.siteOrgUnitId,
-          })
-          .from(incidents)
-          .where(and(eq(incidents.id, sourceEntityId), isNull(incidents.deletedAt)))
-          .limit(1)
-        const visible =
-          incident &&
-          (await canSeeRecord(ctx, tx, {
-            prefix: 'incidents',
-            ownerIds: [incident.reportedByTenantUserId, incident.assignedInvestigatorTenantUserId],
-            siteId: incident.siteOrgUnitId,
-          }))
-        if (!visible) throw new Error('The linked source record could not be found.')
+        if (!(await findVisibleIncident(tx, ctx, sourceEntityId)))
+          throw new Error('The linked source record could not be found.')
       } else if (sourceEntityType === 'form_response') {
         const [response] = await tx
           .select({ id: formResponses.id })
