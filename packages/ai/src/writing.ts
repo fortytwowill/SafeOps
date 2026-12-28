@@ -42,7 +42,14 @@ export function isWritingMode(v: string): v is WritingMode {
  */
 export function streamWritingAssist(
   config: AiConfig | null | undefined,
-  args: { mode: WritingMode; text: string; tone?: string; context?: string; locale: AppLocale },
+  args: {
+    mode: WritingMode
+    text: string
+    tone?: string
+    context?: string
+    locale: AppLocale
+    abortSignal?: AbortSignal
+  },
 ): Response {
   const model = getModel(config, 'fast', 'journals.writing')
   if (!model) throw new AIDisabledError()
@@ -60,6 +67,7 @@ export function streamWritingAssist(
     system: journalSystem(args.locale) + orgContextLine(config?.org),
     prompt: `${instruction}${context}\n\n---\n${args.text}`,
     temperature: 0.4,
+    abortSignal: args.abortSignal,
   })
   return result.toTextStreamResponse()
 }
