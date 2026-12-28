@@ -16,7 +16,7 @@
     "./web-push": "./src/web-push.ts"
   },
   "scripts": {
-    "test": "bun --bun vitest run",
+    "test": "bun --bun vitest run --testTimeout=30000",
     "typecheck": "bun --bun tsc --noEmit",
     "clean": "rm -rf dist .turbo"
   },

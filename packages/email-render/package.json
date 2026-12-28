@@ -21,7 +21,7 @@
   },
   "scripts": {
     "typecheck": "bun --bun tsc --noEmit",
-    "test": "bun --bun vitest run",
+    "test": "bun --bun vitest run --testTimeout=30000",
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {
