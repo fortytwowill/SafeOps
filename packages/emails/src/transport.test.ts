@@ -901,6 +901,7 @@ describe('resolveSendIdentity', () => {
       'a"b\\c, ceo@victim.example',
       'Team: x@victim.example;',
       'Jane "JJ" O\'Neil Jr.',
+      'Jane <Acme Canada>',
     ]) {
       const { from } = resolveSendIdentity(transport, { senderName })
       expect(addressparser(from), senderName).toEqual([
