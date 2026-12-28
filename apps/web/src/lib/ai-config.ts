@@ -130,7 +130,8 @@ export async function getTenantAutoJournalAi(ctx: RequestContext): Promise<boole
  * consumer uses. Applies the platform → tenant policy:
  *   disabled        → null (global kill switch)
  *   global_only     → the platform provider (tenant settings ignored)
- *   tenant_optional → the tenant provider, else the platform default, else null
+ *   tenant_optional → null when the tenant switched AI off, else the tenant
+ *                     provider, else the platform default, else null
  * The tenant org name always travels with the resolved config for grounding.
  */
 export async function getTenantAiConfig(ctx: RequestContext): Promise<AiConfig | null> {

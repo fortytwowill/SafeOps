@@ -137,7 +137,8 @@ export function tenantAiUsageSink(tenantId: string, tenantUserId: string | null)
  * Resolve the AI config every tenant consumer uses:
  *   disabled        → null (platform kill switch)
  *   global_only     → the platform provider (tenant settings ignored)
- *   tenant_optional → the tenant provider, else the platform default, else null
+ *   tenant_optional → null when the tenant switched AI off, else the tenant
+ *                     provider, else the platform default, else null
  * A reached monthly budget also yields null. The tenant org name travels with
  * the config for prompt grounding; calls are metered against the tenant.
  */
@@ -157,6 +158,9 @@ export async function resolveTenantAi(
 
   const mode: AiPolicyMode = platform.mode ?? 'tenant_optional'
   if (mode === 'disabled') return { config: null, reason: 'disabled', budget }
+  // The tenant's own switch also covers the platform provider: its records stay here.
+  if (mode === 'tenant_optional' && tenant.enabled === false)
+    return { config: null, reason: 'disabled', budget }
   const org = orgName ? { name: orgName } : null
   const config =
     (mode !== 'global_only' ? buildAiConfig(tenant, org) : null) ?? buildAiConfig(platform, org)
