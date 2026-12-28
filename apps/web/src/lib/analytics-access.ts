@@ -7,9 +7,11 @@ import type { AnalyticsEntity, BhqlResult } from '@beaconhs/analytics'
 import {
   addTrustedSystemAppResponsesEntity,
   discoverEntitiesWithScopedApps,
+  discoverEntityMap,
+  readableAnalyticsEntities,
   runBhql,
 } from '@beaconhs/analytics/server'
-import type { RequestContext } from '@beaconhs/tenant'
+import { can, type RequestContext } from '@beaconhs/tenant'
 import { getEffectiveRoleKeys } from './effective-roles'
 import {
   accessibleAnalyticsTemplates,
@@ -44,9 +46,12 @@ export async function resolveAnalyticsAccess(
   ])
   const accessible = accessibleAnalyticsTemplates(ctx, templates, roleKeys)
   const entities = removeRawBuilderEntities(
-    await discoverEntitiesWithScopedApps(
-      tx,
-      accessible.map(({ id, name }) => ({ id, name })),
+    readableAnalyticsEntities(
+      await discoverEntitiesWithScopedApps(
+        tx,
+        accessible.map(({ id, name }) => ({ id, name })),
+      ),
+      (permission) => can(ctx, permission),
     ),
   )
   return {
@@ -56,8 +61,17 @@ export async function resolveAnalyticsAccess(
       activeRoleId: ctx.activeRoleId,
       effectiveRoleKeys: roleKeys,
       templateIds: accessible.map((template) => template.id),
+      entities,
     }),
   }
+}
+
+/**
+ * Sources for a code-owned card. Its query is fixed and shows organisation-wide
+ * figures to everyone with Insights, so the reader's own sources do not apply.
+ */
+export function systemCardEntityMap(): Record<string, AnalyticsEntity> {
+  return addTrustedSystemAppResponsesEntity(discoverEntityMap())
 }
 
 export async function runAuthorizedBhql(
@@ -66,10 +80,9 @@ export async function runAuthorizedBhql(
   opts: { maxRows?: number; trustedSystemCard?: boolean } = {},
 ): Promise<BhqlResult> {
   return ctx.db(async (tx) => {
-    const access = await resolveAnalyticsAccess(ctx, tx)
     const entityMap = opts.trustedSystemCard
-      ? addTrustedSystemAppResponsesEntity(access.entityMap)
-      : access.entityMap
+      ? systemCardEntityMap()
+      : (await resolveAnalyticsAccess(ctx, tx)).entityMap
     return runBhql(tx, query, { maxRows: opts.maxRows, entityMap })
   })
 }

@@ -42,10 +42,13 @@ export function analyticsAccessScopeKey(args: {
   activeRoleId?: string | null
   effectiveRoleKeys: ReadonlySet<string>
   templateIds: readonly string[]
+  /** What the caller may read: permissions differ between people with the same roles. */
+  entities: readonly Pick<AnalyticsEntity, 'key' | 'columns'>[]
 }): string {
   return JSON.stringify({
     role: args.activeRoleId ?? 'all',
     roleKeys: [...args.effectiveRoleKeys].sort(),
     templates: [...args.templateIds].sort(),
+    entities: args.entities.map((entity) => `${entity.key}:${entity.columns.length}`).sort(),
   })
 }

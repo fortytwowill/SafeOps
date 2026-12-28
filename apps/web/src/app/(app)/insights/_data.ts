@@ -13,8 +13,8 @@ import {
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
 import type { BhqlResult } from '@beaconhs/analytics'
-import { addTrustedSystemAppResponsesEntity, runBhql } from '@beaconhs/analytics/server'
-import { resolveAnalyticsAccess } from '@/lib/analytics-access'
+import { runBhql } from '@beaconhs/analytics/server'
+import { resolveAnalyticsAccess, systemCardEntityMap } from '@/lib/analytics-access'
 import { cachedCardResult, withCardSlot } from './_card-cache'
 import { applyParams } from './_params'
 import { canSeePublishedInsight, getInsightRoleKeys } from './_visibility'
@@ -38,9 +38,7 @@ function runCard(
       ctx.db((tx) =>
         runBhql(tx, query, {
           maxRows: 20_000,
-          entityMap: trustedSystemCard
-            ? addTrustedSystemAppResponsesEntity(access.entityMap)
-            : access.entityMap,
+          entityMap: trustedSystemCard ? systemCardEntityMap() : access.entityMap,
         }),
       ),
     ),
