@@ -67,4 +67,33 @@ describe('report export run controls', () => {
     expect(mocks.run).not.toHaveBeenCalled()
     expect(mocks.audit).not.toHaveBeenCalled()
   })
+  it('writes record text that looks like a formula as plain text in the CSV', async () => {
+    mocks.run.mockResolvedValue({
+      result: {
+        groups: [
+          {
+            title: '@group',
+            columns: [
+              { key: 'name', label: 'Name' },
+              { key: 'count', label: 'Count' },
+            ],
+            rows: [
+              { name: '=HYPERLINK("http://evil.test","Open")', count: -3 },
+              { name: '+1+1', count: 2 },
+            ],
+          },
+        ],
+        rowCount: 2,
+      },
+      error: null,
+    })
+    const text = await (await request('')).text()
+    expect(text.split('\r\n')).toEqual([
+      "'@group",
+      'Name,Count',
+      `"'=HYPERLINK(""http://evil.test"",""Open"")",-3`,
+      "'+1+1,2",
+      '',
+    ])
+  })
 })
