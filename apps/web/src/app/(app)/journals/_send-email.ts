@@ -1,7 +1,7 @@
 // Server-only helper: email a journal-entry recap. Recipients = the tenant's
 // 'journal' notification recipients, plus the entry's supervisor and author.
 
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { resolveNotificationAudienceEmails } from '@beaconhs/events'
 import { enqueueEmail } from '@beaconhs/jobs'
@@ -21,6 +21,12 @@ import { textToHtml } from './_format'
 
 const authorPerson = alias(people, 'jmail_author')
 const supPerson = alias(people, 'jmail_sup')
+
+/** The address of a person who still works here; the recap must not follow people who left. */
+const activeEmail = (person: typeof authorPerson | typeof supPerson) =>
+  sql<
+    string | null
+  >`case when ${and(eq(person.status, 'active'), isNull(person.deletedAt))} then ${person.email} end`
 
 function esc(s: string | null | undefined): string {
   if (s == null) return ''
@@ -49,8 +55,8 @@ export async function sendJournalEntryEmail(ctx: RequestContext, entryId: string
         siteName: orgUnits.name,
         authorFirst: authorPerson.firstName,
         authorLast: authorPerson.lastName,
-        authorEmail: authorPerson.email,
-        supEmail: supPerson.email,
+        authorEmail: activeEmail(authorPerson),
+        supEmail: activeEmail(supPerson),
       })
       .from(journalEntries)
       .leftJoin(orgUnits, eq(orgUnits.id, journalEntries.siteOrgUnitId))
