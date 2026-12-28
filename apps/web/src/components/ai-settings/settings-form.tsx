@@ -211,6 +211,36 @@ export function AiSettingsForm({
     )
   }
 
+  const tokenBudget = (
+    <div className="space-y-1.5 pt-1">
+      <Label htmlFor="ai-monthly-token-budget">
+        <GeneratedText id="m_18800adcea67f8" />
+      </Label>
+      <Input
+        id="ai-monthly-token-budget"
+        name="monthlyTokenBudget"
+        type="number"
+        min={1}
+        step={1}
+        inputMode="numeric"
+        defaultValue={initial.monthlyTokenBudget ?? ''}
+        placeholder={tGenerated('m_05b5e35d09b0bf')}
+        className="max-w-xs"
+      />
+      <p className="text-xs text-slate-400 dark:text-slate-500">
+        <GeneratedValue
+          value={
+            scope === 'platform' ? (
+              <GeneratedText id="m_1dcf7333af1489" />
+            ) : (
+              <GeneratedText id="m_00ab5fa78596f3" />
+            )
+          }
+        />
+      </p>
+    </div>
+  )
+
   return (
     <form action={action} className="space-y-5">
       <label className="flex items-center gap-2.5">
@@ -459,27 +489,13 @@ export function AiSettingsForm({
                   </span>
                 </span>
               </label>
-              <div className="space-y-1.5 pt-1">
-                <Label htmlFor="ai-monthly-token-budget">
-                  <GeneratedText id="m_18800adcea67f8" />
-                </Label>
-                <Input
-                  id="ai-monthly-token-budget"
-                  name="monthlyTokenBudget"
-                  type="number"
-                  min={1}
-                  step={1}
-                  inputMode="numeric"
-                  defaultValue={initial.monthlyTokenBudget ?? ''}
-                  placeholder={tGenerated('m_05b5e35d09b0bf')}
-                  className="max-w-xs"
-                />
-                <p className="text-xs text-slate-400 dark:text-slate-500">
-                  <GeneratedText id="m_00ab5fa78596f3" />
-                </p>
-              </div>
+              {tokenBudget}
             </div>
-          ) : null
+          ) : (
+            <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
+              {tokenBudget}
+            </div>
+          )
         }
       />
 

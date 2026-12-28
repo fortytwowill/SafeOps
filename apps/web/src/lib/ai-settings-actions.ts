@@ -45,11 +45,7 @@ function parseInput(fd: FormData): AiSettingsInput {
   }
 }
 
-export async function saveTenantAi(formData: FormData) {
-  const ctx = await requireRequestContext()
-  gateTenant(ctx)
-  const input = parseInput(formData)
-  const autoJournalAi = formData.get('autoJournalAi') === 'on'
+function parseTokenBudget(formData: FormData): number | null {
   const budgetRaw = String(formData.get('monthlyTokenBudget') ?? '').trim()
   const monthlyTokenBudget = budgetRaw ? Number(budgetRaw) : null
   if (
@@ -60,6 +56,15 @@ export async function saveTenantAi(formData: FormData) {
   ) {
     throw new Error('Monthly token budget must be a whole number of tokens, or blank for no limit')
   }
+  return monthlyTokenBudget
+}
+
+export async function saveTenantAi(formData: FormData) {
+  const ctx = await requireRequestContext()
+  gateTenant(ctx)
+  const input = parseInput(formData)
+  const autoJournalAi = formData.get('autoJournalAi') === 'on'
+  const monthlyTokenBudget = parseTokenBudget(formData)
   await saveTenantAiSettings(ctx, { ...input, autoJournalAi, monthlyTokenBudget })
   await recordAudit(ctx, {
     entityType: 'tenant',
@@ -96,13 +101,14 @@ export async function savePlatformAi(formData: FormData) {
   const modeRaw = String(formData.get('mode') ?? 'tenant_optional')
   const mode: AiPolicyMode =
     modeRaw === 'global_only' || modeRaw === 'disabled' ? modeRaw : 'tenant_optional'
-  await savePlatformAiSettings({ ...input, mode })
+  const monthlyTokenBudget = parseTokenBudget(formData)
+  await savePlatformAiSettings({ ...input, mode, monthlyTokenBudget })
   await recordAudit(ctx, {
     entityType: 'tenant',
     entityId: ctx.tenantId,
     action: 'update',
     summary: `Updated platform AI settings (policy: ${mode})`,
-    metadata: { provider: input.provider, mode, enabled: input.enabled },
+    metadata: { provider: input.provider, mode, enabled: input.enabled, monthlyTokenBudget },
   })
   revalidatePath('/platform/ai')
 }

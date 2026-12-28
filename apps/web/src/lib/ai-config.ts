@@ -57,7 +57,10 @@ type TenantAiSettings = CommonAiSettings & {
   autoJournalAi: boolean
   monthlyTokenBudget: number | null
 }
-type PlatformAiSettings = CommonAiSettings & { mode: AiPolicyMode }
+type PlatformAiSettings = CommonAiSettings & {
+  mode: AiPolicyMode
+  monthlyTokenBudget: number | null
+}
 
 // The mutable, non-secret fields a save action collects from the form.
 export type AiSettingsInput = {
@@ -224,7 +227,11 @@ async function readPlatformAi(): Promise<PlatformRawAi> {
 
 export async function getPlatformAiSettings(): Promise<PlatformAiSettings> {
   const ai = await readPlatformAi()
-  return { ...toCommon(ai), mode: ai.mode ?? 'tenant_optional' }
+  return {
+    ...toCommon(ai),
+    mode: ai.mode ?? 'tenant_optional',
+    monthlyTokenBudget: ai.tenantMonthlyTokenBudget ?? null,
+  }
 }
 
 /** Runtime platform config (decrypted key) — for the platform "Test connection". */
@@ -238,11 +245,14 @@ export async function getAiPolicyMode(): Promise<AiPolicyMode> {
 }
 
 export async function savePlatformAiSettings(
-  input: AiSettingsInput & { mode: AiPolicyMode },
+  input: AiSettingsInput & { mode: AiPolicyMode; monthlyTokenBudget: number | null },
 ): Promise<void> {
   const validatedInput = await validateAiSettingsInput(input)
   const prev = await readPlatformAi()
-  const next = mergeRaw(prev, validatedInput, { mode: validatedInput.mode })
+  const next = mergeRaw(prev, validatedInput, {
+    mode: validatedInput.mode,
+    tenantMonthlyTokenBudget: validatedInput.monthlyTokenBudget ?? undefined,
+  })
   await withSuperAdmin(db, async (tx) => {
     await tx
       .insert(platformSettings)
