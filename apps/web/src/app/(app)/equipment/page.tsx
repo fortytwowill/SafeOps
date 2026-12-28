@@ -68,25 +68,33 @@ export default async function EquipmentPage({
   )
     redirect('/equipment/station')
   const canManageEquipment = can(ctx, 'equipment.manage')
+  // Other members see only the units they hold, not the organisation's lists.
+  const canBrowse = canManageEquipment || can(ctx, 'equipment.read.self')
   const canExport = can(ctx, 'admin.data.export') && can(ctx, 'equipment.read.site')
 
   const { rows, total, statusCounts, availabilityCounts, allTypes, allCats, allDepartments } =
     await ctx.db(async (tx) => {
-      const allTypes = await tx
-        .select({ id: equipmentTypes.id, name: equipmentTypes.name })
-        .from(equipmentTypes)
-        .where(eq(equipmentTypes.tenantId, ctx.tenantId))
-        .orderBy(asc(equipmentTypes.name))
-      const allCats = await tx
-        .select({ id: equipmentCategories.id, name: equipmentCategories.name })
-        .from(equipmentCategories)
-        .where(eq(equipmentCategories.tenantId, ctx.tenantId))
-        .orderBy(asc(equipmentCategories.sortOrder), asc(equipmentCategories.name))
-      const allDepartments = await tx
-        .select({ id: departments.id, name: departments.name })
-        .from(departments)
-        .where(eq(departments.tenantId, ctx.tenantId))
-        .orderBy(asc(departments.name))
+      const allTypes = !canBrowse
+        ? []
+        : await tx
+            .select({ id: equipmentTypes.id, name: equipmentTypes.name })
+            .from(equipmentTypes)
+            .where(eq(equipmentTypes.tenantId, ctx.tenantId))
+            .orderBy(asc(equipmentTypes.name))
+      const allCats = !canBrowse
+        ? []
+        : await tx
+            .select({ id: equipmentCategories.id, name: equipmentCategories.name })
+            .from(equipmentCategories)
+            .where(eq(equipmentCategories.tenantId, ctx.tenantId))
+            .orderBy(asc(equipmentCategories.sortOrder), asc(equipmentCategories.name))
+      const allDepartments = !canBrowse
+        ? []
+        : await tx
+            .select({ id: departments.id, name: departments.name })
+            .from(departments)
+            .where(eq(departments.tenantId, ctx.tenantId))
+            .orderBy(asc(departments.name))
       // Read-tier scope: equipment.read.all → every asset; read.site → assets at
       // the caller's scoped sites; neither → only assets they currently hold.
       const vis = await moduleScopeWhere(ctx, tx, {
