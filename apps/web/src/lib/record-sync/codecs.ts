@@ -8,7 +8,7 @@
 // must return exactly what the page passes as the field's initial value, and
 // both directions canonicalise, so equal values always compare equal.
 
-import { htmlToText, sanitizeDocumentHtml } from '@beaconhs/forms-core'
+import { htmlToText, isRichTextTooCostly, sanitizeDocumentHtml } from '@beaconhs/forms-core'
 import { datetimeLocalValue, parseDatetimeLocal } from '@/lib/datetime'
 import {
   optionalDateInput,
@@ -72,7 +72,10 @@ export function optionalRichText(options: {
   return {
     parse: (wire) => {
       const raw = wireString(wire, options.label)
-      if (options.maxLength !== undefined && raw.length > options.maxLength) {
+      if (
+        (options.maxLength !== undefined && raw.length > options.maxLength) ||
+        isRichTextTooCostly(raw)
+      ) {
         throw new RecordEditRejection(`${options.label} is too long.`)
       }
       if (htmlToText(raw).length === 0) return null

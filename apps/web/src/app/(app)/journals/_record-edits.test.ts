@@ -14,6 +14,9 @@ describe('journal record saver field rules', () => {
     expect(() => journalFieldRules.bodyHtml('x'.repeat(1_000_001))).toThrow(
       'Journal content is invalid or too large.',
     )
+    expect(() => journalFieldRules.bodyHtml('<b>x'.repeat(5_000))).toThrow(
+      'Journal content is invalid or too large.',
+    )
   })
 
   it('accepts only real calendar dates', () => {

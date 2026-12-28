@@ -8,6 +8,7 @@
 // turn a document view into a tracking surface.
 
 import DOMPurify from 'isomorphic-dompurify'
+import { isMarkupTooCostly } from '@beaconhs/email-render/markup-cost'
 
 const SAFE_TEXT_ALIGN = new Set(['left', 'right', 'center', 'justify', 'start', 'end'])
 const SAFE_FONT_STYLE = new Set(['normal', 'italic', 'oblique'])
@@ -402,15 +403,23 @@ function sanitizeDocumentElement(
   }
 }
 
+/** Whether this rich text could hold up the process while it is parsed. */
+export const isRichTextTooCostly = isMarkupTooCostly
+
 /**
  * Sanitize rich-text document HTML for safe storage and rendering.
  * Returns '' for nullish input. Idempotent — safe to run on write and on render.
+ * Markup too costly to parse comes back as escaped text, so a stored record
+ * still opens; code that saves should refuse it with isRichTextTooCostly first.
  */
 export function sanitizeDocumentHtml(
   html: string | null | undefined,
   options: SanitizeDocumentOptions = {},
 ): string {
   if (!html) return ''
+  if (isMarkupTooCostly(html)) {
+    return html.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  }
   const allowedTags = options.allowApplicationImages
     ? [...SAFE_DOCUMENT_TAGS, 'img']
     : [...SAFE_DOCUMENT_TAGS]

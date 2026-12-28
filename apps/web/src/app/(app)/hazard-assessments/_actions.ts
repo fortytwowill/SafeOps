@@ -11,7 +11,7 @@ import { redirect } from 'next/navigation'
 import { randomUUID } from 'node:crypto'
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, max } from 'drizzle-orm'
 import { assertCan, can } from '@beaconhs/tenant'
-import { htmlToText, sanitizeDocumentHtml } from '@beaconhs/forms-core'
+import { htmlToText, isRichTextTooCostly, sanitizeDocumentHtml } from '@beaconhs/forms-core'
 import {
   attachments,
   formResponses,
@@ -1986,6 +1986,7 @@ export async function createAssessmentType(formData: FormData) {
 function nullableRichText(v: FormDataEntryValue | null): string | null {
   const raw = nullableText(v)
   if (!raw) return null
+  if (isRichTextTooCostly(raw)) throw new Error('Content too large')
   const clean = sanitizeDocumentHtml(raw)
   return htmlToText(clean) ? clean : null
 }

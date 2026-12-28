@@ -1,6 +1,7 @@
 import 'server-only'
 
 import juice from 'juice'
+import { isMarkupTooCostly } from '@beaconhs/email-render/markup-cost'
 
 // Inlining copies a rule's declarations onto every element it matches, so one large rule over many
 // elements can exhaust the heap. A design over 1,000,000 inlined characters cannot be saved anyway.
@@ -125,6 +126,12 @@ juice.juiceDocument = (document, options) => {
 // network/file access (that is juiceResources/juiceFile), so it is safe + sync.
 export function inlineEmailCss(html: string): string {
   if (!html.includes('<style')) return html
+  // juice parses the document before checkTreeSize can see it.
+  if (isMarkupTooCostly(html)) {
+    throw new EmailDesignTooLargeError(
+      'The email design is too complex. Remove some blocks or formatting.',
+    )
+  }
   try {
     return juice(html)
   } catch (error) {

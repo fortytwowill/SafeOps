@@ -11,7 +11,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { activePeopleWhere, type Database } from '@beaconhs/db'
 import { journalEntries, journalEntryTags, orgUnits, people } from '@beaconhs/db/schema'
 import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
-import { htmlToText, sanitizeDocumentHtml } from '@beaconhs/forms-core'
+import { htmlToText, isRichTextTooCostly, sanitizeDocumentHtml } from '@beaconhs/forms-core'
 import type { RequestContext } from '@beaconhs/tenant'
 import { recordAuditInTransaction } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
@@ -38,7 +38,11 @@ const MAX_BODY_HTML_LENGTH = 1_000_000
 /** Wire value → stored value for each journal field (pure; existence checks run on write). */
 export const journalFieldRules = {
   bodyHtml(wire: unknown): string {
-    if (typeof wire !== 'string' || wire.length > MAX_BODY_HTML_LENGTH) {
+    if (
+      typeof wire !== 'string' ||
+      wire.length > MAX_BODY_HTML_LENGTH ||
+      isRichTextTooCostly(wire)
+    ) {
       throw new RecordEditRejection('Journal content is invalid or too large.')
     }
     // Never trust the client editor: the shared allow-list sanitizer (same as
