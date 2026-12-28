@@ -33,6 +33,7 @@ import {
   requiredText,
   type Codec,
 } from '@/lib/record-sync/codecs'
+import { dropsRequiredVerification } from '@/lib/corrective-action-resolution'
 import {
   auditFieldChanges,
   defineRecordSaver,
@@ -132,6 +133,9 @@ export const correctiveActionRecordSaver = defineRecordSaver<CorrectiveActionRow
     resolve: (tx, ctx, row, op) =>
       columnOps(row, CORRECTIVE_ACTION_CODECS, async (patch) => {
         await assertReferences(tx, ctx, patch)
+        if (dropsRequiredVerification(ctx, row, patch)) {
+          throw new RecordEditRejection('Only someone who may verify can turn verification off.')
+        }
         await tx
           .update(correctiveActions)
           .set(patch)

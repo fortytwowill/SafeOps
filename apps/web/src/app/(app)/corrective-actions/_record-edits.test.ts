@@ -140,6 +140,27 @@ beforeEach(() => {
 })
 
 describe('corrective action record saver', () => {
+  it('leaves turning off a required verification to someone who may verify', async () => {
+    const off = [{ fieldId: 'verificationRequired', value: 'false', base: 'true' }]
+    const editor = harness(caRow({ verificationRequired: true }))
+    expect(await correctiveActionRecordSaver(editor.ctx, CA_ID, off)).toMatchObject({
+      applied: [],
+      rejected: [{ fieldId: 'verificationRequired' }],
+    })
+    expect(editor.writes).toEqual([])
+
+    const verifier = harness(caRow({ verificationRequired: true }))
+    verifier.ctx.permissions.add('ca.verify')
+    await correctiveActionRecordSaver(verifier.ctx, CA_ID, off)
+    expect(verifier.writes).toEqual([{ verificationRequired: false }])
+
+    const turnOn = harness(caRow())
+    await correctiveActionRecordSaver(turnOn.ctx, CA_ID, [
+      { fieldId: 'verificationRequired', value: 'true', base: 'false' },
+    ])
+    expect(turnOn.writes).toEqual([{ verificationRequired: true }])
+  })
+
   it('stores cost impact in cents and refuses what the Close drawer refuses', async () => {
     const { ctx, writes } = harness(caRow({ costImpact: '12.50' }))
     const result = await correctiveActionRecordSaver(ctx, CA_ID, [

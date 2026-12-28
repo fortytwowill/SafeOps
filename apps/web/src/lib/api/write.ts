@@ -75,6 +75,7 @@ import { nextReference } from '@/lib/reference'
 import { openEquipmentCheckoutItemIds, refreshEquipmentAvailability } from '@/lib/equipment-custody'
 import { materializePpeTypeEvidence } from '@/lib/compliance-type-evidence'
 import { isUuid } from '@/lib/list-params'
+import { dropsRequiredVerification } from '@/lib/corrective-action-resolution'
 import { ApiError } from './errors'
 
 type Json = Record<string, unknown>
@@ -756,6 +757,9 @@ async function updateCorrectiveAction(
         : null
     }
     if (hasOwn(b, 'verificationRequired')) patch.verificationRequired = b.verificationRequired
+    if (dropsRequiredVerification(ctx, before, patch)) {
+      throw ApiError.forbidden('ca.verify is required to turn verification off')
+    }
     if (hasOwn(b, 'rootCause')) patch.rootCause = stripEmpty(b.rootCause)
     if (hasOwn(b, 'actionTaken')) patch.actionTaken = stripEmpty(b.actionTaken)
     if (hasOwn(b, 'metadata')) patch.metadata = b.metadata
