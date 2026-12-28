@@ -160,7 +160,7 @@ export async function executeFlowPlan(
   // person id → best email (people.email, else the linked user's email). Some
   // subject fields of kind 'person' hold a tenant_users id instead (e.g. a
   // record's owner/inspector), so miss falls through to that lookup. People who
-  // left and accounts without an active membership get nothing.
+  // left, and accounts that were suspended or removed, get nothing.
   const personEmail = async (personId: string): Promise<string | null> => {
     const [p] = await ctx.db((tx) =>
       tx
@@ -170,19 +170,25 @@ export async function executeFlowPlan(
         .limit(1),
     )
     if (p) {
-      if (p.email && p.email.includes('@')) return p.email.trim()
-      if (p.userId) {
-        const [u] = await ctx.db((tx) =>
-          tx
-            .select({ email: users.email })
-            .from(tenantUsers)
-            .innerJoin(users, eq(users.id, tenantUsers.userId))
-            .where(and(eq(tenantUsers.userId, p.userId!), activeMembership))
-            .limit(1),
-        )
-        return u?.email ?? null
-      }
-      return null
+      const own = p.email?.includes('@') ? p.email.trim() : null
+      if (!p.userId) return own
+      const [member] = await ctx.db((tx) =>
+        tx
+          .select({ email: users.email, status: tenantUsers.status })
+          .from(tenantUsers)
+          .innerJoin(users, eq(users.id, tenantUsers.userId))
+          .where(
+            and(
+              eq(tenantUsers.tenantId, ctx.tenantId),
+              eq(tenantUsers.userId, p.userId!),
+              isNull(tenantUsers.removedAt),
+            ),
+          )
+          .limit(1),
+      )
+      // Someone invited keeps the mail they already got at their own address.
+      if (!member || member.status === 'suspended') return null
+      return own ?? (member.status === 'active' ? member.email : null)
     }
     const [tu] = await ctx.db((tx) =>
       tx

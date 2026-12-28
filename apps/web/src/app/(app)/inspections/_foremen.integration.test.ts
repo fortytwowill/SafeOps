@@ -70,7 +70,10 @@ beforeAll(async () => {
     { id: linkedUser, name: 'Linked foreman', email: `${linkedUser}@example.com` },
   ])
   await ctx.db(async (tx) => {
-    await tx.insert(tenantUsers).values({ id: supervisor, tenantId, userId: supervisorUser })
+    await tx.insert(tenantUsers).values([
+      { id: supervisor, tenantId, userId: supervisorUser },
+      { tenantId, userId: linkedUser },
+    ])
     await tx.insert(people).values([
       { id: foremanA, tenantId, firstName: 'Alex', lastName: 'Foreman', email: 'alex@example.com' },
       { id: foremanB, tenantId, firstName: 'Blair', lastName: 'Foreman', userId: linkedUser },

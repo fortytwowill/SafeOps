@@ -141,3 +141,18 @@ it('stops emailing a deleted or inactive person named as a person or manager', a
   )
   expect(await recipients(...targets)).toEqual([])
 })
+
+it('checks the membership also when the person has their own address', async () => {
+  await ctx.db((tx) =>
+    tx.update(people).set({ email: 'sam@home.example' }).where(eq(people.id, personId)),
+  )
+  const person: EmailTarget = { type: 'person', personId }
+  const setStatus = (status: 'active' | 'invited' | 'suspended') =>
+    ctx.db((tx) => tx.update(tenantUsers).set({ status }).where(eq(tenantUsers.id, membershipId)))
+  expect(await recipients(person)).toEqual(['sam@home.example'])
+  // Invited, not yet accepted: they got this mail before they had an account.
+  await setStatus('invited')
+  expect(await recipients(person)).toEqual(['sam@home.example'])
+  await setStatus('suspended')
+  expect(await recipients(person)).toEqual([])
+})
