@@ -26,6 +26,7 @@ import type {
   BhqlExprMeasure,
   BhqlMeasure,
   BhqlQuery,
+  BhqlSpineSource,
   ReportRuleGroup,
 } from '@beaconhs/db/schema'
 import { analyticsColumn, type AnalyticsColumn, type AnalyticsEntity } from '../semantic'
@@ -64,6 +65,8 @@ type JoinSpec = {
   leftAlias: string
   localCol: string
   foreignCol: string
+  /** Leave out deleted rows of the joined table. */
+  liveOnly: boolean
 }
 
 /** Per-compilation context: the source entity, the discovered registry (for
@@ -81,6 +84,42 @@ type CompileCtx = {
   /** Array/jsonb UNNEST lateral joins collected while compiling breakouts, then
    *  emitted into the FROM by the compile path. */
   unnests: { alias: string; sql: SQL }[]
+  /** Rows the source is limited to before any filter of the card applies. */
+  scope?: SQL | null
+}
+
+function hasDeletedAt(entity: ReportEntity): boolean {
+  return entityColumn(entity, 'deleted_at') !== null
+}
+
+function joinClause(j: JoinSpec): SQL {
+  return sql.raw(
+    `LEFT JOIN "${j.table}" "${j.alias}" ON "${j.leftAlias}"."${j.localCol}" = "${j.alias}"."${j.foreignCol}"` +
+      (j.liveOnly ? ` AND "${j.alias}"."deleted_at" IS NULL` : ''),
+  )
+}
+
+/**
+ * The rows of an entity that a query may read at all: its base filter (a scoped
+ * virtual entity, e.g. a per-app `form_responses:<templateId>` source) and, when
+ * records can be deleted, only the live ones. A card that names `deleted_at`
+ * itself in a filter, group or measure (`asked`) decides about deleted records.
+ */
+function sourceScope(
+  entity: AnalyticsEntity,
+  asked: boolean,
+  col: (ref: string) => SQL | null,
+): SQL | null {
+  const base = entity.baseFilter ? compileRuleGroup(entity, entity.baseFilter, col) : null
+  const deletedAt = hasDeletedAt(entity) && !asked ? col('deleted_at') : null
+  const live = deletedAt ? sql.join([deletedAt, sql.raw(' IS NULL')], sql.raw('')) : null
+  if (!base || !live) return base ?? live
+  return sql.join([base, sql.raw(' AND '), live], sql.raw(''))
+}
+
+/** Whether parts of a card query name a field. */
+function names(field: string, ...parts: unknown[]): boolean {
+  return JSON.stringify(parts).includes(JSON.stringify(field))
 }
 
 /** Resolve a field ref to a quoted physical column. A ref shaped
@@ -117,15 +156,16 @@ function colSqlOf(ctx: CompileCtx, ref: string): SQL | null {
     if (!localCol) return null
     pathKey = pathKey ? `${pathKey}.${via}` : via
     const alias = `j_${pathKey.replace(/\./g, '__')}`
-    if (!ctx.joins.has(pathKey)) {
-      ctx.joins.set(pathKey, {
-        table: target.table,
-        alias,
-        leftAlias: curAlias,
-        localCol,
-        foreignCol: rel.foreignColumn,
-      })
+    const join = ctx.joins.get(pathKey) ?? {
+      table: target.table,
+      alias,
+      leftAlias: curAlias,
+      localCol,
+      foreignCol: rel.foreignColumn,
+      liveOnly: hasDeletedAt(target),
     }
+    if (i === segs.length - 2 && segs[i + 1] === 'deleted_at') join.liveOnly = false
+    ctx.joins.set(pathKey, join)
     curEntity = target
     curAlias = alias
   }
@@ -535,22 +575,19 @@ function breakoutColumn(ctx: CompileCtx, b: BhqlBreakout): { select: SQL; column
   }
   if (b.bin?.kind === 'numeric') {
     // Equal-width bucketing over the column's full range — bin edges come from
-    // the whole table via scalar subqueries (stable regardless of the card's
-    // filter), and width_bucket assigns each row to bucket 1..numBins. `+ 1` on
+    // every row in the source's scope via scalar subqueries (stable regardless of
+    // the card's filter), and width_bucket assigns each row to bucket 1..numBins. `+ 1` on
     // the upper bound pulls the max value into the last bucket instead of an
     // overflow bucket. numBins is a validated int; the table + column are
     // whitelist-derived, so nothing untrusted reaches SQL.
     if (field.includes('.')) {
       throw new Error('Numeric binning is only supported on a direct column, not a joined field')
     }
-    const lo = sql.join(
-      [sql.raw('(SELECT MIN('), base, sql.raw(`) FROM "${ctx.entity.table}")`)],
-      sql.raw(''),
-    )
-    const hi = sql.join(
-      [sql.raw('(SELECT MAX('), base, sql.raw(`) FROM "${ctx.entity.table}")`)],
-      sql.raw(''),
-    )
+    const from = ctx.scope
+      ? sql.join([sql.raw(`) FROM "${ctx.entity.table}" WHERE `), ctx.scope, sql.raw(')')])
+      : sql.raw(`) FROM "${ctx.entity.table}")`)
+    const lo = sql.join([sql.raw('(SELECT MIN('), base, from], sql.raw(''))
+    const hi = sql.join([sql.raw('(SELECT MAX('), base, from], sql.raw(''))
     const bucket = sql.join(
       [
         sql.raw('width_bucket('),
@@ -700,20 +737,13 @@ function calcMeasureColumn(
 /** Compile one source to an aggregated subquery (`SELECT <grain>, <measures> …
  *  GROUP BY <grain>`), returning the statement (unparenthesised) and its output
  *  columns. Reuses the same whitelist-safe helpers as the single-source path. */
-/** AND an entity's implicit base filter (a scoped virtual entity, e.g. a per-app
- *  `form_responses:<templateId>` source) into the stage WHERE, so the scope binds
- *  on every query against that entity. The stage predicate is parenthesised to
- *  preserve its own OR grouping; the base filter's value binds as a param. */
-function withBaseFilter(
-  entity: AnalyticsEntity,
-  ctx: CompileCtx,
-  stageWhere: SQL | null,
-): SQL | null {
-  if (!entity.baseFilter) return stageWhere
-  const baseWhere = compileRuleGroup(entity, entity.baseFilter, (c) => colSqlOf(ctx, c))
-  if (!baseWhere) return stageWhere
-  if (!stageWhere) return baseWhere
-  return sql.join([baseWhere, sql.raw(' AND ('), stageWhere, sql.raw(')')], sql.raw(''))
+/** AND an entity's scope into the stage WHERE, so it binds on every query
+ *  against that entity. The stage predicate is parenthesised to preserve its own
+ *  OR grouping. */
+function withScope(ctx: CompileCtx, stageWhere: SQL | null): SQL | null {
+  if (!ctx.scope) return stageWhere
+  if (!stageWhere) return ctx.scope
+  return sql.join([ctx.scope, sql.raw(' AND ('), stageWhere, sql.raw(')')], sql.raw(''))
 }
 
 function compileAggregatedSubquery(
@@ -729,6 +759,11 @@ function compileAggregatedSubquery(
   const entity: ReportEntity = aEntity
   const joins = new Map<string, JoinSpec>()
   const ctx: CompileCtx = { entity, aEntity, entityMap, joins, unnests: [] }
+  ctx.scope = sourceScope(
+    aEntity,
+    names('deleted_at', filter, breakouts, baseMeasures, exprMeasures),
+    (c) => colSqlOf(ctx, c),
+  )
 
   const selects: SQL[] = []
   const columns: ResultColumn[] = []
@@ -748,8 +783,7 @@ function compileAggregatedSubquery(
   }
   if (selects.length === 0) throw new Error(`Source "${source}" selects no columns`)
 
-  const where = withBaseFilter(
-    aEntity,
+  const where = withScope(
     ctx,
     filter ? compileRuleGroup(entity, filter, (c) => colSqlOf(ctx, c)) : null,
   )
@@ -757,11 +791,7 @@ function compileAggregatedSubquery(
   const groupBy = breakouts.length
     ? sql.raw(`GROUP BY ${breakouts.map((_, i) => i + 1).join(', ')}`)
     : null
-  const joinClauses = [...joins.values()].map((j) =>
-    sql.raw(
-      `LEFT JOIN "${j.table}" "${j.alias}" ON "${j.leftAlias}"."${j.localCol}" = "${j.alias}"."${j.foreignCol}"`,
-    ),
-  )
+  const joinClauses = [...joins.values()].map(joinClause)
   const parts: (SQL | null)[] = [
     sql.raw('SELECT'),
     sql.join(selects, sql.raw(', ')),
@@ -997,15 +1027,16 @@ function compileSpine(
       if (!localCol) return null
       pathKey = `${pathKey}.${via}`
       const alias = `j_${pathKey.replace(/\./g, '__')}`
-      if (!joins.has(pathKey)) {
-        joins.set(pathKey, {
-          table: target.table,
-          alias,
-          leftAlias: curAlias,
-          localCol,
-          foreignCol: rel.foreignColumn,
-        })
+      const join = joins.get(pathKey) ?? {
+        table: target.table,
+        alias,
+        leftAlias: curAlias,
+        localCol,
+        foreignCol: rel.foreignColumn,
+        liveOnly: hasDeletedAt(target),
       }
+      if (i === segs.length - 2 && segs[i + 1] === 'deleted_at') join.liveOnly = false
+      joins.set(pathKey, join)
       curEntity = target
       curAlias = alias
     }
@@ -1073,26 +1104,24 @@ function compileSpine(
   }
   if (selects.length === 0) throw new Error('Query selects no columns')
 
-  // A source's own scope (one Builder app) applies in every position it is read from.
-  const sourceConds = (
-    entity: AnalyticsEntity,
-    alias: string,
-    filter: ReportRuleGroup | null | undefined,
-  ): SQL[] =>
-    [entity.baseFilter, filter].flatMap((group) => {
-      const cond = group
-        ? compileRuleGroup(entity, group, (ref) => {
-            const col = entityColumnSql(entity, ref)
-            return col ? sql.raw(`"${alias}"."${col}"`) : null
-          })
-        : null
-      return cond ? [sql.join([sql.raw('('), cond, sql.raw(')')], sql.raw(''))] : []
-    })
+  // A source's own scope (one Builder app, live records) applies in every position it is read from.
+  const sourceConds = (source: BhqlSpineSource, alias: string): SQL[] => {
+    const { aEntity } = sources.get(source.alias)!
+    const col = (ref: string) => {
+      const physical = entityColumnSql(aEntity, ref)
+      return physical ? sql.raw(`"${alias}"."${physical}"`) : null
+    }
+    const asked =
+      names('deleted_at', source.filter) ||
+      names(`${source.alias}.deleted_at`, stage.breakouts, stage.aggregations)
+    return [
+      sourceScope(aEntity, asked, col),
+      source.filter ? compileRuleGroup(aEntity, source.filter, col) : null,
+    ].flatMap((cond) => (cond ? [sql.join([sql.raw('('), cond, sql.raw(')')], sql.raw(''))] : []))
+  }
 
   // WHERE — each dimension's filter resolves against its OWN entity/alias.
-  const whereConds = spine.dimensions.flatMap((d) =>
-    sourceConds(sources.get(d.alias)!.aEntity, d.alias, d.filter),
-  )
+  const whereConds = spine.dimensions.flatMap((d) => sourceConds(d, d.alias))
   const whereSql = whereConds.length
     ? sql.join([sql.raw('WHERE '), sql.join(whereConds, sql.raw(' AND '))], sql.raw(''))
     : null
@@ -1117,10 +1146,7 @@ function compileSpine(
       if (!outer) throw new Error(`Unknown spine ref "${o.equals}"`)
       return sql.join([sql.raw(`"${innerAlias}"."${factCol}" = `), outer], sql.raw(''))
     })
-    const innerConds = [
-      ...onParts,
-      ...sourceConds(sources.get(f.alias)!.aEntity, innerAlias, f.filter),
-    ]
+    const innerConds = [...onParts, ...sourceConds(f, innerAlias)]
     let orderLimit: SQL | null = null
     if (f.latestBy?.length) {
       const ob = f.latestBy.map((o) => {
@@ -1144,11 +1170,7 @@ function compileSpine(
       sql.raw(' '),
     )
   }
-  const joinClauses = [...joins.values()].map((j) =>
-    sql.raw(
-      `LEFT JOIN "${j.table}" "${j.alias}" ON "${j.leftAlias}"."${j.localCol}" = "${j.alias}"."${j.foreignCol}"`,
-    ),
-  )
+  const joinClauses = [...joins.values()].map(joinClause)
 
   const isAggregate = allMeasures.length > 0 || breakouts.length > 0
   const groupBy =
@@ -1218,6 +1240,11 @@ export function compileBhql(
   // across breakouts, measures and filters, then emitted as LEFT JOINs below.
   const joins = new Map<string, JoinSpec>()
   const ctx: CompileCtx = { entity, aEntity, entityMap, joins, unnests: [] }
+  ctx.scope = sourceScope(
+    aEntity,
+    names('deleted_at', stage.filter, stage.breakouts, stage.aggregations),
+    (c) => colSqlOf(ctx, c),
+  )
 
   const breakouts = stage.breakouts ?? []
   const allMeasures = stage.aggregations ?? []
@@ -1233,8 +1260,7 @@ export function compileBhql(
   let effectiveLimit = Math.min(Math.max(Math.trunc(requested), 1), HARD_MAX)
   if (opts.maxRows) effectiveLimit = Math.min(effectiveLimit, opts.maxRows)
 
-  const where = withBaseFilter(
-    aEntity,
+  const where = withScope(
     ctx,
     stage.filter ? compileRuleGroup(entity, stage.filter, (c) => colSqlOf(ctx, c)) : null,
   )
@@ -1312,11 +1338,7 @@ export function compileBhql(
   // Each discovered FK relation → one LEFT JOIN. The remote table is FORCE-RLS,
   // so under the caller's RLS transaction it is independently scoped to the
   // tenant; a missing/foreign row simply yields NULL (LEFT JOIN).
-  const joinClauses = [...joins.values()].map((j) =>
-    sql.raw(
-      `LEFT JOIN "${j.table}" "${j.alias}" ON "${j.leftAlias}"."${j.localCol}" = "${j.alias}"."${j.foreignCol}"`,
-    ),
-  )
+  const joinClauses = [...joins.values()].map(joinClause)
 
   const parts: (SQL | null)[] = [
     sql.raw('SELECT'),
