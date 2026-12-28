@@ -185,4 +185,36 @@ describe('API PATCH', () => {
     await off()
     expect(await required()).toBe(false)
   })
+
+  it.each(['out_of_service', 'expired', 'discarded'] as const)(
+    'gives no %s PPE to a new holder',
+    async (status) => {
+      const [item] = await admin.db
+        .insert(ppeItems)
+        .values({ tenantId, typeId: ids.ppeType, status })
+        .returning()
+      const patch = (body: object) => patchEntity(ctx, 'ppe', item!.id, body)
+      await expect(patch({ currentHolderPersonId: ids.person })).rejects.toThrow('cannot be given')
+      const [row] = await admin.db.select().from(ppeItems).where(eq(ppeItems.id, item!.id))
+      expect(row!.currentHolderPersonId).toBeNull()
+      await patch({ currentHolderPersonId: null, notes: 'n' })
+    },
+  )
+
+  it('keeps the holder of PPE that goes out of service', async () => {
+    const [item] = await admin.db
+      .insert(ppeItems)
+      .values({
+        tenantId,
+        typeId: ids.ppeType,
+        status: 'issued',
+        currentHolderPersonId: ids.person,
+      })
+      .returning()
+    const body = { status: 'out_of_service', currentHolderPersonId: ids.person }
+    expect(await patchEntity(ctx, 'ppe', item!.id, body)).toMatchObject({
+      status: 'out_of_service',
+      current_holder_person_id: ids.person,
+    })
+  })
 })
