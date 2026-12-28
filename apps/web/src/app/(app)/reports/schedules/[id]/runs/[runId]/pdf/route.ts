@@ -6,7 +6,7 @@
 
 import { NextResponse } from 'next/server'
 import { and, eq } from 'drizzle-orm'
-import { assertCan } from '@beaconhs/tenant'
+import { assertCan, assertNotImpersonating } from '@beaconhs/tenant'
 import { attachments, reportRuns } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
@@ -30,6 +30,7 @@ export async function GET(
 
   const ctx = await requireRequestContext()
   assertCan(ctx, 'reports.read')
+  assertNotImpersonating(ctx, 'export')
   if (!ctx.tenantId) {
     return NextResponse.json({ error: 'No active tenant' }, { status: 400 })
   }
