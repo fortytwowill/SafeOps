@@ -93,6 +93,43 @@ describe('generateFormPdfTemplate', () => {
     expect(out.sourceHtml).not.toContain('{{intro}}')
   })
 
+  it('takes markup and merge tokens from neither column keys nor labels', () => {
+    const { sourceHtml } = generateFormPdfTemplate(
+      {
+        schemaVersion: 1,
+        title: { en: 'T' },
+        sections: [
+          {
+            id: 's',
+            title: { en: 'Section {{{answer}}}' },
+            fields: [
+              { id: 'answer', type: 'text', label: { en: 'Answer {{{answer}}} {ok}' } },
+              {
+                id: 'items',
+                type: 'table',
+                label: { en: 'Items' },
+                config: {
+                  mode: 'addable',
+                  columns: [
+                    { key: '<img src=x>', label: 'A', type: 'text' },
+                    { key: '{answer}', label: '{{{answer}}}', type: 'text' },
+                    { key: 'good_key-1', label: 'C', type: 'text' },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      } as never,
+      'Form {{{answer}}}',
+    )
+    expect(sourceHtml).not.toContain('<img src=x>')
+    expect(sourceHtml).not.toContain('{{{')
+    expect(sourceHtml).toContain('Answer {answer} {ok}')
+    expect(sourceHtml).toContain('{{answer}}')
+    expect(sourceHtml).toContain('{{good_key-1}}')
+  })
+
   it('compiles through expandRepeatMarkers and merges real values', () => {
     const compiled = expandRepeatMarkers(out.sourceHtml)
     expect(compiled).not.toContain('data-each=')
