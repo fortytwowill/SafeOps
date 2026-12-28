@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { configuredSecret } from '@beaconhs/crypto'
 import { betterAuth } from 'better-auth'
-import { createAuthMiddleware } from 'better-auth/api'
+import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from 'better-auth/api'
 import { magicLink } from 'better-auth/plugins'
 import { nextCookies } from 'better-auth/next-js'
 import { and, asc, eq } from 'drizzle-orm'
@@ -275,6 +275,10 @@ function createAuth() {
       // The cookie cache may answer a session read only. Other endpoints look the
       // session up, so a revoked one cannot act or have its cached copy re-signed.
       before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === '/change-password') {
+          const session = await getSessionFromCtx(ctx, { disableCookieCache: true })
+          if (session) await countPasswordGuess(session.user.id)
+        }
         // `/account-info` already looks it up and rejects unknown query keys.
         if (ctx.path === '/get-session' || ctx.path === '/account-info') return
         return { context: { query: { ...ctx.query, disableCookieCache: true } } }
@@ -287,6 +291,11 @@ function createAuth() {
           context: { newSession?: { user: { id: string } } | null }
         }
         if (ctx.path === '/change-password') {
+          const { returned } = rawCtx.context
+          if (returned && !isAPIError(returned)) {
+            const { withdrawAttempt } = await import('@beaconhs/jobs/rate-limit')
+            await withdrawAttempt(passwordGuessKey((returned as { user: { id: string } }).user.id))
+          }
           // A new session exists only when the change succeeded and revoked the others.
           const changedUserId = ctx.context.newSession?.user.id
           if (changedUserId && ctx.body?.revokeOtherSessions === true) {
@@ -322,6 +331,23 @@ function createAuth() {
     },
     trustedOrigins: [baseURL],
   })
+}
+
+const passwordGuessKey = (userId: string) => `change-password:${userId}`
+
+/**
+ * A session, which may be stolen, must not be a way to guess the password. Both
+ * the account page and the public endpoint pass here. A correct one is taken back.
+ */
+async function countPasswordGuess(userId: string): Promise<void> {
+  const { beginAttempt } = await import('@beaconhs/jobs/rate-limit')
+  const { allowed } = await beginAttempt(passwordGuessKey(userId), {
+    freeAttempts: 5,
+    baseSeconds: 60,
+    maxSeconds: 60 * 60,
+    memorySeconds: 24 * 60 * 60,
+  })
+  if (!allowed) throw new APIError('TOO_MANY_REQUESTS')
 }
 
 /**
