@@ -106,7 +106,7 @@ export async function appendDocMessages(input: {
   messages: { role: DocAiRole; content: string }[]
 }): Promise<{ ok: boolean }> {
   const ctx = await requireRequestContext()
-  assertCan(ctx, 'documents.read')
+  assertCan(ctx, 'documents.manage')
   if (
     !input ||
     typeof input !== 'object' ||
@@ -162,7 +162,7 @@ export async function appendDocMessages(input: {
 
 export async function newDocConversation(documentId: string): Promise<{ conversationId: string }> {
   const ctx = await requireRequestContext()
-  assertCan(ctx, 'documents.read')
+  assertCan(ctx, 'documents.manage')
   if (!(await documentIsVisible(ctx, documentId))) throw new Error('Document not found')
   const [conv] = await ctx.db((tx) =>
     tx
