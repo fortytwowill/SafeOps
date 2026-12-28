@@ -357,7 +357,8 @@ function withSpacer(documentXml: string, bandPt: number): string {
   // A zero-height spacer is not nothing — an empty paragraph still claims a
   // line — so a page whose margin already clears the band gets no paragraph.
   if (twips === 0) return stripped
-  return stripped.replace(body, `${body}${spacerParagraph(twips)}`)
+  // A function, because `$'` in document text would insert the rest of the document.
+  return stripped.replace(body, () => `${body}${spacerParagraph(twips)}`)
 }
 
 /**
@@ -459,12 +460,12 @@ export function addTableBordersInDocumentXml(documentXml: string): string {
     const properties = xmlElements(stripped, 'w:tblPr')[0]
     if (!properties) return stripped.replace('<w:tbl>', `<w:tbl><w:tblPr>${GRID}</w:tblPr>`)
     if (properties.endsWith('/>'))
-      return stripped.replace(properties, `${properties.slice(0, -2)}>${GRID}</w:tblPr>`)
+      return stripped.replace(properties, () => `${properties.slice(0, -2)}>${GRID}</w:tblPr>`)
     const anchor = AFTER_BORDERS.exec(properties)
     const next = anchor
-      ? properties.replace(anchor[0], `${GRID}${anchor[0]}`)
+      ? properties.replace(anchor[0], () => `${GRID}${anchor[0]}`)
       : properties.replace('</w:tblPr>', `${GRID}</w:tblPr>`)
-    return stripped.replace(properties, next)
+    return stripped.replace(properties, () => next)
   })
 }
 
