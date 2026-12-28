@@ -191,8 +191,9 @@ export async function reorderBankCriteria(input: { bankId: string; ids: string[]
   const ctx = await manageCtx()
   requireUuidArrayInput(input.ids, 'Order', { min: 0, max: 500 })
   await ctx.db(async (tx) => {
+    const moved: string[] = []
     for (let i = 0; i < input.ids.length; i++) {
-      await tx
+      const rows = await tx
         .update(ppeCriteriaBankCriteria)
         .set({ sequence: i })
         .where(
@@ -201,13 +202,16 @@ export async function reorderBankCriteria(input: { bankId: string; ids: string[]
             eq(ppeCriteriaBankCriteria.bankId, input.bankId),
           ),
         )
+        .returning({ id: ppeCriteriaBankCriteria.id })
+      moved.push(...rows.map((row) => row.id))
     }
+    if (moved.length === 0) return
     await recordAuditInTransaction(tx, ctx, {
       entityType: 'ppe_criteria_bank',
       entityId: input.bankId,
       action: 'update',
       summary: 'Reordered criteria',
-      after: { criterionIds: input.ids },
+      after: { criterionIds: moved },
     })
   })
   revalidateBank(input.bankId)
