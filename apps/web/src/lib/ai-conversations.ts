@@ -21,7 +21,7 @@ import {
   tenantUsers,
 } from '@beaconhs/db/schema'
 import type { Database } from '@beaconhs/db'
-import type { RequestContext } from '@beaconhs/tenant'
+import { assertNotImpersonating, type RequestContext } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { isUuid } from '@/lib/list-params'
 import { recordAudit } from '@/lib/audit'
@@ -463,6 +463,8 @@ export async function shareConversation(args: {
   targetId: string
 }): Promise<{ ok: boolean; error?: string }> {
   const ctx = await requireRequestContext()
+  // The recipient keeps the conversation after the impersonation ends.
+  assertNotImpersonating(ctx, 'share conversation')
   if (
     !args ||
     !isUuid(args.conversationId) ||

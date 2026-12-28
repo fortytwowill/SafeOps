@@ -9,6 +9,7 @@ import { activeTenantUsersWhere } from '@beaconhs/db'
 import { revalidatePath } from 'next/cache'
 import { and, asc, desc, eq, ilike, inArray, ne, notExists, or, sql } from 'drizzle-orm'
 import { aiConversationShares, roles, tenantUsers, users } from '@beaconhs/db/schema'
+import { assertCan } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import {
   boundPickerOptions,
@@ -43,6 +44,7 @@ export async function shareAssistantConversation(input: {
   targetType: 'user' | 'role'
   targetId: string
 }): Promise<{ ok: boolean; error?: string }> {
+  assertCan(await requireRequestContext(), 'assistant.use')
   if (!input || typeof input !== 'object') return { ok: false, error: 'Invalid share target.' }
   if ((await resolveConversationAccess(input.conversationId, 'assistant')) !== 'owner') {
     return { ok: false, error: 'Only the owner can share this conversation.' }
@@ -64,10 +66,11 @@ export type ShareData = {
 
 /** Current shares with exact label hydration. Candidate lookup is separate and bounded. */
 export async function getShareData(conversationId: string): Promise<ShareData> {
+  const ctx = await requireRequestContext()
+  assertCan(ctx, 'assistant.use')
   if ((await resolveConversationAccess(conversationId, 'assistant')) !== 'owner') {
     throw new Error('Conversation sharing is unavailable.')
   }
-  const ctx = await requireRequestContext()
   const shares = await listConversationShares(conversationId, 'assistant')
   return ctx.db(async (tx) => {
     const userIds = shares.flatMap((share) =>
@@ -117,11 +120,12 @@ export async function getShareData(conversationId: string): Promise<ShareData> {
 
 /** Bounded remote picker for active tenant accounts or roles, with selected hydration. */
 export async function loadAssistantShareTargets(input: unknown): Promise<PickerOptionsResponse> {
+  const ctx = await requireRequestContext()
+  assertCan(ctx, 'assistant.use')
   const parsed = parseShareTargetSearchInput(input)
   if ((await resolveConversationAccess(parsed.conversationId, 'assistant')) !== 'owner') {
     throw new Error('Conversation sharing is unavailable.')
   }
-  const ctx = await requireRequestContext()
   const term = parsed.query ? `%${escapeShareTargetSearch(parsed.query)}%` : null
   return ctx.db(async (tx) => {
     if (parsed.targetType === 'user') {
