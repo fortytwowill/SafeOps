@@ -145,6 +145,9 @@ describe('Builder response payload access policy', () => {
         locked: true,
       }),
     ).toBe(false)
+    expect(
+      canEditResponsePayload(context(['forms.response.read.all']), { ...draft, status: 'closed' }),
+    ).toBe(false)
   })
 
   it('does not let a permission to view all responses edit them', () => {

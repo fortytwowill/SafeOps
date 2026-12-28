@@ -23,6 +23,8 @@ import type { requireRequestContext } from '@/lib/auth'
 import type { DraftSaveFailureReason } from '@/lib/offline-drafts/protocol'
 import { answerFileError } from '@/lib/attachment-linking'
 import { recordAudit } from '@/lib/audit'
+import { responsePayload } from '@/app/(app)/apps/_lib/response-payload'
+import { clearSignaturesOfChangedAnswers } from '@/app/(app)/apps/_lib/response-signoff'
 import { decideDraftSave } from '@/app/(app)/apps/_lib/draft-save-order'
 import {
   canAccessResponseTemplate,
@@ -249,6 +251,7 @@ async function persistDraft(
             status: formResponses.status,
             locked: formResponses.locked,
             submittedBy: formResponses.submittedBy,
+            data: formResponses.data,
             draftData: formResponses.draftData,
             draftUpdatedAt: formResponses.draftUpdatedAt,
             schema: formTemplateVersions.schema,
@@ -384,6 +387,13 @@ async function persistDraft(
             reason: 'unavailable',
           }
         }
+        const before = responsePayload(row.data, row.draftData)
+        await clearSignaturesOfChangedAnswers(tx, ctx, {
+          responseId: row.id,
+          schema: row.schema,
+          before,
+          after: { ...before, ...normalizedDraft.values, ...normalizedDraft.rows },
+        })
 
         return {
           ok: true,

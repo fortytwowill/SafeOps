@@ -31,6 +31,7 @@ import { computeFormScore } from '@/app/(app)/apps/_lib/score-router'
 import { canAccessTemplate } from '@/app/(app)/apps/_lib/access'
 import { getEffectiveRoleKeys } from '@/lib/effective-roles'
 import { repopulateParticipants } from '@/app/(app)/apps/_lib/participants'
+import { clearResponseSignoff } from '@/app/(app)/apps/_lib/response-signoff'
 import { responsePayload } from '@/app/(app)/apps/_lib/response-payload'
 import { materializeFormResponseEvidenceChange } from '@/lib/forms/form-response-evidence'
 
@@ -366,6 +367,7 @@ export async function reopenResponse(formData: FormData) {
       .returning()
     if (!updated) return null
     await materializeFormResponseEvidenceChange(tx, ctx.tenantId, before, updated)
+    await clearResponseSignoff(tx, ctx, responseId)
     return updated
   })
   if (!reopened) return

@@ -23,6 +23,8 @@ import { formSubmittedEvent } from '@beaconhs/integrations'
 import type { RequestContext } from '@beaconhs/tenant'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { canEditResponsePayload } from '@/app/(app)/apps/_lib/access-policy'
+import { responsePayload } from '@/app/(app)/apps/_lib/response-payload'
+import { clearSignaturesOfChangedAnswers } from '@/app/(app)/apps/_lib/response-signoff'
 import { computeFormScore, type ComputeFormScoreResult } from '@/app/(app)/apps/_lib/score-router'
 import { repopulateParticipants } from '@/app/(app)/apps/_lib/participants'
 import { answerFileError } from '@/lib/attachment-linking'
@@ -424,6 +426,12 @@ export async function submitFormResponseLifecycle(
           errors: [{ fieldId: '', message: 'Response changed before it could be submitted' }],
         }
       }
+      await clearSignaturesOfChangedAnswers(tx, ctx, {
+        responseId: existing.id,
+        schema: version.schema,
+        before: responsePayload(existing.data, existing.draftData),
+        after: data,
+      })
       resp = updated
     }
 

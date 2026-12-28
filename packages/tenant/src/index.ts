@@ -166,7 +166,8 @@ export function canEditResponsePayload(
   ctx: RequestContext,
   response: ResponsePayloadAccessDescriptor,
 ): boolean {
-  if (response.locked) return false
+  // A closed record was signed off as it is; it has to be reopened first.
+  if (response.locked || response.status === 'closed') return false
   const isDraft = response.status === 'draft' || response.status === 'in_progress'
   const callerMembershipId = ctx.membership?.id ?? null
   const isOwner = response.submittedBy !== null && response.submittedBy === callerMembershipId

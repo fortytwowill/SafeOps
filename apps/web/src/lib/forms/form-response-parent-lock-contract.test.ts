@@ -63,6 +63,7 @@ describe('generic form-response parent-lock contract', () => {
       'app/(app)/apps/_lib/draft-persistence.ts',
       'app/(app)/apps/_lib/form-flow-adapter.ts',
       'app/(app)/apps/_lib/record-edits.ts',
+      'app/(app)/apps/_lib/response-signoff.ts',
       'app/(app)/apps/responses/[id]/_actions.ts',
       'app/(app)/apps/responses/[id]/_lifecycle-actions.ts',
       'app/(app)/apps/responses/[id]/_monitor-actions.ts',

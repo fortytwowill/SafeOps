@@ -50,6 +50,7 @@ import type { ExtraActionHelpers, FlowSubjectAdapter } from '@/lib/flows/types'
 import { isUuid } from '@/lib/list-params'
 import { materializeFormResponseEvidenceChange } from '@/lib/forms/form-response-evidence'
 import { responsePayload } from './response-payload'
+import { clearResponseSignoff, isFinalResponseStatus } from './response-signoff'
 
 const SEVERITY_ORDER: Record<string, number> = { low: 1, medium: 2, high: 3 }
 
@@ -611,6 +612,9 @@ export function createFormFlowAdapter(
             .returning()
           if (updated) {
             await materializeFormResponseEvidenceChange(tx, ctx.tenantId, before, updated)
+          }
+          if (isFinalResponseStatus(before.status) && !isFinalResponseStatus(action.to)) {
+            await clearResponseSignoff(tx, ctx, responseId)
           }
         })
         frozenByThisRun = action.to === 'closed' || !!action.lock
