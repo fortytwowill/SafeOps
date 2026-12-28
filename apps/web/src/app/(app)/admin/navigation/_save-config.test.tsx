@@ -44,10 +44,19 @@ it.each([
   { kind: 'form', templateId: 'not-a-uuid' },
   { kind: 'link', href: '/x', label: 'X', iconKey: 7 },
   { kind: 'link', href: 'http://[', label: 'X' },
+  { kind: 'link', href: ' JavaScript:alert(1)', label: 'X' },
+  { kind: 'link', href: 'data:text/html,x', label: 'X' },
 ])('refuses a layout that would break the sidebar for everyone: %j', async (item) => {
   expect((await save(item)).ok).toBe(false)
   expect(store.saved).toEqual([])
 })
+
+it.each(['/reports', 'https://example.com/a', 'mailto:safety@example.com', 'tel:+15550100'])(
+  'stores a link to %s',
+  async (href) => {
+    expect(await save({ kind: 'link', href, label: 'X' })).toEqual({ ok: true })
+  },
+)
 
 it('refuses to pin something that is not a form id', async () => {
   expect((await pinFormToSidebar('not-a-uuid')).ok).toBe(false)
