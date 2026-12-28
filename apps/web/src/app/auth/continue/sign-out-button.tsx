@@ -4,7 +4,7 @@ import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 
 import { useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { signOut } from '@beaconhs/auth/client'
+import { signOutOfDevice } from '@/lib/sign-out'
 import { Button } from '@beaconhs/ui'
 
 export function SignOutButton() {
@@ -17,7 +17,7 @@ export function SignOutButton() {
       disabled={pending}
       onClick={() =>
         startTransition(async () => {
-          await signOut()
+          await signOutOfDevice()
           router.replace('/login')
         })
       }
