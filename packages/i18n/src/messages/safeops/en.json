@@ -1752,7 +1752,8 @@
     "m_1902b701637f07": "Queued a sync preview",
     "m_0c7905c2cbd835": "A run or preview of this connection is already waiting or in progress. Try again when it has finished.",
     "m_133b3fe5cde7d7": "Too many AI requests. Wait a minute, then try again.",
-    "m_1e226d55f9fceb": "Queued. The result appears in Run history."
+    "m_1e226d55f9fceb": "Queued. The result appears in Run history.",
+    "m_1131817e1952f2": "An answer can have at most 10,000 characters."
   },
   "Languages": {
     "fr": "French (Canada)",

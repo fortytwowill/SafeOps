@@ -16,6 +16,15 @@ const OPTIONS = [
 ]
 
 describe('normalizeSubmittedAnswer', () => {
+  it.each(['text', 'numeric'] as const)('refuses a %s answer over 10,000 characters', (kind) => {
+    const longest = '1'.repeat(kind === 'text' ? 10_000 : 300)
+    expect(parseDraftAnswer(kind, longest, null)).toBe(longest)
+    for (const answer of ['0'.repeat(10_001), `${' '.repeat(5)}${'1'.repeat(10_001)}`]) {
+      expect(() => parseDraftAnswer(kind, answer, null)).toThrow('at most 10,000')
+      expect(() => normalizeSubmittedAnswer(kind, [answer], null, true)).toThrow('at most 10,000')
+    }
+  })
+
   it('records one selected radio option', () => {
     expect(normalizeSubmittedAnswer('single_choice', ['two'], OPTIONS, true)).toBe('two')
   })

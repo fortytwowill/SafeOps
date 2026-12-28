@@ -10836,7 +10836,8 @@
     "m_1902b701637f07": "Aperçu de synchronisation mis en file d’attente",
     "m_0c7905c2cbd835": "Une exécution ou un aperçu de cette connexion est déjà en attente ou en cours. Réessayez une fois terminé.",
     "m_133b3fe5cde7d7": "Trop de demandes à l’IA. Attendez une minute, puis réessayez.",
-    "m_1e226d55f9fceb": "Mis en file d’attente. Le résultat apparaîtra dans l’historique d’exécution."
+    "m_1e226d55f9fceb": "Mis en file d’attente. Le résultat apparaîtra dans l’historique d’exécution.",
+    "m_1131817e1952f2": "Une réponse peut contenir au plus 10 000 caractères."
   },
   "Languages": {
     "fr": "Français (Canada)",

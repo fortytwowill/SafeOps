@@ -10836,7 +10836,8 @@
     "m_1902b701637f07": "Vista previa de sincronización puesta en cola",
     "m_0c7905c2cbd835": "Ya hay una ejecución o vista previa de esta conexión en espera o en curso. Inténtelo de nuevo cuando termine.",
     "m_133b3fe5cde7d7": "Demasiadas solicitudes a la IA. Espere un minuto y vuelva a intentarlo.",
-    "m_1e226d55f9fceb": "En cola. El resultado aparecerá en el historial de ejecuciones."
+    "m_1e226d55f9fceb": "En cola. El resultado aparecerá en el historial de ejecuciones.",
+    "m_1131817e1952f2": "Una respuesta puede tener como máximo 10,000 caracteres."
   },
   "Languages": {
     "fr": "Francés (Canadá)",
