@@ -26,7 +26,7 @@ import {
 } from '@/lib/training-mutation-validation'
 import { sanitizeTrainingHtml } from '@/lib/training-rich-content'
 import { assertTrainingPptxAttachment } from '@/lib/training-pptx-policy'
-import { purgeDeckAssets } from '../pptx/_lib'
+import { assertDeckMayOwnFile, purgeDeckAssets } from '../pptx/_lib'
 
 export async function createContentItem(formData: FormData) {
   const ctx = await requireRequestContext()
@@ -167,6 +167,7 @@ export async function importContentItemPptx(id: string, attachmentId: string) {
       .limit(1)
     if (!attachment) throw new Error('PowerPoint attachment not found.')
     await assertCanLinkAttachments(ctx, tx, [attachmentId], 'PowerPoint attachment not found.')
+    await assertDeckMayOwnFile(tx, 'content_item', id, attachmentId)
     assertTrainingPptxAttachment(attachment)
     const [updated] = await tx
       .update(trainingContentItems)

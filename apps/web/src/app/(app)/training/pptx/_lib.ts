@@ -1,10 +1,16 @@
 // Shared helpers for the PowerPoint-master surfaces: deck-target resolution
 // (editor session, download route) and deck-file purge on deletion.
 
-import { eq, inArray } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type { Database } from '@beaconhs/db'
 import { attachments, trainingContentItems, trainingLessons } from '@beaconhs/db/schema'
+import { attachmentIsUsed } from '@/lib/attachment-use'
 import type { WopiDeckTarget } from '@/lib/wopi'
+
+export const DECK_TABLE = {
+  lesson: 'training_lessons',
+  content_item: 'training_content_items',
+} as const
 
 type DeckMaster = {
   target: WopiDeckTarget
@@ -81,8 +87,20 @@ export async function loadDeckMaster(
   })
 }
 
+/** A deck edits and deletes its master, so it may only adopt a file nothing else uses. */
+export async function assertDeckMayOwnFile(
+  tx: Database,
+  target: WopiDeckTarget,
+  targetId: string,
+  attachmentId: string,
+): Promise<void> {
+  if (await attachmentIsUsed(tx, attachmentId, { table: DECK_TABLE[target], id: targetId }))
+    throw new Error('Another record uses this PowerPoint file. Upload a copy of it instead.')
+}
+
 /**
- * Purge a deck's PPTX master when its lesson / library item is deleted.
+ * Purge a deck's PPTX master when its lesson / library item is deleted. A file
+ * that another record still uses is kept.
  */
 export async function purgeDeckAssets(
   db: <T>(fn: (tx: Database) => Promise<T>) => Promise<T>,
@@ -95,21 +113,18 @@ export async function purgeDeckAssets(
   if (ids.size === 0) return 0
 
   return db(async (tx) => {
-    const found = await tx
-      .select({ id: attachments.id })
-      .from(attachments)
-      .where(inArray(attachments.id, [...ids]))
-    if (found.length > 0) {
-      await tx.delete(attachments).where(
-        inArray(
-          attachments.id,
-          found.map((r) => r.id),
-        ),
-      )
+    let purged = 0
+    for (const id of ids) {
+      if (await attachmentIsUsed(tx, id)) continue
+      const deleted = await tx
+        .delete(attachments)
+        .where(eq(attachments.id, id))
+        .returning({ id: attachments.id })
+      purged += deleted.length
     }
     // The attachment-delete trigger records a durable object-deletion intent
     // in this transaction. The worker retries the idempotent storage removal;
     // no best-effort second path can silently strand a PowerPoint object.
-    return found.length
+    return purged
   })
 }
