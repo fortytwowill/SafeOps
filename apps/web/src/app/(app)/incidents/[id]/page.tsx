@@ -73,6 +73,7 @@ import { IncidentHeaderActions } from './_header-actions'
 import { isUuid, pickString } from '@/lib/list-params'
 import { attachmentUrl } from '@/lib/attachment-url'
 import { parsePhotoEdits } from '@/lib/photo-edits'
+import { SHARED_PHOTO_ERROR, orSharedPhotoError, savePhotoMarkup } from '@/lib/photo-markup'
 import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { validateTenantImageAttachmentIdsInTx } from '@/lib/attachment-validation'
 import { requireRequestContext } from '@/lib/auth'
@@ -290,57 +291,56 @@ async function updateIncidentPhoto(
   if (!isUuid(incidentId) || !isUuid(photoId)) return { ok: false, error: 'Photo not found.' }
   await assertCanSeeIncident(ctx, incidentId, 'update')
   const edits = parsePhotoEdits(input)
-  const changed = await ctx.db(async (tx) => {
-    const [incident] = await tx
-      .select({ locked: incidents.locked })
-      .from(incidents)
-      .where(and(eq(incidents.tenantId, ctx.tenantId), eq(incidents.id, incidentId)))
-      .limit(1)
-      .for('update')
-    if (!incident) return false
-    if (incident.locked) throw new Error('Incident is locked')
-    const [photo] = await tx
-      .select({ attachmentId: incidentAttachments.attachmentId })
-      .from(incidentAttachments)
-      .where(
-        and(
-          eq(incidentAttachments.tenantId, ctx.tenantId),
-          eq(incidentAttachments.incidentId, incidentId),
-          eq(incidentAttachments.id, photoId),
-        ),
+  const changed = await orSharedPhotoError(
+    ctx.db(async (tx) => {
+      const [incident] = await tx
+        .select({ locked: incidents.locked })
+        .from(incidents)
+        .where(and(eq(incidents.tenantId, ctx.tenantId), eq(incidents.id, incidentId)))
+        .limit(1)
+        .for('update')
+      if (!incident) return false
+      if (incident.locked) throw new Error('Incident is locked')
+      const [photo] = await tx
+        .select({ attachmentId: incidentAttachments.attachmentId })
+        .from(incidentAttachments)
+        .where(
+          and(
+            eq(incidentAttachments.tenantId, ctx.tenantId),
+            eq(incidentAttachments.incidentId, incidentId),
+            eq(incidentAttachments.id, photoId),
+          ),
+        )
+        .limit(1)
+        .for('update')
+      if (!photo) return false
+      await tx
+        .update(incidentAttachments)
+        .set({ caption: edits.caption })
+        .where(
+          and(
+            eq(incidentAttachments.tenantId, ctx.tenantId),
+            eq(incidentAttachments.incidentId, incidentId),
+            eq(incidentAttachments.id, photoId),
+          ),
+        )
+      await savePhotoMarkup(
+        tx,
+        photo.attachmentId,
+        { table: 'incident_attachments', id: photoId },
+        { annotations: edits.annotations },
       )
-      .limit(1)
-      .for('update')
-    if (!photo) return false
-    await tx
-      .update(incidentAttachments)
-      .set({ caption: edits.caption })
-      .where(
-        and(
-          eq(incidentAttachments.tenantId, ctx.tenantId),
-          eq(incidentAttachments.incidentId, incidentId),
-          eq(incidentAttachments.id, photoId),
-        ),
-      )
-    await tx
-      .update(attachments)
-      .set({ annotations: edits.annotations })
-      .where(
-        and(
-          eq(attachments.tenantId, ctx.tenantId),
-          eq(attachments.id, photo.attachmentId),
-          eq(attachments.kind, 'image'),
-        ),
-      )
-    await recordAuditInTransaction(tx, ctx, {
-      entityType: 'incident',
-      entityId: incidentId,
-      action: 'update',
-      summary: 'Updated photo caption and markup',
-      metadata: { photoId, annotationCount: edits.annotations?.length ?? 0 },
-    })
-    return true
-  })
+      await recordAuditInTransaction(tx, ctx, {
+        entityType: 'incident',
+        entityId: incidentId,
+        action: 'update',
+        summary: 'Updated photo caption and markup',
+        metadata: { photoId, annotationCount: edits.annotations?.length ?? 0 },
+      })
+      return true
+    }),
+  )
+  if (changed === SHARED_PHOTO_ERROR) return { ok: false, error: changed }
   if (!changed) return { ok: false, error: 'Photo not found.' }
   revalidatePath(`/incidents/${incidentId}`)
   return { ok: true }
