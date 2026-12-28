@@ -21,6 +21,7 @@ import {
 } from '@/app/(app)/training/learn/_actions'
 import { submitAssessmentAttempt } from '@/app/(app)/training/_actions/assessments'
 import { acknowledgeTitleTask } from '@/app/(app)/people/_actions/titles'
+import { resolveFlowGate } from './flows/gate-actions'
 import { withStoredSignatureAttachment } from './signature-storage'
 
 const id = randomUUID()
@@ -58,6 +59,7 @@ const ATTESTATIONS: Record<string, () => Promise<unknown>> = {
   'finish an online course': () => requestOnlineCourseCompletion(id),
   'submit an assessment': () => submitAssessmentAttempt(id),
   'acknowledge a job-title task': () => acknowledgeTitleTask(task),
+  'approve a flow gate': () => resolveFlowGate({ gateId: id, decision: 'approve' }),
   'store any signature': () => withStoredSignatureAttachment(context, ink, async () => null),
 }
 

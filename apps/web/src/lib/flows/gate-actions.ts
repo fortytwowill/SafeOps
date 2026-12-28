@@ -8,6 +8,7 @@ import { revalidatePath } from 'next/cache'
 import { and, eq } from 'drizzle-orm'
 import { flowGates } from '@beaconhs/db/schema'
 import { recordDomainEvent } from '@beaconhs/events'
+import { attestationBlock } from '@/lib/attestation'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
@@ -21,6 +22,8 @@ export async function resolveFlowGate(args: {
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const ctx = await requireRequestContext()
   if (!ctx.tenantId) return { ok: false, error: 'Active tenant required' }
+  const blocked = attestationBlock(ctx)
+  if (blocked) return { ok: false, error: blocked }
   if (
     !args ||
     typeof args !== 'object' ||
