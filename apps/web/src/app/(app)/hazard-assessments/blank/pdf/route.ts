@@ -47,10 +47,10 @@ export async function GET(request: Request): Promise<Response> {
     orientation: tpl.orientation,
     marginMm: tpl.marginMm,
     headerHtml: tpl.headerHtml
-      ? renderTemplate(tpl.headerHtml, headerVals, { escapeHtml: false })
+      ? renderTemplate(tpl.headerHtml, headerVals, { escapeHtml: true })
       : null,
     footerHtml: tpl.footerHtml
-      ? renderTemplate(tpl.footerHtml, headerVals, { escapeHtml: false })
+      ? renderTemplate(tpl.footerHtml, headerVals, { escapeHtml: true })
       : null,
     entityType: 'hazid_assessment',
     entityId: ctx.tenantId,
