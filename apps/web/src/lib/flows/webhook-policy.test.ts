@@ -51,7 +51,10 @@ describe('flow webhook persistence policy', () => {
         ],
       },
     )
-    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/blocked non-public/) })
+    expect(result).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/could not be verified/),
+    })
   })
 
   it('accepts a public HTTPS destination and resolves a repeated host only once', async () => {

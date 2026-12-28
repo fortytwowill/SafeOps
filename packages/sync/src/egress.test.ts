@@ -66,7 +66,16 @@ test('DNS policy rejects a hostname if any answer is non-public', async () => {
         { address: '127.0.0.1', family: 4 },
       ],
     }),
-    /blocked non-public/,
+    /could not be verified as a public destination/,
+  )
+  // A missing name and a private one read the same, so nobody can list internal hosts.
+  await assert.rejects(
+    resolvePublicHost('missing.example.net', {
+      resolver: async () => {
+        throw new Error('getaddrinfo ENOTFOUND missing.example.net')
+      },
+    }),
+    { message: 'Outbound host could not be verified as a public destination.' },
   )
 
   const resolved = await resolvePublicHost('public.example.net', {
@@ -101,7 +110,10 @@ test('every DNS resolution is revalidated so a rebinding answer fails closed', a
   }
 
   await resolvePublicHost('hooks.example.net', { resolver })
-  await assert.rejects(resolvePublicHost('hooks.example.net', { resolver }), /blocked non-public/)
+  await assert.rejects(
+    resolvePublicHost('hooks.example.net', { resolver }),
+    /could not be verified/,
+  )
   assert.equal(calls, 2)
 })
 
@@ -188,7 +200,7 @@ test('secure fetch rejects unsafe schemes, credentials, normalized private liter
     secureFetch('https://private.example.net', {
       resolver: async () => [{ address: '10.0.0.8', family: 4 }],
     }),
-    /blocked non-public/,
+    /could not be verified/,
   )
   await assert.rejects(
     secureFetch('https://8.8.8.8', { headers: { 'x-large': 'x'.repeat(16 * 1024) } }),
