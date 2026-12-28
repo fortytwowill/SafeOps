@@ -147,7 +147,7 @@ export default async function DocumentsPage({
     },
   )
 
-  const books = await listDocumentBooksForBulk()
+  const books = canManage ? await listDocumentBooksForBulk() : []
   const typeMap = new Map(types.map((t) => [t.id, t]))
 
   const tableRows: DocumentsTableRow[] = rows.map(({ document: d, categoryName }) => {
