@@ -13,6 +13,7 @@ import { Download, HandHelping, Trash2 } from 'lucide-react'
 import { Button, Select } from '@beaconhs/ui'
 import { RemoteSearchSelect } from '@/components/remote-search-select'
 import { confirmDialog } from '@/lib/confirm'
+import { PPE_DISCARD_REASON_MAX_LENGTH } from '@/lib/persisted-text-policy'
 import { bulkDiscardPpe, bulkExportPpeCsv, bulkIssuePpeToPerson } from './_actions'
 import { FloatingSelectionBar } from '@/components/floating-selection-bar'
 
@@ -143,6 +144,7 @@ export function BulkPpeBar({
             <input
               type="text"
               value={reason}
+              maxLength={PPE_DISCARD_REASON_MAX_LENGTH}
               onChange={(e) => setReason(e.target.value)}
               placeholder={tGenerated('m_1d2f68230e66e9')}
               className="h-8 w-48 rounded-md border border-slate-300 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
