@@ -49,8 +49,8 @@ test('prepareIssueDraft never publishes a raw tenant name or email', () => {
   assert.equal(prepared.context.pathname, '/incidents/[id]')
   assert.doesNotMatch(prepared.draft.title, /Acme Construction/)
   assert.doesNotMatch(prepared.draft.body, /casey@acme\.test/i)
-  assert.match(prepared.draft.body, /App version: abc123/)
-  assert.match(prepared.draft.body, /Route: \/incidents\/\[id\]/)
+  assert.match(prepared.draft.body, /App version: `abc123`/)
+  assert.match(prepared.draft.body, /Route: `\/incidents\/\[id\]`/)
   assert.ok(prepared.stripped.includes('email address'))
 })
 

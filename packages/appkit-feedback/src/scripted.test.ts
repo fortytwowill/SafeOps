@@ -72,6 +72,6 @@ test('scripted client files a redacted issue when it is a defect', async () => {
   assert.equal(result.kind, 'filed')
   if (result.kind !== 'filed') return
   assert.equal(result.issue.number, 1)
-  assert.match(publisher.records[0]!.body, /Route: \/settings\/users\/\[id\]/)
+  assert.match(publisher.records[0]!.body, /Route: `\/settings\/users\/\[id\]`/)
   assert.ok(publisher.records[0]!.labels.includes('feedback'))
 })
