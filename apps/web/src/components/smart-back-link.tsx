@@ -34,8 +34,7 @@ export function SmartBackLink({ href, label, className, iconOnly = false }: Back
 
   const from = sanitizeFrom(searchParams.get('from'))
   if (from) {
-    const fromLabel = searchParams.get('fromLabel')
-    target = { href: from, label: fromLabel?.trim() ? fromLabel : backTo(backNoun(from)) }
+    target = { href: from, label: backTo(backNoun(from)) }
   } else if (navBack) {
     target = { href: navBack.href, label: backTo(navBack.noun) }
   }
