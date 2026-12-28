@@ -14,6 +14,7 @@ import {
   headObject,
   MULTIPART_UPLOAD_PART_SIZE_BYTES,
   multipartPartCount,
+  multipartPartSize,
   newAttachmentKey,
   newPendingUploadKey,
   presignMultipartPart,
@@ -210,6 +211,7 @@ export async function requestUpload(input: z.infer<typeof requestSchema>): Promi
               key: stagingKey,
               uploadId: multipartUploadId,
               partNumber,
+              sizeBytes: multipartPartSize(parsed.data.sizeBytes, partNumber),
               expiresInSeconds: 3600,
             }),
           )
@@ -226,6 +228,7 @@ export async function requestUpload(input: z.infer<typeof requestSchema>): Promi
       const putUrl = await presignPut({
         key: stagingKey,
         contentType: parsed.data.contentType,
+        sizeBytes: parsed.data.sizeBytes,
         uploadToken,
         expiresInSeconds: 300,
       })

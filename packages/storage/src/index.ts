@@ -187,9 +187,11 @@ export async function ensurePrivateBucketReady(): Promise<void> {
   }
 }
 
+/** The signed size is exact: storage refuses a body of any other length. */
 export async function presignPut(args: {
   key: string
   contentType: string
+  sizeBytes: number
   uploadToken: string
   expiresInSeconds?: number
 }): Promise<string> {
@@ -197,6 +199,7 @@ export async function presignPut(args: {
     Bucket: bucket,
     Key: args.key,
     ContentType: args.contentType,
+    ContentLength: args.sizeBytes,
     Metadata: { 'upload-token': args.uploadToken },
     Tagging: 'beaconhs-state=pending',
   })
@@ -228,6 +231,7 @@ export async function presignMultipartPart(args: {
   key: string
   uploadId: string
   partNumber: number
+  sizeBytes: number
   expiresInSeconds?: number
 }): Promise<string> {
   if (!Number.isInteger(args.partNumber) || args.partNumber < 1 || args.partNumber > 10_000) {
@@ -240,6 +244,7 @@ export async function presignMultipartPart(args: {
       Key: args.key,
       UploadId: args.uploadId,
       PartNumber: args.partNumber,
+      ContentLength: args.sizeBytes,
     }),
     { expiresIn: args.expiresInSeconds ?? 3600 },
   )
@@ -575,8 +580,11 @@ export async function presignExistingGet(args: {
 }
 
 /** Server-side direct download. Returns the object's bytes as a Buffer. */
-export async function getObject(args: { key: string }): Promise<Buffer> {
-  const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: args.key }))
+/** Pass the ETag of a checked object as `ifMatch` to read that version and no other. */
+export async function getObject(args: { key: string; ifMatch?: string }): Promise<Buffer> {
+  const res = await client.send(
+    new GetObjectCommand({ Bucket: bucket, Key: args.key, IfMatch: args.ifMatch }),
+  )
   const body = res.Body
   if (!body) throw new Error(`Object not found: ${args.key}`)
   const bytes = await body.transformToByteArray()
