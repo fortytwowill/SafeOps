@@ -51,16 +51,21 @@ describe('readableAnalyticsEntities', () => {
     expect(keys('training.course.manage')).toContain('training_assessment_type_questions')
   })
 
-  it('shows private person columns to people managers only', () => {
+  it('shows person columns outside the directory to people managers only', () => {
+    // The catalogue leaves private columns out for everyone; one added later stays restricted.
+    const people = discoverEntities().find((e) => e.key === 'people')!
+    const catalogue = [
+      { ...people, columns: [...people.columns, { ...people.columns[0]!, key: 'new_column' }] },
+    ]
     const columns = (...permissions: string[]) =>
-      open(...permissions)
-        .find((e) => e.key === 'people')!
-        .columns.map((c) => c.key)
+      readableAnalyticsEntities(catalogue, (permission) =>
+        permissions.includes(permission),
+      )[0]!.columns.map((c) => c.key)
     expect(columns()).toContain('department_id')
-    for (const key of ['date_of_birth', 'emergency_contact_phone', 'notes', 'badge_token']) {
-      expect(columns()).not.toContain(key)
-      expect(columns('admin.org.manage')).toContain(key)
-    }
+    expect(columns()).not.toContain('new_column')
+    expect(columns('admin.org.manage')).toContain('new_column')
+    for (const key of ['date_of_birth', 'emergency_contact_phone', 'notes', 'badge_token'])
+      expect(columns('admin.org.manage')).not.toContain(key)
   })
 
   it('drops joins into sources that are not readable', () => {

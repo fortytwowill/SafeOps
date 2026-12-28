@@ -9,7 +9,7 @@ vi.mock('@/lib/auth', () => ({ requireRequestContext: async () => current }))
 vi.mock('@/lib/audit', () => ({ recordAudit: vi.fn(), recordAuditInTransaction: vi.fn() }))
 import { eq } from 'drizzle-orm'
 import { createClient, withTenant } from '@beaconhs/db'
-import { tenants, tenantUsers, users } from '@beaconhs/db/schema'
+import { formTemplates, tenants, tenantUsers, users } from '@beaconhs/db/schema'
 import { createCard, previewCard } from './_actions'
 import { loadStudioEntities } from './_data'
 import { previewReportDefinition } from '../../reports/_studio/actions'
@@ -94,13 +94,21 @@ it('builds cards and reports only on modules whose every record the author may r
     ok: true,
   })
 
-  // A reader of a published card needs no module permission.
-  expect(await runAuthorizedBhql(as('insights.read'), query)).toMatchObject({ rowCount: 1 })
+  // A stored card shows every record too, so its reader needs the same permission.
+  await expect(runAuthorizedBhql(as('insights.read'), query)).rejects.toThrow('Unknown source')
+  expect(await runAuthorizedBhql(as('insights.read', 'incidents.read.all'), query)).toMatchObject({
+    rowCount: 1,
+  })
 })
 
-it('keeps the choices of a dashboard filter for viewers who may not build on its module', async () => {
+it('keeps the choices of a dashboard filter for viewers who may not build on its app', async () => {
+  const [template] = await admin.db
+    .insert(formTemplates)
+    .values({ tenantId, key: 'daily-check', name: 'Daily check', status: 'published' })
+    .returning()
+  const source = `form_responses:${template!.id}`
   const keys = async (opts?: { authoring: boolean }) =>
-    (await loadStudioEntities(as('insights.read', 'incidents.read.site'), opts)).map((e) => e.key)
-  expect(await keys()).not.toContain('incidents')
-  expect(await keys({ authoring: false })).toContain('incidents')
+    (await loadStudioEntities(as('insights.read', 'forms.response.create'), opts)).map((e) => e.key)
+  expect(await keys()).not.toContain(source)
+  expect(await keys({ authoring: false })).toContain(source)
 })
