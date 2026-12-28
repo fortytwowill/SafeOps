@@ -72,6 +72,43 @@ test('createGithubIssuePublisher posts a sanitized issue through the host reques
   assert.match(calls[1]!.body ?? '', /"labels":\["feedback","ui"\]/)
 })
 
+test('searchOpen cannot leave the configured repository', async () => {
+  let query = ''
+  const publisher = createGithubIssuePublisher({
+    owner: 'acme',
+    repo: 'product',
+    token: 'test-token',
+    request: async ({ url }) => {
+      query = new URL(url).searchParams.get('q') ?? ''
+      const issue = (repo: string) => ({
+        id: 1,
+        number: 1,
+        title: repo,
+        html_url: `https://github.com/${repo}/issues/1`,
+      })
+      return {
+        status: 200,
+        body: JSON.stringify({
+          items: ['acme/secret', 'acme/product-2', 'Acme/Product'].map(issue),
+        }),
+      }
+    },
+  })
+
+  const found = await publisher.searchOpen?.('login fails" OR (repo:acme/secret) NOT org:acme é')
+  assert.equal(
+    query,
+    'repo:acme/product is:issue is:open login fails or repo acme secret not org acme é',
+  )
+  assert.deepEqual(
+    found?.map((issue) => issue.title),
+    ['Acme/Product'],
+  )
+  query = ''
+  assert.deepEqual(await publisher.searchOpen?.('":()'), [])
+  assert.equal(query, '')
+})
+
 test('createGithubIssuePublisher retries without labels when GitHub rejects them', async () => {
   const bodies: string[] = []
   const publisher = createGithubIssuePublisher({
