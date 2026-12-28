@@ -162,7 +162,9 @@ export function userPrompt(args: {
       `PARTIAL BRIEFS (each covers part of the records; merge them, keep their citations):\n${JSON.stringify(args.partials)}`,
     )
   } else {
-    parts.push(`<<<RECORDS\n${recordsBlock(args.records)}\nRECORDS>>>`)
+    // Record text must not be able to close the block and continue as instructions.
+    const records = recordsBlock(args.records).replace(/<{3,}|>{3,}/g, '')
+    parts.push(`<<<RECORDS\n${records}\nRECORDS>>>`)
   }
   return parts.join('\n\n')
 }
