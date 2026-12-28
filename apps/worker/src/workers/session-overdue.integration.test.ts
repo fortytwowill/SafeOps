@@ -157,6 +157,16 @@ async function session(flows: AutomationAction[][], data: Record<string, unknown
   return { tenantId, responseId }
 }
 
+// More sessions than one tick may escalate, all due at the same moment as the original.
+async function addCopies(responseId: string, set: { deletedAt?: Date } = {}) {
+  await withSuperAdmin(db, async (tx) => {
+    const [row] = await tx.select().from(formResponses).where(eq(formResponses.id, responseId))
+    await tx
+      .insert(formResponses)
+      .values(Array.from({ length: 500 }, () => ({ ...row!, ...set, id: randomUUID() })))
+  })
+}
+
 const notify = (message: string): AutomationAction => ({
   action: 'notify_role',
   role: 'lead',
@@ -294,5 +304,28 @@ describe('monitored session overdue scan', () => {
     expect(await status(broken.responseId)).toBe('escalated')
     expect(sent(broken.tenantId)).toHaveLength(2)
     expect(sent(healthy.tenantId)).toHaveLength(1)
+  })
+
+  it('reaches a later session past a full tick of archived ones', { timeout: 60_000 }, async () => {
+    const old = await session([])
+    await addCopies(old.responseId, { deletedAt: new Date() })
+    const later = await session([[notify('Check in')]])
+
+    await scan()
+
+    expect(await status(later.responseId)).toBe('escalated')
+  })
+
+  it('reaches a later session past a full tick of failing ones', { timeout: 60_000 }, async () => {
+    const broken = await session([[notify('Check in')]])
+    await addCopies(broken.responseId)
+    const later = await session([[notify('Check in')]])
+    state.outage = broken.tenantId
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    await expect(scan()).rejects.toThrow('501 failed')
+    log.mockRestore()
+
+    expect(await status(later.responseId)).toBe('escalated')
   })
 })

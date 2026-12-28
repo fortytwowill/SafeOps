@@ -1,5 +1,5 @@
 import type { Job } from 'bullmq'
-import { and, asc, eq, gt, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, isNull, or, sql } from 'drizzle-orm'
 import {
   db,
   isFormResponseParentLockedError,
@@ -155,10 +155,13 @@ const SESSION_SCAN_BATCH = 100
 const MAX_SESSIONS_PER_TICK = 500
 
 async function scanFormSessionOverdue(): Promise<void> {
-  let processed = 0
+  // Only escalated sessions count: a locked or failing one stays overdue and is read again
+  // every tick, so counting it would keep later sessions from ever being reached.
+  let escalated = 0
   let failed = 0
   let cursor: { nextCheckinDueAt: Date; id: string } | null = null
-  while (processed < MAX_SESSIONS_PER_TICK) {
+  while (escalated < MAX_SESSIONS_PER_TICK) {
+    const limit = Math.min(SESSION_SCAN_BATCH, MAX_SESSIONS_PER_TICK - escalated)
     const page = await withSuperAdmin(db, async (tx) => {
       // Compare against the DB clock (now()) — avoids worker/DB clock skew and
       // keyset-page the bounded candidates so locked parent assessments cannot
@@ -173,6 +176,7 @@ async function scanFormSessionOverdue(): Promise<void> {
         .where(
           and(
             eq(formResponses.monitorStatus, 'active'),
+            isNull(formResponses.deletedAt),
             sql`${formResponses.nextCheckinDueAt} + ((coalesce(${formResponses.gracePeriodMinutes}, 0))::text || ' minutes')::interval <= now()`,
             cursor
               ? or(
@@ -186,7 +190,7 @@ async function scanFormSessionOverdue(): Promise<void> {
           ),
         )
         .orderBy(asc(formResponses.nextCheckinDueAt), asc(formResponses.id))
-        .limit(Math.min(SESSION_SCAN_BATCH, MAX_SESSIONS_PER_TICK - processed))
+        .limit(limit)
       const last = overdue.at(-1)
       if (last && !last.nextCheckinDueAt) {
         throw new Error('Overdue monitored response is missing its next check-in timestamp')
@@ -200,7 +204,7 @@ async function scanFormSessionOverdue(): Promise<void> {
     // which is retried on the next tick.
     for (const s of page.overdue) {
       try {
-        await withSuperAdmin(db, (tx) => escalateOverdueSession(tx, s))
+        if (await withSuperAdmin(db, (tx) => escalateOverdueSession(tx, s))) escalated += 1
       } catch (error) {
         failed += 1
         console.error(
@@ -209,25 +213,28 @@ async function scanFormSessionOverdue(): Promise<void> {
         )
       }
     }
-    processed += page.overdue.length
     cursor = page.nextCursor
-    if (page.overdue.length < SESSION_SCAN_BATCH || !cursor) break
+    if (page.overdue.length < limit || !cursor) break
   }
   if (failed > 0)
     throw new Error(`Session overdue scan completed with ${failed} failed response(s)`)
 }
 
 // Serialized by the shared parent-first response lock before the conditional claim.
-async function escalateOverdueSession(tx: Database, s: { id: string; tenantId: string }) {
+// Returns whether the session was escalated.
+async function escalateOverdueSession(
+  tx: Database,
+  s: { id: string; tenantId: string },
+): Promise<boolean> {
   const now = new Date()
   let mutable: typeof formResponses.$inferSelect | null
   try {
     mutable = await lockFormResponseForMutation(tx, s.tenantId, s.id)
   } catch (error) {
-    if (isFormResponseParentLockedError(error)) return
+    if (isFormResponseParentLockedError(error)) return false
     throw error
   }
-  if (!mutable) return
+  if (!mutable) return false
   const [claimed] = await tx
     .update(formResponses)
     .set({ monitorStatus: 'escalated', escalatedAt: now })
@@ -240,7 +247,7 @@ async function escalateOverdueSession(tx: Database, s: { id: string; tenantId: s
       ),
     )
     .returning({ id: formResponses.id })
-  if (!claimed) return
+  if (!claimed) return false
   await tx.insert(formResponseCheckins).values({
     tenantId: s.tenantId,
     responseId: s.id,
@@ -268,6 +275,7 @@ async function escalateOverdueSession(tx: Database, s: { id: string; tenantId: s
     data: (mutable.data ?? {}) as Record<string, unknown>,
     submitterEmail,
   })
+  return true
 }
 
 // Cert expiry, document review, and corrective-action overdue are NOT scanned
