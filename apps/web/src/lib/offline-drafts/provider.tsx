@@ -68,6 +68,10 @@ export function OfflineDraftsProvider({
   const tGenerated = useGeneratedTranslations()
   const scopeKey = draftScopeKey({ tenantId, userId, actorUserId })
 
+  // Sign-in does not reload the page, so the engine may still hold their sign-out.
+  // This runs once per sign-in: other tabs that were open stay as they are.
+  useEffect(() => getDraftSyncEngine().signedIn(userId), [userId])
+
   useEffect(() => {
     const engine = getDraftSyncEngine()
     engine.setOnline(navigator.onLine)

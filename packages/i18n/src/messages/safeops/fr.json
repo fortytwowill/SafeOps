@@ -10866,7 +10866,8 @@
     "m_08a108a75847b7": "Vous ne pouvez pas modifier un tableau de bord publié.",
     "m_10c769ecffdf7c": "Cette personne a déjà pointé de nombreuses fois. Réessayez plus tard.",
     "m_0995624d746fe8": "La borne a enregistré trop de passages. Réessayez plus tard.",
-    "m_01b12527628534": "Signature du client effacée, car l’inspection a été modifiée après la signature"
+    "m_01b12527628534": "Signature du client effacée, car l’inspection a été modifiée après la signature",
+    "m_07b348dbe40c6a": "Le signalement n’a pas pu être envoyé."
   },
   "Languages": {
     "fr": "Français (Canada)",

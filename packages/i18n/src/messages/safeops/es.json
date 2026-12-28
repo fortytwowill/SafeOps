@@ -10866,7 +10866,8 @@
     "m_08a108a75847b7": "No puede cambiar un panel publicado.",
     "m_10c769ecffdf7c": "Esta persona registró su entrada o salida muchas veces. Vuelva a intentarlo más tarde.",
     "m_0995624d746fe8": "El quiosco registró demasiados pases. Vuelva a intentarlo más tarde.",
-    "m_01b12527628534": "Se borró la firma del cliente porque la inspección cambió después de la firma"
+    "m_01b12527628534": "Se borró la firma del cliente porque la inspección cambió después de la firma",
+    "m_07b348dbe40c6a": "No se pudo registrar el reporte."
   },
   "Languages": {
     "fr": "Francés (Canadá)",
