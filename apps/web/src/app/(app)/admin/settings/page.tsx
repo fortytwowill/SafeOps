@@ -25,6 +25,7 @@ import { resolveTenantLogoUrl } from '@beaconhs/storage'
 import { can, resolveRegulatoryTerminology } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
+import { endPublicPinWait } from '@/lib/public-pin-rate-limit'
 import { levelLabel } from '@/lib/org-hierarchy'
 import { trackClassCustomerFromSettings } from '@/lib/training-class-settings'
 import { appBaseUrl } from '@/lib/app-base-url'
@@ -135,6 +136,8 @@ async function saveSettings(formData: FormData) {
       )
       .returning({ id: tenantUsers.id })
   })
+
+  if (normalizedKioskPin) await endPublicPinWait('people-kiosk', ctx.tenantId)
 
   await recordAudit(ctx, {
     entityType: 'tenant',

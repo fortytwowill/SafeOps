@@ -8,6 +8,7 @@ import { hashKioskPin } from '@beaconhs/db'
 import { requireRequestContext } from '@/lib/auth'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAuditInTransaction } from '@/lib/audit'
+import { endPublicPinWait } from '@/lib/public-pin-rate-limit'
 import {
   parseStationBaseLocationInput,
   parseStationSettingsInput,
@@ -129,6 +130,7 @@ export async function saveStationSettings(input: unknown): Promise<Result> {
   } catch (error) {
     return persistenceError('save station settings', error)
   }
+  if (parsed.stationPin) await endPublicPinWait('equipment-kiosk', ctx.tenantId)
 
   revalidatePath('/equipment')
   revalidatePath('/equipment/station')
