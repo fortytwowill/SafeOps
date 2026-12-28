@@ -6,10 +6,24 @@
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { personGroups } from '@beaconhs/db/schema'
 import { resolveGroupEmails } from '@beaconhs/events'
+import { can, type RequestContext } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
+import { isUuid } from '@/lib/list-params'
+import { canUpdateSomeRecords } from '@/lib/own-record-policy'
+
+/** Only someone who may email a record from the shared send dialog needs these addresses. */
+function canEmailRecords(ctx: RequestContext): boolean {
+  return (
+    can(ctx, 'documents.manage') ||
+    can(ctx, 'inspections.update') ||
+    can(ctx, 'equipment.read.all') ||
+    canUpdateSomeRecords(ctx, 'hazid')
+  )
+}
 
 export async function listPersonGroups(): Promise<{ value: string; label: string }[]> {
   const ctx = await requireRequestContext()
+  if (!canEmailRecords(ctx)) return []
   const rows = await ctx.db((tx) =>
     tx
       .select({ id: personGroups.id, name: personGroups.name })
@@ -22,6 +36,6 @@ export async function listPersonGroups(): Promise<{ value: string; label: string
 
 export async function resolvePersonGroupEmails(groupId: string): Promise<string[]> {
   const ctx = await requireRequestContext()
-  if (!groupId) return []
+  if (!canEmailRecords(ctx) || !isUuid(groupId)) return []
   return ctx.db((tx) => resolveGroupEmails(tx, ctx.tenantId, [groupId]))
 }
