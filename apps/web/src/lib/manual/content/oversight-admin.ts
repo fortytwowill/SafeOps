@@ -485,7 +485,7 @@ A card is one saved chart or table. The fastest way to build one is to describe 
 4. Click **Ask AI**. It sets up the data and chart for you.
 5. Adjust anything in the side panel (data, filters, grouping, chart type), then click **Save card**. List fields — status, course, department, group, person — use a picker, not free-typed IDs. Use **is any of** to pick several values.
 
-You can also build a card by hand using the same side panel, without asking AI. The data-source list only includes Builder apps you can currently open. If an app is a draft, archived, or restricted to another active role, its records cannot be used by your cards.
+You can also build a card by hand using the same side panel, without asking AI. The data-source list only includes Builder apps you can currently open. If an app is a draft, archived, or restricted to another active role, its records cannot be used by your cards. Deleted records are left out unless the card filters or groups by the deleted date.
 
 For a custom grouping or measure, open **ƒ Fields & functions**. If the data source has many columns, type a field or related-table name in **Search fields or related tables…**. The search covers the complete available schema; no field is dropped after the first page of columns.
 
