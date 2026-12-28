@@ -15,10 +15,11 @@ import {
   complianceAudienceJoins,
   complianceObligations,
   complianceStatus,
+  formTemplates,
   personGroups,
   personTitles,
 } from '@beaconhs/db/schema'
-import { assertCan } from '@beaconhs/tenant'
+import { assertCan, type RequestContext } from '@beaconhs/tenant'
 import {
   ComplianceAudienceTargetError,
   ComplianceTargetError,
@@ -32,8 +33,10 @@ import {
   validateCronRecurrence,
   validateFrequencyRecurrence,
 } from '@beaconhs/compliance'
+import { templateAccessWhere } from '@/app/(app)/apps/_lib/access'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAuditInTransaction } from '@/lib/audit'
+import { getEffectiveRoleKeys } from '@/lib/effective-roles'
 import { buildRecurrence } from './_build-recurrence'
 import { parseObligationInput, type ObligationInput } from './_input'
 import { KIND_META, type ObligationKind, kindLabel } from './_meta'
@@ -250,6 +253,25 @@ async function setEnabledInTransaction(
   })
 }
 
+/** An obligation may assign only an app its author can open, as the picker offers. */
+async function assertFormTargetAccess(
+  ctx: RequestContext,
+  tx: Database,
+  ref: ComplianceTargetRef,
+): Promise<void> {
+  if (!ref.formTemplateId) return
+  const [app] = await tx
+    .select({ id: formTemplates.id })
+    .from(formTemplates)
+    .where(
+      and(
+        eq(formTemplates.id, ref.formTemplateId),
+        templateAccessWhere(ctx, await getEffectiveRoleKeys(ctx, tx), 'operate'),
+      ),
+    )
+  if (!app) expectedError('This app is not available to you')
+}
+
 export async function createObligation(rawInput: ObligationInput): Promise<ObligationResult> {
   const ctx = await requireRequestContext()
   assertCan(ctx, 'compliance.assign')
@@ -277,6 +299,7 @@ export async function createObligation(rawInput: ObligationInput): Promise<Oblig
         assertValidRecurrence(recurrence, clock)
       }
       await assertValidAfterEvent(tx, ctx.tenantId, recurrence)
+      await assertFormTargetAccess(ctx, tx, ref)
       await lockComplianceTarget(tx, ctx.tenantId, input.kind, ref)
       await lockComplianceAudienceTargets(tx, ctx.tenantId, audienceRows)
       const [row] = await tx
@@ -361,6 +384,9 @@ export async function updateObligation(
       // it is fixed at creation. Delete + recreate to change it.
       if (existing.sourceModule !== input.kind)
         expectedError('The kind of an obligation cannot be changed')
+      if (ref.formTemplateId !== existing.targetRef.formTemplateId) {
+        await assertFormTargetAccess(ctx, tx, ref)
+      }
 
       // Kinds with no schedule knobs in the form (cert / equipment / PPE /
       // job-title) keep their stored recurrence untouched — rebuilding would
