@@ -76,3 +76,37 @@ it('still sends a reset that a signed-in member asks for', async () => {
   )
   expect(enqueueEmail).toHaveBeenCalledTimes(6)
 })
+
+/** The public endpoint, each time from another address. */
+const askForLink = (email: string, host: number) =>
+  getAuth().handler(
+    new Request(`${origin}/api/auth/sign-in/magic-link`, {
+      method: 'POST',
+      headers: {
+        origin,
+        'content-type': 'application/json',
+        'x-forwarded-for': `203.0.113.${host}`,
+      },
+      body: JSON.stringify({ email, callbackURL: '/dashboard' }),
+    }),
+  )
+
+it('mails a sign-in link only to an account, five times an hour, and answers the same', async () => {
+  const { id, email } = await account()
+  const answers = new Set<string>()
+  for (let host = 101; host <= 108; host++) {
+    const response = await askForLink(host % 2 ? email : email.toUpperCase(), host)
+    answers.add(`${response.status} ${await response.text()}`)
+  }
+  expect(enqueueEmail).toHaveBeenCalledTimes(5)
+
+  const unknown = await askForLink(`${randomUUID()}@example.test`, 109)
+  answers.add(`${unknown.status} ${await unknown.text()}`)
+  expect(answers.size).toBe(1)
+  expect(enqueueEmail).toHaveBeenCalledTimes(5)
+
+  await withAuthEmailContext({ tenantId: randomUUID(), userId: id }, () =>
+    getAuth().api.signInMagicLink({ body: { email, callbackURL: '/' }, headers: new Headers() }),
+  )
+  expect(enqueueEmail).toHaveBeenCalledTimes(6)
+})
