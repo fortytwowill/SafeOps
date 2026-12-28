@@ -137,4 +137,34 @@ describe('flow persistence policy', () => {
       },
     })
   })
+
+  it('refuses a written answer that names a stored file', () => {
+    const file = '00000000-0000-4000-8000-000000000001'
+    const parse = (action: object) =>
+      parseFlowGraph({
+        ...emptyAutomationGraph(),
+        nodes: [
+          {
+            id: 'trigger',
+            position: { x: 0, y: 0 },
+            data: { kind: 'trigger', trigger: { trigger: 'on_submit' } },
+          },
+          { id: 'write', position: { x: 0, y: 0 }, data: { kind: 'action', action } },
+        ],
+      })
+    const set = (field: string, value: unknown) =>
+      parse({ action: 'set_field', field, value: { kind: 'literal', value } })
+    const refused = { ok: false, error: 'A flow cannot put a stored file in an answer' }
+
+    expect(set('photos', [{ url: 'x', attachmentId: file }])).toEqual(refused)
+    expect(set('__externalPhotoIds', [file])).toEqual(refused)
+    expect(
+      parse({
+        action: 'create_response',
+        templateId: file,
+        prefill: { photo: { kind: 'literal', value: { attachmentId: file } } },
+      }),
+    ).toEqual(refused)
+    expect(set('note', 'See "attachmentId": none')).toMatchObject({ ok: true })
+  })
 })
