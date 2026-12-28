@@ -26,6 +26,7 @@ import {
 } from './upsert'
 import type { CanonicalRecord, ConnectorPullResult, ConnectorRunContext, SyncLogger } from './types'
 import { planSnapshotArchives } from './snapshot-policy'
+import { oneLine } from './transform'
 import { applyEquipmentTelemetry } from './equipment-telemetry'
 
 const BATCH = 250
@@ -173,7 +174,7 @@ export async function runSync(args: RunSyncArgs): Promise<RunSyncResult> {
   const log: SyncLogger = (level, msg) => {
     logLines.push({ at: new Date().toISOString(), level, msg })
     const preview = dryRun ? ' preview' : ''
-    const line = `[sync${preview} ${conn.connectorKey} ${connectionId.slice(0, 8)}] ${msg}`
+    const line = `[sync${preview} ${conn.connectorKey} ${connectionId.slice(0, 8)}] ${oneLine(msg)}`
     if (level === 'error') console.error(line)
     else console.log(line)
   }

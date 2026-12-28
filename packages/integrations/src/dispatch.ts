@@ -4,6 +4,7 @@
 // row's status. Returns {ok,error} so the worker can throw → retry. Never throws
 // itself for a delivery failure (only a thrown infra error would propagate).
 
+import { oneLine } from '@beaconhs/sync'
 import { and, eq, isNull, ne } from 'drizzle-orm'
 import { integrationExportLog, tenantIntegrations } from '@beaconhs/db/schema'
 import { unsealSecret } from '@beaconhs/sync'
@@ -213,7 +214,7 @@ export async function dispatchOne(
   if (oncePerRecord && prior.complete) return { ok: true } // already delivered for this record
 
   const log = (level: 'info' | 'warn' | 'error', msg: string) => {
-    const line = `[integration:${row.name ?? row.id}] ${msg}`
+    const line = oneLine(`[integration:${row.name ?? row.id}] ${msg}`)
     if (level === 'error') console.error(line)
     else if (level === 'warn') console.warn(line)
     else console.log(line)
