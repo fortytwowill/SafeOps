@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { and, count, desc, eq, ilike, inArray, or } from 'drizzle-orm'
 import { Badge, Card, CardContent, CardHeader, CardTitle } from '@beaconhs/ui'
-import { emailLog, people, users } from '@beaconhs/db/schema'
+import { emailLog, people, tenantUsers, users } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
 import { getGeneratedValueTranslations } from '@/i18n/generated.server'
 import { GeneratedValue } from '@/i18n/generated'
@@ -115,7 +115,8 @@ export async function RecordEmails({
         tx
           .select({ email: users.email, name: users.name })
           .from(users)
-          .where(inArray(users.email, addresses)),
+          .innerJoin(tenantUsers, eq(tenantUsers.userId, users.id))
+          .where(and(eq(tenantUsers.tenantId, ctx.tenantId), inArray(users.email, addresses))),
       ])
       for (const u of userRows) if (u.email && u.name) names.set(u.email.toLowerCase(), u.name)
       for (const p of personRows) {
