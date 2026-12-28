@@ -119,13 +119,15 @@ type BackoffPolicy = {
   maxSeconds: number
   /** Attempts are forgotten this long after the last one. */
   memorySeconds: number
+  /** Forget them this long after the first one instead, however many follow. */
+  fromFirst?: boolean
 }
 
 const BEGIN_ATTEMPT = `
 local wait = redis.call('PTTL', KEYS[2])
 if wait > 0 then return wait end
 local count = redis.call('INCR', KEYS[1])
-redis.call('EXPIRE', KEYS[1], ARGV[4])
+if count == 1 or ARGV[5] ~= '1' then redis.call('EXPIRE', KEYS[1], ARGV[4]) end
 local over = count - tonumber(ARGV[1])
 if over >= 0 then
   local seconds = math.min(tonumber(ARGV[3]), tonumber(ARGV[2]) * 2 ^ math.min(over, 30))
@@ -147,7 +149,7 @@ function attemptKeys(key: string): [count: string, wait: string] {
 
 /**
  * Count an attempt before its outcome is known, so simultaneous guesses cannot
- * share one allowance. Call `withdrawAttempt` or `clearAttempts` on success.
+ * share one allowance. Call `withdrawAttempt` on success.
  */
 export async function beginAttempt(
   key: string,
@@ -163,6 +165,7 @@ export async function beginAttempt(
       policy.baseSeconds,
       policy.maxSeconds,
       policy.memorySeconds,
+      policy.fromFirst ? '1' : '0',
     ),
   )
   return { allowed: wait === 0, retryAfterMs: wait }
@@ -171,10 +174,6 @@ export async function beginAttempt(
 /** Take back the latest attempt and the wait it may have started. */
 export async function withdrawAttempt(key: string): Promise<void> {
   await (await rateLimitClient()).eval(WITHDRAW_ATTEMPT, 2, ...attemptKeys(key))
-}
-
-export async function clearAttempts(key: string): Promise<void> {
-  await (await rateLimitClient()).del(...attemptKeys(key))
 }
 
 export async function rememberKey(key: string, seconds: number): Promise<void> {
