@@ -222,12 +222,12 @@ function ppeOwners(ctx: RequestContext, tx: Database, attachmentId: string) {
       )
       .where(eq(ppeInspectionAttachments.attachmentId, attachmentId)),
     tx
-      .select(visible(ppeItemScopeWhere(ctx)))
+      .select(visible(and(isNull(ppeItems.deletedAt), ppeItemScopeWhere(ctx))))
       .from(ppeAnnualRecords)
       .innerJoin(ppeItems, eq(ppeItems.id, ppeAnnualRecords.itemId))
       .where(eq(ppeAnnualRecords.certificateAttachmentId, attachmentId)),
     tx
-      .select(visible(ppeItemScopeWhere(ctx)))
+      .select(visible(and(isNull(ppeItems.deletedAt), ppeItemScopeWhere(ctx))))
       .from(ppeIssues)
       .innerJoin(ppeItems, eq(ppeItems.id, ppeIssues.itemId))
       .where(eq(ppeIssues.receiptSignatureAttachmentId, attachmentId)),
@@ -240,7 +240,7 @@ export async function scopedOwners(ctx: RequestContext, tx: Database, attachment
   const equipment = await equipmentOwners(ctx, tx, attachmentId)
   return unionAll(
     tx
-      .select(visible(journalScopeWhere(ctx, journalAuthor)))
+      .select(visible(and(isNull(journalEntries.deletedAt), journalScopeWhere(ctx, journalAuthor))))
       .from(journalEntryPhotos)
       .innerJoin(journalEntries, eq(journalEntries.id, journalEntryPhotos.entryId))
       .where(eq(journalEntryPhotos.attachmentId, attachmentId)),

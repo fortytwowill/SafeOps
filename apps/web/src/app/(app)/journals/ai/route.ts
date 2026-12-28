@@ -7,6 +7,7 @@ import { can } from '@beaconhs/tenant'
 import { INTL_LOCALE } from '@beaconhs/i18n'
 import { requireRequestContext } from '@/lib/auth'
 import { getTenantAiConfig } from '@/lib/ai-config'
+import { aiRequestRefusal } from '@/lib/ai-request-limit'
 import { parseJournalAiTextInput } from '@/lib/journal-ai-policy'
 import {
   readBoundedJsonBody,
@@ -61,6 +62,9 @@ export async function POST(req: Request): Promise<Response> {
   if (!isWritingMode(mode)) return new Response('Invalid mode', { status: 400 })
   const parsed = parseJournalAiTextInput(body, intlTag)
   if (!parsed.ok) return new Response(parsed.error, { status: 400 })
+
+  const refusal = await aiRequestRefusal(ctx)
+  if (refusal) return new Response(refusal, { status: 429, headers: { 'Retry-After': '60' } })
 
   const aiConfig = await getTenantAiConfig(ctx)
   try {

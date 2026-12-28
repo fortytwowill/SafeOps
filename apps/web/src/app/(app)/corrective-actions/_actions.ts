@@ -24,7 +24,6 @@ import {
   correctiveActionSource,
   correctiveActions,
   formResponses,
-  incidents,
   orgUnits,
   tenantUsers,
   users as user,
@@ -53,6 +52,7 @@ import {
   ATTACHMENT_NOT_FOUND,
   validateTenantImageAttachmentIdsInTx,
 } from '@/lib/attachment-validation'
+import { findVisibleIncident } from './_source-incident'
 import { isUuid } from '@/lib/list-params'
 import { renderCorrectiveActionSummaryEmail } from '@/lib/corrective-action-email'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
@@ -65,7 +65,7 @@ async function loadCA(ctx: Awaited<ReturnType<typeof requireRequestContext>>, id
     const [row] = await tx
       .select()
       .from(correctiveActions)
-      .where(eq(correctiveActions.id, id))
+      .where(and(eq(correctiveActions.id, id), isNull(correctiveActions.deletedAt)))
       .limit(1)
     if (!row) return null
     // Re-scope to the caller's read tier so a self/site-tier user can't drive a
@@ -161,24 +161,8 @@ export async function createCorrectiveAction(formData: FormData): Promise<void> 
     }
     if (sourceEntityId) {
       if (sourceEntityType === 'incident') {
-        const [incident] = await tx
-          .select({
-            id: incidents.id,
-            reportedByTenantUserId: incidents.reportedByTenantUserId,
-            assignedInvestigatorTenantUserId: incidents.assignedInvestigatorTenantUserId,
-            siteOrgUnitId: incidents.siteOrgUnitId,
-          })
-          .from(incidents)
-          .where(and(eq(incidents.id, sourceEntityId), isNull(incidents.deletedAt)))
-          .limit(1)
-        const visible =
-          incident &&
-          (await canSeeRecord(ctx, tx, {
-            prefix: 'incidents',
-            ownerIds: [incident.reportedByTenantUserId, incident.assignedInvestigatorTenantUserId],
-            siteId: incident.siteOrgUnitId,
-          }))
-        if (!visible) throw new Error('The linked source record could not be found.')
+        if (!(await findVisibleIncident(tx, ctx, sourceEntityId)))
+          throw new Error('The linked source record could not be found.')
       } else if (sourceEntityType === 'form_response') {
         const [response] = await tx
           .select({ id: formResponses.id })
@@ -285,7 +269,13 @@ export async function attachCaPhotos(caId: string, attachmentIds: string[]): Pro
     const [current] = await tx
       .select({ locked: correctiveActions.locked })
       .from(correctiveActions)
-      .where(and(eq(correctiveActions.tenantId, ctx.tenantId), eq(correctiveActions.id, caId)))
+      .where(
+        and(
+          eq(correctiveActions.tenantId, ctx.tenantId),
+          eq(correctiveActions.id, caId),
+          isNull(correctiveActions.deletedAt),
+        ),
+      )
       .limit(1)
       .for('update')
     if (!current) return { ok: false as const, error: 'Corrective action not found.' }
@@ -344,7 +334,13 @@ export async function updateCaPhoto(
       const [current] = await tx
         .select({ locked: correctiveActions.locked })
         .from(correctiveActions)
-        .where(and(eq(correctiveActions.tenantId, ctx.tenantId), eq(correctiveActions.id, caId)))
+        .where(
+          and(
+            eq(correctiveActions.tenantId, ctx.tenantId),
+            eq(correctiveActions.id, caId),
+            isNull(correctiveActions.deletedAt),
+          ),
+        )
         .limit(1)
         .for('update')
       if (!current || current.locked) return false
@@ -405,7 +401,13 @@ export async function deleteCaPhoto(caId: string, photoId: string): Promise<Acti
     const [current] = await tx
       .select({ locked: correctiveActions.locked })
       .from(correctiveActions)
-      .where(and(eq(correctiveActions.tenantId, ctx.tenantId), eq(correctiveActions.id, caId)))
+      .where(
+        and(
+          eq(correctiveActions.tenantId, ctx.tenantId),
+          eq(correctiveActions.id, caId),
+          isNull(correctiveActions.deletedAt),
+        ),
+      )
       .limit(1)
       .for('update')
     if (!current || current.locked) return false
@@ -448,7 +450,13 @@ export async function reorderCaPhotos(caId: string, photoIds: string[]): Promise
     const [currentAction] = await tx
       .select({ locked: correctiveActions.locked })
       .from(correctiveActions)
-      .where(and(eq(correctiveActions.tenantId, ctx.tenantId), eq(correctiveActions.id, caId)))
+      .where(
+        and(
+          eq(correctiveActions.tenantId, ctx.tenantId),
+          eq(correctiveActions.id, caId),
+          isNull(correctiveActions.deletedAt),
+        ),
+      )
       .limit(1)
       .for('update')
     if (!currentAction || currentAction.locked) return false
@@ -601,6 +609,7 @@ export async function verifyCorrectiveAction(args: {
       .where(
         and(
           eq(correctiveActions.id, args.caId),
+          isNull(correctiveActions.deletedAt),
           eq(correctiveActions.locked, false),
           eq(correctiveActions.status, ca.status),
         ),
@@ -896,7 +905,7 @@ export async function bulkReassignCorrectiveActions(args: {
         ownerTenantUserId: correctiveActions.ownerTenantUserId,
       })
       .from(correctiveActions)
-      .where(and(inArray(correctiveActions.id, ids), vis))
+      .where(and(inArray(correctiveActions.id, ids), isNull(correctiveActions.deletedAt), vis))
       .for('update')
     const editable = rows.filter((row) => !row.locked).map((row) => row.id)
     // Out-of-scope / unknown ids never come back from the scoped select, so

@@ -4,13 +4,14 @@ import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAudit } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
 import { renderPersonBadgePngs } from '@/lib/person-badge'
+import { refuseDirectPrint } from '@/lib/direct-print-guard'
 import { sendDirectPrint, DIRECT_PRINT_PROVIDER_LABELS } from '@/lib/direct-printing'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
 export async function POST(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   const { id: personId } = await params
@@ -18,6 +19,8 @@ export async function POST(
 
   const ctx = await requireRequestContext()
   assertCanManageModule(ctx, 'people')
+  const refused = await refuseDirectPrint(request, ctx)
+  if (refused) return refused
   try {
     const rendered = await renderPersonBadgePngs(ctx, personId)
     if (!rendered?.images[0])

@@ -15,11 +15,8 @@ import { AIDisabledError, getModel } from '@beaconhs/ai'
 import { can } from '@beaconhs/tenant'
 import { getRequestContext, getSessionUser } from '@/lib/auth'
 import { getTenantAiConfig } from '@/lib/ai-config'
-import {
-  appendMessage,
-  createConversation,
-  resolveConversationAccess,
-} from '@/lib/ai-conversations'
+import { appendMessage, createConversation } from '@/lib/ai-conversation-writes'
+import { resolveConversationAccess } from '@/lib/ai-conversations'
 import { recordAudit } from '@/lib/audit'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { appVersion } from '@/lib/app-version'

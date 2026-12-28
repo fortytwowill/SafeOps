@@ -6,6 +6,7 @@ const auth = vi.hoisted(() => ({ context: null as RequestContext | null }))
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/auth', () => ({ requireRequestContext: async () => auth.context }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+vi.mock('next/navigation', () => ({ redirect: vi.fn() }))
 vi.mock('@/lib/audit', () => ({ recordAudit: vi.fn(), recordAuditInTransaction: vi.fn() }))
 const probe = vi.hoisted(() => ({ test: vi.fn(async (_: unknown) => ({ ok: true })) }))
 vi.mock('@beaconhs/integrations', async (original) => {
@@ -16,11 +17,11 @@ vi.mock('@beaconhs/integrations', async (original) => {
   }
 })
 
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { createClient, withTenant } from '@beaconhs/db'
 import { syncConnections, tenantIntegrations, tenants } from '@beaconhs/db/schema'
-import { sealSecret, unsealSecret } from '@beaconhs/sync'
-import { saveConfig } from './_actions'
+import { getConnector, sealSecret, unsealSecret } from '@beaconhs/sync'
+import { createConnection, saveConfig } from './_actions'
 import { saveOutbound, testOutbound } from './outbound/_actions'
 
 const url = process.env.DATABASE_URL
@@ -149,4 +150,13 @@ it('does not test a newly typed server with the saved password', async () => {
   expect(await secretsSent({ host: 'db.attacker.test', password: 'mine' })).toEqual({
     password: 'mine',
   })
+})
+
+it('names a new connection after its connector, not after the request', async () => {
+  await createConnection(form({ connectorKey: 'csv', name: 'N'.repeat(5000) }))
+  const [created] = await admin.db
+    .select()
+    .from(syncConnections)
+    .where(and(eq(syncConnections.tenantId, tenantId), eq(syncConnections.connectorKey, 'csv')))
+  expect(created!.name).toBe(getConnector('csv')!.name)
 })

@@ -18,6 +18,7 @@ import { withStoredSignatureAttachment } from '@/lib/signature-storage'
 import { signatureReuseMode } from '@/lib/saved-signature'
 import { getSessionUser, requireRequestContext } from '@/lib/auth'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
+import { ACCOUNT_EMAIL_LIMIT_ERROR, accountEmailAllowed } from '@/lib/account-email-limit'
 
 type Result = { ok?: boolean; error?: string }
 
@@ -231,6 +232,9 @@ export async function sendPasswordResetEmail(): Promise<Result> {
   assertNotImpersonating(ctx, 'account')
   const sessionUser = await getSessionUser()
   if (!sessionUser?.email) return { error: 'No email is on file for your account.' }
+  if (!(await accountEmailAllowed(ctx.tenantId, sessionUser.email))) {
+    return { error: ACCOUNT_EMAIL_LIMIT_ERROR }
+  }
   try {
     const requestHeaders = await reqHeaders()
     await withAuthEmailContext({ tenantId: ctx.tenantId, userId: ctx.userId }, () =>

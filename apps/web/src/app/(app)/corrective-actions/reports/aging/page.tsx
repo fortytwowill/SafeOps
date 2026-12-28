@@ -124,10 +124,20 @@ export default async function AgingReport({
     })
     return tx
       .select({
-        ca: correctiveActions,
-        owner: tenantUsers,
-        ownerAccount: user,
-        site: orgUnits,
+        // Only what the table shows: every open action is read before paging.
+        ca: {
+          id: correctiveActions.id,
+          reference: correctiveActions.reference,
+          title: correctiveActions.title,
+          severity: correctiveActions.severity,
+          status: correctiveActions.status,
+          dueOn: correctiveActions.dueOn,
+          assignedOn: correctiveActions.assignedOn,
+          createdAt: correctiveActions.createdAt,
+        },
+        owner: { displayName: tenantUsers.displayName },
+        ownerAccount: { name: user.name },
+        site: { name: orgUnits.name },
       })
       .from(correctiveActions)
       .leftJoin(tenantUsers, eq(tenantUsers.id, correctiveActions.ownerTenantUserId))

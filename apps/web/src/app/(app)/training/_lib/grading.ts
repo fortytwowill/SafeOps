@@ -11,6 +11,9 @@ import { validChoiceOptions } from './assessment-display'
 
 export type QuestionKind = 'text' | 'single_choice' | 'multi_choice' | 'numeric' | 'true_false'
 
+/** Longest typed answer, in characters. */
+export const MAX_ANSWER_LENGTH = 10_000
+
 export function normalizeSubmittedAnswer(
   kind: QuestionKind,
   rawValues: string[],
@@ -23,6 +26,9 @@ export function normalizeSubmittedAnswer(
     return null
   }
 
+  if ((kind === 'text' || kind === 'numeric') && values[0]!.length > MAX_ANSWER_LENGTH) {
+    throw new Error('An answer can have at most 10,000 characters.')
+  }
   if (kind === 'text') return values[0] ?? null
   if (kind === 'numeric') {
     const value = values[0]

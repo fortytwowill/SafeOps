@@ -19,6 +19,7 @@ import {
 } from '@beaconhs/db/schema'
 import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
 import { moduleFlowCommand, recordDomainEvent } from '@beaconhs/events'
+import { recordAuditInTransaction } from '@/lib/audit'
 import { dateIsoInTimeZone } from '@/lib/datetime'
 import { can } from '@beaconhs/tenant'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
@@ -33,7 +34,7 @@ import {
   requiredText,
   type Codec,
 } from '@/lib/record-sync/codecs'
-import { dropsRequiredVerification } from '@/lib/corrective-action-resolution'
+import { clearsVerification, dropsRequiredVerification } from '@/lib/corrective-action-resolution'
 import {
   auditFieldChanges,
   defineRecordSaver,
@@ -136,12 +137,27 @@ export const correctiveActionRecordSaver = defineRecordSaver<CorrectiveActionRow
         if (dropsRequiredVerification(ctx, row, patch)) {
           throw new RecordEditRejection('Only someone who may verify can turn verification off.')
         }
+        const cleared = clearsVerification(row, patch)
         await tx
           .update(correctiveActions)
-          .set(patch)
+          .set({ ...patch, ...cleared })
           .where(
             and(eq(correctiveActions.id, row.id), eq(correctiveActions.tenantId, ctx.tenantId)),
           )
+        if (cleared.verifiedAt === null) {
+          await recordAuditInTransaction(tx, ctx, {
+            entityType: 'corrective_action',
+            entityId: row.id,
+            action: 'update',
+            summary: 'Verification cleared because the verified content changed',
+            before: {
+              verifiedAt: row.verifiedAt,
+              verifiedByTenantUserId: row.verifiedByTenantUserId,
+            },
+            after: cleared,
+          })
+          Object.assign(row, cleared)
+        }
       })(op),
     async afterWrites(tx, ctx, row, changes) {
       const entity = { entityType: 'corrective_action', entityId: row.id }

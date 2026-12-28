@@ -19,7 +19,7 @@ import { localizeText } from '@beaconhs/i18n'
 import { requireRequestContext } from '@/lib/auth'
 import { getTenantAiConfig } from '@/lib/ai-config'
 import { recordAudit } from '@/lib/audit'
-import { appendMessage, createConversation } from '@/lib/ai-conversations'
+import { appendMessage, createConversation } from '@/lib/ai-conversation-writes'
 import { generateAppEdit, generateAppFromPrompt, generateFlowFromPrompt } from './_lib/ai-generate'
 import { generatedTemplateKey } from './_lib/template-key.server'
 import { isUuid } from '@/lib/list-params'
@@ -157,6 +157,7 @@ export async function generateAppDraft(
 ): Promise<{ ok: boolean; templateId?: string; error?: string; warnings?: string[] }> {
   const ctx = await requireRequestContext()
   assertCan(ctx, 'forms.ai.generate')
+  assertCan(ctx, 'forms.template.create')
   if (typeof prompt !== 'string' || prompt.length > MAX_AI_PROMPT_LENGTH) {
     return { ok: false, error: 'The request is invalid or too large.' }
   }

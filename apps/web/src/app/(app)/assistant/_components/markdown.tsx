@@ -33,10 +33,14 @@ export function ChatMarkdown({ children, className }: { children: string; classN
           // Model output can carry text planted in a record; fetching an image it
           // names would send whatever is in the URL to that server.
           img: ({ alt }) => <GeneratedValue value={alt} />,
+          // For the same reason a link to another site shows its full address.
           a: ({ href, children }) => (
-            <a href={href} target="_blank" rel="noreferrer">
-              <GeneratedValue value={children} />
-            </a>
+            <>
+              <a href={href} target="_blank" rel="noreferrer">
+                <GeneratedValue value={children} />
+              </a>
+              {href && !/^(#|\/(?![/\\]))/.test(href) && href !== children ? ` (${href})` : null}
+            </>
           ),
         }}
       >

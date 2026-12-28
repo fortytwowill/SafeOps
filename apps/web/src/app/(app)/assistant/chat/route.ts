@@ -15,12 +15,8 @@ import { consumeRateLimit } from '@beaconhs/jobs/rate-limit'
 import { can } from '@beaconhs/tenant'
 import { getRequestContext } from '@/lib/auth'
 import { getTenantAiConfig } from '@/lib/ai-config'
-import {
-  appendMessage,
-  createConversation,
-  getConversationMessagePage,
-  resolveConversationAccess,
-} from '@/lib/ai-conversations'
+import { appendMessage, createConversation } from '@/lib/ai-conversation-writes'
+import { getConversationMessagePage, resolveConversationAccess } from '@/lib/ai-conversations'
 import { buildToolRegistry } from '@/lib/assistant/registry'
 import { assistantSystemPrompt } from '@/lib/assistant/system-prompt'
 import { MAX_ASSISTANT_REQUEST_BYTES } from '@/lib/assistant/limits'
@@ -91,6 +87,10 @@ async function persistFailedTurn(conversationId: string): Promise<void> {
 }
 
 export async function POST(req: Request): Promise<Response> {
+  // A turn costs money, so another site must not start one with the member's cookie.
+  const fetchSite = req.headers.get('sec-fetch-site')
+  if (fetchSite && fetchSite !== 'same-origin') return new Response('Forbidden', { status: 403 })
+
   const ctx = await getRequestContext()
   if (!ctx) return new Response('Unauthorized', { status: 401 })
   if (!can(ctx, 'assistant.use')) return new Response('Forbidden', { status: 403 })

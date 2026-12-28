@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { RequestContext } from '@beaconhs/tenant'
 const auth = vi.hoisted(() => ({ context: null as RequestContext | null }))
 vi.mock('server-only', () => ({}))
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/auth', () => ({ requireRequestContext: async () => auth.context }))
 vi.mock('@beaconhs/jobs/web-push', () => ({
   validateWebPushSubscriptionForPersistence: async (subscription: unknown) => subscription,
@@ -29,6 +30,7 @@ import {
   savePushSubscription,
   sendTestPush,
 } from '@/app/(app)/notifications/preferences/push-actions'
+import { replaceBadgeLink } from '@/app/(app)/people/_actions/people'
 import VerifyPage from '@/app/verify/[token]/page'
 import VerifyPersonPage from '@/app/verify/person/[token]/page'
 import { appBaseUrl } from '@/lib/app-base-url'
@@ -97,7 +99,7 @@ beforeAll(async () => {
     userId,
     locale: 'en',
     isSuperAdmin: false,
-    permissions: new Set(['*']),
+    permissions: new Set(['*', 'admin.org.manage']),
     scopes: [],
     db: ((run) => withTenant(app.db, tenantId, run)) as RequestContext['db'],
   } as unknown as RequestContext
@@ -155,6 +157,19 @@ describe('sealed bearer tokens', () => {
       color: { dark: '#0f172a', light: '#ffffff' },
     })
     expect(preview!.frontHtml + preview!.backHtml).toContain(printed)
+  })
+
+  it('stops the link of the printed badges when a manager replaces it', async () => {
+    const before = openText((await storedBadge()).badgeToken!)!
+    expect(await page(VerifyPersonPage, before)).toContain('Printed')
+
+    expect(await replaceBadgeLink(personId)).toEqual({ ok: true })
+    expect(await page(VerifyPersonPage, before)).not.toContain('Printed')
+
+    await renderPersonBadgePreview(auth.context!, personId)
+    const after = openText((await storedBadge()).badgeToken!)!
+    expect(after).not.toBe(before)
+    expect(await page(VerifyPersonPage, after)).toContain('Printed')
   })
 
   it('issues new certificates and push subscriptions sealed', async () => {

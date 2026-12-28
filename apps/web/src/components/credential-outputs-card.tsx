@@ -14,12 +14,13 @@ export function CredentialOutputsCard({
   endpoint,
   canDesign,
   unavailable = false,
-  availablePrintProviders = [],
+  availablePrintProviders,
 }: {
   outputs: CredentialOutput[]
   endpoint: string
   canDesign: boolean
   unavailable?: boolean
+  /** Leave out for someone who may not use the card printer. */
   availablePrintProviders?: DirectPrintProvider[]
 }) {
   const tGenerated = useGeneratedTranslations()
@@ -119,7 +120,7 @@ export function CredentialOutputsCard({
                   />
                   <GeneratedValue
                     value={
-                      output.format === 'wallet' && output.document
+                      output.format === 'wallet' && output.document && availablePrintProviders
                         ? (() => {
                             const provider = directPrintProvider(output.document)
                             return provider ? (

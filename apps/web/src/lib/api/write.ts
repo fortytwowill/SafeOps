@@ -75,7 +75,7 @@ import { nextReference } from '@/lib/reference'
 import { openEquipmentCheckoutItemIds, refreshEquipmentAvailability } from '@/lib/equipment-custody'
 import { materializePpeTypeEvidence } from '@/lib/compliance-type-evidence'
 import { isUuid } from '@/lib/list-params'
-import { dropsRequiredVerification } from '@/lib/corrective-action-resolution'
+import { clearsVerification, dropsRequiredVerification } from '@/lib/corrective-action-resolution'
 import { ApiError } from './errors'
 
 type Json = Record<string, unknown>
@@ -376,6 +376,7 @@ async function updateIncident(ctx: RequestContext, id: string, raw: unknown): Pr
       .from(incidents)
       .where(and(eq(incidents.id, id), vis))
       .limit(1)
+      .for('update')
     if (!before || before.deletedAt) throw ApiError.notFound(`No incidents with id ${id}`)
     if (before.locked) throw ApiError.invalid('Incident is locked and cannot be updated')
 
@@ -470,6 +471,7 @@ async function deleteIncident(ctx: RequestContext, id: string): Promise<WriteRes
       .from(incidents)
       .where(and(eq(incidents.id, id), vis))
       .limit(1)
+      .for('update')
     if (!before || before.deletedAt) throw ApiError.notFound(`No incidents with id ${id}`)
     if (before.locked) throw ApiError.invalid('Incident is locked and cannot be archived')
     const deletedAt = new Date()
@@ -762,6 +764,7 @@ async function updateCorrectiveAction(
     }
     if (hasOwn(b, 'rootCause')) patch.rootCause = stripEmpty(b.rootCause)
     if (hasOwn(b, 'actionTaken')) patch.actionTaken = stripEmpty(b.actionTaken)
+    Object.assign(patch, clearsVerification(before, patch))
     if (hasOwn(b, 'metadata')) patch.metadata = b.metadata
     assertPatchNotEmpty(patch)
 
@@ -2055,6 +2058,16 @@ async function updatePpe(ctx: RequestContext, id: string, raw: unknown): Promise
       (b.status === 'issued' || !can(ctx, 'ppe.return_to_service'))
     ) {
       throw ApiError.invalid('Discarded or expired PPE cannot be put back into use.')
+    }
+    const status = b.status ?? before.status
+    if (
+      b.currentHolderPersonId &&
+      b.currentHolderPersonId !== before.currentHolderPersonId &&
+      (status === 'out_of_service' || status === 'expired' || status === 'discarded')
+    ) {
+      throw ApiError.invalid(
+        'PPE that is out of service, expired or discarded cannot be given to someone.',
+      )
     }
     if (hasOwn(b, 'status')) patch.status = b.status
     // A status set through the API still has to answer "who changed this and

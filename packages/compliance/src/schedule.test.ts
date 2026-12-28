@@ -7,6 +7,7 @@ import {
   resolveCronWindow,
   resolveFrequencyWindow,
   validateCronRecurrence,
+  validateFrequencyRecurrence,
 } from './schedule'
 
 const toronto = 'America/Toronto'
@@ -64,7 +65,7 @@ describe('frequency compliance schedule', () => {
     expect(valid.dueAt.toISOString()).toBe('2026-07-14T12:00:00.000Z')
 
     expect(() =>
-      resolveFrequencyWindow(
+      validateFrequencyRecurrence(
         {
           kind: 'frequency',
           frequency: 'day',
@@ -72,7 +73,6 @@ describe('frequency compliance schedule', () => {
           dueOffsetMinutes: 1441,
         },
         { now: new Date('2026-07-13T13:00:00Z'), timezone: toronto },
-        new Date('2026-01-01T00:00:00Z'),
       ),
     ).toThrow('must not extend beyond')
   })
@@ -129,6 +129,19 @@ describe('cron compliance schedule', () => {
     expect(window.periodEnd).toBe('2026-07-14')
   })
 
+  it('keeps a one-day offset within the 23-hour day when the clocks go forward', () => {
+    const recurrence = { kind: 'cron' as const, cron: '0 7 * * *', dueOffsetMinutes: 1440 }
+    // The clocks change more than 64 fires after the obligation is saved.
+    validateCronRecurrence(recurrence, { now: new Date('2026-10-01T12:00:00Z'), timezone: toronto })
+    const window = resolveCronWindow(
+      recurrence,
+      { now: new Date('2027-03-13T18:00:00Z'), timezone: toronto },
+      new Date('2026-10-01T12:00:00Z'),
+    )
+    expect(window.dueAt.toISOString()).toBe('2027-03-14T11:00:00.000Z')
+    expect(window.dueAt).toEqual(window.nextScheduledAt)
+  })
+
   it('starts a cron obligation created after a fire at the next occurrence', () => {
     const window = resolveCronWindow(
       { kind: 'cron', cron: '0 7 * * 1-5', dueOffsetMinutes: 60 },
@@ -148,6 +161,15 @@ describe('cron compliance schedule', () => {
       ),
     ).toThrow('must not extend beyond')
   })
+})
+
+it('keeps the frequency due offset within a short day too', () => {
+  const window = resolveFrequencyWindow(
+    { kind: 'frequency', frequency: 'day', cron: '0 7 * * *', dueOffsetMinutes: 1440 },
+    { now: new Date('2027-03-13T18:00:00Z'), timezone: toronto },
+    new Date('2026-10-01T12:00:00Z'),
+  )
+  expect(window.dueAt.toISOString()).toBe('2027-03-14T11:00:00.000Z')
 })
 
 describe('calendar quantity periods', () => {

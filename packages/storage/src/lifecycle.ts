@@ -22,7 +22,6 @@ export function withManagedStorageLifecycleRules(
       Status: 'Enabled',
       Filter: { Tag: { Key: STATE_TAG_KEY, Value: 'pending' } },
       Expiration: { Days: 1 },
-      AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 },
     },
     {
       ID: TRANSIENT_RULE_ID,

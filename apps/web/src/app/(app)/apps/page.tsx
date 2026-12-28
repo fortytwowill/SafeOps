@@ -73,7 +73,7 @@ export default async function FormsPage({
   const q = params.q?.trim() ?? ''
   const ctx = await requireRequestContext()
   const canCreate = can(ctx, 'forms.template.create')
-  const canGenerate = can(ctx, 'forms.ai.generate')
+  const canGenerate = canCreate && can(ctx, 'forms.ai.generate')
   const canSubmitResponses = can(ctx, 'forms.response.create')
   const templateBuilder = isTemplateBuilder(ctx)
   const effectiveRoleKeys = await getEffectiveRoleKeys(ctx)

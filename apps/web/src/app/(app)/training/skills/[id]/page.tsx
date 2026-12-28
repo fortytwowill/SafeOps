@@ -68,6 +68,7 @@ import { DetailPageLayout } from '@/components/page-layout'
 import { TabNav, pickActiveTab } from '@/components/tab-nav'
 import { skillCredentialOutputs } from '@/lib/credential-designs'
 import { canDesignTrainingCredentials } from '@/lib/training-credential-access'
+import { canPrintTrainingCards } from '@/lib/direct-print-guard'
 import { getConfiguredDirectPrintProviders } from '@/lib/direct-printing'
 import { LiveField } from '@/components/live-field'
 import {
@@ -202,7 +203,9 @@ export default async function SkillAssignmentPage({
     type?.credentialOutputIds ?? [],
     data.tenantSettings,
   )
-  const availablePrintProviders = await getConfiguredDirectPrintProviders(ctx)
+  const availablePrintProviders = canPrintTrainingCards(ctx)
+    ? await getConfiguredDirectPrintProviders(ctx)
+    : undefined
 
   const today = new Date()
   const exp = assignment.expiresOn ? new Date(assignment.expiresOn) : null

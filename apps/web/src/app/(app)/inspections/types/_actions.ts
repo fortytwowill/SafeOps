@@ -8,6 +8,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { and, asc, eq, isNull, sql } from 'drizzle-orm'
+import type { Database } from '@beaconhs/db'
 import {
   inspectionBankCriteria,
   inspectionBanks,
@@ -19,6 +20,7 @@ import { assertComplianceTargetCanRetire } from '@beaconhs/compliance'
 import { requireRequestContext } from '@/lib/auth'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
+import { auditedPatch } from '@/lib/audit-patch'
 import { parseInspectionResponseConfig } from '@/lib/inspection-response-config'
 
 async function manageCtx() {
@@ -30,6 +32,18 @@ async function manageCtx() {
 function revalidateType(id: string) {
   revalidatePath(`/inspections/types/${id}`)
   revalidatePath('/inspections/types')
+}
+
+/** A section or question named by the caller must sit under the type it says it edits. */
+async function lockGroup(tx: Database, typeId: string, id: string) {
+  const [group] = await tx
+    .select()
+    .from(inspectionTypeGroups)
+    .where(and(eq(inspectionTypeGroups.id, id), eq(inspectionTypeGroups.typeId, typeId)))
+    .limit(1)
+    .for('update')
+  if (!group) throw new Error('Section not found')
+  return group
 }
 
 // --- type settings ---------------------------------------------------------
@@ -181,31 +195,41 @@ export async function addTypeGroup(input: { typeId: string; label?: string }) {
 
 export async function renameTypeGroup(input: { typeId: string; id: string; label: string }) {
   const ctx = await manageCtx()
-  await ctx.db((tx) =>
-    tx
-      .update(inspectionTypeGroups)
-      .set({ label: input.label.trim() || 'Section' })
-      .where(eq(inspectionTypeGroups.id, input.id)),
-  )
+  await ctx.db(async (tx) => {
+    const group = await lockGroup(tx, input.typeId, input.id)
+    const patch = { label: input.label.trim() || 'Section' }
+    const change = auditedPatch(group, patch)
+    if (!change) return
+    await tx.update(inspectionTypeGroups).set(patch).where(eq(inspectionTypeGroups.id, group.id))
+    await recordAuditInTransaction(tx, ctx, {
+      entityType: 'inspection_type',
+      entityId: input.typeId,
+      action: 'update',
+      summary: 'Renamed a criteria group',
+      ...change,
+    })
+  })
   revalidateType(input.typeId)
 }
 
 export async function deleteTypeGroup(input: { typeId: string; id: string }) {
   const ctx = await manageCtx()
   await ctx.db(async (tx) => {
+    const group = await lockGroup(tx, input.typeId, input.id)
     // Keep the criteria — just move them back to "ungrouped" (FK is set null,
     // but be explicit so the rows resurface in the ungrouped section).
     await tx
       .update(inspectionTypeCriteria)
       .set({ groupId: null })
-      .where(eq(inspectionTypeCriteria.groupId, input.id))
-    await tx.delete(inspectionTypeGroups).where(eq(inspectionTypeGroups.id, input.id))
-  })
-  await recordAudit(ctx, {
-    entityType: 'inspection_type',
-    entityId: input.typeId,
-    action: 'update',
-    summary: 'Removed a criteria group',
+      .where(eq(inspectionTypeCriteria.groupId, group.id))
+    await tx.delete(inspectionTypeGroups).where(eq(inspectionTypeGroups.id, group.id))
+    await recordAuditInTransaction(tx, ctx, {
+      entityType: 'inspection_type',
+      entityId: input.typeId,
+      action: 'update',
+      summary: 'Removed a criteria group',
+      before: { label: group.label },
+    })
   })
   revalidateType(input.typeId)
 }
@@ -213,12 +237,28 @@ export async function deleteTypeGroup(input: { typeId: string; id: string }) {
 export async function reorderTypeGroups(input: { typeId: string; ids: string[] }) {
   const ctx = await manageCtx()
   await ctx.db(async (tx) => {
+    const moved: string[] = []
     for (let i = 0; i < input.ids.length; i++) {
-      await tx
+      const rows = await tx
         .update(inspectionTypeGroups)
         .set({ sequence: i })
-        .where(eq(inspectionTypeGroups.id, input.ids[i]!))
+        .where(
+          and(
+            eq(inspectionTypeGroups.id, input.ids[i]!),
+            eq(inspectionTypeGroups.typeId, input.typeId),
+          ),
+        )
+        .returning({ id: inspectionTypeGroups.id })
+      moved.push(...rows.map((row) => row.id))
     }
+    if (moved.length === 0) return
+    await recordAuditInTransaction(tx, ctx, {
+      entityType: 'inspection_type',
+      entityId: input.typeId,
+      action: 'update',
+      summary: 'Reordered the criteria groups',
+      after: { groupIds: moved },
+    })
   })
   revalidateType(input.typeId)
 }
@@ -239,6 +279,7 @@ export async function addTypeCriterion(input: {
   if (!text) throw new Error('Question is required')
   const response = parseInspectionResponseConfig(input.responseType, input.choiceOptions ?? [])
   const id = await ctx.db(async (tx) => {
+    if (input.groupId) await lockGroup(tx, input.typeId, input.groupId)
     const [maxRow] = await tx
       .select({
         m: sql<number>`coalesce(max(${inspectionTypeCriteria.sequence}), -1)`.mapWith(Number),
@@ -291,18 +332,21 @@ export async function updateTypeCriterion(input: {
 }) {
   const ctx = await manageCtx()
   await ctx.db(async (tx) => {
+    const [current] = await tx
+      .select()
+      .from(inspectionTypeCriteria)
+      .where(
+        and(
+          eq(inspectionTypeCriteria.id, input.id),
+          eq(inspectionTypeCriteria.typeId, input.typeId),
+        ),
+      )
+      .limit(1)
+      .for('update')
+    if (!current) throw new Error('Criterion not found')
     const patch: Record<string, unknown> = {}
     if (input.text !== undefined) patch.text = input.text.trim() || 'Criterion'
     if (input.responseType !== undefined || input.choiceOptions !== undefined) {
-      const [current] = await tx
-        .select({
-          responseType: inspectionTypeCriteria.responseType,
-          choiceOptions: inspectionTypeCriteria.choiceOptions,
-        })
-        .from(inspectionTypeCriteria)
-        .where(eq(inspectionTypeCriteria.id, input.id))
-        .limit(1)
-      if (!current) throw new Error('Criterion not found')
       const response = parseInspectionResponseConfig(
         input.responseType ?? current.responseType,
         input.choiceOptions ?? current.choiceOptions,
@@ -313,50 +357,62 @@ export async function updateTypeCriterion(input: {
     if (input.requiresPhoto !== undefined) patch.requiresPhoto = input.requiresPhoto
     if (input.requiresComment !== undefined) patch.requiresComment = input.requiresComment
     // Moving to a different group appends to the end of that group.
-    if (input.groupId !== undefined) {
-      const [cur] = await tx
-        .select({ groupId: inspectionTypeCriteria.groupId })
+    if (input.groupId !== undefined && (current.groupId ?? null) !== (input.groupId ?? null)) {
+      if (input.groupId) await lockGroup(tx, input.typeId, input.groupId)
+      const [maxRow] = await tx
+        .select({
+          m: sql<number>`coalesce(max(${inspectionTypeCriteria.sequence}), -1)`.mapWith(Number),
+        })
         .from(inspectionTypeCriteria)
-        .where(eq(inspectionTypeCriteria.id, input.id))
-        .limit(1)
-      if (cur && (cur.groupId ?? null) !== (input.groupId ?? null)) {
-        const [maxRow] = await tx
-          .select({
-            m: sql<number>`coalesce(max(${inspectionTypeCriteria.sequence}), -1)`.mapWith(Number),
-          })
-          .from(inspectionTypeCriteria)
-          .where(
-            and(
-              eq(inspectionTypeCriteria.typeId, input.typeId),
-              input.groupId
-                ? eq(inspectionTypeCriteria.groupId, input.groupId)
-                : isNull(inspectionTypeCriteria.groupId),
-            ),
-          )
-        patch.groupId = input.groupId
-        patch.sequence = Number(maxRow?.m ?? -1) + 1
-      }
+        .where(
+          and(
+            eq(inspectionTypeCriteria.typeId, input.typeId),
+            input.groupId
+              ? eq(inspectionTypeCriteria.groupId, input.groupId)
+              : isNull(inspectionTypeCriteria.groupId),
+          ),
+        )
+      patch.groupId = input.groupId
+      patch.sequence = Number(maxRow?.m ?? -1) + 1
     }
-    if (Object.keys(patch).length > 0) {
-      await tx
-        .update(inspectionTypeCriteria)
-        .set(patch)
-        .where(eq(inspectionTypeCriteria.id, input.id))
-    }
+    const change = auditedPatch(current, patch)
+    if (!change) return
+    await tx
+      .update(inspectionTypeCriteria)
+      .set(patch)
+      .where(eq(inspectionTypeCriteria.id, current.id))
+    await recordAuditInTransaction(tx, ctx, {
+      entityType: 'inspection_type',
+      entityId: input.typeId,
+      action: 'update',
+      summary: `Updated criterion: "${current.text.slice(0, 60)}"`,
+      metadata: { criterionId: current.id },
+      ...change,
+    })
   })
   revalidateType(input.typeId)
 }
 
 export async function deleteTypeCriterion(input: { typeId: string; id: string }) {
   const ctx = await manageCtx()
-  await ctx.db((tx) =>
-    tx.delete(inspectionTypeCriteria).where(eq(inspectionTypeCriteria.id, input.id)),
-  )
-  await recordAudit(ctx, {
-    entityType: 'inspection_type',
-    entityId: input.typeId,
-    action: 'update',
-    summary: 'Removed a criterion',
+  await ctx.db(async (tx) => {
+    const [removed] = await tx
+      .delete(inspectionTypeCriteria)
+      .where(
+        and(
+          eq(inspectionTypeCriteria.id, input.id),
+          eq(inspectionTypeCriteria.typeId, input.typeId),
+        ),
+      )
+      .returning({ text: inspectionTypeCriteria.text })
+    if (!removed) throw new Error('Criterion not found')
+    await recordAuditInTransaction(tx, ctx, {
+      entityType: 'inspection_type',
+      entityId: input.typeId,
+      action: 'update',
+      summary: 'Removed a criterion',
+      before: removed,
+    })
   })
   revalidateType(input.typeId)
 }
@@ -368,12 +424,29 @@ export async function reorderTypeCriteria(input: {
 }) {
   const ctx = await manageCtx()
   await ctx.db(async (tx) => {
+    if (input.groupId) await lockGroup(tx, input.typeId, input.groupId)
+    const moved: string[] = []
     for (let i = 0; i < input.ids.length; i++) {
-      await tx
+      const rows = await tx
         .update(inspectionTypeCriteria)
         .set({ sequence: i, groupId: input.groupId })
-        .where(eq(inspectionTypeCriteria.id, input.ids[i]!))
+        .where(
+          and(
+            eq(inspectionTypeCriteria.id, input.ids[i]!),
+            eq(inspectionTypeCriteria.typeId, input.typeId),
+          ),
+        )
+        .returning({ id: inspectionTypeCriteria.id })
+      moved.push(...rows.map((row) => row.id))
     }
+    if (moved.length === 0) return
+    await recordAuditInTransaction(tx, ctx, {
+      entityType: 'inspection_type',
+      entityId: input.typeId,
+      action: 'update',
+      summary: 'Reordered criteria',
+      after: { groupId: input.groupId, criterionIds: moved },
+    })
   })
   revalidateType(input.typeId)
 }

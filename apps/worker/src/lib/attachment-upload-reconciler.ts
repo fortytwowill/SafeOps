@@ -1,7 +1,12 @@
 import { and, asc, eq, isNull, lte, notInArray, or } from 'drizzle-orm'
 import { db, withSuperAdmin } from '@beaconhs/db'
 import { attachments, attachmentUploadReservations } from '@beaconhs/db/schema'
-import { assertTenantObjectKey, deleteObject as deleteStoredObject } from '@beaconhs/storage'
+import {
+  abortMultipartUploads,
+  assertTenantObjectKey,
+  deleteObject as deleteStoredObject,
+  shouldUseMultipartUpload,
+} from '@beaconhs/storage'
 import { durablePublicationError } from './durable-publication-policy'
 
 const RECONCILIATION_BATCH_SIZE = 50
@@ -152,7 +157,12 @@ export async function reconcileExpiredAttachmentUploads(
         const decision = expiredUploadReconciliationDecision(reservation, liveAttachment ?? null)
 
         const kind = await applyExpiredUploadReconciliation(reservation, decision, {
-          deleteObject: (key) => deleteStoredObject({ key }),
+          deleteObject: async (key) => {
+            if (key === reservation.stagingKey && shouldUseMultipartUpload(reservation.sizeBytes)) {
+              await abortMultipartUploads({ key })
+            }
+            await deleteStoredObject({ key })
+          },
           recover: async (attachmentId) => {
             // The final object is live. Recover the missing reservation link
             // so future scans exclude this row; never delete the final key.

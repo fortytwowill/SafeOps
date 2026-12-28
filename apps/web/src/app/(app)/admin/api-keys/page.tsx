@@ -11,6 +11,7 @@ import {
   eq,
   gt,
   ilike,
+  inArray,
   isNotNull,
   isNull,
   lte,
@@ -52,6 +53,8 @@ import { parseListParams, pickString } from '@/lib/list-params'
 import { permissionGroupLabel } from '@/lib/permissions-meta'
 import { PermissionMatrix } from '../roles/_components/permission-matrix'
 import { createApiKey, dismissReveal, revokeApiKey } from './_actions'
+import { templateAccessWhere } from '@/app/(app)/apps/_lib/access'
+import { getEffectiveRoleKeys } from '@/lib/effective-roles'
 import { requireApiKeyAdmin } from './_guard'
 import { apiKeyIdFromRevealCookie } from './_reveal-cookie'
 
@@ -184,26 +187,36 @@ export default async function ApiKeysPage({
         },
       }
     }),
-    ctx.db((tx) =>
+    ctx.db(async (tx) =>
       tx
         .select({ id: formTemplates.id, name: formTemplates.name })
         .from(formTemplates)
-        .where(and(eq(formTemplates.status, 'published'), isNull(formTemplates.deletedAt)))
+        .where(templateAccessWhere(ctx, await getEffectiveRoleKeys(ctx, tx), 'operate'))
         .orderBy(asc(formTemplates.name)),
     ),
   ])
   const cookieStore = await cookies()
-  const reveals = cookieStore.getAll().flatMap((cookie) => {
-    const apiKeyId = apiKeyIdFromRevealCookie(cookie.name)
-    if (!apiKeyId) return []
-    const row = list.rows.find((candidate) => candidate.id === apiKeyId)
-    return [
-      {
-        cookieName: cookie.name,
-        secret: cookie.value,
-        label: row?.name ?? `Key ${apiKeyId.slice(0, 8)}`,
-      },
-    ]
+  const secrets = new Map(
+    cookieStore.getAll().flatMap((cookie) => {
+      const apiKeyId = apiKeyIdFromRevealCookie(cookie.name)
+      return apiKeyId ? [[apiKeyId, cookie] as const] : []
+    }),
+  )
+  // The cookie outlives a sign-out or a switch of organization, so check whose key it is.
+  const revealed =
+    secrets.size === 0
+      ? []
+      : await ctx.db((tx) =>
+          tx
+            .select({ id: apiKeys.id, name: apiKeys.name })
+            .from(apiKeys)
+            .where(
+              and(inArray(apiKeys.id, [...secrets.keys()]), eq(apiKeys.createdBy, ctx.userId)),
+            ),
+        )
+  const reveals = revealed.map((key) => {
+    const cookie = secrets.get(key.id)!
+    return { cookieName: cookie.name, secret: cookie.value, label: key.name }
   })
   const error = typeof sp.error === 'string' ? sp.error : undefined
 

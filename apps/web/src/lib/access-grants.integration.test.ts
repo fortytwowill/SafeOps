@@ -51,6 +51,7 @@ import {
   inviteUser,
   removeMember,
   resendInvite,
+  sendMemberPasswordReset,
   setMemberStatus,
   setPermissionOverride,
   setUserPersonLink,
@@ -593,6 +594,36 @@ describe('membership actions that lock rows or touch sessions', () => {
     const [row] = await admin.db.select().from(sessions).where(eq(sessions.token, session.token))
     expect(row!.impersonatingUserId).toBe(target.user)
     await admin.db.delete(sessions).where(eq(sessions.token, session.token))
+  })
+
+  it('mails one address five links an hour, whichever action sends them', async () => {
+    vi.mocked(sendMembershipInviteEmail).mockClear()
+    const email = `${randomUUID()}@example.test`
+    const LIMIT = 'Several emails were sent to this address in the last hour.'
+    await expect(inviteUser(form({ email }))).rejects.toThrow('/admin/users/')
+    const [invited] = await admin.db
+      .select({ id: tenantUsers.id, invitedAt: tenantUsers.invitedAt })
+      .from(tenantUsers)
+      .innerJoin(users, eq(users.id, tenantUsers.userId))
+      .where(eq(users.email, email))
+    const membershipId = invited!.id
+    const invitedAt = async () =>
+      (await admin.db.select().from(tenantUsers).where(eq(tenantUsers.id, membershipId)))[0]!
+        .invitedAt
+    for (let i = 0; i < 4; i++)
+      await expect(resendInvite(form({ membershipId }))).rejects.toThrow('Invitation email queued')
+    const newest = await invitedAt()
+    await expect(resendInvite(form({ membershipId }))).rejects.toThrow(LIMIT)
+    // The link already in the inbox keeps working.
+    expect(await invitedAt()).toEqual(newest)
+    await expect(inviteUser(form({ email }))).rejects.toThrow(LIMIT)
+    await admin.db
+      .update(tenantUsers)
+      .set({ status: 'active' })
+      .where(eq(tenantUsers.id, membershipId))
+    await expect(sendMemberPasswordReset(form({ membershipId }))).rejects.toThrow(LIMIT)
+    expect(sendMembershipInviteEmail).toHaveBeenCalledTimes(5)
+    await admin.db.delete(users).where(eq(users.email, email))
   })
 
   it('suspends, reactivates, resends to and removes a member', async () => {

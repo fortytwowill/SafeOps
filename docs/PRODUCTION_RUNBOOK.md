@@ -140,8 +140,9 @@ SMTP targets and requires verified implicit TLS or STARTTLS.
 
 On-prem SQL integrations (inbound database sync and outbound SQL destinations)
 stay public-DNS-only unless `SYNC_DATABASE_HOST_ALLOWLIST` names the exact
-hosts that may resolve privately. Set it per deployment; the compose default
-is empty. Those connections still require
+hosts that may resolve privately. Write entries as `host:port` to allow only the
+database port; a bare host allows every port. Every workspace on the deployment
+may use every entry. Set it per deployment; the compose default is empty. Those connections still require
 TLS. An IP-literal host also needs a TLS certificate host name, and a private
 or self-signed certificate needs its CA PEM pinned on the connection.
 

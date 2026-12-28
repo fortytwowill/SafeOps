@@ -35,7 +35,17 @@ vi.mock('bullmq', async (load) => ({
 
 import { eq, inArray } from 'drizzle-orm'
 import { db, withSuperAdmin } from '@beaconhs/db'
-import { formAutomations, syncConnections, tenants, tenantUsers, users } from '@beaconhs/db/schema'
+import {
+  briefRuns,
+  briefs,
+  briefSchedules,
+  formAutomations,
+  syncConnections,
+  tenants,
+  tenantUsers,
+  users,
+} from '@beaconhs/db/schema'
+import { scanBriefSchedules } from './brief-scheduler'
 import { resolveRunAsContext } from './run-as-context'
 import { scanScheduledFlows } from './scheduled-flow-runner'
 import { scanSyncConnections } from './sync-scanner'
@@ -60,6 +70,36 @@ beforeAll(async () => {
         name: 'Sync',
         enabled: true,
         schedule: '5min',
+      })),
+    )
+    await tx.insert(briefs).values(
+      tenantIds.map((id) => ({
+        id,
+        tenantId: id,
+        name: 'Daily brief',
+        spec: {
+          version: 1 as const,
+          sources: [],
+          instructions: '',
+          sections: [],
+          targetWords: 100,
+          tier: 'fast' as const,
+          emptyPolicy: 'send_notice' as const,
+          compareWithPrevious: false,
+        },
+      })),
+    )
+    await tx.insert(briefSchedules).values(
+      tenantIds.map((id) => ({
+        tenantId: id,
+        briefId: id,
+        name: 'Daily',
+        cadence: 'daily' as const,
+        hour: 8,
+        minute: 0,
+        window: { mode: 'previous_day' as const },
+        runAsTenantUserId: id,
+        nextRunAt: now,
       })),
     )
     await tx.insert(formAutomations).values(
@@ -90,6 +130,7 @@ beforeAll(async () => {
 })
 afterAll(async () => {
   await withSuperAdmin(db, async (tx) => {
+    await tx.delete(briefs).where(inArray(briefs.tenantId, tenantIds))
     await tx.delete(tenants).where(inArray(tenants.id, tenantIds))
     await tx.delete(users).where(eq(users.id, userId))
   })
@@ -101,6 +142,17 @@ it('queues scheduled syncs for active tenants only', async () => {
   await scanSyncConnections(now)
   const queued = state.jobs.map((job) => job.data.tenantId).filter((id) => tenantIds.includes(id!))
   expect(queued).toEqual([ids.active])
+})
+
+it('starts scheduled briefs for active tenants only', async () => {
+  await scanBriefSchedules(now)
+  const runs = await withSuperAdmin(db, (tx) =>
+    tx
+      .select({ tenantId: briefRuns.tenantId })
+      .from(briefRuns)
+      .where(inArray(briefRuns.tenantId, tenantIds)),
+  )
+  expect(runs).toEqual([{ tenantId: ids.active }])
 })
 
 it('runs scheduled flows for active tenants only', async () => {

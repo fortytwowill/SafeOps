@@ -5,6 +5,7 @@ import { isUuid } from '@/lib/list-params'
 import { readBoundedJsonBody } from '@/lib/request-body'
 import { trainingCertificateForRecord } from '@/lib/training-credential-access'
 import { renderTrainingCredentialPngs } from '@/lib/training-credential-pdf'
+import { canPrintTrainingCards, refuseDirectPrint } from '@/lib/direct-print-guard'
 import { sendDirectPrint, DIRECT_PRINT_PROVIDER_LABELS } from '@/lib/direct-printing'
 
 export const dynamic = 'force-dynamic'
@@ -35,9 +36,13 @@ export async function POST(
   }
 
   const ctx = await requireRequestContext()
+  if (!canPrintTrainingCards(ctx))
+    return NextResponse.json({ error: 'Not authorized.' }, { status: 403 })
   const access = await trainingCertificateForRecord(ctx, recordId)
   if ('error' in access)
     return NextResponse.json({ error: access.error }, { status: access.status })
+  const refused = await refuseDirectPrint(request, ctx)
+  if (refused) return refused
   try {
     const rendered = await renderTrainingCredentialPngs(ctx, access.certificateId, { outputId })
     if (!rendered?.images[0]) {
