@@ -154,6 +154,11 @@ export function canAccessTemplate(
   )
 }
 
+/** Whether the caller may change other members' responses. Only those they may also see. */
+export function canUpdateAnyResponse(ctx: RequestContext): boolean {
+  return can(ctx, 'forms.response.read.all') && can(ctx, 'forms.response.update')
+}
+
 export function canEditResponsePayload(
   ctx: RequestContext,
   response: ResponsePayloadAccessDescriptor,
@@ -166,7 +171,7 @@ export function canEditResponsePayload(
   return (
     ctx.isSuperAdmin ||
     ctx.permissions.has('*') ||
-    can(ctx, 'forms.response.update') ||
+    canUpdateAnyResponse(ctx) ||
     (isOwner && (can(ctx, 'forms.response.update.own') || canWorkDraft)) ||
     (response.submittedBy === null && canWorkDraft)
   )

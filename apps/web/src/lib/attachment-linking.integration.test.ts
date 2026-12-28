@@ -521,9 +521,11 @@ describe('files that may be linked', () => {
     })
     const base = photos(stored)
     expect(
-      await saveAppRecordEdits(as(mine, 'forms.response.update'), responseId, [
-        { fieldId: 'site_photos', base, value: photos(stored, await upload()) },
-      ] as never),
+      await saveAppRecordEdits(
+        as(mine, 'forms.response.read.all', 'forms.response.update'),
+        responseId,
+        [{ fieldId: 'site_photos', base, value: photos(stored, await upload()) }] as never,
+      ),
     ).toMatchObject({ ok: true, conflicts: [] })
   })
 

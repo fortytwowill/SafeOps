@@ -134,13 +134,13 @@ describe('Builder response payload access policy', () => {
 
   it('keeps locked records immutable and preserves the reviewer manage tier', () => {
     expect(
-      canEditResponsePayload(context(['forms.response.update']), {
+      canEditResponsePayload(context(['forms.response.read.all', 'forms.response.update']), {
         ...draft,
         submittedBy: 'membership-2',
       }),
     ).toBe(true)
     expect(
-      canEditResponsePayload(context(['forms.response.update']), {
+      canEditResponsePayload(context(['forms.response.read.all', 'forms.response.update']), {
         ...draft,
         locked: true,
       }),
@@ -156,6 +156,15 @@ describe('Builder response payload access policy', () => {
           submittedBy: 'membership-2',
         }),
       ).toBe(false)
+  })
+
+  it('does not let a permission to edit all responses reach unseen ones', () => {
+    expect(
+      canEditResponsePayload(context(['forms.response.read.site', 'forms.response.update']), {
+        ...draft,
+        submittedBy: 'membership-2',
+      }),
+    ).toBe(false)
   })
 
   it('only allows an unowned response to be claimed while it is a working draft', () => {

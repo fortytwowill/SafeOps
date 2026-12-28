@@ -21,7 +21,7 @@ import {
 } from '@beaconhs/db/schema'
 import { normalizeFormResponseData, validateResponse } from '@beaconhs/forms-core'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
-import { can } from '@beaconhs/tenant'
+import { canUpdateAnyResponse } from '@beaconhs/tenant'
 import { domainEventActor, recordDomainEvent } from '@beaconhs/events'
 import { formSubmittedEvent } from '@beaconhs/integrations'
 import { requireRequestContext } from '@/lib/auth'
@@ -53,7 +53,7 @@ function canManageRecord(ctx: Ctx, ownerId: string | null): boolean {
   return (
     ctx.isSuperAdmin ||
     ctx.permissions.has('*') ||
-    can(ctx, 'forms.response.update') ||
+    canUpdateAnyResponse(ctx) ||
     (ownerId != null && ownerId === (ctx.membership?.id ?? null))
   )
 }
