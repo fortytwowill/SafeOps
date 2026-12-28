@@ -20,6 +20,8 @@ import type { PDFDocumentProxy, PDFDocumentLoadingTask, RenderTask } from 'pdfjs
 
 const MIN_ZOOM = 0.5
 const MAX_ZOOM = 5
+// A file can declare any number of pages, and every mounted page costs memory.
+const PAGE_BATCH = 50
 
 async function loadPdfjs() {
   const pdfjs = await import('pdfjs-dist')
@@ -137,6 +139,7 @@ export function PdfViewer({
   }>({ url, doc: null, error: null })
   const [zoom, setZoom] = useState(1)
   const [currentPage, setCurrentPage] = useState(1)
+  const [mountedPages, setMountedPages] = useState(PAGE_BATCH)
   const fullscreenButton = useRef<HTMLButtonElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const pagesRef = useRef<HTMLDivElement>(null)
@@ -264,6 +267,7 @@ export function PdfViewer({
         if (!cancelled) {
           setResource({ url, doc: loaded, error: null })
           setCurrentPage(1)
+          setMountedPages(PAGE_BATCH)
         }
       } catch (err) {
         if (!cancelled) {
@@ -322,6 +326,9 @@ export function PdfViewer({
       }
     }
     if (mostVisible > 0) setCurrentPage(visiblePage)
+    // Less than one screen left below: add the next pages.
+    if (viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < viewport.clientHeight)
+      setMountedPages(pages.childElementCount + PAGE_BATCH)
   }, [])
 
   // Recalculate after lazy pages render, zoom changes, or the pane resizes.
@@ -426,9 +433,12 @@ export function PdfViewer({
             ) : (
               <div ref={pagesRef} className={thumbnail ? '' : 'min-w-max space-y-4 px-2 py-3'}>
                 <GeneratedValue
-                  value={Array.from({ length: thumbnail ? 1 : doc.numPages }, (_, i) => (
-                    <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} width={width} />
-                  ))}
+                  value={Array.from(
+                    { length: thumbnail ? 1 : Math.min(doc.numPages, mountedPages) },
+                    (_, i) => (
+                      <PdfPage key={i + 1} doc={doc} pageNumber={i + 1} width={width} />
+                    ),
+                  )}
                 />
               </div>
             )
