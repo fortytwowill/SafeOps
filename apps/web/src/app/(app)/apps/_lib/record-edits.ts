@@ -30,7 +30,11 @@ import {
   formTemplateVersions,
   type FormResponseDraftData,
 } from '@beaconhs/db/schema'
-import { normalizeFormResponseData, validateResponse } from '@beaconhs/forms-core'
+import {
+  normalizeFormResponseAnswers,
+  normalizeFormResponseData,
+  validateResponse,
+} from '@beaconhs/forms-core'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { answerFileError } from '@/lib/attachment-linking'
 import { recordAudit } from '@/lib/audit'
@@ -106,47 +110,28 @@ export const saveAppRecordEdits: RecordSaver = async (ctx, responseId, patches) 
           row.data ?? {},
           row.draftData as FormResponseDraftData | null,
         )
-        const validationStage =
-          row.status === 'draft' || row.status === 'in_progress' ? 'draft' : 'submit'
-        /** What is wrong with these fields in a merged payload. */
-        const patchErrors = (data: Record<string, unknown>, fieldIds: string[]) =>
-          validateResponse(
-            schema,
-            data,
-            validationStage,
-            createSystemTranslator(ctx.locale),
-          ).filter((error) =>
-            fieldIds.some((fieldId) =>
-              sectionIds.has(fieldId)
-                ? error.sectionId === fieldId || error.fieldId.startsWith(`${fieldId}.`)
-                : error.fieldId === fieldId,
-            ),
-          )
         const accepted = new Map<string, unknown>()
         const alreadyStored: Array<{ fieldId: string; stored: unknown }> = []
         const conflicts: Array<{ fieldId: string; current: unknown }> = []
+        const stale = new Map<string, unknown>()
         for (const patch of request.patches) {
-          const current = existing[patch.fieldId]
-          if (jsonEqual(current, patch.base)) {
+          if (jsonEqual(existing[patch.fieldId], patch.base)) {
             accepted.set(patch.fieldId, patch.value)
-            continue
-          }
-          const candidate = Object.fromEntries([
-            ...Object.entries(existing),
-            [patch.fieldId, patch.value],
-          ])
-          // Checked before normalizing, which parses the rich text it carries. A
-          // refused value was never stored, so this is not a retry.
-          if (patchErrors(candidate, [patch.fieldId]).length > 0) {
-            conflicts.push({ fieldId: patch.fieldId, current: current ?? null })
-            continue
-          }
-          // Retried after a lost response: the stored value already matches.
-          const normalized = normalizeFormResponseData(schema, candidate)
-          if (jsonEqual(current, normalized[patch.fieldId])) {
-            alreadyStored.push({ fieldId: patch.fieldId, stored: current })
           } else {
-            conflicts.push({ fieldId: patch.fieldId, current: current ?? null })
+            stale.set(patch.fieldId, patch.value)
+          }
+        }
+        const normalized = normalizeFormResponseAnswers(schema, existing, stale)
+        for (const [fieldId, value] of stale) {
+          const current = existing[fieldId]
+          // Retried after a lost response: the stored value already matches.
+          if (
+            jsonEqual(current, value) ||
+            (normalized.has(fieldId) && jsonEqual(current, normalized.get(fieldId)))
+          ) {
+            alreadyStored.push({ fieldId, stored: current })
+          } else {
+            conflicts.push({ fieldId, current: current ?? null })
           }
         }
         if (accepted.size === 0) {
@@ -164,7 +149,20 @@ export const saveAppRecordEdits: RecordSaver = async (ctx, responseId, patches) 
         // a malformed legacy schema containing "__proto__" cannot alter the
         // payload object's prototype. Field ids were proven against the schema.
         const rawData = Object.fromEntries([...Object.entries(existing), ...accepted.entries()])
-        const rawFieldErrors = patchErrors(rawData, [...accepted.keys()])
+        const validationStage =
+          row.status === 'draft' || row.status === 'in_progress' ? 'draft' : 'submit'
+        const isTargetError = (error: { fieldId: string; sectionId?: string }) =>
+          [...accepted.keys()].some((fieldId) =>
+            sectionIds.has(fieldId)
+              ? error.sectionId === fieldId || error.fieldId.startsWith(`${fieldId}.`)
+              : error.fieldId === fieldId,
+          )
+        const rawFieldErrors = validateResponse(
+          schema,
+          rawData,
+          validationStage,
+          createSystemTranslator(ctx.locale),
+        ).filter(isTargetError)
         if (rawFieldErrors.length > 0) {
           return {
             ok: false,
@@ -173,7 +171,12 @@ export const saveAppRecordEdits: RecordSaver = async (ctx, responseId, patches) 
           }
         }
         const newData = normalizeFormResponseData(schema, rawData)
-        const fieldErrors = patchErrors(newData, [...accepted.keys()])
+        const fieldErrors = validateResponse(
+          schema,
+          newData,
+          validationStage,
+          createSystemTranslator(ctx.locale),
+        ).filter(isTargetError)
         if (fieldErrors.length > 0) {
           return {
             ok: false,

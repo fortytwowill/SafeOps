@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+const parse = vi.hoisted(() => vi.fn())
 vi.mock('server-only', () => ({}))
+vi.mock('isomorphic-dompurify', async (original) => {
+  const { default: purify } = await original<typeof import('isomorphic-dompurify')>()
+  return { default: { sanitize: parse.mockImplementation(purify.sanitize) } }
+})
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@beaconhs/db', () => ({
   isFormResponseParentLockedError: () => false,
@@ -11,18 +16,30 @@ vi.mock('@/lib/audit', () => ({ recordAudit: vi.fn() }))
 vi.mock('./access', () => ({ canEditResponsePayload: () => true }))
 vi.mock('./draft-persistence', () => ({ canFillResponse: async () => true }))
 vi.mock('./score-router', () => ({ computeFormScore: vi.fn() }))
-vi.mock('@beaconhs/forms-core', async (original) => {
-  const actual = await original<typeof import('@beaconhs/forms-core')>()
-  return { ...actual, normalizeFormResponseData: vi.fn(actual.normalizeFormResponseData) }
-})
 
-import { normalizeFormResponseData } from '@beaconhs/forms-core'
 import type { RequestContext } from '@beaconhs/tenant'
 import { saveAppRecordEdits } from './record-edits'
 
+const many = (prefix: string, type: string) =>
+  Array.from({ length: 200 }, (_, i) => ({ id: `${prefix}-${i}`, type, label: 'Field' }))
+
 const schema = {
   sections: [
-    { id: 'main', fields: [{ id: 'notes', type: 'rich_text', label: 'Notes' }] },
+    {
+      id: 'main',
+      fields: [
+        { id: 'notes', type: 'rich_text', label: 'Notes' },
+        { id: 'title', type: 'text', label: 'Title' },
+        ...many('text', 'text'),
+        ...many('rich', 'rich_text'),
+        {
+          id: 'reason',
+          type: 'text',
+          label: 'Reason',
+          showIf: { field: 'title', op: 'eq', value: 'late' },
+        },
+      ],
+    },
     {
       id: 'rows',
       repeating: true,
@@ -31,13 +48,19 @@ const schema = {
   ],
 }
 
+type Patch = { fieldId: string; base: unknown; value: unknown }
+
 function save(fieldId: string, value: unknown) {
+  return saveAll([{ fieldId, base: 'stale', value }])
+}
+
+function saveAll(patches: Patch[], data: Record<string, unknown> = { notes: '<p>stored</p>' }) {
   const row = {
     id: 'r',
     status: 'in_progress',
     locked: false,
     submittedBy: 'm',
-    data: { notes: '<p>stored</p>' },
+    data,
     draftData: null,
     schema,
   }
@@ -53,14 +76,14 @@ function save(fieldId: string, value: unknown) {
     locale: 'en',
     db: (run: (tx: unknown) => unknown) => run(query),
   } as unknown as RequestContext
-  return saveAppRecordEdits(ctx, 'r', [{ fieldId, base: 'stale', value }])
+  return saveAppRecordEdits(ctx, 'r', patches)
 }
 
 const costly = '<b>x'.repeat(5_001)
 
 describe('saveAppRecordEdits with a patch whose base is stale', () => {
   beforeEach(() => {
-    vi.mocked(normalizeFormResponseData).mockClear()
+    parse.mockClear()
   })
 
   it.each([
@@ -79,7 +102,9 @@ describe('saveAppRecordEdits with a patch whose base is stale', () => {
       applied: [],
       conflicts: [{ fieldId, current }],
     })
-    expect(normalizeFormResponseData).not.toHaveBeenCalled()
+    for (const [html] of parse.mock.calls) expect(html).not.toContain('<b>x<b>')
+    // Once per row the budget allows, or per harmless row; never for them all.
+    expect(parse.mock.calls.length).toBeLessThan(5)
   })
 
   it('still acknowledges a retry of the stored value and reports a real conflict', async () => {
@@ -91,5 +116,44 @@ describe('saveAppRecordEdits with a patch whose base is stale', () => {
       applied: [],
       conflicts: [{ fieldId: 'notes', current: '<p>stored</p>' }],
     })
+  })
+
+  it('checks many patches without reading the stored answers again', async () => {
+    const stored = {
+      'text-0': 'now',
+      notes: '<p>stored</p>'.repeat(100),
+      rows: [{ detail: '<p>row</p>' }],
+    }
+    const patches = Array.from({ length: 200 }, (_, i) => ({
+      fieldId: `text-${i}`,
+      base: 'stale',
+      value: 'now',
+    }))
+    const result = await saveAll(patches, stored)
+    expect(result).toMatchObject({ ok: true, applied: [{ fieldId: 'text-0', stored: 'now' }] })
+    expect(result).toHaveProperty('conflicts.length', 199)
+    expect(parse).not.toHaveBeenCalled()
+  })
+
+  it('gives all stale rich text in one request the budget of one response', async () => {
+    const patches = Array.from({ length: 200 }, (_, i) => ({
+      fieldId: `rich-${i}`,
+      base: 'stale',
+      value: '<p>x</p>'.repeat(500),
+    }))
+    const result = await saveAll(patches, { 'rich-0': '<p>x</p>'.repeat(500) })
+    expect(result).toMatchObject({ applied: [{ fieldId: 'rich-0' }] })
+    expect(result).toHaveProperty('conflicts.length', 199)
+    // Ten answers of 1,000 tags fit; each is parsed a few times.
+    expect(parse.mock.calls.length).toBeLessThan(50)
+  })
+
+  it('treats an answer that would be hidden as not stored', async () => {
+    await expect(
+      saveAll([{ fieldId: 'reason', base: 'stale', value: 'traffic' }], { title: 'now' }),
+    ).resolves.toMatchObject({ applied: [{ fieldId: 'reason' }], conflicts: [] })
+    await expect(
+      saveAll([{ fieldId: 'reason', base: 'stale', value: 'traffic' }], { title: 'late' }),
+    ).resolves.toMatchObject({ applied: [], conflicts: [{ fieldId: 'reason', current: null }] })
   })
 })
