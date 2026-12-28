@@ -36,6 +36,7 @@ import { SHARED_PHOTO_ERROR, orSharedPhotoError, savePhotoMarkup } from '@/lib/p
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
 import {
   equipmentInspectionPdfAttachmentJoin,
+  canReopenEquipmentInspection,
   finaliseEquipmentInspection,
   reconcileEquipmentInspectionDatesInTx,
   lockEquipmentInspectionCriterionForMutation,
@@ -877,6 +878,8 @@ export async function reopenEquipmentInspection(formData: FormData) {
       allowFinalized: true,
     })
     if (record.status !== 'submitted' && record.status !== 'closed') return false
+    if (!canReopenEquipmentInspection(ctx, record))
+      throw new Error('Only the submitter or an equipment manager can reopen this inspection')
     const [item] = record.equipmentItemId
       ? await tx
           .select({ typeId: equipmentItems.typeId })

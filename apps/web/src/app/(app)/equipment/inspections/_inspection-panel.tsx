@@ -52,7 +52,7 @@ import {
   updateRecordPhoto,
 } from './_actions'
 import { InspectionPdfs } from './_inspection-pdfs'
-import { canSeeEquipmentInspection } from './_lib'
+import { canReopenEquipmentInspection, canSeeEquipmentInspection } from './_lib'
 
 const STATUS_VARIANT: Record<string, 'secondary' | 'warning' | 'success'> = {
   draft: 'secondary',
@@ -338,12 +338,14 @@ export async function EquipmentInspectionDrawer({
               <GeneratedValue
                 value={
                   finalized && canInspect && !record.deletedAt ? (
-                    <form action={reopenEquipmentInspection}>
-                      <input type="hidden" name="recordId" value={record.id} />
-                      <Button type="submit" variant="outline">
-                        <RotateCcw size={14} /> <GeneratedText id="m_0341d048ec832d" />
-                      </Button>
-                    </form>
+                    canReopenEquipmentInspection(ctx, record) ? (
+                      <form action={reopenEquipmentInspection}>
+                        <input type="hidden" name="recordId" value={record.id} />
+                        <Button type="submit" variant="outline">
+                          <RotateCcw size={14} /> <GeneratedText id="m_0341d048ec832d" />
+                        </Button>
+                      </form>
+                    ) : null
                   ) : editable ? (
                     <>
                       <GeneratedValue

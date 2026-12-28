@@ -22,6 +22,7 @@ import {
 import { nextReference } from '@/lib/reference'
 import { addInterval } from '@/lib/equipment/intervals'
 import { recordAuditInTransaction } from '@/lib/audit'
+import { canManageModule } from '@/lib/module-admin/guard'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
 
 type EqAnswer = 'pass' | 'fail' | 'n_a'
@@ -119,6 +120,23 @@ export function equipmentInspectionIsFinalized(
   record: Pick<typeof equipmentInspectionRecords.$inferSelect, 'locked' | 'status'>,
 ): boolean {
   return record.locked || record.status === 'submitted' || record.status === 'closed'
+}
+
+/** Undoing a sign-off is for its own submitter; a closed or locked record needs a manager. */
+export function canReopenEquipmentInspection(
+  ctx: RequestContext,
+  record: Pick<
+    typeof equipmentInspectionRecords.$inferSelect,
+    'locked' | 'status' | 'submittedByTenantUserId'
+  >,
+): boolean {
+  return (
+    canManageModule(ctx, 'equipment') ||
+    (!record.locked &&
+      record.status === 'submitted' &&
+      record.submittedByTenantUserId !== null &&
+      record.submittedByTenantUserId === ctx.membership?.id)
+  )
 }
 
 export const EQUIPMENT_INSPECTION_FINALIZED_MESSAGE =
