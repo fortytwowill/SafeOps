@@ -93,6 +93,14 @@ const DELIVERY_META: Record<DeliveryType, DeliveryMeta> = {
 
 export const DELIVERY_OPTIONS: DeliveryMeta[] = DELIVERY_TYPES.map((t) => DELIVERY_META[t])
 
+/** On-the-job courses, and any course marked so, issue a record only after an evaluator signs a practical. */
+export function needsEvaluatorSignoff(course: {
+  deliveryType: string
+  requiresEvaluator: boolean
+}): boolean {
+  return course.requiresEvaluator || course.deliveryType === 'on_the_job'
+}
+
 /**
  * Resolve meta for a raw DB value. Unknown values (should not exist) fall back
  * to a content-enabled shape so nothing authored ever becomes unreachable.

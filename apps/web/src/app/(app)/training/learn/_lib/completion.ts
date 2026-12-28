@@ -18,7 +18,7 @@ import { issueTrainingCertificate } from '@/lib/training-certificate-issuance'
 import { assertTrainingEnrollmentOpen } from '@/lib/training-mutation-validation'
 import { dateIsoInTimeZone } from '@/lib/datetime'
 import { addMonthsIso } from '../../_lib/dates'
-import { deliveryMeta } from '../../_lib/delivery'
+import { deliveryMeta, needsEvaluatorSignoff } from '../../_lib/delivery'
 
 type CompletionResult = {
   completed: boolean
@@ -204,7 +204,10 @@ export async function recomputeEnrollmentCompletion(
   assertTrainingEnrollmentOpen(enr.status)
 
   const [course] = await tx
-    .select({ deliveryType: trainingCourses.deliveryType })
+    .select({
+      deliveryType: trainingCourses.deliveryType,
+      requiresEvaluator: trainingCourses.requiresEvaluator,
+    })
     .from(trainingCourses)
     .where(and(eq(trainingCourses.id, courseId), isNull(trainingCourses.deletedAt)))
     .limit(1)
@@ -232,7 +235,17 @@ export async function recomputeEnrollmentCompletion(
   const required = lessons.filter((l) => l.isRequired)
   const allRequiredDone = required.length > 0 && required.every((l) => completedIds.has(l.id))
 
-  if (allRequiredDone) {
+  // Only the evaluation grid completes a practical, and it stores the signature.
+  const practicalIds = new Set(lessons.filter((l) => l.kind === 'practical').map((l) => l.id))
+  const signedOff = progressRows.some(
+    (p) =>
+      p.status === 'completed' &&
+      p.evaluationSignatureAttachmentId !== null &&
+      practicalIds.has(p.lessonId),
+  )
+  const awaitsSignoff = autoIssues && needsEvaluatorSignoff(course) && !signedOff
+
+  if (allRequiredDone && !awaitsSignoff) {
     if (autoIssues) {
       const { recordId, certificateId } = await issueCourseRecordAndComplete(tx, {
         tenantId,

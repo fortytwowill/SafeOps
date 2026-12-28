@@ -313,10 +313,10 @@ The course leaves the course list, pickers, and learner views. Everyone's comple
 
 The delivery type decides what the course page shows and how workers complete the course:
 
-- **Self-paced** — workers take the course themselves from [My training](/my/training). Build lessons, quizzes, and practicals; finishing every required lesson issues a training record and certificate automatically.
+- **Self-paced** — workers take the course themselves from [My training](/my/training). Build lessons, quizzes, and practicals; finishing every required lesson issues a training record and certificate automatically. If **Requires evaluator sign-off** is on, add a **Practical test** lesson: the record waits until an evaluator signs it.
 - **Classroom** — instructor-led. Schedule classes on the **Classes** tab. You can still build slides and handouts for instructors to present.
 - **Online** — an outside website runs the course. Set the **Course URL** and **Instructions** in Overview. Workers submit completion after using the provider. Training staff verify the provider result under **Completions**, then issue the record and certificate with **Complete course**.
-- **On-the-job** — hands-on training. Build **Practical test** lessons, then sign workers off under **Evaluations**.
+- **On-the-job** — hands-on training. Build **Practical test** lessons, then sign workers off under **Evaluations**. The record is issued only after an evaluator signs a practical.
 - **External certificate** — training earned outside the company, like First Aid from a provider. There is nothing to build or take in the app — record each person's certificate with **Add record** on the course page, or on the **Certificates** tab.
 
 Online and external certificate courses do not show the content builder — their course page shows the link or the record shortcuts instead.

@@ -22,7 +22,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { DetailPageLayout } from '@/components/page-layout'
 import { safeTrainingExternalUrl } from '@/lib/training-external-url'
 import { configuredTrainingBlockedOrigins } from '@/lib/training-external-url.server'
-import { deliveryMeta } from '../../_lib/delivery'
+import { deliveryMeta, needsEvaluatorSignoff } from '../../_lib/delivery'
 import { lessonProseCss } from '../../_editor/prose'
 import {
   findOutstandingCourseRequirement,
@@ -315,6 +315,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ courseI
               completed={enrollment.status === 'completed'}
               certificateRecordId={enrollment.recordId ?? null}
               issuesRecord={deliveryMeta(course.deliveryType).autoIssuesRecord}
+              needsSignoff={needsEvaluatorSignoff(course)}
             />
           )
         }
