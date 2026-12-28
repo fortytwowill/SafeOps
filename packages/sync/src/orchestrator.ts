@@ -463,7 +463,11 @@ export async function runSync(args: RunSyncArgs): Promise<RunSyncResult> {
         for (const result of applied) {
           await recordChange(tx, { entity: 'org_unit', externalId: result.externalId }, result)
         }
+        return applied
       })
+      for (const move of moves) {
+        if (move.action === 'conflict') actionStat(stats, 'org_unit', 'conflict')
+      }
     } catch (e) {
       if (e instanceof ConnectionDeletedError) {
         log('error', e.message)
