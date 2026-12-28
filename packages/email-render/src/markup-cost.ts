@@ -42,8 +42,9 @@ const KEPT_TAGS = new Set(
 )
 // jsdom compares each of these with all the others.
 const PAIRED_TAGS = new Set('input option optgroup'.split(' '))
-// So many pairs cost as much as one unit of work.
+// So many comparisons cost as much as one unit of work.
 const PAIRS_PER_WORK = 40
+const UNWRAPPED_PAIRS_PER_WORK = 200
 
 /** Whether sanitizing this document or email could hold up the process. */
 export function isMarkupTooCostly(html: string): boolean {
@@ -64,9 +65,9 @@ export function isMarkupTooCostly(html: string): boolean {
     if (PAIRED_TAGS.has(name)) paired += 1
     if (name === 'slot') hasSlot = true
     // Reaching a node takes longer the deeper it is.
-    work += (isElement ? 2 : 0) + attributes + depth / 16 + unwrapped
+    work += (isElement ? 2 : 0) + attributes / 4 + depth / 32 + unwrapped
     const mayUnwrap = isElement && !KEPT_TAGS.has(name)
-    if (mayUnwrap) work += children.length ** 2 / PAIRS_PER_WORK
+    if (mayUnwrap) work += children.length ** 2 / UNWRAPPED_PAIRS_PER_WORK
     if (
       depth > MAX_DEPTH + 1 ||
       attributes > LIMITS.tagAttributes ||

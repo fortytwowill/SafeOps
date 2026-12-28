@@ -55,6 +55,13 @@ describe('ordinary large markup', () => {
       'unclosed list items and cells',
       `<ul>${'<li>x'.repeat(2_000)}</ul><table>${'<tr><td>x<td>y'.repeat(1_000)}</table>`,
     ],
+    ['a long article', `<article>${'<p>x</p>\n'.repeat(1_200)}</article>`],
+    ['long text in one font element', `<font>${'line<br>'.repeat(1_200)}</font>`],
+    ['a long centred block', `<center>${'line<br>'.repeat(1_200)}</center>`],
+    [
+      'a large table of styled cells',
+      `<table>${`<tr>${'<td style="color:red" class="c"><p>x</p></td>'.repeat(8)}</tr>`.repeat(1_000)}</table>`,
+    ],
     ['unclosed paragraphs', '<p>x'.repeat(5_000)],
     [
       'a less-than sign inside a style',
