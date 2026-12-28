@@ -1,7 +1,14 @@
 import 'server-only'
 
-import { sql } from 'drizzle-orm'
+import { sql, type SQL } from 'drizzle-orm'
 import { ATTACHMENT_TENANT_REFERENCES, type Database } from '@beaconhs/db'
+
+/** Records that keep their files as a JSON list of ids, which no foreign key covers. */
+const ATTACHMENT_ID_LISTS = [
+  ['equipment_inspection_record_criteria', 'photo_attachment_ids'],
+  ['inspection_record_criteria', 'photo_attachment_ids'],
+  ['safe_distance_records', 'attachment_ids'],
+] as const
 
 /**
  * Whether any record uses this file, leaving out the one named in `except`.
@@ -11,18 +18,21 @@ import { ATTACHMENT_TENANT_REFERENCES, type Database } from '@beaconhs/db'
 export async function attachmentIsUsed(
   tx: Database,
   attachmentId: string,
-  except?: { table: 'training_lessons' | 'training_content_items'; id: string },
+  except?: { table: string; id: string },
 ): Promise<boolean> {
+  const used = (table: string, match: SQL) => sql`exists (
+    select 1 from ${sql.identifier(table)}
+    where ${match} ${except?.table === table ? sql`and id <> ${except.id}` : sql``}
+  )`
   const uses = ATTACHMENT_TENANT_REFERENCES.filter(
     // The upload's own receipt, not a record that uses the file.
     ({ table }) => table !== 'attachment_upload_reservations',
-  ).map(({ table, column }) => {
-    const other = except?.table === table ? sql`and id <> ${except.id}` : sql``
-    return sql`exists (
-      select 1 from ${sql.identifier(table)}
-      where ${sql.identifier(column)} = ${attachmentId} ${other}
-    )`
-  })
+  ).map(({ table, column }) => used(table, sql`${sql.identifier(column)} = ${attachmentId}`))
+  for (const [table, column] of ATTACHMENT_ID_LISTS) {
+    uses.push(
+      used(table, sql`${sql.identifier(column)} @> jsonb_build_array(${attachmentId}::text)`),
+    )
+  }
   // The equipment Files tab keeps its item in the file's own details.
   uses.push(sql`exists (
     select 1 from attachments where id = ${attachmentId} and exif ->> 'equipmentId' is not null

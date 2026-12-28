@@ -1,5 +1,4 @@
 import { complianceDate, resolveComplianceClock } from '@beaconhs/compliance'
-import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { EquipmentPhotoCard } from './_photo-card'
 import { RecordFlag } from '@/components/record-flag'
 import { setEquipmentDeleted } from '../_lifecycle-actions'
@@ -48,6 +47,7 @@ import { saveLogEntry, deleteLogEntry } from './_log-actions'
 import { ConfirmButton } from '@/components/confirm-button'
 import { FilterChips } from '@/components/filter-bar'
 import { NewTruckLogEntryDrawer } from './_truck-log-drawer'
+import { attachEquipmentFile, deleteEquipmentFile } from './_file-actions'
 import { EquipmentFileDrawer } from './_files-drawer'
 import {
   Alert,
@@ -115,7 +115,7 @@ import { assertCan, can } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { attachmentUrl } from '@/lib/attachment-url'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
-import { recentActivityForEntity, recordAudit, recordAuditInTransaction } from '@/lib/audit'
+import { recentActivityForEntity, recordAudit } from '@/lib/audit'
 import { Section } from '@/components/section'
 import { TabNav, pickActiveTab } from '@/components/tab-nav'
 import { ActivityFeed } from '@/components/activity-feed'
@@ -131,10 +131,8 @@ import { CustomFieldInput } from '@/components/custom-fields/custom-field-input'
 import { loadVisibleCustomFieldDefs, type CustomFieldDefRow } from '@/lib/custom-fields/queries'
 import { equipmentFieldWireValue, resolveEnabledFieldGroups } from '@/lib/equipment/field-groups'
 import {
-  EQUIPMENT_FILE_KINDS,
   EQUIPMENT_STATUSES,
   EQUIPMENT_LOG_KINDS,
-  mergeEquipmentFileMetadata,
   WORK_ORDER_PRIORITIES,
 } from '@/lib/equipment/mutation-input'
 import {
@@ -409,125 +407,6 @@ async function createTruckLogEntryAction(input: {
     return { ok: false, error: 'The vehicle log entry could not be saved.' }
   }
   return { ok: true }
-}
-
-// Tag an already-uploaded attachment as a file for this asset. The file is
-// uploaded via the shared FileUploader (which inserts the `attachments` row);
-// this stamps `exif.equipmentId` (plus category + optional label) so it surfaces
-// under the Files tab.
-async function attachEquipmentFile(input: {
-  itemId: string
-  attachmentId: string
-  kind: string
-  label: string | null
-}): Promise<{ ok: boolean; error?: string }> {
-  'use server'
-  const ctx = await requireRequestContext()
-  assertCan(ctx, 'equipment.manage')
-  let parsed: {
-    itemId: string
-    attachmentId: string
-    kind: (typeof EQUIPMENT_FILE_KINDS)[number]
-    label: string | null
-  }
-  try {
-    const payload = requireRecordInput(input, 'Equipment file request')
-    parsed = {
-      itemId: requireUuidInput(payload.itemId, 'Equipment item'),
-      attachmentId: requireUuidInput(payload.attachmentId, 'Attachment'),
-      kind: requireEnumInput(payload.kind, EQUIPMENT_FILE_KINDS, 'File category'),
-      label: optionalTextInput(payload.label, 'File label', 240),
-    }
-  } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : 'Invalid file request.' }
-  }
-
-  let att: typeof attachments.$inferSelect
-  try {
-    att = await ctx.db(async (tx) => {
-      const [item] = await tx
-        .select({ id: equipmentItems.id })
-        .from(equipmentItems)
-        .where(and(eq(equipmentItems.id, parsed.itemId), isNull(equipmentItems.deletedAt)))
-        .limit(1)
-        .for('update')
-      if (!item) throw new Error('Equipment item was not found.')
-
-      const [row] = await tx
-        .select()
-        .from(attachments)
-        .where(eq(attachments.id, parsed.attachmentId))
-        .limit(1)
-        .for('update')
-      if (!row) throw new Error('Uploaded file was not found.')
-      if (row.uploadedBy !== ctx.userId) {
-        throw new Error('Only the user who uploaded this file can attach it.')
-      }
-      await assertCanLinkAttachments(ctx, tx, [row.id], 'Uploaded file was not found.')
-      const exif = mergeEquipmentFileMetadata(row.exif, parsed)
-      const [updated] = await tx
-        .update(attachments)
-        .set({ exif })
-        .where(eq(attachments.id, parsed.attachmentId))
-        .returning()
-      if (!updated) throw new Error('Uploaded file was not attached.')
-      return updated
-    })
-  } catch (error) {
-    return {
-      ok: false,
-      error: error instanceof Error ? error.message : 'The uploaded file could not be attached.',
-    }
-  }
-  await recordAudit(ctx, {
-    entityType: 'equipment',
-    entityId: parsed.itemId,
-    action: 'update',
-    summary: `Uploaded file ${parsed.label ?? att.filename}`,
-    after: {
-      attachmentId: parsed.attachmentId,
-      filename: att.filename,
-      kind: parsed.kind,
-      label: parsed.label,
-    },
-  })
-  revalidatePath(`/equipment/${parsed.itemId}`)
-  return { ok: true }
-}
-
-async function deleteEquipmentFile(formData: FormData) {
-  'use server'
-  const ctx = await requireRequestContext()
-  assertCan(ctx, 'equipment.manage')
-  const itemId = requireUuidInput(formData.get('itemId'), 'Equipment item')
-  const attachmentId = requireUuidInput(formData.get('attachmentId'), 'Attachment')
-
-  await ctx.db(async (tx) => {
-    const [row] = await tx
-      .select()
-      .from(attachments)
-      .where(eq(attachments.id, attachmentId))
-      .limit(1)
-      .for('update')
-    if (!row || row.exif?.equipmentId !== itemId) {
-      throw new Error('Equipment file was not found.')
-    }
-    const [deleted] = await tx
-      .delete(attachments)
-      .where(eq(attachments.id, attachmentId))
-      .returning()
-    if (!deleted) throw new Error('Equipment file was not removed.')
-    // Attachment deletion enqueues its durable storage-object cleanup in this
-    // transaction; the audit must commit with the same irreversible action.
-    await recordAuditInTransaction(tx, ctx, {
-      entityType: 'equipment',
-      entityId: itemId,
-      action: 'delete',
-      summary: `Removed file ${deleted.filename}`,
-      before: { attachmentId, filename: deleted.filename },
-    })
-  })
-  revalidatePath(`/equipment/${itemId}`)
 }
 
 // ---------------- Page ----------------
