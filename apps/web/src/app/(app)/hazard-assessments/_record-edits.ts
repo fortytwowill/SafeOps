@@ -53,6 +53,7 @@ import {
 import {
   ASSESSMENT_LOCKED_MESSAGE,
   assessmentPaths,
+  availableAssessmentTypes,
   createAutoAssessmentApps,
   lockVisibleAssessmentRow,
   updateAssessmentHazardRow,
@@ -107,6 +108,10 @@ async function writeAssessment(
       )
       .limit(1)
     if (!supervisor) throw new RecordEditRejection('Choose an active supervisor')
+  }
+  if (patch.assessmentTypeId) {
+    const [type] = await availableAssessmentTypes(ctx, tx, patch.assessmentTypeId)
+    if (!type) throw new RecordEditRejection('Choose an available assessment type')
   }
   if (patch.siteOrgUnitId) {
     const [location] = await tx
