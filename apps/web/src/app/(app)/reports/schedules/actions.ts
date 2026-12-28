@@ -2,9 +2,10 @@
 
 import { activeTenantUsersWhere } from '@beaconhs/db'
 import { revalidatePath } from 'next/cache'
-import { and, eq, inArray } from 'drizzle-orm'
-import { reportDefinitions, reportSchedules, tenantUsers } from '@beaconhs/db/schema'
+import { and, eq, gt, inArray, sql } from 'drizzle-orm'
+import { reportDefinitions, reportRuns, reportSchedules, tenantUsers } from '@beaconhs/db/schema'
 import { enqueueReportRun } from '@beaconhs/jobs'
+import { consumeRateLimit } from '@beaconhs/jobs/rate-limit'
 import {
   assertBoundedReportFilters,
   assertReportRecipientLimit,
@@ -20,6 +21,8 @@ import { assertCan, assertNotImpersonating } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { loadAuthorizedReportCatalogInTransaction } from '@/lib/report-catalog'
+
+const MANUAL_RUNS_PER_HOUR = 30
 
 export async function saveSchedule(
   id: string | null,
@@ -173,12 +176,40 @@ export async function setScheduleActive(id: string, active: boolean): Promise<vo
   revalidatePath('/reports/schedules')
 }
 
-export async function runScheduleNow(id: string): Promise<void> {
+export async function runScheduleNow(id: string): Promise<{ error: string } | undefined> {
   const ctx = await requireRequestContext()
   assertNotImpersonating(ctx, 'report schedules')
   assertCan(ctx, 'reports.schedule')
   if (!ctx.membership) throw new Error('An active tenant membership is required.')
+  const rate = await consumeRateLimit({
+    key: `report-manual-run:${ctx.tenantId}`,
+    limit: MANUAL_RUNS_PER_HOUR,
+    windowSeconds: 3600,
+  })
+  if (!rate.allowed) {
+    return { error: 'Your workspace has run many reports in the last hour. Try again later.' }
+  }
   const runId = await ctx.db(async (tx) => {
+    // Two clicks at once must not both find the schedule idle.
+    await tx
+      .select({ id: reportSchedules.id })
+      .from(reportSchedules)
+      .where(and(eq(reportSchedules.tenantId, ctx.tenantId!), eq(reportSchedules.id, id)))
+      .for('update')
+    const [unfinished] = await tx
+      .select({ id: reportRuns.id })
+      .from(reportRuns)
+      .where(
+        and(
+          eq(reportRuns.tenantId, ctx.tenantId!),
+          eq(reportRuns.scheduleId, id),
+          inArray(reportRuns.status, ['queued', 'running']),
+          // A run the worker lost must not block the schedule for good.
+          gt(reportRuns.startedAt, sql`now() - interval '1 hour'`),
+        ),
+      )
+      .limit(1)
+    if (unfinished) return null
     const run = await claimBeaconReportRun(tx, {
       scheduleId: id,
       scheduledFor: new Date(),
@@ -186,6 +217,7 @@ export async function runScheduleNow(id: string): Promise<void> {
     })
     return run.id
   })
+  if (!runId) return { error: 'This report is already running. Wait for it to finish.' }
   await enqueueReportRun({ tenantId: ctx.tenantId!, scheduleId: id, runId })
   await recordAudit(ctx, {
     entityType: 'report_schedule',

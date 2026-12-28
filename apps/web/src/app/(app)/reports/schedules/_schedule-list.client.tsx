@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { ReportSchedule } from '@beaconhs/reports'
 import { ReportScheduleList, type ReportScheduleDefinitionOption } from '@beaconhs/reports/react'
-import { useGeneratedTranslations } from '@/i18n/generated'
+import { useGeneratedTranslations, useGeneratedValueTranslations } from '@/i18n/generated'
 import { confirmDialog } from '@/lib/confirm'
 import { announceDrawerNavigation } from '@/lib/drawer-link'
+import { toast } from '@/lib/toast'
 import { deleteSchedule, runScheduleNow, setScheduleActive } from './actions'
 
 export function BeaconScheduleList({
@@ -27,6 +28,7 @@ export function BeaconScheduleList({
   canManage: boolean
 }) {
   const tGenerated = useGeneratedTranslations()
+  const tGeneratedValue = useGeneratedValueTranslations()
   const router = useRouter()
   // The shared list's search input is fully controlled, so hold the typed
   // value locally and debounce the URL navigation behind it — one router
@@ -74,7 +76,10 @@ export function BeaconScheduleList({
       }}
       onOpen={(schedule) => router.push(`/reports/schedules/${schedule.id}`)}
       onToggle={(schedule) => setScheduleActive(schedule.id, !schedule.active)}
-      onRun={(schedule) => runScheduleNow(schedule.id)}
+      onRun={async (schedule) => {
+        const refused = await runScheduleNow(schedule.id)
+        if (refused) toast.error(tGeneratedValue(refused.error))
+      }}
       onDelete={async (schedule) => {
         const confirmed = await confirmDialog({
           message: tGenerated('m_1ad2edf6aa00fb', { value0: schedule.name }),
