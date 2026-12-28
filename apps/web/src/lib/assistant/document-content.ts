@@ -63,6 +63,11 @@ function cachedPdfText(cacheKey: string, r2Key: string): Promise<CacheEntry> {
     if (oldest !== undefined) CACHE.delete(oldest)
   }
   const entry = getObject({ key: r2Key })
+    .catch((e) => {
+      // Storage may answer next time. A PDF that cannot be read stays cached as empty.
+      CACHE.delete(cacheKey)
+      throw e
+    })
     .then(extractPdfText)
     .catch((e): CacheEntry => {
       console.warn(`[assistant] PDF extraction failed for ${cacheKey}`, e)
