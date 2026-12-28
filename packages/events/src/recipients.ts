@@ -6,7 +6,7 @@
 //
 // Server-only (queries the db) — never import from a client component.
 
-import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import type { Database } from '@beaconhs/db'
 import {
   people,
@@ -135,7 +135,10 @@ export async function resolveNotificationAudienceEmails(
   return [...new Set(rows.map((row) => row.email.trim().toLowerCase()).filter(Boolean))]
 }
 
-/** Resolve saved People groups → deduplicated {personId, userId}. */
+/**
+ * Resolve saved People groups → deduplicated {personId, userId}. People without an
+ * account are kept; a linked person must be a member who is not suspended.
+ */
 export async function resolveGroupMembers(
   tx: Database,
   tenantId: string,
@@ -146,6 +149,10 @@ export async function resolveGroupMembers(
     .selectDistinct({ personId: people.id, userId: people.userId })
     .from(personGroupMemberships)
     .innerJoin(people, eq(people.id, personGroupMemberships.personId))
+    .leftJoin(
+      tenantUsers,
+      and(eq(tenantUsers.userId, people.userId), eq(tenantUsers.tenantId, people.tenantId)),
+    )
     .where(
       and(
         eq(personGroupMemberships.tenantId, tenantId),
@@ -153,6 +160,7 @@ export async function resolveGroupMembers(
         eq(people.tenantId, tenantId),
         eq(people.status, 'active'),
         isNull(people.deletedAt),
+        or(isNull(people.userId), inArray(tenantUsers.status, ['active', 'invited'])),
       ),
     )
   return rows
