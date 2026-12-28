@@ -907,7 +907,7 @@ export async function loadDashboardMetrics(
     const myPersonId = ctx.personId
 
     const myPpe = await loadPersonalPpe(tx, myPersonId, todayIso, can(ctx, 'ppe.inspect'))
-    const latestBriefs = canReadBriefs(ctx) ? await loadLatestBriefHeadlines(tx) : []
+    const latestBriefs = canReadBriefs(ctx) ? await loadLatestBriefHeadlines(ctx, tx) : []
 
     // Equipment checked out to me — open checkouts (returnedAt IS NULL) are the
     // source of truth; oldest checkout first.
