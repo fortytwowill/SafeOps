@@ -61,6 +61,10 @@ vi.mock('better-auth/plugins', () => ({ magicLink: mocks.magicLink }))
 vi.mock('better-auth/next-js', () => ({ nextCookies: mocks.nextCookies }))
 vi.mock('@beaconhs/emails', () => ({ sendVia: mocks.sendVia }))
 vi.mock('@beaconhs/jobs', () => ({ enqueueEmail: mocks.enqueueEmail }))
+// The real allowance lives in Redis for an hour, so repeated runs would use it up.
+vi.mock('@beaconhs/jobs/rate-limit', () => ({
+  consumeRateLimit: async () => ({ allowed: true }),
+}))
 vi.mock('pg', () => ({
   Pool: class MockPool {
     constructor(...args: unknown[]) {
