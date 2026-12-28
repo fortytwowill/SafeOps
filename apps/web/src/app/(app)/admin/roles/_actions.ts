@@ -693,24 +693,28 @@ export async function updateRolePermissions(formData: FormData): Promise<void> {
   const ctx = await requireRoleAdmin('edit roles')
   const id = String(formData.get('id') ?? '')
   if (!id) return
-  const before = await ctx.db(async (tx) => {
-    const [r] = await tx.select().from(roles).where(eq(roles.id, id)).limit(1)
-    return r ?? null
-  })
-  if (!before) return
-  const permissions =
-    before.isBuiltIn && before.key === 'tenant_admin' ? ALL_PERMISSIONS : readPermissions(formData)
-  // Permissions the role already has may stay; only added ones need the ceiling.
-  const added = permissions.filter((permission) => !before.permissions.includes(permission))
-  const withinCeiling = await ctx.db((tx) => loadGrantCeiling(ctx, tx))
-  if (!withinCeiling(added)) redirect(rolePath(id, GRANT_CEILING_ERROR))
-
-  await ctx.db((tx) =>
-    tx
+  // Lock the role: a permission removed meanwhile must count as added again.
+  const result = await ctx.db(async (tx) => {
+    const [before] = await tx.select().from(roles).where(eq(roles.id, id)).limit(1).for('update')
+    if (!before) return null
+    const permissions =
+      before.isBuiltIn && before.key === 'tenant_admin'
+        ? ALL_PERMISSIONS
+        : readPermissions(formData)
+    // Permissions the role already has may stay; only added ones need the ceiling.
+    const added = permissions.filter((permission) => !before.permissions.includes(permission))
+    const withinCeiling = await loadGrantCeiling(ctx, tx)
+    if (!withinCeiling(added)) return 'above_ceiling'
+    await tx
       .update(roles)
       .set({ permissions, removedPermissions: removedDefaultPermissions(before, permissions) })
-      .where(eq(roles.id, id)),
-  )
+      .where(eq(roles.id, id))
+    return { before, permissions }
+  })
+  if (!result) return
+  if (result === 'above_ceiling') redirect(rolePath(id, GRANT_CEILING_ERROR))
+  const { before, permissions } = result
+
   await sanitiseSavedDashboardForRole(ctx, {
     id,
     key: before.key,

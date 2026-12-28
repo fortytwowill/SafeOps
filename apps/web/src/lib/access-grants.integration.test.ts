@@ -20,7 +20,7 @@ vi.mock('next/navigation', () => ({
     throw new Error(decodeURIComponent(href.replaceAll('+', ' ')))
   },
 }))
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { createClient, withTenant } from '@beaconhs/db'
 import {
   apiKeys,
@@ -459,6 +459,28 @@ describe('editing roles', () => {
       'Reader',
       'Tenant Admin',
     ])
+  })
+
+  it('does not bring back a permission another administrator is removing', async () => {
+    let save: Promise<unknown> | undefined
+    await admin.db.transaction(async (tx) => {
+      await tx
+        .update(roles)
+        .set({ permissions: ['documents.read'] })
+        .where(eq(roles.id, role.powerful))
+      save = updateRolePermissions(
+        form({ id: role.powerful, permissions: ['documents.read', 'admin.settings.manage'] }),
+      ).catch((error: Error) => error.message)
+      // Until the save waits for this transaction.
+      await vi.waitFor(async () => {
+        const waiting = await admin.db.execute(
+          sql`select 1 from pg_locks where not granted and pid <> pg_backend_pid()`,
+        )
+        expect(waiting.length).toBeGreaterThan(0)
+      })
+    })
+    expect(await save).toContain(CEILING)
+    expect(await permissionsOf(role.powerful)).toEqual(['documents.read'])
   })
 
   it('is refused while viewing as another user', async () => {
