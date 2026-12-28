@@ -1,11 +1,12 @@
 import { assertDatabaseConfiguration, createClient, createSuperClient } from '@beaconhs/db'
+import { configuredSecret } from '@beaconhs/crypto'
 import { assertRedisReady } from '@beaconhs/jobs/health'
 
 async function main() {
   const databaseUrl = process.env.DATABASE_URL
   const redisUrl = process.env.REDIS_URL
   if (!databaseUrl || !redisUrl) throw new Error('Required dependency URL is not configured')
-  const authSecret = process.env.BETTER_AUTH_SECRET
+  const authSecret = configuredSecret('BETTER_AUTH_SECRET')
   if (!authSecret || (process.env.NODE_ENV === 'production' && authSecret.length < 32)) {
     throw new Error('BETTER_AUTH_SECRET is not configured securely')
   }

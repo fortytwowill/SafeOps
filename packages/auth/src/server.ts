@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { configuredSecret } from '@beaconhs/crypto'
 import { betterAuth } from 'better-auth'
 import { createAuthMiddleware } from 'better-auth/api'
 import { magicLink } from 'better-auth/plugins'
@@ -148,7 +149,7 @@ function createAuth() {
   // BETTER_AUTH_SECRET signs sessions AND seals stored provider API keys.
   // Runtime initialization fails closed without it; a Next build merely
   // imports this module and therefore never needs access to runtime secrets.
-  const envSecret = process.env.BETTER_AUTH_SECRET
+  const envSecret = configuredSecret('BETTER_AUTH_SECRET')
   if (!envSecret && process.env.NODE_ENV !== 'test') {
     throw new Error('[auth] BETTER_AUTH_SECRET must be set.')
   }

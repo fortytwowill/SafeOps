@@ -10,13 +10,16 @@
 // byte-identical copies that previously lived in apps/web, sync, sms and emails.
 
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto'
+import { configuredSecret } from './configured-secret'
+
+export { configuredSecret }
 
 const TEST_SECRET = 'beaconhs-dev-insecure-secret'
 const HKDF_INFO = 'beaconhs.secret.v1'
 
 function sourceSecret(): string {
   // `||`, not `??`: compose passes an unset variable as an empty string.
-  const secret = process.env.DATA_ENCRYPTION_KEY || process.env.BETTER_AUTH_SECRET
+  const secret = configuredSecret('DATA_ENCRYPTION_KEY') || configuredSecret('BETTER_AUTH_SECRET')
   if (secret && (process.env.NODE_ENV !== 'production' || secret.length >= 32)) return secret
   // Never let a real deployment seal secrets under a publicly-known key: the
   // ciphertext would be trivially decryptable by anyone with the source. Only

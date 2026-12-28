@@ -252,6 +252,8 @@ bun install
 
 # 2. Configure env (local defaults target the compose services)
 cp .env.example .env
+#    Then set BETTER_AUTH_SECRET and ATTACHMENT_CAPABILITY_SECRET in .env, each to its
+#    own `openssl rand -base64 32` value
 
 # 3. Bring up local infra (Postgres, Redis, MinIO, Mailpit)
 kiri compose --profile local-db up -d
