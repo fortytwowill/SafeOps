@@ -456,6 +456,7 @@
     "m_099ed8ad33079f": "Class could not be deleted.",
     "m_09aaf51a2cdcf4": "No Nango models are configured for sync.",
     "m_09b3b2a941506f": "Class is already complete.",
+    "m_09bb209e7b0f11": "Injury not found on this incident",
     "m_09bd869a8df6cc": "A completed class roster cannot be changed.",
     "m_09ca4b67898590": "The PDF version could not be created.",
     "m_09ca95372ec3a9": "Enter the Plivo auth ID before enabling SMS delivery.",

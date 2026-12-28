@@ -835,6 +835,16 @@ async function addLostTimeEvent(formData: FormData) {
   if (!['off_work', 'restricted_duty', 'full_duty'].includes(status)) return
   assertCanUpdateSomeRecords(ctx, 'incidents')
   await assertCanSeeIncident(ctx, incidentId, 'update')
+  if (injuryId) {
+    const [injury] = await ctx.db((tx) =>
+      tx
+        .select({ id: incidentInjuries.id })
+        .from(incidentInjuries)
+        .where(and(eq(incidentInjuries.id, injuryId), eq(incidentInjuries.incidentId, incidentId)))
+        .limit(1),
+    )
+    if (!injury) throw new Error('Injury not found on this incident')
+  }
 
   await insertIncidentChild(
     ctx,
