@@ -86,7 +86,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { datetimeLocalValue, formatDate, formatDateTime, parseDatetimeLocal } from '@/lib/datetime'
 import { nextReference } from '@/lib/reference'
 import { assertCan, can, ForbiddenError, getRegulatoryTerminology } from '@beaconhs/tenant'
-import { canSeeRecord } from '@beaconhs/tenant/visibility'
+import { canSeeRecord, moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { recentActivityForEntity, recordAuditInTransaction } from '@/lib/audit'
 import { recordIncidentCreated, recordIncidentSubmitted } from '@/lib/incident-events'
 import { parseIncidentInjuryInput } from '@/lib/incident-injury-input'
@@ -1280,6 +1280,12 @@ export default async function IncidentDetailPage({
         and(
           eq(correctiveActions.sourceEntityType, 'incident'),
           eq(correctiveActions.sourceEntityId, id),
+          isNull(correctiveActions.deletedAt),
+          await moduleScopeWhere(ctx, tx, {
+            prefix: 'ca',
+            ownerCols: [correctiveActions.ownerTenantUserId],
+            siteCol: correctiveActions.siteOrgUnitId,
+          }),
         ),
       )
     const photos = await tx
