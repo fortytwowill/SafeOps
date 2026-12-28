@@ -9,6 +9,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { notificationPreferences } from '@beaconhs/db/schema'
+import { ImpersonationBlockedError } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { NOTIFICATION_CATEGORIES, NOTIFICATION_CHANNELS } from './_constants'
 
@@ -27,6 +28,10 @@ const InputSchema = z.object({
 
 export async function saveNotificationPreferences(input: unknown) {
   const ctx = await requireRequestContext()
+  // These outlast the impersonation: they decide which safety alerts reach the member.
+  if (ctx.impersonation) {
+    return { ok: false as const, error: new ImpersonationBlockedError('account').message }
+  }
   const parsed = InputSchema.safeParse(input)
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.message }
