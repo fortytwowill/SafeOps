@@ -65,3 +65,30 @@ export async function deletePerson(
   }
   return result
 }
+
+/** Stop the public link of every badge printed so far; the next badge gets a new one. */
+export async function replaceBadgeLink(
+  id: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const ctx = await requireRequestContext()
+  assertCanManageModule(ctx, 'people')
+  if (!isUuid(id)) return { ok: false, error: 'Person not found.' }
+  const replaced = await ctx.db(async (tx) => {
+    const [person] = await tx
+      .update(people)
+      .set({ badgeToken: null, badgeTokenHash: null })
+      .where(and(eq(people.tenantId, ctx.tenantId), eq(people.id, id), isNull(people.deletedAt)))
+      .returning({ id: people.id })
+    if (!person) return false
+    await recordAuditInTransaction(tx, ctx, {
+      entityType: 'person_badge',
+      entityId: id,
+      action: 'update',
+      summary: 'Replaced the public link of the ID badge',
+    })
+    return true
+  })
+  if (!replaced) return { ok: false, error: 'Person not found.' }
+  revalidatePath(`/people/${id}`)
+  return { ok: true }
+}

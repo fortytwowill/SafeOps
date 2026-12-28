@@ -115,6 +115,7 @@ import { PersonFilesDrawers } from './_files-drawers'
 import { canSeePersonPpe } from '@/lib/ppe-visibility'
 import { canSeePersonTraining, loadPersonTraining } from '../_lib/person-training'
 import { canAccessPersonPrivateDetails } from '../_lib/person-access'
+import { ReplaceBadgeLinkButton } from './_replace-badge-link-button'
 import { DeletePersonButton } from './_delete-person-button'
 
 export const dynamic = 'force-dynamic'
@@ -645,6 +646,7 @@ export default async function PersonDetailPage({
                       ) : null
                     }
                   />
+                  <ReplaceBadgeLinkButton id={id} />
                 </RecordActionMenu>
               ) : undefined
             }
