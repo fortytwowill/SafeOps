@@ -579,6 +579,7 @@
     "m_0ca7eaa0597dd0": "Training record file could not be deleted.",
     "m_0cafae50b6b71c": "Untitled assessment",
     "m_0cbdf3beae2394": "Module changed while it was being deleted.",
+    "m_0cc7babae11c51": "This Nango connection was not authorized by this organization. Connect the source again, or enter your own Nango secret key.",
     "m_0cca61c97e52aa": "Started at",
     "m_0ccc419aa31b0b": "Signatures ({value0}):",
     "m_0ccc52dc0d8949": "Book description",

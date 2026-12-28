@@ -93,7 +93,7 @@ async function checkConnection(
   const owner = connection.tags?.end_user_id ?? connection.end_user?.id
   if (owner !== ctx.tenantId) {
     throw new Error(
-      'This Nango connection was not authorised by this organisation. Connect the source again, or enter your own Nango secret key.',
+      'This Nango connection was not authorized by this organization. Connect the source again, or enter your own Nango secret key.',
     )
   }
 }

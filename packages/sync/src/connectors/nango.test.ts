@@ -53,7 +53,7 @@ test('the platform key never reads a connection another tenant authorised', asyn
     { end_user: null, tags: {} },
   ]) {
     owner = other
-    await assert.rejects(nangoConnector.pull(context()), /not authorised by this organisation/)
+    await assert.rejects(nangoConnector.pull(context()), /not authorized by this organization/)
     assert.equal(await live(context()), false)
   }
   assert.equal(requested.includes('/records'), false)
