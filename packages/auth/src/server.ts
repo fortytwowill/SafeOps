@@ -181,8 +181,7 @@ function createAuth() {
       // password sign-in and self-service resets remain available afterward.
       disableSignUp: true,
       requireEmailVerification: false,
-      // A reset is how someone takes their account back, so it signs out every
-      // device. A browser may keep a cached session until `cookieCache` expires.
+      // A reset is how someone takes their account back, so it signs out every device.
       revokeSessionsOnPasswordReset: true,
       onPasswordReset: ({ user }) => deletePushSubscriptions(user.id),
       minPasswordLength: 8,
@@ -223,7 +222,7 @@ function createAuth() {
     session: {
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,
-      cookieCache: { enabled: true, maxAge: 60 * 5 },
+      // No cookie cache: a session that was revoked must stop at once.
     },
     // Reset tokens live in the identifier. Rows written before this stay readable.
     verification: { storeIdentifier: 'hashed' },
@@ -283,15 +282,10 @@ function createAuth() {
       nextCookies(),
     ],
     hooks: {
-      // The cookie cache may answer a session read only. Other endpoints look the
-      // session up, so a revoked one cannot act or have its cached copy re-signed.
       before: createAuthMiddleware(async (ctx) => {
         if (ctx.path === '/update-user' && ctx.body?.name?.length > ACCOUNT_NAME_MAX_LENGTH) {
           throw new APIError('BAD_REQUEST', { message: 'Name must be 200 characters or fewer.' })
         }
-        // `/account-info` already looks it up and rejects unknown query keys.
-        if (ctx.path === '/get-session' || ctx.path === '/account-info') return
-        return { context: { query: { ...ctx.query, disableCookieCache: true } } }
       }),
       after: async (rawCtx) => {
         const ctx = rawCtx as unknown as {
