@@ -43,7 +43,7 @@ export async function GET(
         and(
           eq(reportRuns.id, runId),
           eq(reportRuns.scheduleId, id),
-          await reportRunVisibleWhere(ctx, tx),
+          await reportRunVisibleWhere(ctx, tx, eq(reportRuns.id, runId)),
         ),
       )
       .limit(1)

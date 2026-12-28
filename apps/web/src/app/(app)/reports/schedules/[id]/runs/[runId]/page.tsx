@@ -69,7 +69,7 @@ export default async function RunDetailPage({
           eq(reportRuns.tenantId, ctx.tenantId!),
           eq(reportRuns.scheduleId, id),
           eq(reportRuns.id, runId),
-          await reportRunVisibleWhere(ctx, tx),
+          await reportRunVisibleWhere(ctx, tx, eq(reportRuns.id, runId)),
         ),
       )
       .limit(1)

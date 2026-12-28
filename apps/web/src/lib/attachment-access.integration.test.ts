@@ -128,7 +128,15 @@ async function version(documentId: string, values: Partial<typeof documentVersio
   ).id
 }
 /** A stored report PDF, produced for `theirs` from one data source. */
-async function reportRun(id: string, entity: string, recipientUserIds: string[] = []) {
+async function reportRun(
+  id: string,
+  entity: string,
+  {
+    columns = ['status'],
+    filterField = 'title',
+    recipientUserIds = [],
+  }: { columns?: string[]; filterField?: string; recipientUserIds?: string[] } = {},
+) {
   const definitionId = only(
     await db
       .insert(reportDefinitions)
@@ -162,7 +170,11 @@ async function reportRun(id: string, entity: string, recipientUserIds: string[] 
     scheduledFor: published,
     trigger: 'manual',
     requestSnapshot: {
-      definition: { query: { entity } },
+      definition: { query: { entity, mode: 'rows', columns }, layout: {} },
+      filters: {
+        combinator: 'and',
+        rules: [{ combinator: 'or', rules: [{ field: filterField, op: 'is_not_null' }] }],
+      },
       recipientUserIds,
       runAsTenantUserId: theirs.member,
     },
@@ -629,13 +641,24 @@ const CASES: Record<string, Case> = {
     refused: [nobodySpecial],
     allowed: [[mine, ['reports.read', 'incidents.read.all']]],
   },
+  'report run PDF with a column outside the reader’s catalogue': {
+    attach: (id) => reportRun(id, 'incidents', { columns: ['status', 'withheld_column'] }),
+    refused: [nobodySpecial, [mine, ['reports.read', 'incidents.read.all']]],
+    allowed: [[theirs, ['reports.read']]],
+  },
+  'report run PDF filtered on a column outside the reader’s catalogue': {
+    attach: (id) => reportRun(id, 'incidents', { filterField: 'withheld_column' }),
+    refused: [[mine, ['reports.read', 'incidents.read.all']]],
+    allowed: [[theirs, ['reports.read']]],
+  },
   'report run PDF of an app the reader cannot open': {
     attach: (id) => reportRun(id, `form_responses:${randomUUID()}`),
     refused: [nobodySpecial, [mine, ['reports.read']], [theirs]],
     allowed: [[theirs, ['reports.read']]],
   },
   'report run PDF sent to the reader': {
-    attach: (id) => reportRun(id, `form_responses:${randomUUID()}`, [mine.user]),
+    attach: (id) =>
+      reportRun(id, `form_responses:${randomUUID()}`, { recipientUserIds: [mine.user] }),
     refused: [nobodySpecial],
     allowed: [[mine, ['reports.read']]],
   },
