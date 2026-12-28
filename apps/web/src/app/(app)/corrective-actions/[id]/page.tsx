@@ -185,9 +185,17 @@ export default async function CorrectiveActionPage({
       const [inc] = await tx
         .select()
         .from(incidents)
-        .where(eq(incidents.id, ca.sourceEntityId))
+        .where(and(eq(incidents.id, ca.sourceEntityId), isNull(incidents.deletedAt)))
         .limit(1)
-      if (inc)
+      // Seeing the action does not grant its incident.
+      const visible =
+        inc &&
+        (await canSeeRecord(ctx, tx, {
+          prefix: 'incidents',
+          ownerIds: [inc.reportedByTenantUserId, inc.assignedInvestigatorTenantUserId],
+          siteId: inc.siteOrgUnitId,
+        }))
+      if (visible)
         source = {
           type: 'Incident',
           ref: inc.reference,
