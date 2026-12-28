@@ -165,7 +165,12 @@ export default async function VehicleLogPage({
           if (node.data.kind !== 'trigger') continue
           const t = node.data.trigger
           if (t.trigger !== 'manual') continue
-          if (t.requirePermission && !can(ctx, t.requirePermission)) continue
+          if (
+            t.requirePermission
+              ? !can(ctx, t.requirePermission)
+              : !canEditDriverLog(ctx, workspace.selectedDriverId)
+          )
+            continue
           if (t.showIf && !evaluateLogicRule(t.showIf, { values, rows: {}, entities: {} })) continue
           recordActions.push({
             flowId: flow.id,
