@@ -26,6 +26,7 @@ import { recordModuleFlowEvent } from '@beaconhs/events'
 import type { RequestContext } from '@beaconhs/tenant'
 import { INTL_LOCALE } from '@beaconhs/i18n'
 import { assertCan, can } from '@beaconhs/tenant'
+import { attestationBlock } from '@/lib/attestation'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAuditInTransaction } from '@/lib/audit'
 import { canFacilitateDocumentSignoff } from '@/lib/document-signoff-permission'
@@ -171,6 +172,8 @@ async function requirePublishedVersion(
 /** Self-service acknowledgment of the current published version. */
 export async function acknowledgeDocument(input: unknown): Promise<Ok | Err> {
   const ctx = await requireRequestContext()
+  const blocked = attestationBlock(ctx)
+  if (blocked) return { ok: false, error: blocked }
   if (!can(ctx, 'documents.acknowledge') && !can(ctx, 'documents.manage')) {
     assertCan(ctx, 'documents.acknowledge')
   }
@@ -269,6 +272,8 @@ export async function addSignOffSigner(
   const ctx = await requireRequestContext()
   const intlTag = INTL_LOCALE[ctx.locale]
   if (!canFacilitateDocumentSignoff(ctx)) throw new Error('Document sign-off permission required')
+  const blocked = attestationBlock(ctx)
+  if (blocked) return { ok: false, error: blocked }
 
   try {
     const values = inputRecord(input, 'Group sign-off')
