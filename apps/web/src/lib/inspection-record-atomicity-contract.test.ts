@@ -243,7 +243,7 @@ describe('inspection record atomicity contract', () => {
     expect(mutationWrapper).toContain('reconcileSubmittedInspectionInTx(tx, ctx, record)')
     const syncedEdits = sliceBetween(recordEdits, 'async afterWrites(', 'revalidate:')
     expect(syncedEdits).toContain(
-      'if (edits.criteriaChanged) await reconcileSubmittedInspectionInTx(tx, ctx, record)',
+      'if (edits.criteriaChanged || edits.foremenChanged) {\n      await reconcileSubmittedInspectionInTx(tx, ctx, record)',
     )
 
     const reconcile = functionSlice(

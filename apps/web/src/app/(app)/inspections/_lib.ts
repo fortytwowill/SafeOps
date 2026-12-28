@@ -12,6 +12,7 @@ import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
 import { moduleFlowCommand, recordDomainEvent, recordModuleFlowEvent } from '@beaconhs/events'
 import { correctiveActionCreatedEvent } from '@beaconhs/integrations'
 import {
+  attachments,
   correctiveActions,
   inspectionRecordCriteria,
   inspectionRecords,
@@ -586,6 +587,75 @@ async function findIncompleteCriteriaInTx(
   return missing
 }
 
+/** What the inspection type asks for beyond its checklist, or null when it is all there. */
+async function missingTypeRequirementInTx(
+  tx: InspectionTx,
+  tenantId: string,
+  record: typeof inspectionRecords.$inferSelect,
+): Promise<string | null> {
+  const [type] = await tx
+    .select({
+      requiresCustomerSignature: inspectionTypes.requiresCustomerSignature,
+      requiresForeman: inspectionTypes.requiresForeman,
+    })
+    .from(inspectionTypes)
+    .where(and(eq(inspectionTypes.tenantId, tenantId), eq(inspectionTypes.id, record.typeId)))
+    .limit(1)
+  if (!type) return 'Inspection type no longer exists'
+  if (type.requiresCustomerSignature && !record.customerSignatureAttachmentId) {
+    return 'Cannot submit: this inspection type requires a customer signature.'
+  }
+  if (type.requiresForeman && record.foremanPersonIds.length === 0) {
+    return 'Cannot submit: select at least one foreman from People for this inspection.'
+  }
+  return null
+}
+
+/**
+ * The customer signed the answers as they were. Call when one changes, before
+ * `reconcileSubmittedInspectionInTx`, so the record never shows a signature under other
+ * answers. Caller must already hold the inspection parent row lock.
+ */
+export async function clearCustomerSignatureInTx(
+  tx: InspectionTx,
+  ctx: RequestContext,
+  record: typeof inspectionRecords.$inferSelect,
+): Promise<void> {
+  const signature = record.customerSignatureAttachmentId
+  if (!signature) return
+  const before = {
+    customerSignerName: record.customerSignerName,
+    signedAt: record.customerSignedAt,
+  }
+  const cleared = {
+    customerSignatureAttachmentId: null,
+    customerSignerName: null,
+    customerSignedAt: null,
+  }
+  await tx
+    .update(inspectionRecords)
+    .set(cleared)
+    .where(and(eq(inspectionRecords.tenantId, ctx.tenantId), eq(inspectionRecords.id, record.id)))
+  await tx
+    .delete(attachments)
+    .where(
+      and(
+        eq(attachments.tenantId, ctx.tenantId),
+        eq(attachments.id, signature),
+        eq(attachments.kind, 'signature'),
+      ),
+    )
+  Object.assign(record, cleared)
+  await recordAuditInTransaction(tx, ctx, {
+    entityType: 'inspection_record',
+    entityId: record.id,
+    action: 'update',
+    summary: 'Cleared the customer signature because the inspection changed after signing',
+    before: { customerSignatureAttachmentId: signature, ...before },
+    after: cleared,
+  })
+}
+
 /**
  * Submitted inspections remain editable until they are closed. If an edit
  * removes required evidence, atomically return the record to in-progress so a
@@ -599,6 +669,8 @@ export async function reconcileSubmittedInspectionInTx(
 ): Promise<boolean> {
   if (record.status !== 'submitted') return false
   const missing = await findIncompleteCriteriaInTx(tx, ctx.tenantId, record.id)
+  const requirement = await missingTypeRequirementInTx(tx, ctx.tenantId, record)
+  if (requirement) missing.push(requirement)
   if (missing.length === 0) return false
 
   const patch = inspectionStatusMilestonePatch(
@@ -692,25 +764,8 @@ export async function assertInspectionStatusTransitionInTx(
   }
   if (!submitting) return
 
-  const [type] = await tx
-    .select({
-      requiresCustomerSignature: inspectionTypes.requiresCustomerSignature,
-      requiresForeman: inspectionTypes.requiresForeman,
-    })
-    .from(inspectionTypes)
-    .where(and(eq(inspectionTypes.tenantId, tenantId), eq(inspectionTypes.id, record.typeId)))
-    .limit(1)
-  if (!type) throw new InspectionTransitionError('Inspection type no longer exists')
-  if (type.requiresCustomerSignature && !record.customerSignatureAttachmentId) {
-    throw new InspectionTransitionError(
-      'Cannot submit: this inspection type requires a customer signature.',
-    )
-  }
-  if (type.requiresForeman && record.foremanPersonIds.length === 0) {
-    throw new InspectionTransitionError(
-      'Cannot submit: select at least one foreman from People for this inspection.',
-    )
-  }
+  const requirement = await missingTypeRequirementInTx(tx, tenantId, record)
+  if (requirement) throw new InspectionTransitionError(requirement)
 }
 
 export async function validateInspectionPhotoAttachmentIdsInTx(
