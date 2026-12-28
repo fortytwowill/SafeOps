@@ -135,7 +135,7 @@ export default async function EquipmentInspectionsPage({
   // its label here rather than making the client re-fetch what we already know.
   const drawerItemId = pickString(sp.itemId)
   const drawerItem =
-    pickString(sp.drawer) === 'new' && drawerItemId && isUuid(drawerItemId)
+    canInspect && pickString(sp.drawer) === 'new' && drawerItemId && isUuid(drawerItemId)
       ? await ctx.db(async (tx) => {
           const [row] = await tx
             .select({
@@ -144,7 +144,17 @@ export default async function EquipmentInspectionsPage({
               assetTag: equipmentItems.assetTag,
             })
             .from(equipmentItems)
-            .where(and(eq(equipmentItems.id, drawerItemId), isNull(equipmentItems.deletedAt)))
+            .where(
+              and(
+                eq(equipmentItems.id, drawerItemId),
+                isNull(equipmentItems.deletedAt),
+                await moduleScopeWhere(ctx, tx, {
+                  prefix: 'equipment',
+                  siteCol: equipmentItems.currentSiteOrgUnitId,
+                  personCol: equipmentItems.currentHolderPersonId,
+                }),
+              ),
+            )
             .limit(1)
           return row ? { value: row.id, label: `${row.assetTag} · ${row.name}` } : undefined
         })
