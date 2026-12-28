@@ -792,6 +792,13 @@
       "when": 1798121700000,
       "tag": "0113_sealed_token_hashes",
       "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1798122000000,
+      "tag": "0114_role_removed_permissions",
+      "breakpoints": true
     }
   ]
 }

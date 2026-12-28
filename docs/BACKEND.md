@@ -114,7 +114,8 @@ as `incidents.*`. Call `assertCan` in each mutation before writing; see
 A module's `permission` in `apps/web/src/lib/module-admin/registry.ts` is never a
 read permission. When a built-in role gains a permission, `convergeRolePermissions`
 (`packages/db/src/role-permissions.ts`) adds it to that role in every tenant on the
-next migration. Custom roles are left alone; list the ones a tenant may want to
+next migration. It never gives back a permission that an administrator removed from the
+role (`roles.removed_permissions`). Custom roles are left alone; list the ones a tenant may want to
 review with this read-only script, run from `packages/db`:
 
 ```bash

@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createClient, type Database } from './client'
 import { convergeRolePermissions, listCustomRoles } from './role-permissions'
-import { BUILTIN_ROLES, roles, tenants } from './schema'
+import { BUILTIN_ROLES, removedDefaultPermissions, roles, tenants } from './schema'
 
 const url = process.env.SUPERADMIN_DATABASE_URL
 if (!url || !['localhost', '127.0.0.1'].includes(new URL(url).hostname))
@@ -60,6 +60,27 @@ describe('role permission convergence', () => {
       expect(stored.find((role) => role.key === 'auditor')!.permissions).toEqual([
         'incidents.read.all',
       ])
+    }))
+
+  it('keeps a default permission that an administrator removed from a built-in role', () =>
+    rolledBack(async (tx, tenantId) => {
+      const worker = { key: 'worker', isBuiltIn: true }
+      const defaults = BUILTIN_ROLES.worker!.permissions
+      const [removed, addedLater] = defaults
+      // The administrator saved the role before `addedLater` became a default.
+      const saved = defaults.filter((permission) => permission !== removed)
+      await tx.insert(roles).values({
+        ...worker,
+        tenantId,
+        name: 'Worker',
+        permissions: saved.filter((permission) => permission !== addedLater),
+        removedPermissions: removedDefaultPermissions(worker, saved),
+      })
+      await convergeRolePermissions(tx as unknown as Parameters<typeof convergeRolePermissions>[0])
+
+      const [stored] = await tx.select().from(roles).where(eq(roles.tenantId, tenantId))
+      expect([...stored!.permissions].sort()).toEqual([...saved].sort())
+      expect(removedDefaultPermissions({ key: 'worker', isBuiltIn: false }, [])).toEqual([])
     }))
 
   it('lists only the custom roles that hold one permission without the other', () =>
