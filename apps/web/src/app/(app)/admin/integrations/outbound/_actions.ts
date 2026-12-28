@@ -13,7 +13,7 @@ import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm'
 import { domainEventOutbox, tenantIntegrations } from '@beaconhs/db/schema'
 import { assertCan, can } from '@beaconhs/tenant'
 import { enqueueOutboundDispatch } from '@beaconhs/jobs'
-import { sealSecret, unsealSecret } from '@beaconhs/sync'
+import { keepStoredSecrets, sealSecret, unsealSecret } from '@beaconhs/sync'
 import type { RequestContext } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
@@ -77,6 +77,21 @@ function readConfig(
     }
   }
   return config
+}
+
+// The saved secrets this destination may still use: none after a change of server.
+function savedSecrets(
+  def: DestinationDef,
+  row: typeof tenantIntegrations.$inferSelect,
+  config: Record<string, unknown>,
+): Sealed {
+  if (row.destinationKey !== def.key) return {}
+  return keepStoredSecrets(
+    def.configFields,
+    (row.config as Record<string, unknown>) ?? {},
+    config,
+    (row.secrets as Sealed) ?? {},
+  )
 }
 
 function readSecrets(def: DestinationDef, formData: FormData, base: Sealed): Sealed {
@@ -171,10 +186,12 @@ export async function saveOutbound(formData: FormData): Promise<void> {
   const config = readConfig(def, formData, (row.config as Record<string, unknown>) ?? {})
   config.oncePerRecord = oncePerRecord
   config.mapping = readMapping(def, formData)
-  const secrets = readSecrets(def, formData, (row.secrets as Sealed) ?? {})
+  const secrets = readSecrets(def, formData, savedSecrets(def, row, config))
+  const savedBefore = (row.secrets as Sealed) ?? {}
+  const secretDropped = def.secretFields.some((f) => savedBefore[f.key] && !secrets[f.key])
 
   // Enable only when fully wired.
-  const ready = enabled && !!triggerKey && !!destinationKey
+  const ready = enabled && !!triggerKey && !!destinationKey && !secretDropped
   const [updated] = await ctx.db((tx) =>
     tx
       .update(tenantIntegrations)
@@ -214,11 +231,7 @@ export async function testOutbound(formData: FormData): Promise<{ ok: boolean; m
   if (!def.test) return { ok: false, message: 'This destination has no test step.' }
 
   const config = readConfig(def, formData, (row.config as Record<string, unknown>) ?? {})
-  const secrets = unsealAll(row.secrets as Sealed)
-  for (const s of def.secretFields) {
-    const v = String(formData.get(s.key) ?? '')
-    if (v.trim() !== '') secrets[s.key] = v.trim()
-  }
+  const secrets = unsealAll(readSecrets(def, formData, savedSecrets(def, row, config)))
 
   const result = await def
     .test({ tenantId: ctx.tenantId, db: ctx.db, config, secrets })

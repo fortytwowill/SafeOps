@@ -237,6 +237,7 @@ export const netsuiteConnector: Connector = {
   configFields: [
     {
       key: 'accountId',
+      secretDestination: true,
       label: 'Account ID',
       type: 'text',
       required: true,

@@ -19,6 +19,7 @@ import { can } from '@beaconhs/tenant'
 import {
   type ConnectorRunContext,
   getConnector,
+  keepStoredSecrets,
   runSync,
   sealSecret,
   unsealSecret,
@@ -277,7 +278,12 @@ export async function saveConfig(formData: FormData): Promise<void> {
     }
   }
 
-  const secrets: Sealed = { ...(conn.secrets as Sealed) }
+  const secrets: Sealed = keepStoredSecrets(
+    connector.configFields ?? [],
+    conn.config as Record<string, unknown>,
+    config,
+    conn.secrets as Sealed,
+  )
   for (const s of connector.secretFields ?? []) {
     const v = String(formData.get(s.key) ?? '')
     if (v.trim() !== '') secrets[s.key] = sealSecret(v.trim())

@@ -234,7 +234,7 @@ export function IntegrationBuilder({
                                   autoComplete="new-password"
                                   placeholder={tGeneratedValue(
                                     initial.secretsPresent[s.key]
-                                      ? tGenerated('m_1f4710cef5d8ac')
+                                      ? tGenerated('m_01fbbb8c0c79b1')
                                       : '',
                                   )}
                                 />

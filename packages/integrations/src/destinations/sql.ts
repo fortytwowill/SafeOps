@@ -358,6 +358,7 @@ export const sqlDestination: DestinationDef = {
   configFields: [
     {
       key: 'dbKind',
+      secretDestination: true,
       label: 'Database type',
       type: 'select',
       required: true,
@@ -370,13 +371,20 @@ export const sqlDestination: DestinationDef = {
     },
     {
       key: 'host',
+      secretDestination: true,
       label: 'Host',
       type: 'text',
       required: true,
       placeholder: 'db.example.com',
       help: 'Usually a public DNS name. On-prem private hosts must be allowlisted by the platform operator. IP addresses also need a TLS certificate host name.',
     },
-    { key: 'port', label: 'Port', type: 'number', placeholder: 'default for the database type' },
+    {
+      key: 'port',
+      secretDestination: true,
+      label: 'Port',
+      type: 'number',
+      placeholder: 'default for the database type',
+    },
     { key: 'database', label: 'Database', type: 'text', required: true, placeholder: 'payroll' },
     {
       key: 'username',
@@ -387,6 +395,7 @@ export const sqlDestination: DestinationDef = {
     },
     {
       key: 'ssl',
+      secretDestination: true,
       label: 'Encrypt the connection (SSL/TLS)',
       type: 'boolean',
       required: true,
@@ -394,6 +403,7 @@ export const sqlDestination: DestinationDef = {
     },
     {
       key: 'tlsServerName',
+      secretDestination: true,
       label: 'TLS certificate host name',
       type: 'text',
       placeholder: 'sql.example.com',
@@ -401,6 +411,7 @@ export const sqlDestination: DestinationDef = {
     },
     {
       key: 'tlsCa',
+      secretDestination: true,
       label: 'Pinned CA certificate (PEM)',
       type: 'textarea',
       help: 'Optional. Paste the issuing CA when the database uses a private or self-signed certificate.',

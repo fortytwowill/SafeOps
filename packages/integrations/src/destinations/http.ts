@@ -381,6 +381,7 @@ export const httpDestination: DestinationDef = {
     },
     {
       key: 'url',
+      secretDestination: true,
       label: 'URL',
       type: 'text',
       required: true,
