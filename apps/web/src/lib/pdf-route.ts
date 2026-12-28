@@ -55,10 +55,20 @@ function tooManyRenders(retryAfterSeconds: number): Response {
   )
 }
 
+type PdfViewer = Pick<RequestContext, 'tenantId' | 'userId' | 'impersonation'>
+
 /** Render a PDF for the signed-in viewer, within that person's share of the queue. */
 export async function renderOnDemandPdfResponse(
-  viewer: Pick<RequestContext, 'tenantId' | 'userId' | 'impersonation'>,
+  viewer: PdfViewer,
   data: OnDemandPdfJobData,
+): Promise<Response> {
+  return withRenderShare(viewer, () => renderAndReadPdf(data))
+}
+
+/** Run a PDF render within the person's share, also for routes that render here. */
+export async function withRenderShare(
+  viewer: PdfViewer,
+  render: () => Promise<Response>,
 ): Promise<Response> {
   const key = `pdf-view:${viewer.tenantId}:${viewer.impersonation?.actor.userId ?? viewer.userId}`
   let slot: string | null
@@ -74,7 +84,7 @@ export async function renderOnDemandPdfResponse(
   }
   if (!slot) return tooManyRenders(5)
   try {
-    return await renderAndReadPdf(data)
+    return await render()
   } finally {
     // An unreleased slot frees itself when its time is up.
     await freeSlot(key, slot).catch(() => undefined)

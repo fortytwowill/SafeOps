@@ -11,6 +11,7 @@ import { renderPersonBadgePdf } from '@/lib/person-badge'
 import { pdfResponse } from '@/lib/training-credential-pdf'
 import { isUuid } from '@/lib/list-params'
 import { isRouterPrefetch } from '@/lib/router-prefetch'
+import { withRenderShare } from '@/lib/pdf-route'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -32,16 +33,18 @@ export async function GET(
   }
   assertCanManageModule(ctx, 'people')
 
-  const rendered = await renderPersonBadgePdf(ctx, personId)
-  if (!rendered) {
-    return NextResponse.json({ error: 'Person not found.' }, { status: 404 })
-  }
+  return withRenderShare(ctx, async () => {
+    const rendered = await renderPersonBadgePdf(ctx, personId)
+    if (!rendered) {
+      return NextResponse.json({ error: 'Person not found.' }, { status: 404 })
+    }
 
-  await recordAudit(ctx, {
-    entityType: 'person_badge',
-    entityId: personId,
-    action: 'export',
-    summary: 'Printed an ID badge',
+    await recordAudit(ctx, {
+      entityType: 'person_badge',
+      entityId: personId,
+      action: 'export',
+      summary: 'Printed an ID badge',
+    })
+    return pdfResponse(rendered)
   })
-  return pdfResponse(rendered)
 }

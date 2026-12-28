@@ -15,6 +15,7 @@ import { pdfResponse, renderTrainingCredentialPdf } from '@/lib/training-credent
 import { trainingCertificateForRecord } from '@/lib/training-credential-access'
 import { isUuid } from '@/lib/list-params'
 import { isRouterPrefetch } from '@/lib/router-prefetch'
+import { withRenderShare } from '@/lib/pdf-route'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -39,22 +40,24 @@ export async function GET(
     return NextResponse.json({ error: result.error }, { status: result.status })
   }
 
-  const rendered = await renderTrainingCredentialPdf(ctx, result.certificateId, {
-    outputId,
-  })
-  if (!rendered) {
-    return NextResponse.json({ error: 'Training certificate not found.' }, { status: 404 })
-  }
+  return withRenderShare(ctx, async () => {
+    const rendered = await renderTrainingCredentialPdf(ctx, result.certificateId, {
+      outputId,
+    })
+    if (!rendered) {
+      return NextResponse.json({ error: 'Training certificate not found.' }, { status: 404 })
+    }
 
-  // Credential PDFs are personal-data exports — audit them like the CSV routes.
-  await recordAudit(ctx, {
-    entityType: 'training_record',
-    entityId: recordId,
-    action: 'export',
-    summary: 'Downloaded training credential PDF',
-    metadata: { certificateId: result.certificateId, outputId },
-    dedupKey: `training-record-credential-export:${result.certificateId}:${outputId ?? 'default'}`,
-  })
+    // Credential PDFs are personal-data exports — audit them like the CSV routes.
+    await recordAudit(ctx, {
+      entityType: 'training_record',
+      entityId: recordId,
+      action: 'export',
+      summary: 'Downloaded training credential PDF',
+      metadata: { certificateId: result.certificateId, outputId },
+      dedupKey: `training-record-credential-export:${result.certificateId}:${outputId ?? 'default'}`,
+    })
 
-  return pdfResponse(rendered)
+    return pdfResponse(rendered)
+  })
 }

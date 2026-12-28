@@ -6,7 +6,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
 import { loadEquipmentLabelData } from '@/lib/equipment-label-data'
 import { normalizeEquipmentLabelDesign } from '@/lib/equipment-label-design'
-import { pdfBufferResponse } from '@/lib/pdf-route'
+import { pdfBufferResponse, withRenderShare } from '@/lib/pdf-route'
 import { recordAudit } from '@/lib/audit'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isUuid } from '@/lib/list-params'
@@ -51,15 +51,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: 'Not found' }, { status: 404 })
   }
 
-  const pdf = await renderDesignDocumentsPdf(
-    result.labels.map((data) => ({ document: result.document, data })),
-    { title: 'Equipment QR label' },
-  )
-  await recordAudit(ctx, {
-    entityType: 'equipment',
-    entityId: id,
-    action: 'export',
-    summary: 'Downloaded the equipment QR label PDF',
+  return withRenderShare(ctx, async () => {
+    const pdf = await renderDesignDocumentsPdf(
+      result.labels.map((data) => ({ document: result.document, data })),
+      { title: 'Equipment QR label' },
+    )
+    await recordAudit(ctx, {
+      entityType: 'equipment',
+      entityId: id,
+      action: 'export',
+      summary: 'Downloaded the equipment QR label PDF',
+    })
+    return pdfBufferResponse(
+      pdf,
+      `equipment-label-${result.labels[0]!.equipmentAssetTag || id}.pdf`,
+    )
   })
-  return pdfBufferResponse(pdf, `equipment-label-${result.labels[0]!.equipmentAssetTag || id}.pdf`)
 }
