@@ -1,12 +1,26 @@
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { Database } from '@beaconhs/db'
 import { caCompleteSteps, correctiveActions } from '@beaconhs/db/schema'
-import { assertCan, type RequestContext } from '@beaconhs/tenant'
+import { assertCan, can, type RequestContext } from '@beaconhs/tenant'
 import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
 import { moduleFlowCommand, recordDomainEvent } from '@beaconhs/events'
 import { correctiveActionClosedEvent } from '@beaconhs/integrations'
 import { recordAuditInTransaction } from './audit'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
+
+/**
+ * Would this edit switch off a verification that the action still requires? That
+ * lets it close with nobody checking the work, so it is the verifier's decision.
+ */
+export function dropsRequiredVerification(
+  ctx: RequestContext,
+  before: { verificationRequired: boolean },
+  patch: { verificationRequired?: boolean | null },
+): boolean {
+  return (
+    before.verificationRequired && patch.verificationRequired === false && !can(ctx, 'ca.verify')
+  )
+}
 
 /** One atomic resolution path for the action screen and submitted inspection findings. */
 export async function resolveCorrectiveActionInTx(

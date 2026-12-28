@@ -571,7 +571,7 @@ export default async function CorrectiveActionPage({
                     field="verificationRequired"
                     label={tGenerated('m_169d0ac6296114')}
                     initialValue={ca.verificationRequired}
-                    disabled={locked}
+                    disabled={locked || (ca.verificationRequired && !can(ctx, 'ca.verify'))}
                   />
                 </div>
               </div>

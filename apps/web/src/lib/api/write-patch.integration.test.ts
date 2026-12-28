@@ -171,4 +171,18 @@ describe('API PATCH', () => {
     const [row] = await admin.db.select().from(table).where(eq(table.id, id))
     expect(row).toMatchObject({ ...body, ...kept })
   })
+
+  it('keeps a required verification unless the key may verify', async () => {
+    const off = () =>
+      patchEntity(ctx, 'corrective_actions', ids.action, { verificationRequired: false })
+    const required = async () =>
+      (
+        await admin.db.select().from(correctiveActions).where(eq(correctiveActions.id, ids.action))
+      )[0]!.verificationRequired
+    await expect(off()).rejects.toThrow('ca.verify')
+    expect(await required()).toBe(true)
+    ctx.permissions.add('ca.verify')
+    await off()
+    expect(await required()).toBe(false)
+  })
 })
