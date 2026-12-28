@@ -92,7 +92,7 @@ const DB_MAX_VALUE_BYTES = 16 * 1024 * 1024
 function rowBytes(row: unknown): number {
   if (typeof row === 'string' || Buffer.isBuffer(row)) {
     if (row.length >= DB_MAX_VALUE_BYTES) {
-      throw new Error('The database returned a single value of 16 MB or more. Narrow the query.')
+      throw new Error('The source returned a single value of 16 MB or more. Narrow the query.')
     }
     return row.length
   }
@@ -103,19 +103,19 @@ function rowBytes(row: unknown): number {
 }
 
 // Throws once the rows read on one connection pass either limit. A row is already in memory
-// when it is counted.
-function createRowBudget(): (row: unknown) => void {
+// when it is counted. Paged HTTP connectors use the same totals for one pull.
+export function createRowBudget(source = 'The database'): (row: unknown) => void {
   let rows = 0
   let bytes = 0
   return (row) => {
     rows += 1
     bytes += rowBytes(row)
     if (rows > DB_MAX_ROWS) {
-      throw new Error(`The database returned more than ${DB_MAX_ROWS} rows. Narrow the query.`)
+      throw new Error(`${source} returned more than ${DB_MAX_ROWS} rows. Narrow the query.`)
     }
     if (bytes > DB_MAX_BYTES) {
       throw new Error(
-        `The database returned more than ${DB_MAX_BYTES / 1024 / 1024} MB. Narrow the query.`,
+        `${source} returned more than ${DB_MAX_BYTES / 1024 / 1024} MB. Narrow the query.`,
       )
     }
   }

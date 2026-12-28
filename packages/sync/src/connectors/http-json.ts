@@ -19,6 +19,7 @@ import {
   splitName,
   type SourceRow,
 } from '../transform'
+import { createRowBudget } from '../db-drivers'
 import { secureFetch } from '../egress'
 
 type HttpMethod = 'GET' | 'POST'
@@ -356,6 +357,7 @@ export const httpJsonConnector: Connector = {
     const mapping = parseMapping(cfg.mappingJson)
     const render = createRowRenderer()
     const out: CanonicalRecord[] = []
+    const take = createRowBudget('The API')
     let cursor = cursorText(ctx.since?.default)
     let nextCursor: string | null = null
     let truncated = false
@@ -367,6 +369,7 @@ export const httpJsonConnector: Connector = {
       const rows = rowsAt(payload, cfg.recordsPath)
       ctx.log('info', `HTTP JSON page ${page + 1}: ${rows.length} row(s)`)
       for (const [position, row] of rows.entries()) {
+        take(row)
         try {
           const rec = mapRow(entity, cfg, mapping, row, render)
           if (rec) out.push(rec)
