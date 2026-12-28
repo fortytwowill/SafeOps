@@ -16,7 +16,7 @@ import { db, withSuperAdmin, withTenant } from '@beaconhs/db'
 import { syncConnections, syncRuns } from '@beaconhs/db/schema'
 import { materializeTenant } from '@beaconhs/compliance'
 import { enqueueScheduled } from '@beaconhs/jobs'
-import { getConnector, type RunSyncResult, runSync } from '@beaconhs/sync'
+import { getConnector, type RunSyncArgs, type RunSyncResult, runSync } from '@beaconhs/sync'
 
 // Friendly cadence keys (stored in sync_connections.schedule) → minutes.
 const CADENCE_MINUTES: Record<string, number> = {
@@ -89,10 +89,11 @@ export async function scanSyncConnections(now: Date = new Date()): Promise<SyncS
 export async function runSyncConnection(
   tenantId: string,
   connectionId: string,
-  trigger: 'scheduled' | 'manual',
+  trigger: RunSyncArgs['trigger'],
 ): Promise<RunSyncResult> {
   const result = await runSync({ db, tenantId, connectionId, trigger })
-  if (result.status !== 'error') {
+  // A preview writes nothing, so there is nothing to refresh after it.
+  if (result.status !== 'error' && trigger !== 'preview') {
     const [connection] = await withTenant(db, tenantId, (tx) =>
       tx
         .select({ key: syncConnections.connectorKey })

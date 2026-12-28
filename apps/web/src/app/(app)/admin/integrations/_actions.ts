@@ -7,7 +7,6 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { and, eq, isNull, sql } from 'drizzle-orm'
-import { db } from '@beaconhs/db'
 import {
   personTitleAssignments,
   equipmentTelemetryAssets,
@@ -16,13 +15,7 @@ import {
   tenantIntegrations,
 } from '@beaconhs/db/schema'
 import { can } from '@beaconhs/tenant'
-import {
-  type ConnectorRunContext,
-  getConnector,
-  runSync,
-  sealSecret,
-  unsealSecret,
-} from '@beaconhs/sync'
+import { type ConnectorRunContext, getConnector, sealSecret, unsealSecret } from '@beaconhs/sync'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { getDestination } from '@beaconhs/integrations'
@@ -387,7 +380,11 @@ export async function saveCsv(formData: FormData): Promise<void> {
   revalidatePath(`/admin/integrations/${id}`)
 }
 
-export async function runNow(formData: FormData): Promise<void> {
+/**
+ * Runs and previews both pull the whole source, so the worker does them: its
+ * queue limits how many run at once, and allows one per connection.
+ */
+async function queueSync(formData: FormData, trigger: 'manual' | 'preview'): Promise<void> {
   const ctx = await guard()
   if (!ctx) return
   const id = String(formData.get('id') ?? '')
@@ -398,38 +395,23 @@ export async function runNow(formData: FormData): Promise<void> {
     kind: 'sync_run',
     tenantId: ctx.tenantId,
     connectionId: id,
-    trigger: 'manual',
+    trigger,
   })
   await recordAudit(ctx, {
     entityType: 'sync_connection',
     entityId: id,
     action: 'update',
-    summary: 'Queued a manual sync run',
+    summary: trigger === 'preview' ? 'Queued a sync preview' : 'Queued a manual sync run',
   })
   revalidatePath(`/admin/integrations/${id}`)
 }
 
+export async function runNow(formData: FormData): Promise<void> {
+  await queueSync(formData, 'manual')
+}
+
 export async function previewNow(formData: FormData): Promise<void> {
-  const ctx = await guard()
-  if (!ctx) return
-  const id = String(formData.get('id') ?? '')
-  const conn = await loadConn(ctx, id)
-  if (!conn) return
-  const result = await runSync({
-    db,
-    tenantId: ctx.tenantId,
-    connectionId: id,
-    trigger: 'preview',
-    dryRun: true,
-  })
-  await recordAudit(ctx, {
-    entityType: 'sync_connection',
-    entityId: id,
-    action: 'update',
-    summary: `Previewed sync run (${result.status})`,
-    after: { runId: result.runId, status: result.status, stats: result.stats },
-  })
-  revalidatePath(`/admin/integrations/${id}`)
+  await queueSync(formData, 'preview')
 }
 
 // --- Typed actions (called from client islands) ---------------------------

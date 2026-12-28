@@ -14,7 +14,12 @@ export type ScheduledTick =
   | { kind: 'scheduled_flow_scan' }
   | { kind: 'training_class_reminder_scan' }
   | { kind: 'sync_scan' }
-  | { kind: 'sync_run'; tenantId: string; connectionId: string; trigger: 'scheduled' | 'manual' }
+  | {
+      kind: 'sync_run'
+      tenantId: string
+      connectionId: string
+      trigger: 'scheduled' | 'manual' | 'preview'
+    }
   | { kind: 'db_maintenance'; trigger?: 'scheduled' | 'manual' }
   | { kind: 'domain_event_outbox_scan' }
   | { kind: 'storage_object_deletion_scan' }
@@ -47,7 +52,7 @@ export function assertScheduledTick(data: ScheduledTick): void {
   if (data.kind === 'sync_run') {
     assertUuid(data.tenantId, 'Sync tenantId')
     assertUuid(data.connectionId, 'Sync connectionId')
-    if (data.trigger !== 'scheduled' && data.trigger !== 'manual') {
+    if (!['scheduled', 'manual', 'preview'].includes(data.trigger)) {
       throw new Error('Sync trigger is invalid.')
     }
   } else if (data.kind === 'db_maintenance') {
