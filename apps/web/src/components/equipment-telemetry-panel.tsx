@@ -13,7 +13,11 @@ import { requireRequestContext } from '@/lib/auth'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { mergeHref, parsePrefixedListParams, pickString } from '@/lib/list-params'
 import { formatDateTime } from '@/lib/datetime'
-import { TELEMETRY_HEALTH_LABELS, telemetryHealthSql } from '@/lib/equipment/telemetry'
+import {
+  positionSinceBinding,
+  TELEMETRY_HEALTH_LABELS,
+  telemetryHealthSql,
+} from '@/lib/equipment/telemetry'
 import { EquipmentTelemetryMap, type EquipmentMapPoint } from './equipment-telemetry-map'
 import { SearchInput } from './search-input'
 import { FilterChips } from './filter-bar'
@@ -95,7 +99,8 @@ export async function EquipmentTelemetryPanel({
     return { ...row, history, total: Number(total?.count ?? 0) }
   })
   if (!data) return null
-  const { asset, health } = data
+  const { health } = data
+  const asset = itemId ? positionSinceBinding(data.asset) : data.asset
   const points: EquipmentMapPoint[] = []
   if (asset.latitude !== null && asset.longitude !== null && asset.locationObservedAt) {
     const latestPoint = {

@@ -10,7 +10,7 @@ import type { RequestContext } from '@beaconhs/tenant'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { isUuid } from '@/lib/list-params'
 import { formatDateTime } from '@/lib/datetime'
-import { TELEMETRY_HEALTH_LABELS, telemetryHealthSql } from './telemetry'
+import { positionSinceBinding, TELEMETRY_HEALTH_LABELS, telemetryHealthSql } from './telemetry'
 
 /** Shared tenant/scoped, paginated tracker query for the map and dashboard. */
 export async function loadEquipmentMap(
@@ -87,7 +87,11 @@ export async function loadEquipmentMap(
       .innerJoin(syncConnections, eq(syncConnections.id, assets.connectionId))
       .where(visible)
       .orderBy(asc(syncConnections.name))
-    return { rows, sources, total: Number(total?.count ?? 0) }
+    return {
+      rows: rows.map((row) => ({ ...row, asset: positionSinceBinding(row.asset) })),
+      sources,
+      total: Number(total?.count ?? 0),
+    }
   })
 }
 
