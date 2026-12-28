@@ -9,6 +9,26 @@ const RENDER_TEST_TIMEOUT_MS = 180_000
 
 describe('design studio PNG rendering', () => {
   it(
+    'renders only the two card faces and refuses a poster-sized one',
+    async () => {
+      const card = createWalletDesignDocument({
+        primary: '#174033',
+        accent: '#d98a1f',
+        paper: '#f7fbf7',
+        typeface: 'technical',
+      })
+      const data = { tenantName: 'SafeOps', recipientFullName: 'Alex', credentialName: 'Card' }
+      const [front, back] = card.artboards
+      const render = (artboards: typeof card.artboards) =>
+        renderDesignDocumentPngs({ document: { ...card, artboards }, data, dpi: 300 })
+
+      await expect(render([{ ...front!, width: 40, height: 13 }])).rejects.toThrow(/too large/)
+      expect(await render([front!, back!, { ...front!, id: 'extra' }])).toHaveLength(2)
+    },
+    RENDER_TEST_TIMEOUT_MS,
+  )
+
+  it(
     'renders both CR80 faces at printer resolution',
     async () => {
       const document = createWalletDesignDocument({
