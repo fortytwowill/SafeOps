@@ -668,7 +668,7 @@ function builderResponseRecordPath(options: {
       tags: [tag],
       operationId: `update_${suffix}_response`,
       summary: options.app ? `Update ${options.app.name} response` : 'Update Builder app response',
-      description: `Replace the response \`data\`, merge a partial \`fields\` object, or update response metadata. Revalidates the response and recomputes compliance. Requires permission \`${BUILDER_APP_UPDATE_PERMISSION}\`.`,
+      description: `Replace the response \`data\`, merge a partial \`fields\` object, or update response metadata. Revalidates the response and recomputes compliance. Requires permissions \`${BUILDER_APP_UPDATE_PERMISSION}\` and \`${BUILDER_APP_READ_PERMISSION}\`.`,
       'x-beaconhs-required-permission': BUILDER_APP_UPDATE_PERMISSION,
       ...(options.app ? { 'x-beaconhs-builder-app-key': options.app.key } : {}),
       security: [{ bearerAuth: [] }],
