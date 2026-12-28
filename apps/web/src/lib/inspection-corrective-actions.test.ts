@@ -5,13 +5,13 @@ import {
   assertInspectionStatusTransitionInTx,
 } from '../app/(app)/inspections/_lib'
 import { correctiveActions } from '@beaconhs/db/schema'
-const mocks = vi.hoisted(() => ({ resolve: vi.fn(), resume: vi.fn() }))
+const mocks = vi.hoisted(() => ({ resolve: vi.fn(), resume: vi.fn(), canSee: vi.fn() }))
 vi.mock('./corrective-action-resolution', () => ({
   resolveCorrectiveActionInTx: mocks.resolve,
   resumeCorrectiveActionInTx: mocks.resume,
 }))
 vi.mock('./audit', () => ({ recordAuditInTransaction: vi.fn() }))
-vi.mock('@beaconhs/tenant/visibility', () => ({ canSeeRecord: vi.fn().mockResolvedValue(true) }))
+vi.mock('@beaconhs/tenant/visibility', () => ({ canSeeRecord: mocks.canSee }))
 vi.mock('./reference', () => ({ nextReference: vi.fn().mockResolvedValue('CA-TEST') }))
 vi.mock('./attachment-validation', () => ({ validateTenantImageAttachmentIdsInTx: vi.fn() }))
 vi.mock('@beaconhs/compliance', () => ({ materializeEvidenceTargetObligations: vi.fn() }))
@@ -21,8 +21,15 @@ vi.mock('@beaconhs/events', () => ({
   moduleFlowCommand: vi.fn(),
 }))
 vi.mock('@beaconhs/integrations', () => ({ correctiveActionCreatedEvent: vi.fn() }))
-vi.mock('@beaconhs/tenant', () => ({ assertCan: vi.fn() }))
-const ctx = { tenantId: 'tenant-a', membership: { id: 'inspector-a' } } as RequestContext
+vi.mock('@beaconhs/tenant', () => ({
+  assertCan: vi.fn(),
+  can: (who: RequestContext, permission: string) => who.permissions.has(permission),
+}))
+const ctx = {
+  tenantId: 'tenant-a',
+  membership: { id: 'inspector-a' },
+  permissions: new Set(['ca.update']),
+} as unknown as RequestContext
 function setup(
   options: {
     corrected?: string | null
@@ -100,6 +107,7 @@ function setup(
 }
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.canSee.mockResolvedValue(true)
   mocks.resolve.mockResolvedValue({ ok: true })
   mocks.resume.mockResolvedValue({ ok: true })
 })
@@ -168,6 +176,17 @@ describe('inspection finding action lifecycle', () => {
       expect.objectContaining({ allowPendingVerification: true }),
     )
     expect(db.inserts).toHaveLength(0)
+  })
+  it('leaves an open action alone when the inspector may not update or see it', async () => {
+    const reader = { ...ctx, permissions: new Set<string>() } as RequestContext
+    let db = setup({ linked: true })
+    await syncInspectionCorrectiveActionsOnSubmitInTx(db.tx, reader, 'record-a')
+    expect(db.updates).toHaveLength(0)
+
+    mocks.canSee.mockResolvedValue(false)
+    db = setup({ linked: true })
+    await syncInspectionCorrectiveActionsOnSubmitInTx(db.tx, ctx, 'record-a')
+    expect(db.updates).toHaveLength(0)
   })
   it('does not treat free-text action notes as completed work', async () => {
     const db = setup({ linked: true })

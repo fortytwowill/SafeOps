@@ -7,7 +7,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { and, eq, isNull, sql } from 'drizzle-orm'
-import { assertCan, type RequestContext } from '@beaconhs/tenant'
+import { can, assertCan, type RequestContext } from '@beaconhs/tenant'
 import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
 import { moduleFlowCommand, recordDomainEvent, recordModuleFlowEvent } from '@beaconhs/events'
 import { correctiveActionCreatedEvent } from '@beaconhs/integrations'
@@ -336,17 +336,18 @@ async function syncCorrectiveActionForCriterionInTx(
       if (existing.locked || existing.status === 'closed' || existing.status === 'cancelled') {
         return { caId: existing.id, created: false }
       }
+      const visible = await canSeeRecord(ctx, tx, {
+        prefix: 'ca',
+        ownerIds: [existing.ownerTenantUserId],
+        siteId: existing.siteOrgUnitId,
+      })
       if (row.c.correctedOn || existing.status === 'pending_verification') {
         assertCan(ctx, 'ca.update')
-        if (
-          !(await canSeeRecord(ctx, tx, {
-            prefix: 'ca',
-            ownerIds: [existing.ownerTenantUserId],
-            siteId: existing.siteOrgUnitId,
-          }))
-        ) {
-          throw new Error('Corrective action not found.')
-        }
+        if (!visible) throw new Error('Corrective action not found.')
+      } else if (!visible || !can(ctx, 'ca.update')) {
+        // Many inspectors may not edit actions. They can still resubmit the inspection; the
+        // action stays as the people who manage it left it.
+        return { caId: existing.id, created: false }
       }
       const ownerTenantUserId = row.c.assignedToTenantUserId ?? existing.ownerTenantUserId
       const changed =
