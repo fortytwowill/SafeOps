@@ -223,3 +223,46 @@ it('counts the minimum time of one lesson at a time and keeps it across visits',
       .where(inArray(trainingLessons.id, [first, second]))
   }
 })
+
+it.each([
+  ['deactivated', { active: false }],
+  ['deleted', { deletedAt: new Date() }],
+  ['detached from the course', { courseId: null }],
+])(
+  'issues no record for an attempt held open until its assessment was %s',
+  async (_how, retired) => {
+    await expect(startAssessmentAttempt(form(plainTypeId))).rejects.toThrow('NEXT_REDIRECT')
+    const [attempt] = await ctx.db((tx) => tx.select().from(trainingAssessments))
+    const set = (fields: object) =>
+      admin.db
+        .update(trainingAssessmentTypes)
+        .set(fields)
+        .where(eq(trainingAssessmentTypes.id, plainTypeId))
+    await set(retired)
+    try {
+      expect(await submitAssessmentAttempt(attempt!.id)).toEqual({
+        ok: false,
+        error: expect.stringContaining('no longer in use'),
+      })
+    } finally {
+      await set({ active: true, deletedAt: null, courseId })
+    }
+    expect(await submitAssessmentAttempt(attempt!.id)).toEqual({ ok: true })
+  },
+)
+
+it('issues no record for a deleted course', async () => {
+  await expect(startAssessmentAttempt(form(plainTypeId))).rejects.toThrow('NEXT_REDIRECT')
+  const [attempt] = await ctx.db((tx) => tx.select().from(trainingAssessments))
+  const setDeleted = (deletedAt: Date | null) =>
+    admin.db.update(trainingCourses).set({ deletedAt }).where(eq(trainingCourses.id, courseId))
+  await setDeleted(new Date())
+  try {
+    expect(await submitAssessmentAttempt(attempt!.id)).toEqual({
+      ok: false,
+      error: expect.stringContaining('was deleted'),
+    })
+  } finally {
+    await setDeleted(null)
+  }
+})
