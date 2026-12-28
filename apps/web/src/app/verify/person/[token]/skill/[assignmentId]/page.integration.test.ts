@@ -55,15 +55,13 @@ async function addFile(kind: string) {
       filename: 'f.pdf',
     })
     .returning()
-  await admin.db
-    .insert(trainingSkillAssignmentFiles)
-    .values({
-      tenantId,
-      skillAssignmentId: assignmentId,
-      attachmentId: file!.id,
-      label: kind,
-      kind,
-    })
+  await admin.db.insert(trainingSkillAssignmentFiles).values({
+    tenantId,
+    skillAssignmentId: assignmentId,
+    attachmentId: file!.id,
+    label: kind,
+    kind,
+  })
   return file!
 }
 const setSkill = (evidenceAttachmentId: string | null) =>
