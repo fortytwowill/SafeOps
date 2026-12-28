@@ -53,6 +53,7 @@ import {
   assignRole,
   clearPermissionOverride,
   inviteUser,
+  removeAssignment,
   removeMember,
   resendInvite,
   sendMemberPasswordReset,
@@ -60,6 +61,7 @@ import {
   setPermissionOverride,
   setUserPersonLink,
   startImpersonation,
+  updateMemberDisplayName,
 } from '@/app/(app)/admin/users/_actions'
 import { sendMembershipInviteEmail } from '@/lib/invite-email'
 import { actorMayImpersonate } from '@/lib/impersonation'
@@ -282,6 +284,46 @@ describe('granting access to another member', () => {
       inviteUser(form({ email, roleId: role.powerful, scope: everyone })),
     ).rejects.toThrow(CEILING)
     expect(await admin.db.select().from(users).where(eq(users.email, email))).toEqual([])
+  })
+
+  it('leaves the membership of a super-admin to super-admins', async () => {
+    const setSuperAdmin = (isSuperAdmin: boolean) =>
+      admin.db.update(users).set({ isSuperAdmin }).where(eq(users.id, target.user))
+    const membershipId = target.member
+    await admin.db.insert(roleAssignments).values({
+      tenantId,
+      tenantUserId: membershipId,
+      roleId: role.reader,
+      scope: { type: 'self' },
+    })
+    const permission = 'documents.read'
+    await admin.db
+      .insert(userPermissionOverrides)
+      .values({ tenantId, tenantUserId: membershipId, permission, effect: 'deny' })
+    const [assignment] = await admin.db
+      .select()
+      .from(roleAssignments)
+      .where(eq(roleAssignments.tenantUserId, membershipId))
+    await setSuperAdmin(true)
+    try {
+      for (const change of [
+        () => updateMemberDisplayName(form({ membershipId, displayName: 'Renamed' })),
+        () => assignRole(form({ membershipId, roleId: role.reader, scope: everyone })),
+        () => setPermissionOverride(form({ membershipId, permission, effect: 'grant' })),
+        () => clearPermissionOverride(form({ membershipId, permission })),
+      ])
+        await expect(change()).rejects.toThrow(SUPER_ADMIN)
+      await removeAssignment(form({ membershipId, assignmentId: assignment!.id }))
+      expect(await rolesOf(membershipId)).toEqual([role.reader])
+      expect(await overridesOf(membershipId)).toEqual([`deny ${permission}`])
+      const [member] = await admin.db
+        .select()
+        .from(tenantUsers)
+        .where(eq(tenantUsers.id, membershipId))
+      expect(member!.displayName).toBeNull()
+    } finally {
+      await setSuperAdmin(false)
+    }
   })
 
   it('leaves inviting a super-admin account to super-admins', async () => {
