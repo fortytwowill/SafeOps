@@ -298,7 +298,7 @@ worker and database scripts load it with `--env-file`; shell exports win.
 | `VAPID_PUBLIC_KEY`             | Web Push VAPID public key.                                                                                                    |
 | `VAPID_PRIVATE_KEY`            | Web Push VAPID private key.                                                                                                   |
 | `VAPID_SUBJECT`                | Web Push VAPID subject: the operator's own `mailto:` or `https:` contact. Required with both keys; push stays off without it. |
-| `SYNC_DATABASE_HOST_ALLOWLIST` | Comma-separated private hosts the SQL connector may reach.                                                                    |
+| `SYNC_DATABASE_HOST_ALLOWLIST` | Comma-separated private `host` or `host:port` entries the SQL connector may reach.                                            |
 | `SENTRY_DSN`                   | Sentry ingestion DSN.                                                                                                         |
 | `SENTRY_ENVIRONMENT`           | Environment label sent to Sentry.                                                                                             |
 | `TENANT_PLUGIN_INSTALLATIONS`  | JSON array of tenant-bound operator plugin modules.                                                                           |

@@ -244,17 +244,26 @@ test('database connections reject private hosts and unencrypted credentials befo
 
 test('database host allowlist is exact and still requires TLS identity for IP literals', async () => {
   assert.equal(
-    isDatabaseHostAllowlisted('10.20.30.40', ' 10.20.30.40, SQL.internal.example '),
+    isDatabaseHostAllowlisted('10.20.30.40', 5432, ' 10.20.30.40, SQL.internal.example '),
     true,
   )
   assert.equal(
-    isDatabaseHostAllowlisted('sql.internal.example', '10.20.30.40, SQL.internal.example'),
+    isDatabaseHostAllowlisted('sql.internal.example', 1433, '10.20.30.40, SQL.internal.example'),
     true,
   )
-  assert.equal(isDatabaseHostAllowlisted('10.20.30.41', '10.20.30.40'), false)
+  assert.equal(isDatabaseHostAllowlisted('10.20.30.41', 5432, '10.20.30.40'), false)
+  for (const [host, entry] of [
+    ['10.20.30.40', '10.20.30.40:5432'],
+    ['sql.internal.example', 'SQL.internal.example:5432'],
+    ['fd00::1', '[fd00::1]:5432'],
+  ] as const) {
+    assert.equal(isDatabaseHostAllowlisted(host, 5432, entry), true)
+    assert.equal(isDatabaseHostAllowlisted(host, 22, entry), false)
+  }
+  assert.equal(isDatabaseHostAllowlisted('fd00::1', 22, 'fd00::1'), true)
 
   const previous = process.env.SYNC_DATABASE_HOST_ALLOWLIST
-  process.env.SYNC_DATABASE_HOST_ALLOWLIST = '10.20.30.40,127.0.0.1'
+  process.env.SYNC_DATABASE_HOST_ALLOWLIST = '10.20.30.40,127.0.0.1,10.20.30.50:1433'
   const base = {
     dbKind: 'postgres' as const,
     database: 'app',
@@ -269,6 +278,10 @@ test('database host allowlist is exact and still requires TLS identity for IP li
     await assert.rejects(
       connectDb({ ...base, host: '10.20.30.40', ssl: true }),
       /TLS certificate host name/,
+    )
+    await assert.rejects(
+      connectDb({ ...base, host: '10.20.30.50', ssl: true, tlsServerName: 'sql.example.com' }),
+      /blocked non-public/,
     )
     await assert.rejects(
       connectDb({ ...base, host: '192.168.1.9', ssl: true, tlsServerName: 'sql.example.com' }),
