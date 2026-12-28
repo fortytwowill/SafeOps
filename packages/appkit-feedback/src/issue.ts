@@ -15,6 +15,17 @@ export function normalizeIssueSeverity(value: unknown): IssueSeverity | undefine
     : undefined
 }
 
+/** Reported text as a code block, so its @mentions, references, links and images stay plain. */
+function plainBlock(text: string): string {
+  const longest = Math.max(2, ...[...text.matchAll(/`+/g)].map((run) => run[0].length))
+  const fence = '`'.repeat(longest + 1)
+  return `${fence}text\n${text}\n${fence}`
+}
+
+function plainLine(text: string): string {
+  return `\`${text.replace(/[`\s]+/g, ' ').trim()}\``
+}
+
 export function formatIssueBody(input: {
   whatHappened: string
   expected?: string
@@ -25,21 +36,23 @@ export function formatIssueBody(input: {
 }): string {
   const lines = [
     '## What happened',
-    input.whatHappened.trim() || 'A product defect was reported from the in-app reporter.',
+    plainBlock(
+      input.whatHappened.trim() || 'A product defect was reported from the in-app reporter.',
+    ),
     '',
   ]
   if (input.expected?.trim()) {
-    lines.push('## Expected', input.expected.trim(), '')
+    lines.push('## Expected', plainBlock(input.expected.trim()), '')
   }
   lines.push(
     '## Where',
-    `- Surface: ${input.surface?.trim() || 'Unspecified'}`,
-    `- Route: ${input.pathname}`,
+    `- Surface: ${plainLine(input.surface?.trim() || 'Unspecified')}`,
+    `- Route: ${plainLine(input.pathname)}`,
   )
-  if (input.appVersion?.trim()) lines.push(`- App version: ${input.appVersion.trim()}`)
+  if (input.appVersion?.trim()) lines.push(`- App version: ${plainLine(input.appVersion)}`)
   lines.push('')
   if (input.notes?.trim()) {
-    lines.push('## Notes', input.notes.trim(), '')
+    lines.push('## Notes', plainBlock(input.notes.trim()), '')
   }
   lines.push('---', 'Filed from the in-app reporter. Personal and tenant data removed.')
   return lines.join('\n')
