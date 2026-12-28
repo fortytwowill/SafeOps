@@ -264,7 +264,12 @@ export async function attachSkillFile(args: {
     const [assignment] = await tx
       .select({ id: trainingSkillAssignments.id })
       .from(trainingSkillAssignments)
-      .where(eq(trainingSkillAssignments.id, input.assignmentId))
+      .where(
+        and(
+          eq(trainingSkillAssignments.id, input.assignmentId),
+          isNull(trainingSkillAssignments.deletedAt),
+        ),
+      )
       .for('update')
       .limit(1)
     if (!assignment) return { ok: false as const, error: 'Skill assignment not found.' }
@@ -335,7 +340,12 @@ export async function deleteSkillAssignmentFile(formData: FormData): Promise<voi
     const [assignment] = await tx
       .select({ id: trainingSkillAssignments.id })
       .from(trainingSkillAssignments)
-      .where(eq(trainingSkillAssignments.id, assignmentId))
+      .where(
+        and(
+          eq(trainingSkillAssignments.id, assignmentId),
+          isNull(trainingSkillAssignments.deletedAt),
+        ),
+      )
       .for('update')
       .limit(1)
     if (!assignment) throw new Error('Skill assignment not found.')

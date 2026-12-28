@@ -433,7 +433,7 @@ export default async function TrainingRecordPage({
                       </CardTitle>
                       <GeneratedValue
                         value={
-                          canRecord ? (
+                          canRecord && !isRevoked ? (
                             <Link href={`${basePath}?tab=attachments&drawer=upload-file`}>
                               <Button size="sm">
                                 <Plus size={14} /> <GeneratedText id="m_03cb1d648a3cb1" />
@@ -537,7 +537,7 @@ export default async function TrainingRecordPage({
                                           >
                                             <GeneratedText id="m_0871fb8eeeedd0" />
                                           </a>
-                                          {canRecord ? (
+                                          {canRecord && !isRevoked ? (
                                             <form action={deleteTrainingRecordFile}>
                                               <input type="hidden" name="id" value={file.id} />
                                               <input type="hidden" name="recordId" value={id} />
@@ -600,7 +600,7 @@ export default async function TrainingRecordPage({
             }
           />
         </div>
-        {canRecord ? (
+        {canRecord && !isRevoked ? (
           <TrainingRecordFilesDrawer
             recordId={id}
             open={drawer === 'upload-file'}
