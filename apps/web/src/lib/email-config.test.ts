@@ -69,6 +69,37 @@ describe('email provider configuration', () => {
     expect(switched.keyNonce).toBeUndefined()
   })
 
+  it('drops the SMTP password when the server or account it belongs to changes', () => {
+    const smtp: EmailSettingsInput = {
+      ...input,
+      provider: 'smtp',
+      smtpHost: 'smtp.example.com',
+      smtpPort: 587,
+      smtpUsername: 'mailer',
+    }
+    const previous: RawEmailConfig = {
+      provider: 'smtp',
+      smtpHost: 'smtp.example.com',
+      smtpPort: 587,
+      smtpUsername: 'mailer',
+      keyCiphertext: 'smtp-ciphertext',
+      keyNonce: 'smtp-nonce',
+    }
+    const kept = mergeEmailConfig(previous, { ...smtp, fromName: 'New name' })
+    expect(kept).toMatchObject({ keyCiphertext: 'smtp-ciphertext', keyNonce: 'smtp-nonce' })
+
+    for (const change of [
+      { smtpHost: 'mail.attacker.example' },
+      { smtpPort: 2525 },
+      { smtpUsername: 'other' },
+    ]) {
+      const moved = mergeEmailConfig(previous, { ...smtp, ...change })
+      expect(moved.keyCiphertext).toBeUndefined()
+      expect(moved.keyNonce).toBeUndefined()
+      expect(() => validateStoredEmailConfig(moved)).toThrow('SMTP username and password')
+    }
+  })
+
   it('requires a new credential when an enabled configuration changes providers', () => {
     const switched = mergeEmailConfig(
       {
