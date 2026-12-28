@@ -3,10 +3,19 @@ import { expect, it, vi } from 'vitest'
 import type { RequestContext } from '@beaconhs/tenant'
 
 const generate = vi.hoisted(() => vi.fn())
+const hourly = vi.hoisted(() => ({ fails: false }))
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/auth', () => ({ requireRequestContext: async () => null }))
 vi.mock('@/lib/audit', () => ({ recordAudit: vi.fn() }))
 vi.mock('@/lib/briefs/generate', () => ({ generateBriefRunNow: generate }))
+vi.mock('@beaconhs/jobs/rate-limit', async (original) => {
+  const actual = await original<typeof import('@beaconhs/jobs/rate-limit')>()
+  const consumeRateLimit: typeof actual.consumeRateLimit = async (input) => {
+    if (hourly.fails) throw new Error('Redis is down')
+    return actual.consumeRateLimit(input)
+  }
+  return { ...actual, consumeRateLimit }
+})
 import { generateBriefRunApi } from './briefs'
 
 const redisUrl = process.env.REDIS_URL
@@ -58,4 +67,13 @@ it('limits the runs of a workspace per hour', async () => {
   for (let i = 0; i < 60; i++) await start(tenantId).catch(() => undefined)
   expect(generate).toHaveBeenCalledTimes(60)
   await expect(start(tenantId)).rejects.toMatchObject(limited)
+})
+
+it('frees the place of a run whose hourly check failed', async () => {
+  const tenantId = randomUUID()
+  generate.mockReset().mockRejectedValue(new Error('reached the model'))
+  hourly.fails = true
+  for (let i = 0; i < 2; i++) await expect(start(tenantId)).rejects.toMatchObject({ status: 503 })
+  hourly.fails = false
+  await expect(start(tenantId)).rejects.toThrow('reached the model')
 })
