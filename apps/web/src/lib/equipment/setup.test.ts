@@ -69,6 +69,38 @@ describe('guided equipment creation', () => {
       ),
     ).toBeNull()
   })
+  it('checks many rules against many counters without scanning the list for each rule', () => {
+    let reads = 0
+    const meters = Array.from({ length: 2_000 }, (_, index) => ({
+      get id() {
+        reads++
+        return `counter-${index}`
+      },
+      name: 'Counter',
+      unit: 'cycles',
+      value: index,
+    }))
+    const rule = { kind: 'meter' as const, meter: 'counter-1999', every: 10, dueAt: 10 }
+    const value = {
+      ...emptyEquipmentSetup('request'),
+      maintenanceRequired: true,
+      maintenance: [
+        {
+          name: 'Service',
+          rules: Array.from({ length: 1_000 }, () => rule),
+          match: 'any' as const,
+          isActive: true,
+          meters,
+        },
+      ],
+    }
+    expect(equipmentSetupStepError(value, 3)).toBeNull()
+    expect(reads).toBeLessThan(10_000)
+    const missing = { ...value.maintenance[0]!, rules: [{ ...rule, meter: 'unknown' }] }
+    expect(equipmentSetupStepError({ ...value, maintenance: [missing] }, 3)).toMatch(
+      /each active custom counter/,
+    )
+  })
   it('shows only category-enabled groups and requires an explicit explanation for missing essentials', () => {
     const value = { ...emptyEquipmentSetup('request'), fields: { serialNumber: 'SN' } }
     expect(equipmentSetupSectionsError(value, [])).toBeNull()
