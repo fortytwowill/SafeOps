@@ -371,6 +371,8 @@ type HttpProvider = 'Resend' | 'SendGrid' | 'Mailgun' | 'Postmark'
 type ProviderLabel = HttpProvider | 'SMTP'
 
 const TRANSPORT_TIMEOUT_MS = 30_000
+// The SMTP socket limits only notice silence; this bounds a server that keeps talking.
+const SMTP_SEND_TIMEOUT_MS = 120_000
 
 function sanitizedText(value: string, redactions: string[] = []): string {
   let printable = ''
@@ -758,6 +760,7 @@ async function sendSmtp(
 
   // Dynamic import keeps nodemailer out of the load path unless SMTP is used.
   const nodemailer = (await import('nodemailer')).default
+  const signal = AbortSignal.timeout(SMTP_SEND_TIMEOUT_MS)
   let info: { messageId?: unknown }
   try {
     const tx = nodemailer.createTransport(connectionOptions)
@@ -773,8 +776,12 @@ async function sendSmtp(
         content: Buffer.from(a.content, 'base64'),
         contentType: a.contentType,
       })),
+      signal,
     })
   } catch (error) {
+    if (signal.aborted) {
+      throw new Error(`SMTP: request timed out after ${SMTP_SEND_TIMEOUT_MS / 1000} seconds`)
+    }
     throw providerOperationError('SMTP', error, redactions)
   }
   const id = typeof info.messageId === 'string' ? info.messageId.trim() : ''
