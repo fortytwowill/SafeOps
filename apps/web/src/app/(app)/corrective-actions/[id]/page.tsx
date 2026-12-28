@@ -717,7 +717,12 @@ export default async function CorrectiveActionPage({
             </>
           }
         >
-          <AddStepBody caId={id} formId="ca-add-step-form" closeHref={`${basePath}#section-work`} />
+          <AddStepBody
+            canVerify={can(ctx, 'ca.verify')}
+            caId={id}
+            formId="ca-add-step-form"
+            closeHref={`${basePath}#section-work`}
+          />
         </UrlDrawer>
 
         <UrlDrawer

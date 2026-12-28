@@ -539,6 +539,7 @@ export async function appendCompleteStep(args: {
 }): Promise<ActionResult> {
   const ctx = await requireRequestContext()
   assertCan(ctx, 'ca.update')
+  if (args.kind === 'verification') assertCan(ctx, 'ca.verify')
   const ca = await loadCA(ctx, args.caId)
   if (!ca) return { ok: false, error: 'Corrective action not found.' }
   const lockErr = assertNotLocked(ca)
