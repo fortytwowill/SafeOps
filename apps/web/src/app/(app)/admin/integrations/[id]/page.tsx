@@ -9,7 +9,7 @@ import Link from 'next/link'
 import { SmartBackLink } from '@/components/smart-back-link'
 import { notFound, redirect } from 'next/navigation'
 import { and, count, desc, eq, ilike, isNull, or } from 'drizzle-orm'
-import { Clock, Eye, Play, Settings2 } from 'lucide-react'
+import { Clock, Settings2 } from 'lucide-react'
 import {
   Button,
   Card,
@@ -35,7 +35,8 @@ import { TableToolbar } from '@/components/table-toolbar'
 import { RunPill } from '../_pills'
 import { DbMapper } from './_db-mapper'
 import { NangoConnect } from './_nango-connect'
-import { previewNow, runNow, saveConfig, saveCsv, saveSchedule, saveSyncPolicy } from '../_actions'
+import { SyncButtons } from './_sync-buttons.client'
+import { saveConfig, saveCsv, saveSchedule, saveSyncPolicy } from '../_actions'
 import { ConnectionNameForm } from './_connection-name-form'
 import { TabNav, pickActiveTab } from '@/components/tab-nav'
 import { EquipmentTelemetryRunStats } from '@/components/equipment-telemetry-run-stats'
@@ -179,26 +180,7 @@ export default async function ConnectionPage({
               <GeneratedValue value={summary?.name ?? conn.connectorKey} />
             </p>
           </div>
-          <GeneratedValue
-            value={
-              summary ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <form action={previewNow}>
-                    <input type="hidden" name="id" value={conn.id} />
-                    <Button type="submit" variant="outline">
-                      <Eye size={14} /> <GeneratedText id="m_11d37007232de5" />
-                    </Button>
-                  </form>
-                  <form action={runNow}>
-                    <input type="hidden" name="id" value={conn.id} />
-                    <Button type="submit" variant="outline">
-                      <Play size={14} /> <GeneratedText id="m_088d61d7784bcf" />
-                    </Button>
-                  </form>
-                </div>
-              ) : null
-            }
-          />
+          <GeneratedValue value={summary ? <SyncButtons connectionId={conn.id} /> : null} />
         </div>
 
         <TabNav

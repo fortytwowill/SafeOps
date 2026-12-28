@@ -107,6 +107,24 @@ export async function enqueueScheduled(name: string, data: ScheduledTick, option
   return getScheduledQueue().add(name, data, normalizedOptions)
 }
 
+/**
+ * Queue a run someone asked for. A connection holds one job at a time and BullMQ
+ * silently ignores a second one, so read the job back to tell whether it is ours.
+ */
+export async function enqueueRequestedSync(
+  data: Omit<Extract<ScheduledTick, { kind: 'sync_run' }>, 'kind'>,
+): Promise<boolean> {
+  const job = await enqueueScheduled('sync_run', { kind: 'sync_run', ...data })
+  const stored = await getScheduledQueue().getJob(job.id!)
+  // Already gone: the worker took it and finished.
+  return (
+    !stored ||
+    (stored.timestamp === job.timestamp &&
+      stored.data.kind === 'sync_run' &&
+      stored.data.trigger === data.trigger)
+  )
+}
+
 const SCHEDULES: Array<{
   name: string
   data: ScheduledTick

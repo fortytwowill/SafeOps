@@ -384,19 +384,23 @@ export async function saveCsv(formData: FormData): Promise<void> {
  * Runs and previews both pull the whole source, so the worker does them: its
  * queue limits how many run at once, and allows one per connection.
  */
-async function queueSync(formData: FormData, trigger: 'manual' | 'preview'): Promise<void> {
+export async function queueSync(
+  id: string,
+  trigger: 'manual' | 'preview',
+): Promise<{ ok: true } | { ok: false; error: string }> {
   const ctx = await guard()
-  if (!ctx) return
-  const id = String(formData.get('id') ?? '')
-  const conn = await loadConn(ctx, id)
-  if (!conn) return
-  const { enqueueScheduled } = await import('@beaconhs/jobs')
-  await enqueueScheduled('sync_run', {
-    kind: 'sync_run',
-    tenantId: ctx.tenantId,
-    connectionId: id,
-    trigger,
-  })
+  const conn = ctx && (await loadConn(ctx, id))
+  if (!conn || (trigger !== 'manual' && trigger !== 'preview')) {
+    return { ok: false, error: 'Connection not found.' }
+  }
+  const { enqueueRequestedSync } = await import('@beaconhs/jobs')
+  if (!(await enqueueRequestedSync({ tenantId: ctx.tenantId, connectionId: id, trigger }))) {
+    return {
+      ok: false,
+      error:
+        'A run or preview of this connection is already waiting or in progress. Try again when it has finished.',
+    }
+  }
   await recordAudit(ctx, {
     entityType: 'sync_connection',
     entityId: id,
@@ -404,14 +408,7 @@ async function queueSync(formData: FormData, trigger: 'manual' | 'preview'): Pro
     summary: trigger === 'preview' ? 'Queued a sync preview' : 'Queued a manual sync run',
   })
   revalidatePath(`/admin/integrations/${id}`)
-}
-
-export async function runNow(formData: FormData): Promise<void> {
-  await queueSync(formData, 'manual')
-}
-
-export async function previewNow(formData: FormData): Promise<void> {
-  await queueSync(formData, 'preview')
+  return { ok: true }
 }
 
 // --- Typed actions (called from client islands) ---------------------------
