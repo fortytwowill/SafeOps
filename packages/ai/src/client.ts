@@ -12,6 +12,7 @@ import {
   validateOutboundRequestConfiguration,
 } from '@beaconhs/sync/egress'
 import { generateText, wrapLanguageModel, type LanguageModel } from 'ai'
+import { totalDeadlineMiddleware } from './deadline'
 import { meteringMiddleware, type AiUsageSink } from './metering'
 
 type ProviderLanguageModel = Parameters<typeof wrapLanguageModel>[0]['model']
@@ -19,6 +20,7 @@ type ProviderLanguageModel = Parameters<typeof wrapLanguageModel>[0]['model']
 const MAX_AI_REQUEST_BYTES = 16 * 1024 * 1024
 const MAX_AI_RESPONSE_BYTES = 16 * 1024 * 1024
 const AI_REQUEST_TIMEOUT_MS = 120_000
+const AI_GENERATE_DEADLINE_MS = 5 * 60_000
 
 export type AiProvider =
   | 'anthropic'
@@ -368,15 +370,20 @@ export function getModel(
   // `custom` has no default model — without an explicit one, AI stays disabled.
   if (!modelId) return null
   const model = providerModel(config, spec, modelId)
-  if (!model || !config.usage) return model
+  if (!model) return null
+  const deadline = totalDeadlineMiddleware(AI_GENERATE_DEADLINE_MS)
+  if (!config.usage) return wrapLanguageModel({ model, middleware: deadline })
   return wrapLanguageModel({
     model,
-    middleware: meteringMiddleware(config.usage, {
-      feature,
-      tier,
-      provider: config.provider,
-      model: modelId,
-    }),
+    middleware: [
+      deadline,
+      meteringMiddleware(config.usage, {
+        feature,
+        tier,
+        provider: config.provider,
+        model: modelId,
+      }),
+    ],
   })
 }
 
