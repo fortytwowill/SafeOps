@@ -10,7 +10,6 @@ import {
   createMultipartUpload,
   deleteObject,
   ensureBucket,
-  getObject,
   getObjectRange,
   headObject,
   MULTIPART_UPLOAD_PART_SIZE_BYTES,
@@ -357,7 +356,13 @@ export async function finalizeUpload(input: z.infer<typeof finalizeSchema>): Pro
 
       let image: Awaited<ReturnType<typeof optimizeUploadedImage>> | null = null
       if (reservation.kind === 'image') {
-        const imageBody = await getObject({ key: reservation.stagingKey })
+        // The upload link still works, so read only the verified version and never past its size.
+        const imageBody = await getObjectRange({
+          key: reservation.stagingKey,
+          start: 0,
+          end: reservation.sizeBytes - 1,
+          ifMatch: staged.etag,
+        })
         if (imageBody.length !== reservation.sizeBytes) {
           throw new Error('Uploaded image size changed during finalization')
         }
