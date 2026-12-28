@@ -10716,6 +10716,7 @@
     "m_0882d816dcd9f9": "Ajouter un conducteur et un véhicule actifs pour commencer la saisie.",
     "m_1bf452694ad652": "Choisir un conducteur et un véhicule pour commencer la saisie.",
     "m_054ebe46c3232d": "Coller ou téléverser un CSV de personnes, d’emplacements ou d’équipement. Les colonnes sont associées automatiquement aux champs; une nouvelle importation met à jour les dossiers existants.",
+    "m_0a720a02287ffd": "Courriel du flux envoyé sans {value0} adresse(s) saisie(s) : trop d’adresses en une heure",
     "m_066c1f455ff7eb": "Connecter des sources SaaS par Nango : NetSuite, QuickBooks, Xero, Workday et plus. Les clients autorisent leur propre compte; les dossiers sont synchronisés par votre projet Nango.",
     "m_19e56aa71b7101": "Conservé chiffré. Obligatoire sauf si une clé NANGO_SECRET_KEY est configurée pour la plateforme.",
     "m_0f60fa7ba68c63": "Synchroniser les employés et les emplacements de NetSuite par l’API REST/SuiteQL. Utilise l’authentification par jeton; les identifiants sont chiffrés pour chaque connexion.",
