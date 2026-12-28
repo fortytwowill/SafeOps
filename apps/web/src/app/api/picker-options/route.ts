@@ -766,7 +766,13 @@ async function loadOptions(
       const rows = await tx
         .select({ id: documents.id, title: documents.title, key: documents.key })
         .from(documents)
-        .where(and(isNull(documents.deletedAt), match))
+        .where(
+          and(
+            isNull(documents.deletedAt),
+            can(ctx, 'documents.manage') ? undefined : eq(documents.status, 'published'),
+            match,
+          ),
+        )
         .orderBy(
           ...(input.selected ? [desc(sql`${documents.id} = ${input.selected}`)] : []),
           asc(documents.title),
@@ -1864,6 +1870,11 @@ async function loadOptions(
             input.selected ? eq(correctiveActions.id, input.selected) : undefined,
           )
         : undefined
+      const scope = await moduleScopeWhere(ctx, tx, {
+        prefix: 'ca',
+        ownerCols: [correctiveActions.ownerTenantUserId],
+        siteCol: correctiveActions.siteOrgUnitId,
+      })
       const rows = await tx
         .select({
           id: correctiveActions.id,
@@ -1871,7 +1882,7 @@ async function loadOptions(
           title: correctiveActions.title,
         })
         .from(correctiveActions)
-        .where(and(isNull(correctiveActions.deletedAt), match))
+        .where(and(isNull(correctiveActions.deletedAt), scope, match))
         .orderBy(
           ...(input.selected ? [desc(sql`${correctiveActions.id} = ${input.selected}`)] : []),
           asc(correctiveActions.reference),
