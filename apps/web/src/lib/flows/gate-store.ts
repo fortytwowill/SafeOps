@@ -14,6 +14,7 @@ export type PendingFlowGate = {
   assigneeName: string | null
   assignedToMe: boolean
   canAct: boolean
+  signatureRequired: boolean
 }
 
 export async function recordFlowGate(
@@ -66,6 +67,7 @@ export async function getPendingFlowGatesForSubject(
         id: flowGates.id,
         title: flowGates.title,
         assigneeId: flowGates.assigneeTenantUserId,
+        signatureRequired: flowGates.signatureRequired,
         assigneeName: users.name,
         assigneeEmail: users.email,
       })
@@ -90,6 +92,7 @@ export async function getPendingFlowGatesForSubject(
       assignedToMe,
       // The assignee can act; managers can act on any (incl. unassigned) gate.
       canAct: assignedToMe || canManage,
+      signatureRequired: r.signatureRequired,
     }
   })
 }

@@ -13,11 +13,12 @@ import type { RequestContext } from '@beaconhs/tenant'
 import { journalScopeWhere } from '@beaconhs/tenant/journal-scope'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { getAuthorPersonId } from '@/app/(app)/journals/_lib'
+import { canManageModule } from '@/lib/module-admin/guard'
 
 /**
  * Whether the caller may see the module record a gate belongs to, by the rule of the
- * record's own page. Only these five pages show approvals; for the other modules the
- * management permission decides alone.
+ * record's own page. Only these five pages show approvals; the other modules follow
+ * their management permission.
  */
 export async function canSeeGateRecord(
   ctx: RequestContext,
@@ -54,7 +55,7 @@ export async function canSeeGateRecord(
                 owners: [hazidAssessments.reportedByTenantUserId],
               }
             : null
-  if (!module) return true
+  if (!module) return !!subjectKey && canManageModule(ctx, subjectKey)
   const { table, prefix, owners } = module
   const scope = await moduleScopeWhere(ctx, tx, {
     prefix,

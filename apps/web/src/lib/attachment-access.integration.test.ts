@@ -15,6 +15,7 @@ import {
   documentVersions,
   equipmentItems,
   equipmentLogEntries,
+  correctiveActions,
   flowGates,
   formAutomations,
   formResponses,
@@ -570,6 +571,45 @@ const CASES: Record<string, Case> = {
       })
     },
     ...formAccess,
+  },
+  'corrective action approval signature': {
+    attach: async (id) => {
+      const caId = only(
+        await db
+          .insert(correctiveActions)
+          .values({
+            tenantId,
+            reference: randomUUID(),
+            title: 'Repair',
+            ownerTenantUserId: theirs.member,
+          })
+          .returning(),
+      ).id
+      const flowId = only(
+        await db
+          .insert(formAutomations)
+          .values({
+            tenantId,
+            subjectType: 'module',
+            subjectKey: 'corrective-actions',
+            name: 'Approval',
+            graph: { schemaVersion: 1, nodes: [], edges: [] },
+          })
+          .returning(),
+      ).id
+      await db.insert(flowGates).values({
+        tenantId,
+        subjectType: 'module',
+        subjectKey: 'corrective-actions',
+        subjectId: caId,
+        flowId,
+        nodeId: 'gate',
+        title: 'Approve',
+        signatureAttachmentId: id,
+      })
+    },
+    refused: [nobodySpecial],
+    allowed: [[theirs], [mine, ['ca.read.all']]],
   },
   'form response of an app limited to a role': {
     attach: (id) => formResponse({ data: photoAnswer(id) }, { allowedRoles: ['foreman'] }),
