@@ -5,6 +5,7 @@ import 'server-only'
 
 import { and, eq, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm'
 import { unionAll } from 'drizzle-orm/pg-core'
+import { briefRunVisibleWhere } from '@beaconhs/briefs'
 import type { Database } from '@beaconhs/db'
 import {
   attachments,
@@ -256,7 +257,7 @@ export async function scopedOwners(ctx: RequestContext, tx: Database, attachment
       .where(eq(reportRuns.pdfAttachmentId, attachmentId)),
     // /reports/briefs/[id]/runs/[runId]
     tx
-      .select(visible(canReadBriefs(ctx)))
+      .select(visible(canReadBriefs(ctx) ? briefRunVisibleWhere(ctx) : false))
       .from(briefRuns)
       .where(eq(briefRuns.pdfAttachmentId, attachmentId)),
     ...documentOwners(ctx, tx, attachmentId),

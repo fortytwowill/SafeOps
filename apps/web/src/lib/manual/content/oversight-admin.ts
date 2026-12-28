@@ -428,7 +428,7 @@ Journal briefs include draft entries, so late writers still show up.
 6. Tick **One brief per department** if each person should get a brief about their own department only.
 7. Click **Save schedule**.
 
-The brief reads data as the person who saved the schedule, with their permissions at the time it runs. Use the play button on a schedule to write and send it now.
+The brief reads data as the person who saved the schedule, with their permissions at the time it runs. You can open a finished brief when it was sent to you, or when you can see every kind of record in it for the whole company. Use the play button on a schedule to write and send it now.
 
 ## Briefs on dashboards
 

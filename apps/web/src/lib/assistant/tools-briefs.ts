@@ -4,6 +4,7 @@
 
 import { z } from 'zod'
 import { and, count, desc, eq, ilike, or, type SQL } from 'drizzle-orm'
+import { briefRunVisibleWhere } from '@beaconhs/briefs'
 import { briefRuns, briefs, departments } from '@beaconhs/db/schema'
 import { BRIEF_MANAGE_PERMISSION, BRIEF_READ_PERMISSION } from '@/lib/briefs/access'
 import { truncateText, type AssistantToolDef, type ToolResult } from './types'
@@ -63,7 +64,7 @@ const findBriefs: AssistantToolDef = {
             })
             .from(briefRuns)
             .leftJoin(departments, eq(departments.id, briefRuns.departmentId))
-            .where(eq(briefRuns.briefId, brief.id))
+            .where(and(eq(briefRuns.briefId, brief.id), briefRunVisibleWhere(ctx)))
             .orderBy(desc(briefRuns.createdAt))
             .limit(perBrief)
           return {
@@ -106,7 +107,7 @@ const readBriefRun: AssistantToolDef = {
         .select({ run: briefRuns, department: departments.name })
         .from(briefRuns)
         .leftJoin(departments, eq(departments.id, briefRuns.departmentId))
-        .where(eq(briefRuns.id, a.runId))
+        .where(and(eq(briefRuns.id, a.runId), briefRunVisibleWhere(ctx)))
         .limit(1),
     )
     if (!row) return { ok: false, error: 'not_found' }

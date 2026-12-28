@@ -8,6 +8,7 @@ import { and, asc, count, desc, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { briefRuns, briefs, departments, type BriefSpec } from '@beaconhs/db/schema'
 import {
+  briefRunVisibleWhere,
   BriefValidationError,
   explicitBriefWindow,
   isValidTimeZone,
@@ -147,6 +148,7 @@ export async function listBriefRunsApi(
   )
   const where = and(
     eq(briefRuns.briefId, briefId),
+    briefRunVisibleWhere(ctx),
     status ? eq(briefRuns.status, status) : undefined,
     trigger ? eq(briefRuns.trigger, trigger) : undefined,
   )
@@ -174,7 +176,9 @@ export async function getBriefRunApi(ctx: RequestContext, briefId: string, runId
       .select({ run: briefRuns, departmentName: departments.name })
       .from(briefRuns)
       .leftJoin(departments, eq(departments.id, briefRuns.departmentId))
-      .where(and(eq(briefRuns.briefId, briefId), eq(briefRuns.id, runId)))
+      .where(
+        and(eq(briefRuns.briefId, briefId), eq(briefRuns.id, runId), briefRunVisibleWhere(ctx)),
+      )
       .limit(1),
   )
   if (!row) throw ApiError.notFound('Run not found')

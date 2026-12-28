@@ -19,6 +19,7 @@ import {
 import { assertAiJobData, enqueueEmail, enqueueNotification, type AiJobData } from '@beaconhs/jobs'
 import { resolveTenantAi } from '@beaconhs/ai/tenant-config'
 import {
+  briefRunVisibleWhere,
   BRIEF_LIMITS,
   escapeHtml,
   generateBrief,
@@ -160,6 +161,7 @@ async function runBrief(tenantId: string, runId: string): Promise<void> {
               eq(briefRuns.status, 'succeeded'),
               ne(briefRuns.id, run.id),
               ne(briefRuns.trigger, 'preview'),
+              briefRunVisibleWhere(requestCtx),
               lt(briefRuns.windowEnd, run.windowEnd),
               run.departmentId
                 ? eq(briefRuns.departmentId, run.departmentId)

@@ -71,6 +71,7 @@ export const journalsSource: BriefSourceDefinition<JournalParams> = {
     can(ctx, 'journals.read.all') ||
     can(ctx, 'journals.read.site') ||
     can(ctx, 'journals.read.self'),
+  canReadAll: (ctx) => can(ctx, 'journals.read.all'),
 
   async collect({ ctx, tx, window, params, scope, limit }) {
     const author = journalAuthorPersonId()

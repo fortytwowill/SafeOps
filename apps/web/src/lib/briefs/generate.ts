@@ -6,7 +6,7 @@ import 'server-only'
 
 import { and, desc, eq, isNull, lt, ne } from 'drizzle-orm'
 import { briefRuns, departments, type BriefResult, type BriefSpec } from '@beaconhs/db/schema'
-import { generateBrief, type ResolvedBriefWindow } from '@beaconhs/briefs'
+import { briefRunVisibleWhere, generateBrief, type ResolvedBriefWindow } from '@beaconhs/briefs'
 import type { RequestContext } from '@beaconhs/tenant'
 import { getTenantAiResolution } from '@/lib/ai-config'
 
@@ -46,6 +46,7 @@ export async function generateBriefRunNow(args: {
               eq(briefRuns.briefId, brief.id),
               eq(briefRuns.status, 'succeeded'),
               ne(briefRuns.trigger, 'preview'),
+              briefRunVisibleWhere(ctx),
               lt(briefRuns.windowEnd, window.end),
               args.departmentId
                 ? eq(briefRuns.departmentId, args.departmentId)

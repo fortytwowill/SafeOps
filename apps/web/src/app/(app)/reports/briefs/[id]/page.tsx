@@ -22,7 +22,7 @@ import {
   tenantUsers,
   users,
 } from '@beaconhs/db/schema'
-import { addDays, BRIEF_SOURCES, getBriefTemplate } from '@beaconhs/briefs'
+import { addDays, BRIEF_SOURCES, briefRunVisibleWhere, getBriefTemplate } from '@beaconhs/briefs'
 import { DetailPageLayout } from '@/components/page-layout'
 import { FilterChips } from '@/components/filter-bar'
 import { Pagination } from '@/components/pagination'
@@ -164,6 +164,7 @@ async function DesignTab({
         and(
           eq(briefRuns.briefId, brief.id),
           eq(briefRuns.trigger, 'preview'),
+          briefRunVisibleWhere(ctx),
           previewId && isUuid(previewId) ? eq(briefRuns.id, previewId) : undefined,
         ),
       )
@@ -499,6 +500,7 @@ async function RunsTab({
   const trigger = RUN_TRIGGERS.find((t) => t === pickString(sp.runTrigger))
   const where = and(
     eq(briefRuns.briefId, briefId),
+    briefRunVisibleWhere(ctx),
     status ? eq(briefRuns.status, status) : undefined,
     trigger ? eq(briefRuns.trigger, trigger) : undefined,
     list.q
