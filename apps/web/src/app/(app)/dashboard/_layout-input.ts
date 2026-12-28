@@ -25,7 +25,11 @@ export function filterPersistableDashboardWidgets(
     allowAnyInsightCardUuid?: boolean
   } = {},
 ): DashboardLayoutData['widgets'] {
+  const placed = new Set<string>()
   return widgets.filter((w) => {
+    // Each placement runs its widget's queries, so one id is placed once.
+    if (placed.has(w.id)) return false
+    placed.add(w.id)
     if (w.id in WIDGETS) return !opts.allowedWidgetIds || opts.allowedWidgetIds.has(w.id)
     if (!isUuid(w.id)) return false
     if (opts.allowedInsightCardIds) return opts.allowedInsightCardIds.has(w.id)
