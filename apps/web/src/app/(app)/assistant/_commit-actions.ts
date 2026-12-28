@@ -8,7 +8,6 @@
 //  6. audits (flagged via:assistant) + emits + runs flows + revalidates.
 
 import { revalidatePath } from 'next/cache'
-import { and, eq, isNull } from 'drizzle-orm'
 import { correctiveActions, incidents } from '@beaconhs/db/schema'
 import { assertNotImpersonating, can } from '@beaconhs/tenant'
 import { moduleFlowCommand, recordDomainEvent } from '@beaconhs/events'
@@ -19,7 +18,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { nextReference } from '@/lib/reference'
 import { dateIsoInTimeZone } from '@/lib/datetime'
-import { recordVisibilityWhere } from '@beaconhs/tenant/visibility'
+import { loadVisibleIncident } from '@/lib/assistant/tools-write'
 import { verifyProposal, type CaPreview, type IncidentPreview } from '@/lib/assistant/proposals'
 
 export type CommitResult =
@@ -42,20 +41,7 @@ export async function commitCorrectiveAction(input: {
 
   // TOCTOU: the linked incident's visibility may have changed since drafting.
   if (p.sourceEntityId) {
-    const visible = await ctx.db(async (tx) => {
-      const conds = [eq(incidents.id, p.sourceEntityId!), isNull(incidents.deletedAt)]
-      const vis = await recordVisibilityWhere(ctx, tx, {
-        siteCol: incidents.siteOrgUnitId,
-        createdByCol: incidents.reportedByTenantUserId,
-      })
-      if (vis) conds.push(vis)
-      const [r] = await tx
-        .select({ id: incidents.id })
-        .from(incidents)
-        .where(and(...conds))
-        .limit(1)
-      return Boolean(r)
-    })
+    const visible = await ctx.db((tx) => loadVisibleIncident(ctx, tx, p.sourceEntityId!))
     if (!visible) return { ok: false, error: 'The linked incident is no longer accessible.' }
   }
 

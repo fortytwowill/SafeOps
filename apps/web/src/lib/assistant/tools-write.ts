@@ -17,7 +17,8 @@ import {
   parseIncidentDraftInput,
 } from './tools-write-policy'
 
-async function loadVisibleIncident(
+/** The draft and its commit ask the same question; the answer can change in between. */
+export async function loadVisibleIncident(
   ctx: RequestContext,
   tx: Database,
   id: string,
