@@ -47,7 +47,9 @@ describe('training assessment answer key', () => {
 
 describe('training assessment question marks', () => {
   async function marks(permissions: string[]) {
-    const adapter = buildFlowAdapter(context(permissions), 'module', 'training', 'id', { forViewer: true })
+    const adapter = buildFlowAdapter(context(permissions), 'module', 'training', 'id', {
+      forViewer: true,
+    })
     const { questions } = (await adapter!.loadValues()) as {
       questions: { result: string; is_incorrect: boolean; points: string }[]
     }
