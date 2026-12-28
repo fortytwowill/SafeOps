@@ -7,6 +7,7 @@ import { ensureSystemCards } from '../insights/_system-cards'
 import { CardCell } from '../insights/_viz/card-cell.client'
 import { loadDashboardMetrics } from './_metrics'
 import { WIDGETS, WIDGET_CARD_KEY } from './_widget-registry'
+import { widgetData } from './_widget-data'
 import { WidgetCard } from './_widget-views'
 import { OperationalWidget, isOperationalWidget } from './_operational-widgets'
 import { isUuid } from '@/lib/list-params'
@@ -60,7 +61,7 @@ export async function loadDashboardEditCanvas(
     nodes[id] = (
       <WidgetCard
         widgetId={id}
-        data={data}
+        data={widgetData(id, data)}
         todayIso={todayIso}
         quickActions={layout.quickActions}
       />

@@ -54,6 +54,7 @@ import {
 } from 'lucide-react'
 import { Badge } from '@beaconhs/ui'
 import type { DashboardMetrics } from './_metrics'
+import type { WidgetData } from './_widget-data'
 import { AnimatedNumber } from './_counter'
 import { Sparkline } from './_sparkline'
 import { AnimatedBar } from './_bar'
@@ -68,7 +69,8 @@ import { ppeInspectionStateLabel, type PpeInspectionState } from '@/lib/ppe-insp
 
 type Props = {
   widgetId: string
-  data: DashboardMetrics
+  /** Only the metrics this widget reads (see `widgetData`). */
+  data: WidgetData
   todayIso: string
   /** User's saved Quick-actions tiles (only the personal-actions widget uses it). */
   quickActions?: QuickAction[]
@@ -78,7 +80,9 @@ function quickActionsStateKey(actions: QuickAction[] | undefined): string {
   return actions ? JSON.stringify(actions) : 'default'
 }
 
-export function WidgetCard({ widgetId, data, todayIso, quickActions }: Props) {
+export function WidgetCard({ widgetId, data: widgetFields, todayIso, quickActions }: Props) {
+  // Each case below reads only the fields `widgetData` sends for that widget.
+  const data = widgetFields as DashboardMetrics
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   switch (widgetId) {
