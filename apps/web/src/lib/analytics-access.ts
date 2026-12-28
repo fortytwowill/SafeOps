@@ -14,6 +14,7 @@ import { getEffectiveRoleKeys } from './effective-roles'
 import {
   accessibleAnalyticsTemplates,
   analyticsAccessScopeKey,
+  authorableEntities,
   removeRawBuilderEntities,
 } from './analytics-access-policy'
 
@@ -23,10 +24,12 @@ type AnalyticsAccess = {
   scopeKey: string
 }
 
-/** Resolve the canonical fail-closed catalog inside the caller's tenant tx. */
+/** Resolve the canonical fail-closed catalog inside the caller's tenant tx. Pass
+ * `authoring` wherever the caller writes the query instead of opening a stored one. */
 export async function resolveAnalyticsAccess(
   ctx: RequestContext,
   tx: Database,
+  opts: { authoring?: boolean } = {},
 ): Promise<AnalyticsAccess> {
   const [templates, roleKeys] = await Promise.all([
     tx
@@ -43,12 +46,13 @@ export async function resolveAnalyticsAccess(
     getEffectiveRoleKeys(ctx, tx),
   ])
   const accessible = accessibleAnalyticsTemplates(ctx, templates, roleKeys)
-  const entities = removeRawBuilderEntities(
+  const catalog = removeRawBuilderEntities(
     await discoverEntitiesWithScopedApps(
       tx,
       accessible.map(({ id, name }) => ({ id, name })),
     ),
   )
+  const entities = opts.authoring ? authorableEntities(ctx, catalog) : catalog
   return {
     entities,
     entityMap: Object.fromEntries(entities.map((entity) => [entity.key, entity])),
@@ -63,10 +67,10 @@ export async function resolveAnalyticsAccess(
 export async function runAuthorizedBhql(
   ctx: RequestContext,
   query: BhqlQuery | unknown,
-  opts: { maxRows?: number; trustedSystemCard?: boolean } = {},
+  opts: { maxRows?: number; trustedSystemCard?: boolean; authoring?: boolean } = {},
 ): Promise<BhqlResult> {
   return ctx.db(async (tx) => {
-    const access = await resolveAnalyticsAccess(ctx, tx)
+    const access = await resolveAnalyticsAccess(ctx, tx, { authoring: opts.authoring })
     const entityMap = opts.trustedSystemCard
       ? addTrustedSystemAppResponsesEntity(access.entityMap)
       : access.entityMap

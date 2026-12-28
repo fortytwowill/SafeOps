@@ -130,7 +130,7 @@ export async function loadCardsForPalette(ctx: RequestContext): Promise<CardRow[
  *  studio via @beaconhs/analytics/server. */
 export async function loadStudioEntities(ctx: RequestContext): Promise<AnalyticsEntity[]> {
   return ctx.db(async (tx) => {
-    const access = await resolveAnalyticsAccess(ctx, tx)
+    const access = await resolveAnalyticsAccess(ctx, tx, { authoring: true })
     const catalog = await loadBeaconReportCatalog(tx, access.entities)
     return attachReportFilterOptions(access.entities, catalog)
   })
