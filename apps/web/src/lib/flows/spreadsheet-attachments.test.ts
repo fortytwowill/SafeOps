@@ -90,20 +90,84 @@ describe('renderSpreadsheetAttachments', () => {
       replaceIn(SHEET, '<sheetData>', `<sheetData><row r="9">${'<c/>'.repeat(1_600_000)}</row>`),
     ],
     ['merges the whole sheet', replaceIn(SHEET, 'ref="C1:D2"', 'ref="C1:XFD1048576"')],
+    [
+      'merges a range written with other characters',
+      replaceIn(SHEET, 'ref="C1:D2"', 'ref="C1-048576:XFD1048576!"'),
+    ],
+    [
+      'validates a range written with other characters',
+      replaceIn(SHEET, 'sqref="B1"', 'sqref="B1-048576:XFD1048576"'),
+    ],
     ['validates the whole sheet', replaceIn(SHEET, 'sqref="B1"', 'sqref="B1 B2:XFD1048576"')],
-    ['names the whole sheet', replaceIn('xl/workbook.xml', '$B$2', '$XFD$1048576')],
     [
       'declares endless columns',
       replaceIn(SHEET, '<sheetData>', '<cols><col min="1" max="999999999"/></cols><sheetData>'),
     ],
     ['numbers a row past the last one', replaceIn(SHEET, 'r="2"', 'r="999999999"')],
-  ])('refuses, before ExcelJS loads it, a template that %s', async (_name, edit) => {
-    const bytes = await template(edit)
-    expect(bytes.length).toBeLessThan(1024 * 1024)
-    const { xlsx } = new ExcelJS.Workbook()
-    load = vi
-      .spyOn(Object.getPrototypeOf(xlsx) as { load: () => Promise<void> }, 'load')
-      .mockRejectedValue(new Error('ExcelJS loaded the template'))
-    await expect(render(bytes)).rejects.toThrow(/^Spreadsheet /)
+  ])(
+    'refuses, before ExcelJS loads it, a template that %s',
+    async (_name, edit) => {
+      const bytes = await template(edit)
+      expect(bytes.length).toBeLessThan(1024 * 1024)
+      const { xlsx } = new ExcelJS.Workbook()
+      load = vi
+        .spyOn(Object.getPrototypeOf(xlsx) as { load: () => Promise<void> }, 'load')
+        .mockRejectedValue(new Error('ExcelJS loaded the template'))
+      await expect(render(bytes)).rejects.toThrow(/^Spreadsheet /)
+    },
+    30_000,
+  )
+
+  it.each([
+    ['plainly', "'My Sheet'!$A$1:$XFD$1048576"],
+    ['with a quote ExcelJS reads differently', "x'!$A$1:$XFD$1048576,'!$A$1"],
+    ['in many parts', Array.from({ length: 30 }, () => '$A$1:$J$1000').join(',')],
+  ])('refuses a defined name that covers too many cells %s', async (_name, text) => {
+    const bytes = await template(
+      replaceIn(
+        'xl/workbook.xml',
+        /(<definedName [^>]*>)[^<]*/,
+        `$1${text.replaceAll('$', '$$$$')}`,
+      ),
+    )
+    await expect(render(bytes)).rejects.toThrow('defined names that cover too many cells')
+  })
+
+  it('accepts a large print area, which ExcelJS does not expand', async () => {
+    const area = `<definedName name="_xlnm.Print_Area" localSheetId="0">'My Sheet'!$$A$$1:$$H$$60000</definedName>`
+    const bytes = await template(
+      replaceIn('xl/workbook.xml', '<definedNames>', `<definedNames>${area}`),
+    )
+    const sheet = await render(bytes, { title: 'Printed' })
+    expect(sheet.getCell('A1').value).toBe('Printed')
+    expect(sheet.pageSetup.printArea).toBe('A1:H60000')
+  })
+
+  it('refuses rows whose only cell is far to the right', async () => {
+    const rows = Array.from(
+      { length: 10_000 },
+      (_, i) => `<row r="${i + 9}"><c r="XFD${i + 9}"><v>1</v></c></row>`,
+    )
+    const bytes = await template(replaceIn(SHEET, '</sheetData>', `${rows.join('')}</sheetData>`))
+    await expect(render(bytes)).rejects.toThrow('too far to the right')
+  }, 30_000)
+
+  it('refuses to repeat a wide signature row for many signatures', async () => {
+    const bytes = await template(
+      replaceIn(SHEET, '</sheetData>', '<row r="9"><c r="XFD9"><v>1</v></c></row></sheetData>'),
+    )
+    const signatures = (count: number) => ({
+      signatures: Array.from({ length: count }, () => ({ name: 'Ann' })),
+    })
+    await expect(render(bytes, signatures(2))).resolves.toBeDefined()
+    await expect(render(bytes, signatures(16))).rejects.toThrow('at most 250000 cells')
+  })
+
+  it('counts every cell a signature marker fills', async () => {
+    const workbook = new ExcelJS.Workbook()
+    workbook.addWorksheet('S').addRow(Array.from({ length: 500 }, () => '{{SIGNATURE-COVID}}'))
+    const bytes = Buffer.from(await workbook.xlsx.writeBuffer())
+    const signatures = Array.from({ length: 501 }, () => ({ name: 'Ann' }))
+    await expect(render(bytes, { signatures })).rejects.toThrow('at most 250000 cells')
   })
 })

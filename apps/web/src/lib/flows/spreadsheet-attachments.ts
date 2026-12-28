@@ -11,6 +11,9 @@ import type { RequestContext } from '@beaconhs/tenant'
 const XLSX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 const MAX_TEMPLATE_BYTES = 10 * 1024 * 1024
 const MAX_WORKBOOK_CELLS = 250_000
+// ExcelJS visits every position up to the last cell of each row, and every row
+// up to the last one, whether or not it holds anything.
+const MAX_WORKBOOK_POSITIONS = 5_000_000
 
 type SpreadsheetAttachmentConfig = {
   templateAttachmentId: string
@@ -88,6 +91,51 @@ async function loadSignatureImages(
   return result
 }
 
+type Reconcile = (model: { definedNames?: { ranges: string[] }[] }, options: unknown) => void
+type CellMatrix = {
+  addCell(ref: string): void
+  addCellEx(address: { top?: number; left: number; bottom: number; right: number }): void
+}
+
+/** Load a template, refusing one that would hold up or exhaust the process. */
+async function loadTemplate(bytes: Buffer): Promise<ExcelJS.Workbook> {
+  await assertXlsxLoadable(bytes)
+  const workbook = new ExcelJS.Workbook()
+  // ExcelJS makes an object for every cell a defined name covers. This runs once
+  // it has read the names and set the print areas aside, before it expands them,
+  // and lets ExcelJS decode each reference so that both see the same range.
+  const xlsx = workbook.xlsx as unknown as { reconcile: Reconcile }
+  const names = workbook.definedNames as unknown as { getMatrix(name: string): CellMatrix }
+  const reconcile = xlsx.reconcile.bind(xlsx)
+  xlsx.reconcile = (model, options) => {
+    reconcile(model, options)
+    let named = 0
+    const matrix = names.getMatrix('')
+    matrix.addCellEx = ({ top, left, bottom, right }) => {
+      named += top ? (bottom - top + 1) * (right - left + 1) : 1
+      if (named > MAX_WORKBOOK_CELLS) {
+        throw new Error('Spreadsheet has defined names that cover too many cells.')
+      }
+    }
+    for (const { ranges } of model.definedNames ?? []) {
+      for (const range of ranges) matrix.addCell(range)
+    }
+  }
+  await workbook.xlsx.load(bytes as unknown as Parameters<typeof workbook.xlsx.load>[0])
+
+  let positions = 0
+  for (const worksheet of workbook.worksheets) {
+    positions += worksheet.rowCount
+    worksheet.eachRow((row) => {
+      positions += row.cellCount
+    })
+  }
+  if (positions > MAX_WORKBOOK_POSITIONS) {
+    throw new Error('Spreadsheet has cells too far to the right or too far down.')
+  }
+  return workbook
+}
+
 async function fillWorkbook(
   ctx: RequestContext,
   bytes: Buffer,
@@ -96,9 +144,7 @@ async function fillWorkbook(
   if (bytes.length === 0 || bytes.length > MAX_TEMPLATE_BYTES) {
     throw new Error('Flow XLSX templates must be between 1 byte and 10 MiB.')
   }
-  await assertXlsxLoadable(bytes)
-  const workbook = new ExcelJS.Workbook()
-  await workbook.xlsx.load(bytes as unknown as Parameters<typeof workbook.xlsx.load>[0])
+  const workbook = await loadTemplate(bytes)
   const signatures = signatureValues(values)
   const signatureImages = await loadSignatureImages(ctx, signatures)
   const additional = additionalInformation(values)
