@@ -275,6 +275,7 @@
     "m_05bb97900b1422": "Superseded by newer compliance evidence",
     "m_05bec840ebb93a": "Natural-key match contains manually maintained values that differ from the source.",
     "m_05c3e90d40442c": "Hazard assessment signatures",
+    "m_05d64f4b5cbbb4": "Only the submitter or an equipment manager can reopen this inspection",
     "m_05d66c9e71c520": "Value input",
     "m_05e327757e0464": "Rescue method",
     "m_05e8a7b85d5b77": "That assessment does not match the active compliance requirement",
