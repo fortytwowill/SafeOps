@@ -1,6 +1,7 @@
 import { registerBrowserDiagnostics } from './lib/browser-diagnostics'
 import { installDeploymentGuard } from './lib/deployment-guard'
 import * as Sentry from '@sentry/nextjs'
+import { MONITORING_SCRUBBERS } from '@beaconhs/safeops-brand/monitoring'
 import { NO_PII_DATA_COLLECTION } from './sentry-data-collection'
 
 registerBrowserDiagnostics()
@@ -13,6 +14,7 @@ try {
     enabled: Boolean(dsn),
     environment: process.env.NODE_ENV,
     dataCollection: NO_PII_DATA_COLLECTION,
+    ...MONITORING_SCRUBBERS,
     tracesSampleRate: 0.02,
   })
 } catch {

@@ -342,7 +342,8 @@ arguments.
 
 The SDK deliberately disables default PII collection and session replay. Do not
 attach form values, job payloads, email bodies, document text, or capability
-URLs to monitoring events. Alerts must cover new web errors, worker job
+URLs to monitoring events. `packages/safeops-brand/src/monitoring.ts` removes SQL
+parameters, email addresses, link tokens and console lines from every event. Alerts must cover new web errors, worker job
 failures, scheduler registration failure, and a sudden absence of events. After
 each environment is first configured, trigger a synthetic client error and a
 synthetic server/worker error, verify release and environment tags, then remove
