@@ -1,5 +1,5 @@
 import type { PivotAxisKey, PivotCell, PivotResult, ResultColumn } from '../result'
-import { RAG_DISCRETE, type CfRule } from './conditional-format'
+import { conditionalRules, RAG_DISCRETE, type CfRule } from './conditional-format'
 import type { VizSettings } from './registry'
 
 /** A display measure can differ from the measure used for cell colors. */
@@ -34,8 +34,8 @@ export function pivotConditionalRules(
   value: Pick<ResultColumn, 'key' | 'dataType'> | null | undefined,
   settings: VizSettings,
 ): CfRule[] {
-  const configured = settings.conditionalFormats as CfRule[] | undefined
-  if (configured?.length) return configured
+  const configured = conditionalRules(settings)
+  if (configured.length) return configured
   return value?.dataType === 'string'
     ? [{ type: 'discrete', column: value.key, map: RAG_DISCRETE }]
     : []
@@ -44,7 +44,7 @@ export function pivotConditionalRules(
 /** For a heatmap, derive a numeric color-scale across the value measure when the
  *  user hasn't configured one. */
 export function heatmapPivotSettings(result: PivotResult, settings: VizSettings): VizSettings {
-  if ((settings.conditionalFormats as CfRule[] | undefined)?.length) return settings
+  if (conditionalRules(settings).length) return settings
   const value = result.valueMeasures[0]
   if (!value || value.dataType !== 'number') return settings
   let min = Infinity
