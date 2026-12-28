@@ -137,11 +137,24 @@ export function validateEmailConfigForSave(raw: RawEmailConfig, requireLive: boo
   }
 }
 
+/** Whether the stored credential still goes to the place it was entered for. An
+ * SMTP password belongs to one account on one server; the other providers have a
+ * fixed address. */
+function sameCredentialTarget(prev: RawEmailConfig, input: EmailSettingsInput): boolean {
+  if (prev.provider !== input.provider) return false
+  if (input.provider !== 'smtp') return true
+  return (
+    (prev.smtpHost ?? '').trim().toLowerCase() === input.smtpHost.trim().toLowerCase() &&
+    (prev.smtpPort ?? 0) === input.smtpPort &&
+    (prev.smtpUsername ?? '').trim() === input.smtpUsername.trim()
+  )
+}
+
 // Merge form input over the previously-stored config. A sealed credential is
-// reusable only while the provider stays the same: provider credentials are
-// not interchangeable, so changing providers requires a new credential.
+// reusable only while it is sent to the same place, so changing the provider or
+// the SMTP server or account requires a new credential.
 export function mergeEmailConfig(prev: RawEmailConfig, input: EmailSettingsInput): RawEmailConfig {
-  const sameProvider = prev.provider === input.provider
+  const keepCredential = sameCredentialTarget(prev, input)
   const next: RawEmailConfig = {
     enabled: input.enabled,
     provider: input.provider,
@@ -154,8 +167,8 @@ export function mergeEmailConfig(prev: RawEmailConfig, input: EmailSettingsInput
     smtpPort: input.smtpPort === 0 ? undefined : input.smtpPort,
     smtpSecure: input.smtpSecure,
     smtpUsername: input.smtpUsername || undefined,
-    keyCiphertext: sameProvider ? prev.keyCiphertext : undefined,
-    keyNonce: sameProvider ? prev.keyNonce : undefined,
+    keyCiphertext: keepCredential ? prev.keyCiphertext : undefined,
+    keyNonce: keepCredential ? prev.keyNonce : undefined,
   }
   if (input.secret && input.secret.trim()) {
     const sealed = sealSecret(input.secret.trim())
