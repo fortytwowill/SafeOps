@@ -281,6 +281,15 @@ function previousCronOccurrence(expression: string, at: Date, timezone: string):
 }
 
 /**
+ * A saved offset can exceed a later, shorter interval: the 23-hour day of a
+ * clock change, or February. It is then due at the next fire. An error here
+ * would stop the scan of every obligation of the tenant.
+ */
+function dueWithinInterval(scheduledAt: Date, nextScheduledAt: Date, offset: number): Date {
+  return new Date(Math.min(scheduledAt.getTime() + offset, nextScheduledAt.getTime()))
+}
+
+/**
  * Resolve the active interval for an arbitrary five-field cron obligation.
  *
  * Unlike a frequency cadence, a cron may fire on weekdays, several times a
@@ -310,11 +319,7 @@ export function resolveCronWindow(
   const started = scheduledAt.getTime() <= clock.now.getTime()
   const nextScheduledAt = nextCronOccurrence(expression, scheduledAt, clock.timezone)
   const offset = offsetMilliseconds(recurrence)
-  const interval = nextScheduledAt.getTime() - scheduledAt.getTime()
-  if (offset > interval) {
-    throw new Error('The due offset must not extend beyond the next scheduled occurrence')
-  }
-  const dueAt = new Date(scheduledAt.getTime() + offset)
+  const dueAt = dueWithinInterval(scheduledAt, nextScheduledAt, offset)
   const nextDueAt = new Date(nextScheduledAt.getTime() + offset)
   return {
     started,
@@ -415,13 +420,14 @@ export function resolveFrequencyWindow(
   if (!selected) throw new Error('The obligation has no valid scheduled period')
 
   const next = periodWindow(selected.nextStart, frequency, recurrence, clock.timezone)
-  const span = next.scheduledAt.getTime() - selected.scheduledAt.getTime()
-  if (selected.dueAt.getTime() - selected.scheduledAt.getTime() > span) {
-    throw new Error('The due offset must not extend beyond the next scheduled occurrence')
-  }
+  const dueAt = dueWithinInterval(
+    selected.scheduledAt,
+    next.scheduledAt,
+    offsetMilliseconds(recurrence),
+  )
 
   const evidenceStartAt = new Date(Math.max(selected.periodStartAt.getTime(), activeFrom.getTime()))
-  const nextDueAt = selected.dueAt.getTime() > clock.now.getTime() ? selected.dueAt : next.dueAt
+  const nextDueAt = dueAt.getTime() > clock.now.getTime() ? dueAt : next.dueAt
   return {
     periodStart: dateKey(selected.start),
     periodEnd: dateKey(addCalendarDays(selected.nextStart, -1)),
@@ -429,8 +435,8 @@ export function resolveFrequencyWindow(
     periodEndAt: selected.periodEndAt,
     evidenceStartAt,
     scheduledAt: selected.scheduledAt,
-    dueAt: selected.dueAt,
-    dueOn: dateKey(calendarDate(selected.dueAt, clock.timezone)),
+    dueAt,
+    dueOn: dateKey(calendarDate(dueAt, clock.timezone)),
     nextDueAt,
   }
 }
@@ -672,7 +678,10 @@ export function validateFrequencyRecurrence(
     rollingEvidenceBoundary(clock, recurrence.frequency, recurrenceInterval(recurrence))
     return
   }
-  resolveFrequencyWindow(recurrence, clock, clock.now)
+  const { scheduledAt, dueAt } = resolveFrequencyWindow(recurrence, clock, clock.now)
+  if (dueAt.getTime() - scheduledAt.getTime() < offsetMilliseconds(recurrence)) {
+    throw new Error('The due offset must not extend beyond the next scheduled occurrence')
+  }
 }
 
 /** Validate an arbitrary cron and its due offset across upcoming intervals. */
