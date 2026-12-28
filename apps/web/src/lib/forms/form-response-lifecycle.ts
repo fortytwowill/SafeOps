@@ -63,6 +63,16 @@ function repeatingRows(
   return rows
 }
 
+/** The lock columns for a record that just became final, when its app locks records by itself. */
+export function finalizeLock(ctx: RequestContext, recordConfig: Record<string, unknown> | null) {
+  const { locking } = (recordConfig ?? {}) as {
+    locking?: { enabled?: boolean; trigger?: string; autoLockOnFinalize?: boolean }
+  }
+  if (!locking?.enabled) return {}
+  if (!locking.autoLockOnFinalize && locking.trigger !== 'on_finalize') return {}
+  return { locked: true, lockedAt: new Date(), lockedByTenantUserId: ctx.membership?.id ?? null }
+}
+
 /**
  * Shared submit lifecycle for Builder form responses.
  *
@@ -144,6 +154,7 @@ export async function submitFormResponseLifecycle(
         id: formTemplates.id,
         category: formTemplates.category,
         name: formTemplates.name,
+        recordConfig: formTemplates.recordConfig,
       })
       .from(formTemplates)
       .where(
@@ -405,6 +416,7 @@ export async function submitFormResponseLifecycle(
           draftData: null,
           draftUpdatedAt: null,
           draftStepIndex: null,
+          ...finalizeLock(ctx, tmpl.recordConfig),
         })
         .where(
           and(
@@ -443,6 +455,7 @@ export async function submitFormResponseLifecycle(
           data,
           complianceScore: String(verdict.score),
           complianceStatus: verdict.status,
+          ...finalizeLock(ctx, tmpl.recordConfig),
         })
         .returning()
       resp = inserted
