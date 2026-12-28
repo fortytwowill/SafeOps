@@ -10,7 +10,7 @@ import { revalidatePath } from 'next/cache'
 import { randomUUID } from 'node:crypto'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { inspectionRecordCriteria, inspectionRecords, inspectionTypes } from '@beaconhs/db/schema'
-import { assertCan } from '@beaconhs/tenant'
+import { assertCan, type RequestContext } from '@beaconhs/tenant'
 import { recordModuleFlowEvent } from '@beaconhs/events'
 import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
 import { requireRequestContext } from '@/lib/auth'
@@ -23,6 +23,14 @@ import {
   materialiseCriteriaForRecordInTx,
   nextInspectionReferenceInTx,
 } from '../_lib'
+
+const publishedInspectionTypeWhere = (ctx: RequestContext, typeId: string) =>
+  and(
+    eq(inspectionTypes.tenantId, ctx.tenantId),
+    eq(inspectionTypes.id, typeId),
+    eq(inspectionTypes.isPublished, true),
+    isNull(inspectionTypes.deletedAt),
+  )
 
 /**
  * Create a draft inspection of the given type and jump straight to its detail
@@ -40,14 +48,7 @@ export async function startInspection(formData: FormData) {
     const [type] = await tx
       .select()
       .from(inspectionTypes)
-      .where(
-        and(
-          eq(inspectionTypes.tenantId, ctx.tenantId),
-          eq(inspectionTypes.id, typeId),
-          eq(inspectionTypes.isPublished, true),
-          isNull(inspectionTypes.deletedAt),
-        ),
-      )
+      .where(publishedInspectionTypeWhere(ctx, typeId))
       .limit(1)
     if (!type) throw new Error('Published inspection type not found')
 
@@ -97,6 +98,12 @@ export async function copyInspection(formData: FormData) {
     const source = await lockVisibleInspectionRecordForMutation(tx, ctx, sourceId, {
       allowLocked: true,
     })
+    const [type] = await tx
+      .select({ id: inspectionTypes.id })
+      .from(inspectionTypes)
+      .where(publishedInspectionTypeWhere(ctx, source.typeId))
+      .limit(1)
+    if (!type) throw new Error('Published inspection type not found')
     const reference = await nextInspectionReferenceInTx(tx, ctx.tenantId, occurredAt)
     const [created] = await tx
       .insert(inspectionRecords)
