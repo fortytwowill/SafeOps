@@ -1,10 +1,9 @@
 #!/bin/sh
 set -eu
 
-psql --username "$POSTGRES_USER" --dbname postgres \
-  -v app_password=beaconhs_app \
-  -v super_password=beaconhs_super \
-  -v auth_password=beaconhs_auth \
-  -v migrator_password=beaconhs_migrator \
-  -v backup_password=beaconhs_backup \
-  -f /opt/beaconhs/provision.sql
+export BEACONHS_APP_PASSWORD=beaconhs_app
+export BEACONHS_SUPER_PASSWORD=beaconhs_super
+export BEACONHS_AUTH_PASSWORD=beaconhs_auth
+export BEACONHS_MIGRATOR_PASSWORD=beaconhs_migrator
+export BEACONHS_BACKUP_PASSWORD=beaconhs_backup
+psql --username "$POSTGRES_USER" --dbname postgres -f /opt/beaconhs/provision.sql

@@ -22,6 +22,7 @@ import {
 import { normalizeFormResponseData, validateResponse } from '@beaconhs/forms-core'
 import { createSystemTranslator } from '@beaconhs/i18n/messages'
 import { canUpdateAnyResponse } from '@beaconhs/tenant'
+import { canSeeRecord } from '@beaconhs/tenant/visibility'
 import { domainEventActor, recordDomainEvent } from '@beaconhs/events'
 import { formSubmittedEvent } from '@beaconhs/integrations'
 import { requireRequestContext } from '@/lib/auth'
@@ -93,6 +94,8 @@ async function loadRecord(ctx: Ctx, responseId: string) {
         status: formResponses.status,
         locked: formResponses.locked,
         submittedBy: formResponses.submittedBy,
+        subjectPersonId: formResponses.subjectPersonId,
+        siteOrgUnitId: formResponses.siteOrgUnitId,
         submittedAt: formResponses.submittedAt,
         data: formResponses.data,
         captureMode: formResponses.captureMode,
@@ -119,6 +122,13 @@ async function loadRecord(ctx: Ctx, responseId: string) {
       )
       .limit(1)
     if (!row) return null
+    const visible = await canSeeRecord(ctx, tx, {
+      prefix: 'forms.response',
+      ownerIds: [row.submittedBy],
+      personId: row.subjectPersonId,
+      siteId: row.siteOrgUnitId,
+    })
+    if (!visible) return null
     const roleKeys = await getEffectiveRoleKeys(ctx, tx)
     return canAccessTemplate(
       ctx,

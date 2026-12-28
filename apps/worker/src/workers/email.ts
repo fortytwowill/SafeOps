@@ -2,17 +2,11 @@ import type { Job } from 'bullmq'
 import { and, eq } from 'drizzle-orm'
 import { resolveSendIdentity, sendVia } from '@beaconhs/emails'
 import { db, withSuperAdmin } from '@beaconhs/db'
-import {
-  briefRunDeliveries,
-  briefRuns,
-  emailLog,
-  reportRunDeliveries,
-  reportRuns,
-  tenantNotificationPolicy,
-} from '@beaconhs/db/schema'
+import { emailLog, tenantNotificationPolicy } from '@beaconhs/db/schema'
 import { isNotificationCategoryEnabled } from '@beaconhs/events'
 import type { EmailJobData } from '@beaconhs/jobs'
 import { holdsSignInLink } from '@beaconhs/jobs/email'
+import { finishRunIfDelivered, runTables, type RunKind } from '../lib/run-deliveries'
 import { requireEmailTransport, resolveEmailDelivery } from '../lib/resolve-email-transport'
 
 // Email worker.
@@ -49,7 +43,7 @@ export async function processEmail(job: Job<EmailJobData>): Promise<void> {
   const categoryKey = job.data.meta?.category ?? null
   const runDelivery = deliveryRef(job.data.meta)
   if (runDelivery) {
-    const ledger = runDelivery.kind === 'report' ? reportRunDeliveries : briefRunDeliveries
+    const { ledger } = runTables(runDelivery.kind)
     const row = await withSuperAdmin(db, async (tx) => {
       const [found] = await tx
         .select({
@@ -262,7 +256,7 @@ export async function processEmail(job: Job<EmailJobData>): Promise<void> {
   }
 }
 
-type DeliveryRef = { kind: 'report' | 'brief'; id: string }
+type DeliveryRef = { kind: RunKind; id: string }
 
 function deliveryRef(meta: EmailJobData['meta']): DeliveryRef | null {
   if (meta?.reportRunDeliveryId) return { kind: 'report', id: meta.reportRunDeliveryId }
@@ -283,8 +277,7 @@ async function updateRunDelivery(
   },
 ): Promise<void> {
   if (!ref) return
-  const ledger = ref.kind === 'report' ? reportRunDeliveries : briefRunDeliveries
-  const runs = ref.kind === 'report' ? reportRuns : briefRuns
+  const { ledger } = runTables(ref.kind)
   await withSuperAdmin(db, async (tx) => {
     const [delivery] = await tx
       .update(ledger)
@@ -292,39 +285,7 @@ async function updateRunDelivery(
       .where(eq(ledger.id, ref.id))
       .returning({ runId: ledger.runId })
     if (!delivery || values.status === 'enqueued') return
-
-    // Serialize completion for this run. Concurrent deliveries can each see
-    // the other's old status until one transaction commits. Read the ledger
-    // in a separate statement after taking the lock so the last writer sees
-    // outcomes committed by the preceding transactions.
-    await tx
-      .select({ id: runs.id })
-      .from(runs)
-      .where(eq(runs.id, delivery.runId))
-      .for('no key update')
-
-    const deliveries = await tx
-      .select({ status: ledger.status, error: ledger.error })
-      .from(ledger)
-      .where(eq(ledger.runId, delivery.runId))
-    if (deliveries.some((row) => row.status === 'queued' || row.status === 'enqueued')) return
-
-    const failures = deliveries.filter((row) => row.status === 'failed')
-    await tx
-      .update(runs)
-      .set(
-        failures.length > 0
-          ? {
-              status: 'failed',
-              error: `${failures.length} email delivery attempt(s) failed: ${failures
-                .map((row) => row.error)
-                .filter(Boolean)
-                .join('; ')}`,
-              finishedAt: new Date(),
-            }
-          : { status: 'succeeded', error: null, finishedAt: new Date() },
-      )
-      .where(eq(runs.id, delivery.runId))
+    await finishRunIfDelivered(tx, ref.kind, delivery.runId)
   })
 }
 

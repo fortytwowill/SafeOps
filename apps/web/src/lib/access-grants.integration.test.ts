@@ -20,7 +20,7 @@ vi.mock('next/navigation', () => ({
     throw new Error(decodeURIComponent(href.replaceAll('+', ' ')))
   },
 }))
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { createClient, withTenant } from '@beaconhs/db'
 import {
   apiKeys,
@@ -40,6 +40,7 @@ import {
   addRoleMembers,
   bulkUpdateRoleAssignments,
   createRole,
+  deleteRole,
   duplicateRole,
   removeRoleMember,
   resetRoleDashboardLayout,
@@ -52,6 +53,7 @@ import {
   assignRole,
   clearPermissionOverride,
   inviteUser,
+  removeAssignment,
   removeMember,
   resendInvite,
   sendMemberPasswordReset,
@@ -59,6 +61,7 @@ import {
   setPermissionOverride,
   setUserPersonLink,
   startImpersonation,
+  updateMemberDisplayName,
 } from '@/app/(app)/admin/users/_actions'
 import { sendMembershipInviteEmail } from '@/lib/invite-email'
 import { actorMayImpersonate } from '@/lib/impersonation'
@@ -283,6 +286,46 @@ describe('granting access to another member', () => {
     expect(await admin.db.select().from(users).where(eq(users.email, email))).toEqual([])
   })
 
+  it('leaves the membership of a super-admin to super-admins', async () => {
+    const setSuperAdmin = (isSuperAdmin: boolean) =>
+      admin.db.update(users).set({ isSuperAdmin }).where(eq(users.id, target.user))
+    const membershipId = target.member
+    await admin.db.insert(roleAssignments).values({
+      tenantId,
+      tenantUserId: membershipId,
+      roleId: role.reader,
+      scope: { type: 'self' },
+    })
+    const permission = 'documents.read'
+    await admin.db
+      .insert(userPermissionOverrides)
+      .values({ tenantId, tenantUserId: membershipId, permission, effect: 'deny' })
+    const [assignment] = await admin.db
+      .select()
+      .from(roleAssignments)
+      .where(eq(roleAssignments.tenantUserId, membershipId))
+    await setSuperAdmin(true)
+    try {
+      for (const change of [
+        () => updateMemberDisplayName(form({ membershipId, displayName: 'Renamed' })),
+        () => assignRole(form({ membershipId, roleId: role.reader, scope: everyone })),
+        () => setPermissionOverride(form({ membershipId, permission, effect: 'grant' })),
+        () => clearPermissionOverride(form({ membershipId, permission })),
+      ])
+        await expect(change()).rejects.toThrow(SUPER_ADMIN)
+      await removeAssignment(form({ membershipId, assignmentId: assignment!.id }))
+      expect(await rolesOf(membershipId)).toEqual([role.reader])
+      expect(await overridesOf(membershipId)).toEqual([`deny ${permission}`])
+      const [member] = await admin.db
+        .select()
+        .from(tenantUsers)
+        .where(eq(tenantUsers.id, membershipId))
+      expect(member!.displayName).toBeNull()
+    } finally {
+      await setSuperAdmin(false)
+    }
+  })
+
   it('leaves inviting a super-admin account to super-admins', async () => {
     const superAdmin = { id: randomUUID(), email: `${randomUUID()}@example.test` }
     await admin.db.insert(users).values({ ...superAdmin, name: 'Platform', isSuperAdmin: true })
@@ -463,6 +506,42 @@ describe('editing roles', () => {
       'Reader',
       'Tenant Admin',
     ])
+  })
+
+  it('gives a new role a key that no deleted role had', async () => {
+    const keyOf = async (name: string) =>
+      (await admin.db.select().from(roles).where(eq(roles.name, name)))[0]!
+    const create = () => createRole(form({ name: 'Rigging crew' })).catch(() => {})
+    await create()
+    const first = await keyOf('Rigging crew')
+    await deleteRole(form({ id: first.id })).catch(() => {})
+    await create()
+    const second = await keyOf('Rigging crew')
+    expect(second.id).not.toBe(first.id)
+    expect(second.key).not.toBe(first.key)
+    expect(second.key).toMatch(/^rigging_crew_/)
+  })
+
+  it('does not bring back a permission another administrator is removing', async () => {
+    let save: Promise<unknown> | undefined
+    await admin.db.transaction(async (tx) => {
+      await tx
+        .update(roles)
+        .set({ permissions: ['documents.read'] })
+        .where(eq(roles.id, role.powerful))
+      save = updateRolePermissions(
+        form({ id: role.powerful, permissions: ['documents.read', 'admin.settings.manage'] }),
+      ).catch((error: Error) => error.message)
+      // Until the save waits for this transaction.
+      await vi.waitFor(async () => {
+        const waiting = await admin.db.execute(
+          sql`select 1 from pg_locks where not granted and pid <> pg_backend_pid()`,
+        )
+        expect(waiting.length).toBeGreaterThan(0)
+      })
+    })
+    expect(await save).toContain(CEILING)
+    expect(await permissionsOf(role.powerful)).toEqual(['documents.read'])
   })
 
   it('is refused while viewing as another user', async () => {

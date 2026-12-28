@@ -1,6 +1,6 @@
 'use server'
 
-import { activePeopleWhere, db, withSuperAdmin } from '@beaconhs/db'
+import { activePeopleWhere, db, withSuperAdmin, type Database } from '@beaconhs/db'
 
 // Server actions behind /admin/users — membership lifecycle (invite, status,
 // remove), role assignment + per-assignment data scope, per-user permission
@@ -75,6 +75,18 @@ function backToTab(
  *  unless the actor is one too. (Caller has already passed `admin.users.manage`.) */
 function canActOn(ctx: Ctx, acct: { isSuperAdmin: boolean }): boolean {
   return ctx.isSuperAdmin || !acct.isSuperAdmin
+}
+
+const SUPER_ADMIN_ERROR = 'Only a super-admin can change a super-admin account.'
+
+/** `canActOn` for actions that load only the membership. */
+async function canActOnUser(ctx: Ctx, tx: Database, userId: string): Promise<boolean> {
+  if (ctx.isSuperAdmin) return true
+  const [account] = await tx
+    .select({ isSuperAdmin: users.isSuperAdmin })
+    .from(users)
+    .where(eq(users.id, userId))
+  return !!account && canActOn(ctx, account)
 }
 
 /** Access administration must always run as the real administrator. */
@@ -387,6 +399,9 @@ export async function updateMemberDisplayName(formData: FormData): Promise<void>
   const membershipId = String(formData.get('membershipId') ?? '')
   const displayName = String(formData.get('displayName') ?? '').trim() || null
   if (!membershipId) return
+  const member = await loadMember(ctx, membershipId)
+  if (!member) backToDetail(membershipId, 'Membership not found.')
+  if (!canActOn(ctx, member.account)) backToDetail(membershipId, SUPER_ADMIN_ERROR)
   await ctx.db((tx) =>
     tx
       .update(tenantUsers)
@@ -541,6 +556,7 @@ export async function assignRole(formData: FormData): Promise<void> {
       .for('update')
     if (!membership) return null
     if (membership.userId === ctx.userId) return OWN_ACCESS_ERROR
+    if (!(await canActOnUser(ctx, tx, membership.userId))) return SUPER_ADMIN_ERROR
     const [role] = await tx
       .select({ id: roles.id, name: roles.name, permissions: roles.permissions })
       .from(roles)
@@ -591,7 +607,7 @@ export async function removeAssignment(formData: FormData): Promise<void> {
       )
       .limit(1)
       .for('update')
-    if (!membership) return false
+    if (!membership || !(await canActOnUser(ctx, tx, membership.userId))) return false
     const [assignment] = await tx
       .delete(roleAssignments)
       .where(
@@ -633,6 +649,9 @@ export async function setPermissionOverride(formData: FormData): Promise<void> {
       .for('update')
     if (!membership) return { applied: false } as const
     if (membership.userId === ctx.userId) return { error: OWN_ACCESS_ERROR } as const
+    if (!(await canActOnUser(ctx, tx, membership.userId))) {
+      return { error: SUPER_ADMIN_ERROR } as const
+    }
     if (effect === 'grant' && !(await loadGrantCeiling(ctx, tx))([permission])) {
       return { error: GRANT_CEILING_ERROR } as const
     }
@@ -681,6 +700,9 @@ export async function clearPermissionOverride(formData: FormData): Promise<void>
       .for('update', { of: userPermissionOverrides })
     if (!override) return { cleared: false } as const
     if (override.userId === ctx.userId) return { error: OWN_ACCESS_ERROR } as const
+    if (!(await canActOnUser(ctx, tx, override.userId))) {
+      return { error: SUPER_ADMIN_ERROR } as const
+    }
     // Lifting a denial gives the permission back, so it counts as a grant.
     if (override.effect === 'deny' && !(await loadGrantCeiling(ctx, tx))([permission])) {
       return { error: GRANT_CEILING_ERROR } as const

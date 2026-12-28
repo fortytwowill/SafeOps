@@ -28,3 +28,32 @@ export const telemetryHealthSql = sql<keyof typeof TELEMETRY_HEALTH_LABELS>`CASE
     THEN greatest(5, least(10080, (${syncConnections.config}->>'staleAfterMinutes')::int))
     ELSE 1440 END) THEN 'stale'
   ELSE 'fresh' END`
+
+/**
+ * A tracker keeps its last position when it moves to another item. That fix
+ * says where the previous item was, so an item shows only what came after.
+ */
+export function positionSinceBinding<
+  T extends Pick<
+    typeof assets.$inferSelect,
+    | 'boundAt'
+    | 'locationObservedAt'
+    | 'latitude'
+    | 'longitude'
+    | 'address'
+    | 'speedKph'
+    | 'engineOn'
+  >,
+>(asset: T): T {
+  if (!asset.boundAt || !asset.locationObservedAt || asset.locationObservedAt >= asset.boundAt)
+    return asset
+  return {
+    ...asset,
+    locationObservedAt: null,
+    latitude: null,
+    longitude: null,
+    address: null,
+    speedKph: null,
+    engineOn: null,
+  }
+}

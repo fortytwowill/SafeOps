@@ -47,13 +47,19 @@ it('shows monitored sessions only of the apps the caller may open', async () => 
       const read = async (allowed: typeof apps) => {
         const sources = await discoverEntitiesWithScopedApps(tx, allowed)
         if (!sources.some((source) => source.key === 'monitored_sessions')) return null
+        const catalog = await loadBeaconReportCatalog(tx, sources)
         const report = await runBeaconReport(
           tx,
           tenantId,
           { entity: 'monitored_sessions', mode: 'rows', columns: ['app_name'] } as never,
-          await loadBeaconReportCatalog(tx, sources),
+          catalog,
         )
         const text = JSON.stringify(report)
+        // The filter list of the report builder must not name the other apps either.
+        const filterText = JSON.stringify(
+          catalog.entities.find((entity) => entity.key === 'monitored_sessions'),
+        )
+        for (const { name } of apps) expect(filterText.includes(name)).toBe(text.includes(name))
         return apps.map(({ name }) => text.includes(name))
       }
       seen.one = await read([apps[0]!])

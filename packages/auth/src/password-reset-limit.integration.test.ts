@@ -27,6 +27,12 @@ async function account(): Promise<{ id: string; email: string }> {
   users.push(id)
   return { id, email }
 }
+/** Emails go out after the answer; leaves time for one too many to show up. */
+async function mailed(count: number) {
+  await vi.waitFor(() => expect(enqueueEmail.mock.calls.length).toBeGreaterThanOrEqual(count))
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect(enqueueEmail).toHaveBeenCalledTimes(count)
+}
 /** The public endpoint, each time from another address. */
 const ask = (email: string, host: number) =>
   getAuth().handler(
@@ -61,18 +67,29 @@ it('mails one account five times an hour however many addresses ask, and answers
     answers.add(`${response.status} ${await response.text()}`)
   }
   expect(answers.size).toBe(1)
-  expect(enqueueEmail).toHaveBeenCalledTimes(5)
+  await mailed(5)
 
   await ask((await account()).email, 1)
-  expect(enqueueEmail).toHaveBeenCalledTimes(6)
+  await mailed(6)
 })
 
 it('still sends a reset that a signed-in member asks for', async () => {
   const { id, email } = await account()
   for (let host = 1; host <= 6; host++) await ask(email, host)
-  expect(enqueueEmail).toHaveBeenCalledTimes(5)
+  await mailed(5)
   await withAuthEmailContext({ tenantId: randomUUID(), userId: id }, () =>
     getAuth().api.requestPasswordReset({ body: { email, redirectTo: '/reset-password' } }),
   )
-  expect(enqueueEmail).toHaveBeenCalledTimes(6)
+  await mailed(6)
+})
+
+it('answers a registered address without waiting for its email', async () => {
+  let queued = () => {}
+  enqueueEmail.mockReturnValue(new Promise<void>((resolve) => (queued = resolve)))
+  const { email } = await account()
+  const answer = ask(email, 9).then((response) => response.status)
+  const slow = new Promise((resolve) => setTimeout(() => resolve('waited for the email'), 2_000))
+  expect(await Promise.race([answer, slow])).toBe(200)
+  await vi.waitFor(() => expect(enqueueEmail).toHaveBeenCalledOnce())
+  queued()
 })

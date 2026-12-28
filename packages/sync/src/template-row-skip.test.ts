@@ -12,13 +12,15 @@ const rows = [
   { id: '3', tag: 'T3', notes: 'short' },
 ]
 
+const queries: string[] = []
+
 const drivers = await import('./db-drivers')
 const connectDb = drivers.connectDb
 mock.module('./db-drivers', () => ({
   ...drivers,
   connectDb: async (config: Parameters<typeof connectDb>[0]) =>
     config.host === 'templates.invalid'
-      ? { query: async () => rows, close: async () => {} }
+      ? { query: async (sql: string) => (queries.push(sql), rows), close: async () => {} }
       : connectDb(config),
 }))
 const egress = await import('./egress')
@@ -26,9 +28,11 @@ const secureFetch = egress.secureFetch
 mock.module('./egress', () => ({
   ...egress,
   secureFetch: async (...args: Parameters<typeof secureFetch>) =>
-    String(args[0]).includes('templates.invalid')
-      ? new Response(JSON.stringify(rows))
-      : secureFetch(...args),
+    String(args[0]).includes('failing.templates.invalid')
+      ? new Response('x'.repeat(1_000_000), { status: 500 })
+      : String(args[0]).includes('templates.invalid')
+        ? new Response(JSON.stringify(rows))
+        : secureFetch(...args),
 }))
 
 const { databaseConnector } = await import('./connectors/database')
@@ -81,3 +85,37 @@ for (const { connector, config } of sources) {
     assert.equal(pulled.nextCursor, undefined)
   })
 }
+
+test('a stored cursor value stays inside its SQL literal', async () => {
+  const cursor = "\\' OR 1=1 -- é"
+  const literals = {
+    mysql: `_utf8mb4 X'${Buffer.from(cursor).toString('hex')}'`,
+    mariadb: `_utf8mb4 X'${Buffer.from(cursor).toString('hex')}'`,
+    postgres: "E'\\\\'' OR 1=1 -- é'",
+    mssql: "'\\'' OR 1=1 -- é'",
+  }
+  for (const [dbKind, literal] of Object.entries(literals)) {
+    queries.length = 0
+    await databaseConnector.pull({
+      config: { ...sources[0]!.config, dbKind },
+      secrets: {},
+      since: { 'equipment:t': cursor },
+      log: () => {},
+    } as unknown as ConnectorRunContext)
+    assert.equal(queries.length, 1)
+    assert.ok(queries[0]!.endsWith(`> ${literal}`), queries[0])
+  }
+})
+
+test('an error page is not kept whole in the error message', async () => {
+  const run = httpJsonConnector.pull({
+    config: { ...sources[1]!.config, url: 'https://failing.templates.invalid/rows' },
+    secrets: {},
+    since: null,
+    log: () => {},
+  } as unknown as ConnectorRunContext)
+  await assert.rejects(
+    async () => run,
+    (error: Error) => /^HTTP 500: x+$/.test(error.message) && error.message.length < 400,
+  )
+})

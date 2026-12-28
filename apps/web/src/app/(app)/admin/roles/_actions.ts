@@ -126,19 +126,12 @@ function slugify(name: string): string {
   )
 }
 
-/** A tenant-unique role key derived from `name`, avoiding existing keys. */
-async function uniqueKey(ctx: Ctx, name: string): Promise<string> {
-  const base = slugify(name)
-  return ctx.db(async (tx) => {
-    const existing = await tx.select({ key: roles.key }).from(roles)
-    const taken = new Set(existing.map((r) => r.key))
-    if (!taken.has(base)) return base
-    for (let i = 2; i < 1000; i++) {
-      const candidate = `${base}_${i}`
-      if (!taken.has(candidate)) return candidate
-    }
-    return `${base}_${crypto.randomUUID().slice(0, 8)}`
-  })
+/**
+ * A key no earlier role had. Apps, insights and notification settings name roles
+ * by key and keep it after the role is deleted, so a reused key inherits access.
+ */
+function newRoleKey(name: string): string {
+  return `${slugify(name)}_${crypto.randomUUID().slice(0, 8)}`
 }
 
 function allowedWidgetIdsForRole(role: Pick<RoleForDashboard, 'permissions'>): Set<string> {
@@ -284,7 +277,7 @@ export async function createRole(formData: FormData): Promise<void> {
   if (!withinCeiling(permissions)) {
     redirect(`/admin/roles/new?error=${encodeURIComponent(GRANT_CEILING_ERROR)}`)
   }
-  const key = await uniqueKey(ctx, name)
+  const key = newRoleKey(name)
   const [row] = await ctx.db((tx) =>
     tx
       .insert(roles)
@@ -693,24 +686,28 @@ export async function updateRolePermissions(formData: FormData): Promise<void> {
   const ctx = await requireRoleAdmin('edit roles')
   const id = String(formData.get('id') ?? '')
   if (!id) return
-  const before = await ctx.db(async (tx) => {
-    const [r] = await tx.select().from(roles).where(eq(roles.id, id)).limit(1)
-    return r ?? null
-  })
-  if (!before) return
-  const permissions =
-    before.isBuiltIn && before.key === 'tenant_admin' ? ALL_PERMISSIONS : readPermissions(formData)
-  // Permissions the role already has may stay; only added ones need the ceiling.
-  const added = permissions.filter((permission) => !before.permissions.includes(permission))
-  const withinCeiling = await ctx.db((tx) => loadGrantCeiling(ctx, tx))
-  if (!withinCeiling(added)) redirect(rolePath(id, GRANT_CEILING_ERROR))
-
-  await ctx.db((tx) =>
-    tx
+  // Lock the role: a permission removed meanwhile must count as added again.
+  const result = await ctx.db(async (tx) => {
+    const [before] = await tx.select().from(roles).where(eq(roles.id, id)).limit(1).for('update')
+    if (!before) return null
+    const permissions =
+      before.isBuiltIn && before.key === 'tenant_admin'
+        ? ALL_PERMISSIONS
+        : readPermissions(formData)
+    // Permissions the role already has may stay; only added ones need the ceiling.
+    const added = permissions.filter((permission) => !before.permissions.includes(permission))
+    const withinCeiling = await loadGrantCeiling(ctx, tx)
+    if (!withinCeiling(added)) return 'above_ceiling'
+    await tx
       .update(roles)
       .set({ permissions, removedPermissions: removedDefaultPermissions(before, permissions) })
-      .where(eq(roles.id, id)),
-  )
+      .where(eq(roles.id, id))
+    return { before, permissions }
+  })
+  if (!result) return
+  if (result === 'above_ceiling') redirect(rolePath(id, GRANT_CEILING_ERROR))
+  const { before, permissions } = result
+
   await sanitiseSavedDashboardForRole(ctx, {
     id,
     key: before.key,
@@ -744,7 +741,7 @@ export async function duplicateRole(formData: FormData): Promise<void> {
   const withinCeiling = await ctx.db((tx) => loadGrantCeiling(ctx, tx))
   if (!withinCeiling(source.permissions)) redirect(rolesPath({ error: GRANT_CEILING_ERROR }))
   const name = `${source.name} (copy)`
-  const key = await uniqueKey(ctx, name)
+  const key = newRoleKey(name)
   const [row] = await ctx.db(async (tx) => {
     const [sourceDashboard] = await tx
       .select({ layout: roleDashboardLayouts.layout })

@@ -197,7 +197,10 @@ async function recordPpeInspection(
       if (!site) throw new Error('Location was not found')
     }
     // Other PPE has no cadence of ours to schedule — the check is per use.
-    const nextDueOn = itemId ? nextPpeInspectionDue(kind, today, type.inspectionSchedule) : null
+    // An all-N/A checklist checked nothing, so the item stays due.
+    const counts = finalResult !== 'n_a'
+    const nextDueOn =
+      itemId && counts ? nextPpeInspectionDue(kind, today, type.inspectionSchedule) : null
 
     if (allPhotoIds.length > 0) {
       const ownedPhotos = await tx
@@ -285,7 +288,7 @@ async function recordPpeInspection(
         kind === 'pre_use'
           ? { lastInspectionOn: today, nextInspectionDue: nextDueOn }
           : { lastAnnualInspectionOn: today, nextAnnualInspectionDue: nextDueOn }
-      await tx.update(ppeItems).set(set).where(eq(ppeItems.id, itemId))
+      if (counts) await tx.update(ppeItems).set(set).where(eq(ppeItems.id, itemId))
 
       // A failed inspection takes the item out of service immediately; a pass
       // on out-of-service gear clears it. The holder is preserved either way —

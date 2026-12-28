@@ -13,9 +13,34 @@ import type {
   DestinationDef,
   DestinationTestContext,
   IntegrationResult,
+  Item,
 } from '../types'
 
 const TIMEOUT_MS = 10_000
+
+const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' }
+
+/** Slack reads `<...>` as a mention or link, so a record value must not contain a raw one. */
+function escapeItem(item: Item): Item {
+  // The \\u forms matter in blocks, where a value that is JSON itself is parsed.
+  const escape = (text: string) =>
+    text.replace(
+      /[&<>]|\\u00(?:26|3c|3e)/gi,
+      (c) => ENTITIES[c.length > 1 ? String.fromCharCode(parseInt(c.slice(2), 16)) : c]!,
+    )
+  return Object.fromEntries(
+    Object.entries(item).map(([key, v]) => [key, typeof v === 'string' ? escape(v) : v]),
+  )
+}
+
+/** Entities belong in markdown only: a button URL or plain text takes the characters as they are. */
+function parseBlocks(json: string): unknown {
+  return JSON.parse(json, function (this: { type?: unknown }, _key, value: unknown) {
+    if (typeof value !== 'string' || this.type === 'mrkdwn' || this.type === 'markdown')
+      return value
+    return value.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+  })
+}
 
 async function post(
   url: string,
@@ -67,24 +92,26 @@ async function deliver(ctx: DeliverContext): Promise<DeliverResult> {
   }
   const combine = ctx.config.combine !== false && ctx.config.combine !== 'false'
 
+  const items = platform === 'slack' ? ctx.items.map(escapeItem) : ctx.items
+
   // Build the payloads to POST. Rich blocks are sent one message per item;
   // plain text honours the combine toggle.
   const payloads: Record<string, unknown>[] = []
   if (blocksTpl) {
-    for (const it of ctx.items) {
+    for (const it of items) {
       const text = resolveText(tpl, it)
       let blocks: unknown
       try {
-        blocks = JSON.parse(resolveJson(blocksTpl, it))
+        blocks = parseBlocks(resolveJson(blocksTpl, it))
       } catch {
         blocks = undefined
       }
       payloads.push(blocks ? { text: text || undefined, blocks } : { text })
     }
   } else if (combine) {
-    payloads.push({ text: ctx.items.map((it) => resolveText(tpl, it)).join('\n') })
+    payloads.push({ text: items.map((it) => resolveText(tpl, it)).join('\n') })
   } else {
-    for (const it of ctx.items) payloads.push({ text: resolveText(tpl, it) })
+    for (const it of items) payloads.push({ text: resolveText(tpl, it) })
   }
 
   let sent = 0

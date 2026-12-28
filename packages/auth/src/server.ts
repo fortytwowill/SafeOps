@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { configuredSecret } from '@beaconhs/crypto'
 import { betterAuth } from 'better-auth'
-import { createAuthMiddleware } from 'better-auth/api'
+import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { magicLink } from 'better-auth/plugins'
 import { nextCookies } from 'better-auth/next-js'
 import { and, asc, eq } from 'drizzle-orm'
@@ -32,6 +32,8 @@ export type AuthEmailContext = {
 }
 
 const authEmailContext = new AsyncLocalStorage<AuthEmailContext>()
+/** Longest name a person can give their own account. */
+export const ACCOUNT_NAME_MAX_LENGTH = 200
 const SIGN_IN_LINK_TTL_SECONDS = 15 * 60
 let authPool: Pool | undefined
 
@@ -164,14 +166,22 @@ function createAuth() {
     database: authPool,
     baseURL,
     secret,
+    // Mail for a reset goes out after the answer. Waiting for it made the answer
+    // slower for a registered address, which told anyone who asks that it exists.
+    // The server process lives on after a request, so nothing has to keep it alive.
+    advanced: {
+      backgroundTasks: {
+        handler: (task) =>
+          void task.catch((error) => console.error('[auth] background task failed', error)),
+      },
+    },
     emailAndPassword: {
       enabled: true,
       // BeaconHS is invite-only. Accounts are created by tenant/platform admins;
       // password sign-in and self-service resets remain available afterward.
       disableSignUp: true,
       requireEmailVerification: false,
-      // A reset is how someone takes their account back, so it signs out every
-      // device. A browser may keep a cached session until `cookieCache` expires.
+      // A reset is how someone takes their account back, so it signs out every device.
       revokeSessionsOnPasswordReset: true,
       onPasswordReset: ({ user }) => deletePushSubscriptions(user.id),
       minPasswordLength: 8,
@@ -212,7 +222,7 @@ function createAuth() {
     session: {
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,
-      cookieCache: { enabled: true, maxAge: 60 * 5 },
+      // No cookie cache: a session that was revoked must stop at once.
     },
     // Reset tokens live in the identifier. Rows written before this stay readable.
     verification: { storeIdentifier: 'hashed' },
@@ -272,12 +282,10 @@ function createAuth() {
       nextCookies(),
     ],
     hooks: {
-      // The cookie cache may answer a session read only. Other endpoints look the
-      // session up, so a revoked one cannot act or have its cached copy re-signed.
       before: createAuthMiddleware(async (ctx) => {
-        // `/account-info` already looks it up and rejects unknown query keys.
-        if (ctx.path === '/get-session' || ctx.path === '/account-info') return
-        return { context: { query: { ...ctx.query, disableCookieCache: true } } }
+        if (ctx.path === '/update-user' && ctx.body?.name?.length > ACCOUNT_NAME_MAX_LENGTH) {
+          throw new APIError('BAD_REQUEST', { message: 'Name must be 200 characters or fewer.' })
+        }
       }),
       after: async (rawCtx) => {
         const ctx = rawCtx as unknown as {

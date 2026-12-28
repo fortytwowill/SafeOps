@@ -48,7 +48,7 @@ describe('PPE inspection evidence cutover contract', () => {
     expect(actions).toContain("if (isOther && kind !== 'pre_use')")
     expect(actions).toContain('if (!isOther && shouldSpawnCorrectiveAction(answer, c.severity))')
     expect(actions).toContain('if (itemId && item) {')
-    expect(actions).toContain('const nextDueOn = itemId ?')
+    expect(actions).toContain('itemId && counts ? nextPpeInspectionDue(')
     expect(schema).toContain("'ppe_inspections_target_ck'")
     expect(schema).toContain("typeId: uuid('type_id').notNull()")
     expect(schema).toContain("suppliedBy: text('supplied_by')")

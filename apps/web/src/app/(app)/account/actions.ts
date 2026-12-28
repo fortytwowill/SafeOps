@@ -9,7 +9,7 @@ import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
 import { getTranslations } from 'next-intl/server'
 import { and, eq } from 'drizzle-orm'
-import { getAuth, withAuthEmailContext } from '@beaconhs/auth'
+import { ACCOUNT_NAME_MAX_LENGTH, getAuth, withAuthEmailContext } from '@beaconhs/auth'
 import { db, withSuperAdmin } from '@beaconhs/db'
 import { people, tenantUsers, users } from '@beaconhs/db/schema'
 import { parseAppLocale } from '@beaconhs/i18n'
@@ -36,6 +36,9 @@ export async function updateProfile(_prev: Result | null, formData: FormData): P
   const rawLocale = String(formData.get('locale') ?? '')
   const localeOverride = rawLocale ? parseAppLocale(rawLocale) : null
   if (!name) return { error: t('nameRequired') }
+  if (name.length > ACCOUNT_NAME_MAX_LENGTH) {
+    return { error: 'Name must be 200 characters or fewer.' }
+  }
   if (
     rawLocale &&
     (!localeOverride || !ctx.enabledLocales.includes(localeOverride) || !ctx.membership)

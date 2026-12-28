@@ -11,6 +11,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { auditedPatch } from '@/lib/audit-patch'
+import { requireUuidArrayInput } from '@/lib/mutation-input'
 
 const SEVERITIES = ['low', 'medium', 'high', 'critical'] as const
 type Severity = (typeof SEVERITIES)[number]
@@ -188,6 +189,7 @@ export async function deleteBankCriterion(input: { bankId: string; id: string })
 
 export async function reorderBankCriteria(input: { bankId: string; ids: string[] }) {
   const ctx = await manageCtx()
+  requireUuidArrayInput(input.ids, 'Order', { min: 0, max: 500 })
   await ctx.db(async (tx) => {
     const moved: string[] = []
     for (let i = 0; i < input.ids.length; i++) {

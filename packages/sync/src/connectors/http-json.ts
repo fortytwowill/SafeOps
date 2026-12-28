@@ -266,7 +266,7 @@ async function fetchJson(
     maxResponseBytes: 8 * 1024 * 1024,
     maxRedirects: 2,
   })
-  if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`)
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`)
   return res.json()
 }
 

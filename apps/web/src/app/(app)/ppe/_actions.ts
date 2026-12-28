@@ -20,6 +20,10 @@ import { isUniqueViolation, safeDbErrorMessage } from '@beaconhs/db'
 import { people, ppeIssues, ppeItems, ppeTypes } from '@beaconhs/db/schema'
 import { assertCan } from '@beaconhs/tenant'
 import { PPE_SERIAL_UNIQUE_CONSTRAINT } from './_lib'
+import {
+  PPE_DISCARD_REASON_MAX_LENGTH,
+  validateOptionalPersistedText,
+} from '@/lib/persisted-text-policy'
 import { requireRequestContext } from '@/lib/auth'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
@@ -177,6 +181,12 @@ export async function bulkDiscardPpe(args: {
   })
   if (!parsedIds.ok) return parsedIds
   const ids = parsedIds.ids
+  const parsedReason = validateOptionalPersistedText(args.reason, {
+    label: 'Reason',
+    maxLength: PPE_DISCARD_REASON_MAX_LENGTH,
+  })
+  if (!parsedReason.ok) return parsedReason
+  const reason = parsedReason.value
   const batchId = newBulkActionBatchId()
 
   const issuedByTenantUserId = safeTenantUserId(ctx)
@@ -216,7 +226,7 @@ export async function bulkDiscardPpe(args: {
         action: 'discard' as const,
         quantity: 1,
         issuedByTenantUserId,
-        note: args.reason?.trim() || 'Bulk discard',
+        note: reason || 'Bulk discard',
       })),
     )
 
@@ -247,7 +257,7 @@ export async function bulkDiscardPpe(args: {
         action: 'update',
         summary: 'Bulk action: discarded',
         after: { status: 'discarded' },
-        metadata: { batchId, action: 'discard', reason: args.reason ?? null },
+        metadata: { batchId, action: 'discard', reason },
       })
     }
     await recordAudit(ctx, {

@@ -15,7 +15,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock('drizzle-orm', () => ({
   and: vi.fn(),
   eq: vi.fn(),
+  gte: vi.fn(),
   inArray: vi.fn(),
+  sql: vi.fn(),
   isNull: vi.fn(),
 }))
 vi.mock('@beaconhs/db', () => ({

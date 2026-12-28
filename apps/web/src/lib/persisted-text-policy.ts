@@ -3,6 +3,7 @@ import { DEFAULT_LOCALE, INTL_LOCALE, type AppLocale } from '@beaconhs/i18n'
 export const INSIGHT_DASHBOARD_NAME_MAX_LENGTH = 60
 export const INSIGHT_CARD_NAME_MAX_LENGTH = 120
 export const INSIGHT_CARD_DESCRIPTION_MAX_LENGTH = 500
+export const PPE_DISCARD_REASON_MAX_LENGTH = 1_000
 export const INTEGRATION_CONNECTION_NAME_MAX_LENGTH = 200
 
 type PersistedTextResult = { ok: true; value: string } | { ok: false; error: string }

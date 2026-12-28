@@ -10,6 +10,7 @@ import {
   people,
   trainingAssessmentResults,
   trainingAssessments,
+  trainingAssessmentTypes,
   trainingCertificates,
   trainingCourses,
   trainingLessonProgress,
@@ -160,6 +161,13 @@ export async function startAssessmentAttempt(formData: FormData): Promise<Attemp
 
 type AssessmentAttempt = typeof trainingAssessments.$inferSelect
 
+/** Why an attempt could not be submitted or reviewed (shown to the person as is). */
+class AttemptSubmitError extends Error {}
+
+const RETIRED_ASSESSMENT =
+  'This assessment is no longer in use. Ask training staff which one to take instead.'
+const RETIRED_COURSE = 'The course of this assessment was deleted, so no record can be issued.'
+
 async function finalizeAssessmentAttempt(
   tx: Database,
   ctx: RequestContext,
@@ -178,10 +186,12 @@ async function finalizeAssessmentAttempt(
     const [course] = await tx
       .select()
       .from(trainingCourses)
-      .where(eq(trainingCourses.id, attempt.courseId))
+      .where(and(eq(trainingCourses.id, attempt.courseId), isNull(trainingCourses.deletedAt)))
       .limit(1)
+      .for('share')
+    if (!course) throw new AttemptSubmitError(RETIRED_COURSE)
     const completedOn = dateIsoInTimeZone(completedAt, ctx.timezone)
-    const expiresOn = course?.validForMonths
+    const expiresOn = course.validForMonths
       ? addMonthsIso(completedOn, course.validForMonths)
       : null
     const [record] = await tx
@@ -254,9 +264,6 @@ async function finalizeAssessmentAttempt(
   return { ...outcome, trainingRecordId }
 }
 
-/** A submission the candidate can fix (shown to them as is). */
-class AttemptSubmitError extends Error {}
-
 type AttemptSubmitResult = { ok: true } | { ok: false; error: string }
 
 /**
@@ -294,6 +301,25 @@ export async function submitAssessmentAttempt(attemptId: string): Promise<Attemp
       }
       if (attempt.status !== 'in_progress' || attempt.reviewStatus === 'pending') {
         throw new AttemptSubmitError('Attempt is no longer editable')
+      }
+
+      // The course was copied onto the attempt at the start. An attempt held open
+      // must not issue its record after training staff retired the assessment.
+      if (attempt.courseId) {
+        const [current] = await tx
+          .select({ id: trainingAssessmentTypes.id })
+          .from(trainingAssessmentTypes)
+          .where(
+            and(
+              eq(trainingAssessmentTypes.id, attempt.typeId),
+              eq(trainingAssessmentTypes.courseId, attempt.courseId),
+              eq(trainingAssessmentTypes.active, true),
+              isNull(trainingAssessmentTypes.deletedAt),
+            ),
+          )
+          .limit(1)
+          .for('share')
+        if (!current) throw new AttemptSubmitError(RETIRED_ASSESSMENT)
       }
 
       const results = await tx
@@ -386,69 +412,82 @@ export async function submitAssessmentAttempt(attemptId: string): Promise<Attemp
 }
 
 /** Complete a pending free-text review and finalize the graded result. */
-export async function reviewAssessmentAttempt(attemptId: string, formData: FormData) {
+export async function reviewAssessmentAttempt(
+  attemptId: string,
+  formData: FormData,
+): Promise<AttemptSubmitResult> {
   const ctx = await requireRequestContext()
   if (!ctx.tenantId) throw new Error('No active tenant')
   if (!canProctorAssessments(ctx)) throw new Error('You cannot review assessment answers')
 
-  await ctx.db(async (tx) => {
-    const [attempt] = await tx
-      .select()
-      .from(trainingAssessments)
-      .where(and(eq(trainingAssessments.id, attemptId), isNull(trainingAssessments.deletedAt)))
-      .for('update')
-      .limit(1)
-    if (!attempt) throw new Error('Attempt not found')
-    if (attempt.status !== 'in_progress' || attempt.reviewStatus !== 'pending' || !attempt.graded) {
-      throw new Error('This assessment is not awaiting review')
-    }
-
-    const results = await tx
-      .select()
-      .from(trainingAssessmentResults)
-      .where(eq(trainingAssessmentResults.assessmentId, attemptId))
-
-    let pointsAwarded = 0
-    let pointsPossible = 0
-    for (const result of results) {
-      const maximum = result.pointsPossible ?? 1
-      pointsPossible += maximum
-      if (result.kindSnapshot !== 'text') {
-        pointsAwarded += result.pointsAwarded
-        continue
+  try {
+    await ctx.db(async (tx) => {
+      const [attempt] = await tx
+        .select()
+        .from(trainingAssessments)
+        .where(and(eq(trainingAssessments.id, attemptId), isNull(trainingAssessments.deletedAt)))
+        .for('update')
+        .limit(1)
+      if (!attempt) throw new Error('Attempt not found')
+      if (
+        attempt.status !== 'in_progress' ||
+        attempt.reviewStatus !== 'pending' ||
+        !attempt.graded
+      ) {
+        throw new Error('This assessment is not awaiting review')
       }
 
-      const awarded =
-        result.answer === null
-          ? 0
-          : parseManualReviewPoints(formData.get(`points_${result.id}`), maximum)
-      const reviewNotes =
-        result.answer === null
-          ? null
-          : parseManualReviewNotes(formData.get(`reviewNotes_${result.id}`))
-      pointsAwarded += awarded
-      await tx
-        .update(trainingAssessmentResults)
-        .set({
-          pointsAwarded: awarded,
-          correct: awarded === maximum,
-          reviewNotes,
-        })
-        .where(eq(trainingAssessmentResults.id, result.id))
-    }
+      const results = await tx
+        .select()
+        .from(trainingAssessmentResults)
+        .where(eq(trainingAssessmentResults.assessmentId, attemptId))
 
-    const score = pointsPossible > 0 ? Math.round((pointsAwarded / pointsPossible) * 100) : 0
-    return finalizeAssessmentAttempt(tx, ctx, attempt, {
-      score,
-      pointsAwarded,
-      pointsPossible,
-      passed: score >= attempt.passingScore,
-      reviewStatus: 'completed',
+      let pointsAwarded = 0
+      let pointsPossible = 0
+      for (const result of results) {
+        const maximum = result.pointsPossible ?? 1
+        pointsPossible += maximum
+        if (result.kindSnapshot !== 'text') {
+          pointsAwarded += result.pointsAwarded
+          continue
+        }
+
+        const awarded =
+          result.answer === null
+            ? 0
+            : parseManualReviewPoints(formData.get(`points_${result.id}`), maximum)
+        const reviewNotes =
+          result.answer === null
+            ? null
+            : parseManualReviewNotes(formData.get(`reviewNotes_${result.id}`))
+        pointsAwarded += awarded
+        await tx
+          .update(trainingAssessmentResults)
+          .set({
+            pointsAwarded: awarded,
+            correct: awarded === maximum,
+            reviewNotes,
+          })
+          .where(eq(trainingAssessmentResults.id, result.id))
+      }
+
+      const score = pointsPossible > 0 ? Math.round((pointsAwarded / pointsPossible) * 100) : 0
+      return finalizeAssessmentAttempt(tx, ctx, attempt, {
+        score,
+        pointsAwarded,
+        pointsPossible,
+        passed: score >= attempt.passingScore,
+        reviewStatus: 'completed',
+      })
     })
-  })
+  } catch (error) {
+    if (error instanceof AttemptSubmitError) return { ok: false, error: error.message }
+    throw error
+  }
   revalidatePath(`/training/assessments/${attemptId}`)
   revalidatePath('/training/assessments')
   revalidatePath('/training')
+  return { ok: true }
 }
 
 export async function changeAssessmentLifecycle(

@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const getRequestContext = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/auth', () => ({ getRequestContext }))
 
+const consumeRateLimit = vi.hoisted(() => vi.fn())
+vi.mock('@beaconhs/jobs/rate-limit', () => ({ consumeRateLimit }))
+
 import { SYNC_MAX_BODY_BYTES } from './protocol'
 import { handleSyncRequest } from './sync-route'
 
@@ -15,6 +18,8 @@ function request(body: string, headers: Record<string, string> = {}) {
 }
 
 beforeEach(() => {
+  consumeRateLimit.mockReset()
+  consumeRateLimit.mockResolvedValue({ allowed: true })
   getRequestContext.mockReset()
   getRequestContext.mockResolvedValue({ tenantId: 'tenant-1', userId: 'user-1' })
 })
@@ -62,6 +67,20 @@ describe('sync route handling', () => {
       expect(response.status).toBe(status)
       expect(await response.json()).toEqual({ ok: false, reason, error: 'Nope.' })
     }
+  })
+
+  it('asks the device to retry when one person sends too many requests', async () => {
+    const run = vi.fn(async () => ({ ok: true as const }))
+    consumeRateLimit.mockResolvedValue({ allowed: false })
+    const limited = await handleSyncRequest(request('{"scope":"tenant-1:user-1"}'), run)
+    expect(limited.status).toBe(503)
+    expect(await limited.json()).toMatchObject({ reason: 'unavailable' })
+    expect(run).not.toHaveBeenCalled()
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    consumeRateLimit.mockRejectedValue(new Error('Redis unavailable'))
+    const saved = await handleSyncRequest(request('{"scope":"tenant-1:user-1"}'), run)
+    expect(saved.status).toBe(200)
   })
 
   it('refuses cross-site requests and signed-out callers before reading the body', async () => {

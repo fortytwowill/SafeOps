@@ -311,7 +311,7 @@ export async function deleteTrainingRecordFile(formData: FormData): Promise<void
     const [record] = await tx
       .select({ id: trainingRecords.id })
       .from(trainingRecords)
-      .where(eq(trainingRecords.id, recordId))
+      .where(and(eq(trainingRecords.id, recordId), isNull(trainingRecords.deletedAt)))
       .for('update')
       .limit(1)
     if (!record) throw new Error('Training record not found.')

@@ -30,13 +30,12 @@ Do not accept production traffic until all of these are true:
 Provision once as a PostgreSQL superuser:
 
 ```bash
-psql "$CLUSTER_ADMIN_DATABASE_URL" \
-  -v app_password="$APP_PASSWORD" \
-  -v super_password="$SUPERADMIN_PASSWORD" \
-  -v auth_password="$AUTH_PASSWORD" \
-  -v migrator_password="$MIGRATOR_PASSWORD" \
-  -v backup_password="$BACKUP_PASSWORD" \
-  -f scripts/cluster/provision.sql
+# Read each value without echo. Passwords given as psql arguments show in the process list.
+export PGHOST=<host> PGUSER=postgres
+for name in PGPASSWORD BEACONHS_{APP,SUPER,AUTH,MIGRATOR,BACKUP}_PASSWORD; do
+  read -rsp "$name: " "$name" && export "$name" && echo
+done
+psql -d postgres -f scripts/cluster/provision.sql
 ```
 
 The resulting roles are deliberately non-interchangeable:
@@ -343,7 +342,8 @@ arguments.
 
 The SDK deliberately disables default PII collection and session replay. Do not
 attach form values, job payloads, email bodies, document text, or capability
-URLs to monitoring events. Alerts must cover new web errors, worker job
+URLs to monitoring events. `packages/safeops-brand/src/monitoring.ts` removes SQL
+parameters, email addresses, link tokens and console lines from every event. Alerts must cover new web errors, worker job
 failures, scheduler registration failure, and a sudden absence of events. After
 each environment is first configured, trigger a synthetic client error and a
 synthetic server/worker error, verify release and environment tags, then remove

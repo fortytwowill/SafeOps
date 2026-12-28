@@ -6,7 +6,8 @@
 // record summary.
 
 import { and, eq, isNull } from 'drizzle-orm'
-import { documentAcknowledgmentSessions } from '@beaconhs/db/schema'
+import { documentAcknowledgmentSessions, documents } from '@beaconhs/db/schema'
+import { can } from '@beaconhs/tenant'
 import { canFacilitateDocumentSignoff } from '@/lib/document-signoff-permission'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
@@ -36,10 +37,15 @@ export async function GET(
     tx
       .select({ id: documentAcknowledgmentSessions.id })
       .from(documentAcknowledgmentSessions)
+      .innerJoin(documents, eq(documents.id, documentAcknowledgmentSessions.documentId))
       .where(
         and(
           eq(documentAcknowledgmentSessions.id, sessionId),
           isNull(documentAcknowledgmentSessions.deletedAt),
+          // Same rule as the sign-off sheet: a withdrawn document is for managers only.
+          can(ctx, 'documents.manage')
+            ? undefined
+            : and(eq(documents.status, 'published'), isNull(documents.deletedAt)),
         ),
       )
       .limit(1),

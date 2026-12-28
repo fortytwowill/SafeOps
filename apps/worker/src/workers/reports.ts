@@ -55,6 +55,7 @@ import {
 } from '@beaconhs/storage'
 import { appBaseUrl } from '../lib/app-base-url'
 import { resolveRunAsContext, type RunAsContext } from '../lib/run-as-context'
+import { finishRunIfDelivered, syncRunDeliveries } from '../lib/run-deliveries'
 import { escapeHtml } from '../lib/escape-html'
 
 // Attach the rendered PDF to recipient emails up to this size; larger reports
@@ -264,29 +265,8 @@ export async function processReportRun(job: Job<ReportRunJobData>): Promise<void
     // memberships, then persist one delivery row per normalized address.
     const userEmails = await resolveUserEmails(tenantId, recipientUserIds)
     const allEmails = normalizeReportRecipientEmails([...userEmails, ...recipientEmails])
-    await withTenant(db, tenantId, async (tx) => {
-      if (allEmails.length === 0) return
-      await tx
-        .insert(reportRunDeliveries)
-        .values(
-          allEmails.map((recipientEmail) => ({
-            tenantId,
-            runId,
-            recipientEmail,
-          })),
-        )
-        .onConflictDoNothing({
-          target: [reportRunDeliveries.runId, reportRunDeliveries.recipientEmail],
-        })
-    })
     const deliveries = await withTenant(db, tenantId, (tx) =>
-      tx
-        .select()
-        .from(reportRunDeliveries)
-        .where(
-          and(eq(reportRunDeliveries.runId, runId), eq(reportRunDeliveries.tenantId, tenantId)),
-        )
-        .limit(REPORT_SCHEDULE_LIMITS.recipientCount + 1),
+      syncRunDeliveries(tx, 'report', { tenantId, runId, emails: allEmails }),
     )
     if (deliveries.length > REPORT_SCHEDULE_LIMITS.recipientCount) {
       throw new Error(
@@ -362,19 +342,8 @@ ${tr('Download PDF (valid for 7 days)')}: ${pdfLink}`
 
     await withSuperAdmin(db, async (tx) => {
       // Email workers set the terminal run status after actual transport
-      // success/failure. A no-recipient run can finish as soon as its PDF is
-      // persisted.
-      if (deliveries.length === 0) {
-        await tx
-          .update(reportRuns)
-          .set({
-            status: 'succeeded',
-            finishedAt: new Date(),
-            pdfAttachmentId: artifact.attachmentId,
-            rowCount: artifact.rowCount,
-          })
-          .where(and(eq(reportRuns.id, runId), eq(reportRuns.tenantId, tenantId)))
-      }
+      // success/failure. A run with nothing left to send finishes here.
+      await finishRunIfDelivered(tx, 'report', runId)
       await tx
         .update(reportSchedules)
         .set({ lastRunAt: new Date() })

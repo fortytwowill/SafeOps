@@ -9,6 +9,7 @@ vi.mock('@/lib/auth', () => ({ requireRequestContext: async () => auth.context }
 import { eq } from 'drizzle-orm'
 import { createClient, withTenant } from '@beaconhs/db'
 import {
+  dataSourceRows,
   dataSources,
   formResponses,
   formTemplates,
@@ -99,8 +100,11 @@ afterAll(async () => {
 })
 
 const read = async () => ({
-  rows: (await queryDataSource({ sourceKey: 'private-records' })).rows.map((row) => row.note),
-  total: (await aggregateDataSource({ sourceKey: 'private-records', fn: 'count' })).total,
+  rows: (await queryDataSource({ sourceKey: 'private-records', templateId })).rows.map(
+    (row) => row.note,
+  ),
+  total: (await aggregateDataSource({ sourceKey: 'private-records', templateId, fn: 'count' }))
+    .total,
 })
 const setApp = (values: Partial<typeof formTemplates.$inferInsert>) =>
   admin.db.update(formTemplates).set(values).where(eq(formTemplates.id, templateId))
@@ -117,4 +121,42 @@ it('gives the answers of an app only to members who may browse its records', asy
 
   signIn('forms.response.read.all', 'forms.template.create')
   expect(await read()).toEqual({ rows: ['confidential'], total: 1 })
+})
+
+it('gives reference rows only through an app that uses them and the member may open', async () => {
+  const [source] = await admin.db
+    .insert(dataSources)
+    .values({
+      tenantId,
+      key: 'rates',
+      name: 'Rates',
+      kind: 'reference',
+      columns: [{ key: 'rate', label: 'Rate', type: 'text' }] as never,
+    })
+    .returning()
+  await admin.db
+    .insert(dataSourceRows)
+    .values({ tenantId, dataSourceId: source!.id, data: { rate: '85' } })
+  const rates = async (template = templateId) => [
+    (await queryDataSource({ sourceKey: 'rates', templateId: template })).total,
+    (await aggregateDataSource({ sourceKey: 'rates', templateId: template, fn: 'count' })).total,
+  ]
+  const setSchema = (schema: object) =>
+    admin.db
+      .update(formTemplateVersions)
+      .set({ schema: { schemaVersion: 1, ...schema } as never })
+      .where(eq(formTemplateVersions.templateId, templateId))
+  const bound = { sections: [{ fields: [{ binding: { sourceKey: 'rates' } }] }] }
+
+  await setApp({ status: 'published', allowedRoles: [role.key] })
+  signIn('forms.response.create')
+  expect(await rates()).toEqual([0, 0])
+  await setSchema(bound)
+  expect(await rates()).toEqual([1, 1])
+  expect(await rates('nonsense' as never)).toEqual([0, 0])
+
+  await setApp({ allowedRoles: ['hr'] })
+  expect(await rates()).toEqual([0, 0])
+  signIn('forms.template.create')
+  expect(await rates()).toEqual([1, 1])
 })

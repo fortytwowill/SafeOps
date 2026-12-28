@@ -26,6 +26,7 @@ import {
 } from './upsert'
 import type { CanonicalRecord, ConnectorPullResult, ConnectorRunContext, SyncLogger } from './types'
 import { planSnapshotArchives } from './snapshot-policy'
+import { oneLine } from './transform'
 import { applyEquipmentTelemetry } from './equipment-telemetry'
 
 const BATCH = 250
@@ -49,6 +50,8 @@ function emptyStat(): SyncEntityStat {
     conflict: 0,
   }
 }
+
+class ConnectionDeletedError extends Error {}
 
 function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
@@ -173,7 +176,7 @@ export async function runSync(args: RunSyncArgs): Promise<RunSyncResult> {
   const log: SyncLogger = (level, msg) => {
     logLines.push({ at: new Date().toISOString(), level, msg })
     const preview = dryRun ? ' preview' : ''
-    const line = `[sync${preview} ${conn.connectorKey} ${connectionId.slice(0, 8)}] ${msg}`
+    const line = `[sync${preview} ${conn.connectorKey} ${connectionId.slice(0, 8)}] ${oneLine(msg)}`
     if (level === 'error') console.error(line)
     else console.log(line)
   }
@@ -352,6 +355,19 @@ export async function runSync(args: RunSyncArgs): Promise<RunSyncResult> {
     })
   }
 
+  // Deleting the connection hands its records back to manual care, so no later write of this
+  // run may claim them again. The row lock makes the deletion wait for the write in progress.
+  const write = <T>(work: (tx: Database) => Promise<T>): Promise<T> =>
+    withTenant(db, tenantId, async (tx) => {
+      const [live] = await tx
+        .select({ id: syncConnections.id })
+        .from(syncConnections)
+        .where(and(eq(syncConnections.id, connectionId), isNull(syncConnections.deletedAt)))
+        .for('share')
+      if (!live) throw new ConnectionDeletedError('The integration was deleted during this run.')
+      return work(tx)
+    })
+
   for (const batch of chunk(records, BATCH)) {
     // Accumulate stats + seen ids into a batch-local delta and merge them into
     // the run totals only after the transaction commits. If the batch tx throws
@@ -367,7 +383,7 @@ export async function runSync(args: RunSyncArgs): Promise<RunSyncResult> {
       contact: new Set(),
     }
     try {
-      await withTenant(db, tenantId, async (tx) => {
+      await write(async (tx) => {
         for (const rec of batch) {
           const s = (batchStats[rec.entity] ??= emptyStat())
           s.pulled++
@@ -419,6 +435,10 @@ export async function runSync(args: RunSyncArgs): Promise<RunSyncResult> {
         for (const id of batchSeen[entity]) seen[entity].add(id)
       }
     } catch (e) {
+      if (e instanceof ConnectionDeletedError) {
+        log('error', e.message)
+        return finalize('error', stats, e.message)
+      }
       // Rolled back — nothing landed; count only failures for the batch.
       for (const rec of batch) {
         const s = (stats[rec.entity] ??= emptyStat())
@@ -431,7 +451,7 @@ export async function runSync(args: RunSyncArgs): Promise<RunSyncResult> {
   // A refused parent can become valid once other records have moved, in this run or a later one.
   if (!dryRun) {
     try {
-      await withTenant(db, tenantId, async (tx) => {
+      const moves = await write(async (tx) => {
         const applied = await applyRefusedParents(tx, {
           tenantId,
           connectionId,
@@ -443,8 +463,16 @@ export async function runSync(args: RunSyncArgs): Promise<RunSyncResult> {
         for (const result of applied) {
           await recordChange(tx, { entity: 'org_unit', externalId: result.externalId }, result)
         }
+        return applied
       })
+      for (const move of moves) {
+        if (move.action === 'conflict') actionStat(stats, 'org_unit', 'conflict')
+      }
     } catch (e) {
+      if (e instanceof ConnectionDeletedError) {
+        log('error', e.message)
+        return finalize('error', stats, e.message)
+      }
       log('error', `Retrying refused location moves failed: ${errMsg(e)}`)
     }
   }
@@ -478,7 +506,7 @@ export async function runSync(args: RunSyncArgs): Promise<RunSyncResult> {
 
     if (archivePlan.eligible.length > 0) {
       try {
-        const archivedByEntity = await withTenant(db, tenantId, async (tx) => {
+        const archivedByEntity = await write(async (tx) => {
           const committed: Array<{
             entity: SyncEntityKey
             results: Awaited<ReturnType<typeof archiveMissingRecords>>
@@ -525,6 +553,10 @@ export async function runSync(args: RunSyncArgs): Promise<RunSyncResult> {
           for (const _result of results) actionStat(stats, entity, 'archived')
         }
       } catch (error) {
+        if (error instanceof ConnectionDeletedError) {
+          log('error', error.message)
+          return finalize('error', stats, error.message)
+        }
         const message = `Missing-record archive transaction failed: ${errMsg(error)}`
         log('error', message)
         archiveSafetyErrors.push(message)

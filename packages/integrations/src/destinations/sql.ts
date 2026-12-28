@@ -5,7 +5,7 @@
 // the dispatcher hands us the prior external ids, which we delete before
 // re-inserting, and we return the new ids for the ledger.
 
-import { connectDb } from '@beaconhs/sync'
+import { connectDb, sqlText } from '@beaconhs/sync'
 import type { DbConn, DbKind } from '@beaconhs/sync'
 import { expandClassDays } from '../class-days'
 import { resolveValue } from '../resolve'
@@ -162,15 +162,7 @@ function lit(dbKind: DbKind, v: Scalar): string {
   if (v === null || v === undefined) return 'NULL'
   if (typeof v === 'number') return Number.isFinite(v) ? String(v) : 'NULL'
   if (typeof v === 'boolean') return dbKind === 'postgres' ? (v ? 'TRUE' : 'FALSE') : v ? '1' : '0'
-  // MySQL also reads backslash as an escape unless NO_BACKSLASH_ESCAPES is set, so no quoted
-  // form is safe in both modes. A hex literal has nothing to escape in either.
-  if (dbKind === 'mysql' || dbKind === 'mariadb')
-    return `_utf8mb4 X'${Buffer.from(v, 'utf8').toString('hex')}'`
-  const s = v.replace(/'/g, "''")
-  if (dbKind === 'mssql') return `N'${s}'`
-  // A plain literal reads backslash as an escape when standard_conforming_strings is off.
-  // The E form always does, so doubling works with either setting.
-  return s.includes('\\') ? `E'${s.replace(/\\/g, '\\\\')}'` : `'${s}'`
+  return `${dbKind === 'mssql' ? 'N' : ''}${sqlText(dbKind, v)}`
 }
 function firstVal(rows: Record<string, unknown>[]): string | null {
   const row = rows[0]

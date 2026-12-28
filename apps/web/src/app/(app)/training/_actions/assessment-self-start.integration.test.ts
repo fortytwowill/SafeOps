@@ -17,7 +17,11 @@ import {
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
 import { markLessonComplete, startLesson, startLessonQuiz } from '../learn/_actions'
-import { startAssessmentAttempt, submitAssessmentAttempt } from './assessments'
+import {
+  reviewAssessmentAttempt,
+  startAssessmentAttempt,
+  submitAssessmentAttempt,
+} from './assessments'
 
 vi.mock('server-only', () => ({}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
@@ -222,4 +226,76 @@ it('counts the minimum time of one lesson at a time and keeps it across visits',
       .set({ deletedAt: new Date() })
       .where(inArray(trainingLessons.id, [first, second]))
   }
+})
+
+it.each([
+  ['deactivated', { active: false }],
+  ['deleted', { deletedAt: new Date() }],
+  ['detached from the course', { courseId: null }],
+])(
+  'issues no record for an attempt held open until its assessment was %s',
+  async (_how, retired) => {
+    await expect(startAssessmentAttempt(form(plainTypeId))).rejects.toThrow('NEXT_REDIRECT')
+    const [attempt] = await ctx.db((tx) => tx.select().from(trainingAssessments))
+    const set = (fields: object) =>
+      admin.db
+        .update(trainingAssessmentTypes)
+        .set(fields)
+        .where(eq(trainingAssessmentTypes.id, plainTypeId))
+    await set(retired)
+    try {
+      expect(await submitAssessmentAttempt(attempt!.id)).toEqual({
+        ok: false,
+        error: expect.stringContaining('no longer in use'),
+      })
+    } finally {
+      await set({ active: true, deletedAt: null, courseId })
+    }
+    expect(await submitAssessmentAttempt(attempt!.id)).toEqual({ ok: true })
+  },
+)
+
+it('issues no record for a deleted course', async () => {
+  await expect(startAssessmentAttempt(form(plainTypeId))).rejects.toThrow('NEXT_REDIRECT')
+  const [attempt] = await ctx.db((tx) => tx.select().from(trainingAssessments))
+  const setDeleted = (deletedAt: Date | null) =>
+    admin.db.update(trainingCourses).set({ deletedAt }).where(eq(trainingCourses.id, courseId))
+  await setDeleted(new Date())
+  try {
+    expect(await submitAssessmentAttempt(attempt!.id)).toEqual({
+      ok: false,
+      error: expect.stringContaining('was deleted'),
+    })
+  } finally {
+    await setDeleted(null)
+  }
+})
+
+it('tells a reviewer that the course was deleted while the attempt waited', async () => {
+  const [attempt] = await admin.db
+    .insert(trainingAssessments)
+    .values({
+      tenantId,
+      typeId: plainTypeId,
+      personId,
+      courseId,
+      passingScore: 0,
+      graded: true,
+      status: 'in_progress',
+      reviewStatus: 'pending',
+    })
+    .returning()
+  const setDeleted = (deletedAt: Date | null) =>
+    admin.db.update(trainingCourses).set({ deletedAt }).where(eq(trainingCourses.id, courseId))
+  ctx = proctor
+  await setDeleted(new Date())
+  try {
+    expect(await reviewAssessmentAttempt(attempt!.id, new FormData())).toEqual({
+      ok: false,
+      error: expect.stringContaining('was deleted'),
+    })
+  } finally {
+    await setDeleted(null)
+  }
+  expect(await reviewAssessmentAttempt(attempt!.id, new FormData())).toEqual({ ok: true })
 })
