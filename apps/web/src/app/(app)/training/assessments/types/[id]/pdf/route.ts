@@ -45,7 +45,7 @@ export async function GET(
   if (!data) return Response.json({ error: 'Not found' }, { status: 404 })
   if (!data.questions.length)
     return Response.json({ error: 'Add at least one question before printing.' }, { status: 409 })
-  const response = await renderOnDemandPdfResponse({
+  const response = await renderOnDemandPdfResponse(ctx, {
     kind: 'template_pdf',
     tenantId: ctx.tenantId,
     html: buildBlankTrainingAssessmentHtml(data.type, data.questions),

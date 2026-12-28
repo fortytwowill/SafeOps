@@ -112,5 +112,5 @@ export async function GET(req: NextRequest) {
       fallback: builtin,
     })
   }
-  return renderOnDemandPdfResponse(builtin)
+  return renderOnDemandPdfResponse(ctx, builtin)
 }

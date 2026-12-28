@@ -40,7 +40,7 @@ export async function GET(
     return NextResponse.json({ error: 'This document has no Word file to render' }, { status: 400 })
   }
 
-  const response = await renderOnDemandPdfResponse({
+  const response = await renderOnDemandPdfResponse(ctx, {
     kind: 'document_master_pdf',
     tenantId: ctx.tenantId,
     documentId: id,

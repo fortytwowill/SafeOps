@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { Redis } from 'ioredis'
 import { getRedisUrl } from './config'
 import { redisReconnectOnError } from './connection'
@@ -104,6 +105,46 @@ export async function consumeRateLimit(input: RateLimitInput): Promise<RateLimit
     remaining: Math.max(0, input.limit - count),
     resetAt: new Date((currentBucket + 1) * input.windowSeconds * 1_000),
   }
+}
+
+const TAKE_SLOT = `
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])
+if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[2]) then return 0 end
+redis.call('ZADD', KEYS[1], ARGV[3], ARGV[4])
+redis.call('PEXPIREAT', KEYS[1], ARGV[3])
+return 1
+`
+
+function slotsKey(key: string): string {
+  return `slots:${Buffer.from(key).toString('base64url')}`
+}
+
+/**
+ * Take one of a fixed number of slots for work that runs now. Null means all
+ * are taken. Pass the result to `freeSlot`; a slot that is never freed, for
+ * example after a crash, ends by itself after `seconds`.
+ */
+export async function takeSlot(
+  key: string,
+  limit: { slots: number; seconds: number },
+): Promise<string | null> {
+  const redis = await rateLimitClient()
+  const now = Date.now()
+  const slot = randomUUID()
+  const taken = await redis.eval(
+    TAKE_SLOT,
+    1,
+    slotsKey(key),
+    now,
+    limit.slots,
+    now + limit.seconds * 1_000,
+    slot,
+  )
+  return Number(taken) === 1 ? slot : null
+}
+
+export async function freeSlot(key: string, slot: string): Promise<void> {
+  await (await rateLimitClient()).zrem(slotsKey(key), slot)
 }
 
 export async function resetRateLimit(input: Pick<RateLimitInput, 'key' | 'windowSeconds'>) {
