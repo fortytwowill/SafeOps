@@ -40,12 +40,10 @@ If (a) returns rows, reset those passwords with `password_encryption = 'scram-sh
 
 ## 2. Create the 19 cluster
 
-Start PostgreSQL 19 and provision roles, database and grants with the repository script (run as a superuser; four passwords, one per login role):
+Start PostgreSQL 19 and provision roles, database and grants with the repository script (run as a superuser; first export the five `BEACONHS_*_PASSWORD` values as in `docs/PRODUCTION_RUNBOOK.md`):
 
 ```sh
-psql -h <19 host> -U postgres -d postgres -v ON_ERROR_STOP=1 \
-  -v app_password=… -v super_password=… -v auth_password=… -v migrator_password=… -v backup_password=… \
-  -f scripts/cluster/provision.sql
+psql -h <19 host> -U postgres -d postgres -v ON_ERROR_STOP=1 -f scripts/cluster/provision.sql
 ```
 
 Check: `psql -h <19 host> -U postgres -Atc 'show server_version'` starts with `19.`.
@@ -68,8 +66,7 @@ pg_restore --exit-on-error --single-transaction --no-owner --no-privileges \
   --dbname=beaconhs -U postgres -h <19 host> backups/beaconhs-<ts>.dump
 
 # Dumps carry no privileges: re-run provision.sql to restore grants and default privileges, then analyze.
-psql -h <19 host> -U postgres -d postgres -v ON_ERROR_STOP=1 -q -v app_password=… -v super_password=… -v auth_password=… \
-  -v migrator_password=… -v backup_password=… -f scripts/cluster/provision.sql
+psql -h <19 host> -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f scripts/cluster/provision.sql
 psql -h <19 host> -U postgres -d beaconhs -c ANALYZE
 ```
 
