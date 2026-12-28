@@ -11,6 +11,7 @@ import { db, withSuperAdmin, withTenant } from '@beaconhs/db'
 import {
   complianceObligations,
   complianceStatus,
+  MAX_ESCALATION_STEPS,
   notifications,
   roleAssignments,
   roles,
@@ -41,7 +42,7 @@ export async function scanEscalations(): Promise<EscalationScanResult> {
           ),
         )
         .limit(1)
-      const ladder = cfg?.escalation ?? []
+      const ladder = (cfg?.escalation ?? []).slice(0, MAX_ESCALATION_STEPS)
       if (ladder.length === 0) return
       result.tenants += 1
 
