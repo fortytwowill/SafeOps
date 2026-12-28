@@ -28,9 +28,8 @@ export const TRAINING_CLASS_BOOKING_SOURCE = `
   </table>
   <h2 style="font-size:16px;margin:24px 0 10px;">Attendees ({{attendee_count}})</h2>
   <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;line-height:1.5;">
-    <colgroup><col style="width:55%;" /><col style="width:45%;" /></colgroup>
-    <thead><tr><th scope="col" style="text-align:left;padding:8px;border-bottom:2px solid #cbd5e1;background:#f1f5f9;">Name</th><th scope="col" style="text-align:left;padding:8px;border-bottom:2px solid #cbd5e1;background:#f1f5f9;">Email</th></tr></thead>
-    <tbody><tr data-each="attendees"><td style="padding:8px;border-bottom:1px solid #e2e8f0;vertical-align:top;overflow-wrap:anywhere;word-break:break-word;">{{name}}</td><td style="padding:8px;border-bottom:1px solid #e2e8f0;vertical-align:top;overflow-wrap:anywhere;word-break:break-word;">{{email}}</td></tr></tbody>
+    <thead><tr><th scope="col" style="text-align:left;padding:8px;border-bottom:2px solid #cbd5e1;background:#f1f5f9;">Name</th></tr></thead>
+    <tbody><tr data-each="attendees"><td style="padding:8px;border-bottom:1px solid #e2e8f0;vertical-align:top;overflow-wrap:anywhere;word-break:break-word;">{{name}}</td></tr></tbody>
   </table>
 </div>`
 
