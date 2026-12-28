@@ -137,7 +137,7 @@ export async function resolveNotificationAudienceEmails(
 
 /**
  * Resolve saved People groups → deduplicated {personId, userId}. People without an
- * account are kept; a person linked to an account must be an active member.
+ * account are kept; a linked person must be a member who is not suspended.
  */
 export async function resolveGroupMembers(
   tx: Database,
@@ -160,7 +160,7 @@ export async function resolveGroupMembers(
         eq(people.tenantId, tenantId),
         eq(people.status, 'active'),
         isNull(people.deletedAt),
-        or(isNull(people.userId), eq(tenantUsers.status, 'active')),
+        or(isNull(people.userId), inArray(tenantUsers.status, ['active', 'invited'])),
       ),
     )
   return rows

@@ -27,7 +27,13 @@ it('sends to a People group without its suspended or removed members', async () 
       const groupId = randomUUID()
       await tx.insert(tenants).values({ id: tenantId, slug: tenantId, name: 'Brief recipients' })
       await tx.insert(personGroups).values({ id: groupId, tenantId, name: 'Crew' })
-      for (const status of ['active', 'suspended', 'no-membership', 'no-account'] as const) {
+      for (const status of [
+        'active',
+        'invited',
+        'suspended',
+        'no-membership',
+        'no-account',
+      ] as const) {
         const userId = status === 'no-account' ? null : `${status}-${tenantId}`
         if (userId) {
           await tx
@@ -58,5 +64,9 @@ it('sends to a People group without its suspended or removed members', async () 
     .catch((error) => {
       if (!(error instanceof Rollback)) throw error
     })
-  expect(emails).toEqual(['active@example.test', 'no-account@example.test'])
+  expect(emails.sort()).toEqual([
+    'active@example.test',
+    'invited@example.test',
+    'no-account@example.test',
+  ])
 })
