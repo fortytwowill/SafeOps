@@ -71,8 +71,51 @@ async function claimQueuedReportRuns(tx: Database, now: Date) {
   })
 }
 
+type ReportSchedule = typeof reportSchedules.$inferSelect
+const FAILED_CLAIM_RETRY_MS = 60 * 60_000
+
+/** The run after this one, or null when the schedule has no later run. */
+function nextRunAfter(schedule: ReportSchedule, now: Date): Date | null {
+  try {
+    return computeNextRunAt(
+      {
+        cadence: schedule.cadence,
+        repeatEvery: schedule.repeatEvery,
+        dayOfWeek: schedule.dayOfWeek,
+        dayOfMonth: schedule.dayOfMonth,
+        weekOfMonth: schedule.weekOfMonth,
+        hour: schedule.hour,
+        minute: schedule.minute,
+        timezone: schedule.timezone,
+        startsOn: schedule.startsOn,
+        endsOn: schedule.endsOn,
+      },
+      now,
+    )
+  } catch (error) {
+    // Thrown when the interval is longer than the ten years it looks ahead.
+    console.warn(`[reports] schedule ${schedule.id} has no next run and stops`, error)
+    return null
+  }
+}
+
+async function claimDueSchedule(tx: Database, schedule: ReportSchedule, now: Date) {
+  const occurrence = schedule.nextRunAt ?? new Date(Math.floor(now.getTime() / 60_000) * 60_000)
+  const run = await claimBeaconReportRun(tx, {
+    scheduleId: schedule.id,
+    scheduledFor: occurrence,
+    trigger: 'scheduled',
+  })
+  const next = nextRunAfter(schedule, now)
+  await tx
+    .update(reportSchedules)
+    .set({ nextRunAt: next, ...(next ? {} : { active: false }) })
+    .where(eq(reportSchedules.id, schedule.id))
+  return { id: run.id, tenantId: schedule.tenantId, scheduleId: schedule.id }
+}
+
 export async function scanReportSchedules(now: Date = new Date()): Promise<void> {
-  // Claim each occurrence and advance its cursor in ONE database transaction.
+  // Claim each occurrence and advance its cursor together.
   // Redis publication happens afterwards; if it fails, the queued run remains
   // durable and every later scan retries the same deterministic BullMQ job.
   const claimed = await withSuperAdmin(db, async (tx) => {
@@ -86,32 +129,20 @@ export async function scanReportSchedules(now: Date = new Date()): Promise<void>
 
     const runs: { id: string; tenantId: string; scheduleId: string }[] = []
     for (const schedule of due) {
-      const occurrence = schedule.nextRunAt ?? new Date(Math.floor(now.getTime() / 60_000) * 60_000)
-      const run = await claimBeaconReportRun(tx, {
-        scheduleId: schedule.id,
-        scheduledFor: occurrence,
-        trigger: 'scheduled',
-      })
-      const next = computeNextRunAt(
-        {
-          cadence: schedule.cadence,
-          repeatEvery: schedule.repeatEvery,
-          dayOfWeek: schedule.dayOfWeek,
-          dayOfMonth: schedule.dayOfMonth,
-          weekOfMonth: schedule.weekOfMonth,
-          hour: schedule.hour,
-          minute: schedule.minute,
-          timezone: schedule.timezone,
-          startsOn: schedule.startsOn,
-          endsOn: schedule.endsOn,
-        },
-        now,
-      )
-      await tx
-        .update(reportSchedules)
-        .set({ nextRunAt: next, ...(next ? {} : { active: false }) })
-        .where(eq(reportSchedules.id, schedule.id))
-      runs.push({ id: run.id, tenantId: schedule.tenantId, scheduleId: schedule.id })
+      // A savepoint each: one tenant's broken schedule must not undo the claims of the others.
+      try {
+        runs.push(
+          await tx.transaction((savepoint) =>
+            claimDueSchedule(savepoint as unknown as Database, schedule, now),
+          ),
+        )
+      } catch (error) {
+        console.error(`[reports] could not claim schedule ${schedule.id}; retrying later`, error)
+        await tx
+          .update(reportSchedules)
+          .set({ nextRunAt: new Date(now.getTime() + FAILED_CLAIM_RETRY_MS) })
+          .where(eq(reportSchedules.id, schedule.id))
+      }
     }
     return runs
   })
