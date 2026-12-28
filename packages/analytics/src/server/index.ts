@@ -12,6 +12,7 @@ export { compileBhql } from './compile'
 export { compileRuleGroup as compileAnalyticsRuleGroup } from './filter-sql'
 export { addTrustedSystemAppResponsesEntity, discoverEntities, discoverEntityMap } from './discover'
 export { discoverEntitiesWithScopedApps } from './custom-fields'
+export { readableAnalyticsEntities } from './entity-access'
 
 /** Validate untrusted BHQL against the live, schema-discovered registry. The
  *  server-side convenience over the pure `parseBhqlQuery(raw, entityMap)`. */

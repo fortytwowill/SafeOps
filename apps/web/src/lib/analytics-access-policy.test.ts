@@ -243,19 +243,30 @@ describe('analytics Builder authorization policy', () => {
       activeRoleId: 'worker-role',
       effectiveRoleKeys: new Set(['worker']),
       templateIds: [ALLOWED_ID],
+      entities: [INCIDENTS],
     })
     const manager = analyticsAccessScopeKey({
       activeRoleId: 'manager-role',
       effectiveRoleKeys: new Set(['manager']),
       templateIds: [ALLOWED_ID],
+      entities: [INCIDENTS],
     })
     const revoked = analyticsAccessScopeKey({
       activeRoleId: 'worker-role',
       effectiveRoleKeys: new Set(['worker']),
       templateIds: [],
+      entities: [INCIDENTS],
     })
     expect(worker).not.toBe(manager)
     expect(worker).not.toBe(revoked)
+    expect(worker).not.toBe(
+      analyticsAccessScopeKey({
+        activeRoleId: 'worker-role',
+        effectiveRoleKeys: new Set(['worker']),
+        templateIds: [ALLOWED_ID],
+        entities: [],
+      }),
+    )
   })
 })
 
