@@ -2056,6 +2056,16 @@ async function updatePpe(ctx: RequestContext, id: string, raw: unknown): Promise
     ) {
       throw ApiError.invalid('Discarded or expired PPE cannot be put back into use.')
     }
+    const status = b.status ?? before.status
+    if (
+      b.currentHolderPersonId &&
+      b.currentHolderPersonId !== before.currentHolderPersonId &&
+      (status === 'out_of_service' || status === 'expired' || status === 'discarded')
+    ) {
+      throw ApiError.invalid(
+        'PPE that is out of service, expired or discarded cannot be given to someone.',
+      )
+    }
     if (hasOwn(b, 'status')) patch.status = b.status
     // A status set through the API still has to answer "who changed this and
     // when" — the register sorts on these and the record page displays them.
