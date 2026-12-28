@@ -10803,7 +10803,10 @@
     "m_034b4b590d68cc": "Los alumnos que terminen las lecciones obligatorias aparecerán aquí.",
     "m_06d705733fdc49": "Confirme que evaluó a este alumno y que es competente.",
     "m_079957cac06d78": "Aprobar al alumno",
-    "m_00f0572ecd033d": "Curso aprobado — registro {value0} emitido"
+    "m_00f0572ecd033d": "Curso aprobado — registro {value0} emitido",
+    "m_1e8bc362b05867": "Este archivo de PowerPoint es compartido",
+    "m_1fa500a2f58f9a": "Otro registro también usa este archivo, por lo que no se puede editar aquí. Suba una copia a esta presentación para editarla.",
+    "m_017478cfba69cc": "Otro registro usa este archivo de PowerPoint. Suba una copia en su lugar."
   },
   "Languages": {
     "fr": "Francés (Canadá)",

@@ -10803,7 +10803,10 @@
     "m_034b4b590d68cc": "Les apprenants qui terminent les leçons obligatoires apparaîtront ici.",
     "m_06d705733fdc49": "Confirmez que vous avez évalué cet apprenant et qu’il est compétent.",
     "m_079957cac06d78": "Approuver l’apprenant",
-    "m_00f0572ecd033d": "Cours approuvé — dossier {value0} délivré"
+    "m_00f0572ecd033d": "Cours approuvé — dossier {value0} délivré",
+    "m_1e8bc362b05867": "Ce fichier PowerPoint est partagé",
+    "m_1fa500a2f58f9a": "Un autre dossier utilise aussi ce fichier, il ne peut donc pas être modifié ici. Téléversez une copie dans cette présentation pour la modifier.",
+    "m_017478cfba69cc": "Un autre dossier utilise ce fichier PowerPoint. Téléversez-en plutôt une copie."
   },
   "Languages": {
     "fr": "Français (Canada)",
