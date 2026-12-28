@@ -512,7 +512,7 @@ Use **Download CSV** on the open card when you need the same live data in a spre
 
 ## Build or change a dashboard
 
-1. On a dashboard, click **Customise**.
+1. On a dashboard, click **Customise**. You can have up to 25 dashboards of your own.
 2. Click **Add content** to open the card library, then place cards on the grid.
 3. Drag and resize cards until the layout works.
 4. Click **Save**, then **Done**.
