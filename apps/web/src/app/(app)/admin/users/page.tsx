@@ -13,6 +13,7 @@ import {
   exists,
   ilike,
   inArray,
+  ne,
   or,
   type SQL,
 } from 'drizzle-orm'
@@ -84,7 +85,8 @@ export default async function AdminUsersPage({
   const { rows, total, activeCount, statusCounts } = await ctx.db(async (tx) => {
     const search: SQL<unknown> | undefined = listParams.q
       ? or(
-          ilike(user.name, `%${listParams.q}%`),
+          // Until someone accepts, only the inviter's name for them is known here.
+          and(ne(tenantUsers.status, 'invited'), ilike(user.name, `%${listParams.q}%`)),
           ilike(user.email, `%${listParams.q}%`),
           ilike(tenantUsers.displayName, `%${listParams.q}%`),
           exists(
@@ -148,7 +150,7 @@ export default async function AdminUsersPage({
     return {
       rows: memberRows.map<MemberRow>((m) => ({
         membershipId: m.membership.id,
-        name: m.account.name,
+        name: m.membership.status === 'invited' ? m.account.email : m.account.name,
         email: m.account.email,
         displayName: m.membership.displayName,
         status: m.membership.status,
