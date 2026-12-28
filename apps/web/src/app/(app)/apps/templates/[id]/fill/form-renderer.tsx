@@ -175,11 +175,11 @@ const SECTION_TONES = [
 // rich-text editor) render static. Provided by FormRenderer in record/view mode.
 const FillReadOnlyContext = createContext(false)
 
-// AI sketch-draft availability — enabled when the tenant has AI configured
+// The app being filled, and AI sketch-draft availability — enabled when the tenant has AI configured
 // AND the filler holds `forms.ai.generate`. SketchField reads it to decide
 // whether to offer the Draft-with-AI panel; the server action re-checks both
-// gates, so the template id here is routing context, not a trust decision.
-const SketchAiDraftContext = createContext<{ enabled: boolean; templateId: string }>({
+// gates, and data-source lookups re-check access to the template.
+const FillTemplateContext = createContext<{ enabled: boolean; templateId: string }>({
   enabled: false,
   templateId: '',
 })
@@ -290,7 +290,7 @@ export function FormRenderer({
   // parent page owns all chrome. `initialResponseId` is always present here.
   inlineAutosave?: boolean
   // True when the tenant has AI configured and the filler may use AI
-  // drafting. Threaded through SketchAiDraftContext to sketch fields.
+  // drafting. Threaded through FillTemplateContext to sketch fields.
   aiDraftEnabled?: boolean
 }) {
   const tEnum = useEnumLabel()
@@ -909,7 +909,7 @@ export function FormRenderer({
     return (
       <SavedSignatureContext.Provider value={currentUser.savedSignature ?? null}>
         <FillReadOnlyContext.Provider value={readOnly}>
-          <SketchAiDraftContext.Provider value={{ enabled: aiDraftEnabled, templateId }}>
+          <FillTemplateContext.Provider value={{ enabled: aiDraftEnabled, templateId }}>
             <OrgUnitOptionsCacheContext.Provider value={orgUnitOptionsCache}>
               <GeneratedValue
                 value={
@@ -1044,7 +1044,7 @@ export function FormRenderer({
                 />
               </fieldset>
             </OrgUnitOptionsCacheContext.Provider>
-          </SketchAiDraftContext.Provider>
+          </FillTemplateContext.Provider>
         </FillReadOnlyContext.Provider>
       </SavedSignatureContext.Provider>
     )
@@ -1064,7 +1064,7 @@ export function FormRenderer({
 
   return (
     <FillReadOnlyContext.Provider value={readOnly}>
-      <SketchAiDraftContext.Provider value={{ enabled: aiDraftEnabled, templateId }}>
+      <FillTemplateContext.Provider value={{ enabled: aiDraftEnabled, templateId }}>
         <OrgUnitOptionsCacheContext.Provider value={orgUnitOptionsCache}>
           <WizardLayout
             className={`ff-surface ${fieldMode ? 'field-mode' : ''}`}
@@ -1543,7 +1543,7 @@ export function FormRenderer({
             </fieldset>
           </WizardLayout>
         </OrgUnitOptionsCacheContext.Provider>
-      </SketchAiDraftContext.Provider>
+      </FillTemplateContext.Provider>
     </FillReadOnlyContext.Provider>
   )
 }
@@ -3206,6 +3206,7 @@ function LookupInput({
   evalCtx: EvalContext
   onSetFieldValue?: (fieldId: string, v: unknown) => void
 }) {
+  const { templateId } = useContext(FillTemplateContext)
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const b = field.binding
@@ -3257,6 +3258,7 @@ function LookupInput({
     let alive = true
     queryDataSource({
       sourceKey,
+      templateId,
       where,
       filterColumn,
       filterValue,
@@ -3288,6 +3290,7 @@ function LookupInput({
     requestKey,
     selectedValue,
     sourceKey,
+    templateId,
     valueColumn,
     waitingParent,
     where,
@@ -3372,6 +3375,7 @@ function DataTableInput({
   onChange: (v: unknown) => void
   evalCtx: EvalContext
 }) {
+  const { templateId } = useContext(FillTemplateContext)
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const locale = useLocale()
@@ -3428,6 +3432,7 @@ function DataTableInput({
     let alive = true
     queryDataSource({
       sourceKey,
+      templateId,
       where,
       filterColumn,
       filterValue,
@@ -3462,6 +3467,7 @@ function DataTableInput({
     requestKey,
     setCurrentPage,
     sourceKey,
+    templateId,
     waitingParent,
     where,
   ])
@@ -3659,6 +3665,7 @@ function DataTableInput({
 // A display-only KPI / chart — aggregates its source server-side and renders a
 // single number, a bar/line chart, or a proportion list (pie).
 function MetricBlock({ field, evalCtx }: { field: FormField; evalCtx: EvalContext }) {
+  const { templateId } = useContext(FillTemplateContext)
   const tGeneratedValue = useGeneratedValueTranslations()
   const b = field.binding
   const parentVal = b?.filterByField ? evalCtx.values[b.filterByField] : undefined
@@ -3671,6 +3678,7 @@ function MetricBlock({ field, evalCtx }: { field: FormField; evalCtx: EvalContex
     let alive = true
     aggregateDataSource({
       sourceKey: b.sourceKey,
+      templateId,
       fn: agg?.fn ?? 'count',
       column: agg?.column,
       groupBy: agg?.groupBy,
@@ -3700,6 +3708,7 @@ function MetricBlock({ field, evalCtx }: { field: FormField; evalCtx: EvalContex
     b?.where,
     hasCascade,
     parentVal,
+    templateId,
   ])
 
   if (!b?.sourceKey)
@@ -4504,7 +4513,7 @@ function SketchField({
 }) {
   const tGenerated = useGeneratedTranslations()
   const readOnly = useContext(FillReadOnlyContext)
-  const aiDraftCtx = useContext(SketchAiDraftContext)
+  const aiDraftCtx = useContext(FillTemplateContext)
   const [open, setOpen] = useState(false)
   const stored = (value as SketchValue | null) ?? null
   const aiDraft = aiDraftCtx.enabled
