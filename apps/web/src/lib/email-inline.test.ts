@@ -81,4 +81,14 @@ describe('inlineEmailCss', () => {
     const html = `<style>p { --big: ${'a'.repeat(10_000)}; ${uses} ${colours} }</style>${'<p>x</p>'.repeat(100)}`
     expect(inlineEmailCss(html).length).toBeLessThan(2_000_000)
   })
+
+  it.each([
+    ['a quoted semicolon hides its size', "';", "'", 'var(--big)'],
+    ['the use is written VAR(', '', '', 'VAR(--big)'],
+    ['the use is written var (', '', '', 'var (--big)'],
+  ])('does not multiply an inline CSS variable when %s', (_case, open, close, use) => {
+    const big = `${open}${'A'.repeat(50_000)}${close}`
+    const html = `<style>p { color: ${use}; background: ${use}; }</style><div style="--big:${big}">${'<p>x</p>'.repeat(300)}</div>`
+    expect(inlineEmailCss(html).length).toBeLessThan(2_000_000)
+  })
 })
