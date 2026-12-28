@@ -44,9 +44,34 @@ database="beaconhs_restore_$(date -u '+%Y%m%d%H%M%S')_$$"
 admin_database=${PGDATABASE:-postgres}
 keep_database=${KEEP_RESTORE_DB:-false}
 
+# SQL in an archive runs while it is loaded and checked, and SET ROLE does not hold it:
+# it can RESET ROLE back to the login. So those steps use a temporary login that is not a
+# superuser. It bypasses row-level security only to count the rows of every tenant.
+restore_login="beaconhs_restore_$$_$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
+RESTORE_LOGIN_PASSWORD=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')
+export RESTORE_LOGIN_PASSWORD
+
+as_admin() {
+  PGDATABASE="$admin_database" psql -X -q -v ON_ERROR_STOP=1 \
+    -v login="$restore_login" -v owner_role="$owner_role"
+}
+
+as_restore_login() {
+  PGUSER="$restore_login" PGPASSWORD="$RESTORE_LOGIN_PASSWORD" PGDATABASE="$database" "$@"
+}
+
 cleanup() {
   if [ "$keep_database" != 'true' ]; then
     dropdb --if-exists --maintenance-db="$admin_database" "$database" >/dev/null 2>&1 || true
+  fi
+  # A retained database may still hold objects of the login, so it is at least disabled.
+  if ! as_admin >/dev/null 2>&1 <<'SQL'
+DROP ROLE IF EXISTS :"login";
+SQL
+  then
+    as_admin >/dev/null 2>&1 <<'SQL' || echo "Could not remove the login $restore_login. Drop it manually." >&2
+ALTER ROLE :"login" NOLOGIN NOBYPASSRLS PASSWORD NULL;
+SQL
   fi
   if [ -n "$decrypted_tmp" ]; then rm -f "$decrypted_tmp"; fi
   if [ -n "$actual_manifest" ]; then rm -f "$actual_manifest"; fi
@@ -77,6 +102,12 @@ if pg_restore --schema-only --no-owner --no-privileges --file=- "$archive" |
   archive_creates_public_schema=true
 fi
 
+as_admin <<'SQL'
+\getenv password RESTORE_LOGIN_PASSWORD
+CREATE ROLE :"login" LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS PASSWORD :'password';
+GRANT :"owner_role" TO :"login" WITH INHERIT TRUE, SET TRUE;
+SQL
+
 createdb --maintenance-db="$admin_database" --template=template0 --owner="$owner_role" "$database"
 # PostgreSQL creates public in every new database. A pg_dump archive also owns
 # that schema when BeaconHS has transferred it to the dedicated owner, so the
@@ -88,7 +119,7 @@ if [ "$archive_creates_public_schema" = 'true' ]; then
 DROP SCHEMA public;
 SQL
 fi
-PGDATABASE="$database" pg_restore \
+as_restore_login pg_restore \
   --exit-on-error \
   --single-transaction \
   --no-owner \
@@ -98,7 +129,7 @@ PGDATABASE="$database" pg_restore \
   "$archive"
 
 actual_manifest=$(mktemp "${TMPDIR:-/tmp}/beaconhs-manifest.XXXXXX")
-PGDATABASE="$database" psql -X -v ON_ERROR_STOP=1 -At -F '	' >"$actual_manifest" <<'SQL'
+as_restore_login psql -X -v ON_ERROR_STOP=1 -At -F '	' >"$actual_manifest" <<'SQL'
 select 'public_tables', count(*)::text from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','p');
 select 'public_views', count(*)::text from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('v','m');
 select 'forced_rls_tables', count(*)::text from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relforcerowsecurity;
@@ -112,7 +143,7 @@ SQL
 
 # The final owner query uses a transaction-local setting so the role name is a
 # bound value rather than interpolated SQL.
-wrong_owner=$(PGDATABASE="$database" psql -X -v ON_ERROR_STOP=1 -At \
+wrong_owner=$(as_restore_login psql -X -v ON_ERROR_STOP=1 -At \
   -v owner_role="$owner_role" <<'SQL'
 select count(*)
 from pg_class c

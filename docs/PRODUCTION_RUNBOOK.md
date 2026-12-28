@@ -275,7 +275,9 @@ scripts/cluster/restore-verify.sh /backups/beaconhs-YYYYMMDDTHHMMSSZ.dump.age
 The drill verifies the encrypted-file checksum, restores atomically into a
 uniquely named disposable database, checks table/view/RLS/policy/migration and
 key row counts against the manifest, checks FK validation and object ownership,
-then drops the database. Set `KEEP_RESTORE_DB=true` only when an operator needs
+then drops the database. `PGUSER` creates the database and a temporary login; the
+archive itself is loaded and read by that login, which is not a superuser, because
+SQL inside a dump runs during the restore. Set `KEEP_RESTORE_DB=true` only when an operator needs
 to inspect the restored copy, and drop it manually afterward.
 
 Record every drill date, archive timestamp, restore duration, and result in the
