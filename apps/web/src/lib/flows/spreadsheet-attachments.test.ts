@@ -121,6 +121,9 @@ describe('renderSpreadsheetAttachments', () => {
   it.each([
     ['plainly', "'My Sheet'!$A$1:$XFD$1048576"],
     ['with a quote ExcelJS reads differently', "x'!$A$1:$XFD$1048576,'!$A$1"],
+    ['after a whole-row name', "'My Sheet'!$1:$3,'My Sheet'!$A$1:$XFD$1048576"],
+    ['as whole rows over and over', Array.from({ length: 300 }, () => '$1:$1048576').join(',')],
+    ['past the last row', `$A$1${'0'.repeat(20)}:$B$1${'0'.repeat(20)}`],
     ['in many parts', Array.from({ length: 30 }, () => '$A$1:$J$1000').join(',')],
   ])('refuses a defined name that covers too many cells %s', async (_name, text) => {
     const bytes = await template(
@@ -131,6 +134,14 @@ describe('renderSpreadsheetAttachments', () => {
       ),
     )
     await expect(render(bytes)).rejects.toThrow('defined names that cover too many cells')
+  })
+
+  it('accepts names for whole rows and whole columns', async () => {
+    const names = "'My Sheet'!$$1:$$3,'My Sheet'!$$A:$$C"
+    const bytes = await template(
+      replaceIn('xl/workbook.xml', /(<definedName [^>]*>)[^<]*/, `$1${names}`),
+    )
+    expect((await render(bytes, { title: 'Named' })).getCell('A1').value).toBe('Named')
   })
 
   it('accepts a large print area, which ExcelJS does not expand', async () => {
@@ -149,7 +160,12 @@ describe('renderSpreadsheetAttachments', () => {
       (_, i) => `<row r="${i + 9}"><c r="XFD${i + 9}"><v>1</v></c></row>`,
     )
     const bytes = await template(replaceIn(SHEET, '</sheetData>', `${rows.join('')}</sheetData>`))
+    // hasValues is what looks through every empty position of a row.
+    const row = new ExcelJS.Workbook().addWorksheet('S').getRow(1)
+    const visit = vi.spyOn(Object.getPrototypeOf(row) as { hasValues: boolean }, 'hasValues', 'get')
     await expect(render(bytes)).rejects.toThrow('too far to the right')
+    expect(visit).not.toHaveBeenCalled()
+    visit.mockRestore()
   }, 30_000)
 
   it('refuses to repeat a wide signature row for many signatures', async () => {

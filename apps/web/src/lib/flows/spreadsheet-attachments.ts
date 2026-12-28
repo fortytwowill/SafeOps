@@ -14,6 +14,7 @@ const MAX_WORKBOOK_CELLS = 250_000
 // ExcelJS visits every position up to the last cell of each row, and every row
 // up to the last one, whether or not it holds anything.
 const MAX_WORKBOOK_POSITIONS = 5_000_000
+const MAX_ROWS = 1_048_576
 
 type SpreadsheetAttachmentConfig = {
   templateAttachmentId: string
@@ -112,8 +113,12 @@ async function loadTemplate(bytes: Buffer): Promise<ExcelJS.Workbook> {
     let named = 0
     const matrix = names.getMatrix('')
     matrix.addCellEx = ({ top, left, bottom, right }) => {
-      named += top ? (bottom - top + 1) * (right - left + 1) : 1
-      if (named > MAX_WORKBOOK_CELLS) {
+      // A single cell or whole columns have no top, and whole rows no left or
+      // right: ExcelJS then makes no cells, but still steps through the rows.
+      const width = right - left + 1 || 1 / 1_000
+      named += top ? (bottom - top + 1) * width : 1
+      // Past the last row ExcelJS could step forever.
+      if (named > MAX_WORKBOOK_CELLS || bottom > MAX_ROWS) {
         throw new Error('Spreadsheet has defined names that cover too many cells.')
       }
     }
@@ -123,15 +128,16 @@ async function loadTemplate(bytes: Buffer): Promise<ExcelJS.Workbook> {
   }
   await workbook.xlsx.load(bytes as unknown as Parameters<typeof workbook.xlsx.load>[0])
 
+  // Rows are looked up one by one because eachRow() already makes that visit.
   let positions = 0
   for (const worksheet of workbook.worksheets) {
-    positions += worksheet.rowCount
-    worksheet.eachRow((row) => {
-      positions += row.cellCount
-    })
-  }
-  if (positions > MAX_WORKBOOK_POSITIONS) {
-    throw new Error('Spreadsheet has cells too far to the right or too far down.')
+    const { rowCount } = worksheet
+    for (let number = 1; number <= rowCount; number++) {
+      positions += 1 + (worksheet.findRow(number)?.cellCount ?? 0)
+      if (positions > MAX_WORKBOOK_POSITIONS) {
+        throw new Error('Spreadsheet has cells too far to the right or too far down.')
+      }
+    }
   }
   return workbook
 }
