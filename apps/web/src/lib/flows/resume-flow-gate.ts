@@ -6,6 +6,7 @@ import { flowGates, formAutomations } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
 import { recordAudit } from '@/lib/audit'
 import { executeFlowPlan } from './execute-flow-plan'
+import { FROZEN_RECORD_ERROR } from './frozen-record'
 import { buildFlowAdapter } from './registry'
 
 export async function resumeFlowGateNow(
@@ -21,8 +22,6 @@ export async function resumeFlowGateNow(
   const expectedStatus = decision === 'approve' ? 'approved' : 'rejected'
   if (gate.status !== expectedStatus) throw new Error('Flow gate decision does not match command')
 
-  const adapter = buildFlowAdapter(ctx, gate.subjectType, gate.subjectKey, gate.subjectId)
-  if (!adapter) throw new Error('Flow subject adapter is unavailable')
   const [flow] = await ctx.db((tx) =>
     tx
       .select({ graph: formAutomations.graph })
@@ -31,6 +30,17 @@ export async function resumeFlowGateNow(
       .limit(1),
   )
   if (!flow) throw new Error('Flow definition was not found')
+  // A flow started by closing the record is meant to finish on the closed record.
+  const startedByClosing = flow.graph.nodes.some(
+    ({ data }) =>
+      data.kind === 'trigger' &&
+      data.trigger.trigger === 'status_change' &&
+      data.trigger.to === 'closed',
+  )
+  const adapter = buildFlowAdapter(ctx, gate.subjectType, gate.subjectKey, gate.subjectId, {
+    refuseFrozen: !startedByClosing,
+  })
+  if (!adapter) throw new Error('Flow subject adapter is unavailable')
 
   const values = await adapter.loadValues()
   const plan = planFromGate(flow.graph, gate.nodeId, decision, {
@@ -45,6 +55,18 @@ export async function resumeFlowGateNow(
     values,
     executionId,
   })
+  if (result.failed.includes(FROZEN_RECORD_ERROR)) {
+    // Retrying cannot help: keep the record as it is and say why the branch stopped.
+    await recordAudit(ctx, {
+      entityType: adapter.auditEntityType,
+      entityId: gate.subjectId,
+      action: 'update',
+      dedupKey: `domain:${executionId}:gate-resume`,
+      summary: `Flow gate ${decision} branch stopped: the record is locked or closed`,
+      metadata: { ran: result.ran },
+    })
+    return
+  }
   if (result.failed.length > 0) {
     throw new Error(`Gate branch actions failed: ${result.failed.join(', ')}`)
   }

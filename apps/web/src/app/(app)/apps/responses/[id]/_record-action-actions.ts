@@ -255,6 +255,7 @@ export async function runRecordAction(input: {
       flowId: flow.id,
       plan,
       values,
+      refuseFrozen: true,
     })
 
     await recordAudit(ctx, {

@@ -47,6 +47,7 @@ import { buildSubjectPdfJob } from './pdf-document'
 import { recordFlowGate } from './gate-store'
 import type { FlowActorRef, FlowSubjectAdapter } from './types'
 import { describeFlowWebhookError } from './webhook-policy'
+import { FROZEN_RECORD_ERROR, FrozenRecordError } from './frozen-record'
 import { renderSpreadsheetAttachments } from './spreadsheet-attachments'
 
 export async function executeFlowPlan(
@@ -822,7 +823,9 @@ export async function executeFlowPlan(
           metadata: { flowId, nodeId },
         })
       } else {
-        failed.push(`${action.action} (error)`)
+        failed.push(
+          error instanceof FrozenRecordError ? FROZEN_RECORD_ERROR : `${action.action} (error)`,
+        )
       }
       break
     }

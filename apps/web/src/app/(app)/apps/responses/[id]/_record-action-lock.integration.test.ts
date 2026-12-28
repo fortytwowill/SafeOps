@@ -11,7 +11,9 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 import { eq } from 'drizzle-orm'
 import { createClient, withTenant } from '@beaconhs/db'
 import {
+  domainEventOutbox,
   formAutomations,
+  flowGates,
   formResponses,
   formTemplates,
   formTemplateVersions,
@@ -21,6 +23,8 @@ import {
   type FormSchemaV1,
 } from '@beaconhs/db/schema'
 import type { ActionData } from '@beaconhs/forms-core'
+import { recordAudit } from '@/lib/audit'
+import { resumeFlowGateNow } from '@/lib/flows/resume-flow-gate'
 import { runRecordAction } from './_record-action-actions'
 
 const url = process.env.DATABASE_URL
@@ -77,6 +81,7 @@ beforeAll(async () => {
   } as RequestContext
 })
 beforeEach(async () => {
+  await admin.db.delete(flowGates).where(eq(flowGates.tenantId, tenantId))
   await admin.db.delete(formAutomations).where(eq(formAutomations.tenantId, tenantId))
   await admin.db.delete(formResponses).where(eq(formResponses.tenantId, tenantId))
 })
@@ -135,7 +140,11 @@ async function press(
   return { ok: result.ok, status: row!.status, note: row!.data.note }
 }
 
-const setNote = { action: 'set_field', field: 'note', value: 'changed' } as unknown as ActionData
+const setNote = {
+  action: 'set_field',
+  field: 'note',
+  value: { kind: 'literal', value: 'changed' },
+} as unknown as ActionData
 const toReview = { action: 'change_status', to: 'in_review' } as ActionData
 
 it('runs a button that changes an open record', async () => {
@@ -171,4 +180,39 @@ it('still runs a button that leaves a locked record as it is', async () => {
   expect(await press({ action: 'duplicate_record' } as ActionData, { locked: true })).toMatchObject(
     { ok: true, note: 'original' },
   )
+})
+
+async function approve() {
+  const [gate] = await admin.db
+    .update(flowGates)
+    .set({ status: 'approved' })
+    .where(eq(flowGates.subjectId, responseId))
+    .returning()
+  const eventId = randomUUID()
+  await admin.db.insert(domainEventOutbox).values({
+    id: eventId,
+    tenantId,
+    eventType: 'flow.gate.decided',
+    subjectId: gate!.id,
+    dedupKey: eventId,
+    payload: {},
+  })
+  await resumeFlowGateNow(auth.context!, gate!.id, 'approve', eventId)
+  const [row] = await admin.db.select().from(formResponses).where(eq(formResponses.id, responseId))
+  return { status: row!.status, note: row!.data.note }
+}
+
+it.each([
+  ['locked', { locked: true }],
+  ['closed', { status: 'closed' as const }],
+])('stops an approved step when the record was %s while it waited', async (_name, change) => {
+  expect((await press(setNote, {}, true)).ok).toBe(true)
+  await admin.db.update(formResponses).set(change).where(eq(formResponses.id, responseId))
+  expect((await approve()).note).toBe('original')
+  expect(vi.mocked(recordAudit).mock.lastCall![1].summary).toContain('branch stopped')
+})
+
+it('runs the approved step on a record that is still open', async () => {
+  await press(setNote, {}, true)
+  expect((await approve()).note).toBe('changed')
 })

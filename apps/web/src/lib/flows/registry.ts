@@ -50,8 +50,9 @@ export function buildFlowAdapter(
   subjectType: 'form_template' | 'module',
   subjectKey: string | null,
   subjectId: string,
+  options?: Parameters<typeof createFormFlowAdapter>[2],
 ): FlowSubjectAdapter | null {
-  if (subjectType === 'form_template') return createFormFlowAdapter(ctx, subjectId)
+  if (subjectType === 'form_template') return createFormFlowAdapter(ctx, subjectId, options)
   if (subjectType === 'module' && subjectKey) {
     return MODULE_FLOW_ADAPTERS[subjectKey]?.(ctx, subjectId) ?? null
   }
