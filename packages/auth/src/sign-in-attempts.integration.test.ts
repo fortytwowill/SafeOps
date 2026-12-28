@@ -1,11 +1,19 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { hashPassword } from 'better-auth/crypto'
 import { Pool } from 'pg'
-import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 
 // There is no Next request here to write cookies into.
 vi.mock('better-auth/next-js', () => ({ nextCookies: () => ({ id: 'next-cookies' }) }))
 
+const mail = vi.hoisted(() => ({ link: '' }))
+vi.mock('@beaconhs/emails', () => ({
+  sendVia: async (_config: unknown, message: { text: string }) => {
+    mail.link = message.text.match(/https?:\S+/)![0]
+  },
+}))
+
+import { clearAttempts } from '@beaconhs/jobs/rate-limit'
 import { getAuth } from './server'
 
 for (const value of [
@@ -22,10 +30,11 @@ const origin = new URL(process.env.BETTER_AUTH_URL ?? 'http://localhost:3000').o
 const password = randomUUID()
 const userId = randomUUID()
 const email = `${userId}@example.test`
+const accountKey = `sign-in:${createHash('sha256').update(email).digest('hex')}`
 
 /** Each attempt comes from another address. */
 let host = 0
-const signIn = (address: string, secret: string) =>
+const signIn = (address: string, secret: string, cookie = '') =>
   getAuth().handler(
     new Request(`${origin}/api/auth/sign-in/email`, {
       method: 'POST',
@@ -33,23 +42,38 @@ const signIn = (address: string, secret: string) =>
         origin,
         'content-type': 'application/json',
         'accept-language': 'fr',
+        cookie,
         'x-forwarded-for': `203.0.113.${++host}`,
       },
       body: JSON.stringify({ email: address, password: secret }),
     }),
   )
 
+/** The cookies a browser would send back after this response. */
+const cookiesOf = (response: Response) =>
+  response.headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(';')[0])
+    .filter((cookie) => !cookie!.includes('session_token'))
+    .join('; ')
+const guess = async (times: number, cookie?: string) => {
+  const statuses = []
+  for (let i = 0; i < times; i++)
+    statuses.push((await signIn(email, 'wrong-password', cookie)).status)
+  return statuses
+}
+
 beforeAll(async () => {
-  await admin.query('insert into "user" (id, email, name) values ($1, $2, $3)', [
-    userId,
-    email,
-    'V',
-  ])
+  await admin.query(
+    'insert into "user" (id, email, name, "emailVerified") values ($1, $2, $3, true)',
+    [userId, email, 'V'],
+  )
   await admin.query(
     'insert into account (id, "userId", "accountId", "providerId", password) values ($1, $2, $2, $3, $4)',
     [randomUUID(), userId, 'credential', await hashPassword(password)],
   )
 })
+afterEach(() => vi.unstubAllEnvs())
 afterAll(async () => {
   await admin.query('delete from "user" where id = $1', [userId])
   await admin.end()
@@ -71,4 +95,54 @@ it('makes an account wait after ten wrong passwords, whatever address they come 
   const unknown = `${randomUUID()}@example.test`
   for (let i = 0; i < 10; i++) expect((await signIn(unknown, 'wrong-password')).status).toBe(401)
   expect((await signIn(unknown, 'wrong-password')).status).toBe(429)
+}, 60_000)
+
+it('lets the owner in from a browser they used before, while strangers make the account wait', async () => {
+  await clearAttempts(accountKey)
+  const known = cookiesOf(await signIn(email, password))
+  await guess(10)
+  expect((await signIn(email, password)).status).toBe(429)
+  expect((await signIn(email, password, known)).status).toBe(200)
+  // The browser is known for this account only, and has a limit of its own.
+  const other = `${randomUUID()}@example.test`
+  for (let i = 0; i < 10; i++) await signIn(other, 'wrong-password')
+  expect((await signIn(other, 'wrong-password', known)).status).toBe(429)
+  expect((await guess(11, known)).at(-1)).toBe(429)
+}, 60_000)
+
+it('ends the wait after a password reset and after a sign-in by email link', async () => {
+  await clearAttempts(accountKey)
+  vi.stubEnv('NODE_ENV', 'development') // sends the mail directly
+  const post = (path: string, body: object, cookie = '') =>
+    getAuth().handler(
+      new Request(`${origin}/api/auth/${path}`, {
+        method: 'POST',
+        headers: { origin, 'content-type': 'application/json', cookie },
+        body: JSON.stringify(body),
+      }),
+    )
+  await guess(10)
+  expect((await signIn(email, password)).status).toBe(429)
+  await post('request-password-reset', { email, redirectTo: '/reset-password' })
+  const token = new URL(mail.link).pathname.split('/').at(-1)
+  expect((await post('reset-password', { newPassword: password, token })).status).toBe(200)
+  expect((await signIn(email, password)).status).toBe(200)
+
+  await guess(10)
+  expect((await signIn(email, password)).status).toBe(429)
+  await post('sign-in/magic-link', { email, callbackURL: '/' })
+  const opened = await getAuth().handler(new Request(mail.link))
+  expect((await signIn(email, password)).status).toBe(200)
+  // The browser that opened the link is known from now on.
+  const known = cookiesOf(opened)
+  await guess(10)
+  expect((await signIn(email, password)).status).toBe(429)
+  expect((await signIn(email, password, known)).status).toBe(200)
+
+  // Someone who forgot the password can use the new one at once.
+  expect((await guess(11, known)).at(-1)).toBe(429)
+  await post('request-password-reset', { email, redirectTo: '/reset-password' })
+  const next = new URL(mail.link).pathname.split('/').at(-1)
+  await post('reset-password', { newPassword: password, token: next }, known)
+  expect((await signIn(email, password, known)).status).toBe(200)
 }, 60_000)
