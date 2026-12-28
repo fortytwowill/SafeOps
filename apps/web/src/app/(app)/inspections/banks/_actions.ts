@@ -193,8 +193,9 @@ export async function deleteBankCriterion(input: { bankId: string; id: string })
 export async function reorderBankCriteria(input: { bankId: string; ids: string[] }) {
   const ctx = await manageCtx()
   await ctx.db(async (tx) => {
+    const moved: string[] = []
     for (let i = 0; i < input.ids.length; i++) {
-      await tx
+      const rows = await tx
         .update(inspectionBankCriteria)
         .set({ sequence: i })
         .where(
@@ -203,13 +204,16 @@ export async function reorderBankCriteria(input: { bankId: string; ids: string[]
             eq(inspectionBankCriteria.bankId, input.bankId),
           ),
         )
+        .returning({ id: inspectionBankCriteria.id })
+      moved.push(...rows.map((row) => row.id))
     }
+    if (moved.length === 0) return
     await recordAuditInTransaction(tx, ctx, {
       entityType: 'inspection_bank',
       entityId: input.bankId,
       action: 'update',
       summary: 'Reordered criteria',
-      after: { criterionIds: input.ids },
+      after: { criterionIds: moved },
     })
   })
   revalidateBank(input.bankId)
