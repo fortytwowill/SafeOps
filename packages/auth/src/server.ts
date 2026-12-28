@@ -7,7 +7,8 @@ import { and, asc, eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
 import { PRODUCT_NAME } from '@beaconhs/safeops-brand'
-import { tenants, tenantUsers } from '@beaconhs/db/schema'
+import { db, withSuperAdmin } from '@beaconhs/db'
+import { tenants, tenantUsers, webpushSubscriptions } from '@beaconhs/db/schema'
 import {
   PUBLIC_LOCALE_COOKIE,
   DEFAULT_LOCALE,
@@ -171,6 +172,7 @@ function createAuth() {
       // A reset is how someone takes their account back, so it signs out every
       // device. A browser may keep a cached session until `cookieCache` expires.
       revokeSessionsOnPasswordReset: true,
+      onPasswordReset: ({ user }) => deletePushSubscriptions(user.id),
       minPasswordLength: 8,
       autoSignIn: true,
       password: {
@@ -279,7 +281,16 @@ function createAuth() {
         const ctx = rawCtx as unknown as {
           path?: string
           query?: { callbackURL?: unknown }
+          body?: { revokeOtherSessions?: unknown }
           context: { newSession?: { user: { id: string } } | null }
+        }
+        if (ctx.path === '/change-password') {
+          // A new session exists only when the change succeeded and revoked the others.
+          const changedUserId = ctx.context.newSession?.user.id
+          if (changedUserId && ctx.body?.revokeOtherSessions === true) {
+            await deletePushSubscriptions(changedUserId)
+          }
+          return {}
         }
         // Invitation activation is deliberately coupled to successful one-time
         // magic-link verification. A password session, a generic sign-in link,
@@ -309,6 +320,16 @@ function createAuth() {
     },
     trustedOrigins: [baseURL],
   })
+}
+
+/**
+ * Push delivery checks no session, so a device added by someone who held one keeps
+ * receiving notifications until its row is gone. Each device can subscribe again.
+ */
+async function deletePushSubscriptions(userId: string): Promise<void> {
+  await withSuperAdmin(db, (tx) =>
+    tx.delete(webpushSubscriptions).where(eq(webpushSubscriptions.userId, userId)),
+  )
 }
 
 export type AuthInstance = ReturnType<typeof createAuth>

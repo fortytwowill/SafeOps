@@ -86,3 +86,53 @@ describe('a revoked session with a cached cookie', () => {
     expect((await post('/update-user', { name: 'Owner' }, owner)).status).toBe(200)
   })
 })
+
+describe('push subscriptions', () => {
+  const tenantId = randomUUID()
+  const subscribe = () =>
+    admin.query(
+      `insert into webpush_subscriptions (tenant_id, user_id, endpoint, p256dh, auth)
+       values ($1, $2, $3, 'key', 'auth')`,
+      [tenantId, userId, `https://push.example.test/${randomUUID()}`],
+    )
+  const count = async () =>
+    (await admin.query('select 1 from webpush_subscriptions where user_id = $1', [userId])).rowCount
+
+  beforeAll(() =>
+    admin.query('insert into tenants (id, slug, name) values ($1, $2, $3)', [
+      tenantId,
+      tenantId,
+      'Push',
+    ]),
+  )
+  afterAll(() => admin.query('delete from tenants where id = $1', [tenantId]))
+
+  it('end when a password change signs out the other devices, and only then', async () => {
+    const cookie = await signIn()
+    await subscribe()
+    const change = (currentPassword: string, newPassword: string, revokeOtherSessions: boolean) =>
+      post('/change-password', { currentPassword, newPassword, revokeOtherSessions }, cookie)
+
+    const next = randomUUID()
+    expect((await change('wrong-password', next, true)).status).toBe(400)
+    expect(await count()).toBe(1)
+    expect((await change(password, next, false)).status).toBe(200)
+    expect(await count()).toBe(1)
+    expect((await change(next, password, true)).status).toBe(200)
+    expect(await count()).toBe(0)
+  })
+
+  it('end when the password is reset', async () => {
+    await subscribe()
+    const context = await getAuth().$context
+    const token = randomUUID()
+    await context.internalAdapter.createVerificationValue({
+      identifier: `reset-password:${token}`,
+      value: userId,
+      expiresAt: new Date(Date.now() + 60_000),
+    })
+    const response = await post('/reset-password', { token, newPassword: randomUUID() })
+    expect(response.status).toBe(200)
+    expect(await count()).toBe(0)
+  })
+})
