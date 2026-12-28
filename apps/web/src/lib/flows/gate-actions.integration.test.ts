@@ -6,10 +6,22 @@ let current: RequestContext
 vi.mock('server-only', () => ({}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/auth', () => ({ requireRequestContext: async () => current }))
+const stored = vi.hoisted(() => new Map<string, { body: Buffer; contentType: string }>())
+vi.mock('@beaconhs/storage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@beaconhs/storage')>()),
+  putObject: async (o: { key: string; body: Buffer; contentType: string }) => stored.set(o.key, o),
+  getObject: async ({ key }: { key: string }) => stored.get(key)!.body,
+  headObject: async ({ key }: { key: string }) => ({
+    contentLength: stored.get(key)!.body.length,
+    contentType: stored.get(key)!.contentType,
+  }),
+  deleteObject: async ({ key }: { key: string }) => stored.delete(key),
+}))
 vi.mock('@/lib/audit', () => ({ recordAudit: vi.fn() }))
 import { eq, inArray } from 'drizzle-orm'
 import { createClient, withTenant } from '@beaconhs/db'
 import {
+  attachments,
   correctiveActions,
   flowGates,
   formAutomations,
@@ -17,6 +29,7 @@ import {
   formTemplates,
   formTemplateVersions,
   journalEntries,
+  storageObjectDeletionOutbox,
   tenants,
   tenantUsers,
   users,
@@ -68,6 +81,13 @@ beforeAll(async () => {
 })
 afterAll(async () => {
   try {
+    await withTenant(admin.db, tenantId, async (tx) => {
+      await tx.delete(flowGates).where(eq(flowGates.tenantId, tenantId))
+      await tx.delete(attachments).where(eq(attachments.tenantId, tenantId))
+      await tx
+        .delete(storageObjectDeletionOutbox)
+        .where(eq(storageObjectDeletionOutbox.tenantId, tenantId))
+    })
     await admin.db.delete(tenants).where(eq(tenants.id, tenantId))
     await admin.db.delete(users).where(inArray(users.id, [userId, otherId]))
   } finally {
@@ -83,6 +103,7 @@ async function gate(subject: {
   subjectId: string
   templateId?: string
   assignee?: string
+  signatureRequired?: boolean
 }) {
   const [flow] = await admin.db
     .insert(formAutomations)
@@ -106,6 +127,7 @@ async function gate(subject: {
       nodeId: 'gate',
       title: 'Approve',
       assigneeTenantUserId: subject.assignee ?? otherMemberId,
+      signatureRequired: subject.signatureRequired,
     })
     .returning()
   return row!.id
@@ -180,4 +202,45 @@ it('does not let a reader of all form responses decide for the approver', async 
   })
   as('forms.response.read.all', 'forms.response.create', 'forms.template.create')
   expect(await approve(gateId)).toEqual({ ok: true })
+})
+
+it('approves a gate that asks for a signature only with one, and keeps it', async () => {
+  const [ca] = await admin.db
+    .insert(correctiveActions)
+    .values({ tenantId, reference: 'CA-2', title: 'Ladder', ownerTenantUserId: otherMemberId })
+    .returning()
+  const signed = () =>
+    gate({
+      subjectType: 'module',
+      subjectKey: 'corrective-actions',
+      subjectId: ca!.id,
+      assignee: membershipId,
+      signatureRequired: true,
+    })
+  const signatureDataUrl =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  as()
+  const gateId = await signed()
+  for (const missing of [undefined, null, '', 'data:image/png;base64,AAAA'])
+    expect(
+      await resolveFlowGate({ gateId, decision: 'approve', signatureDataUrl: missing }),
+    ).toEqual({ ok: false, error: 'Sign to approve.' })
+
+  // Two approvals at once: one wins, and the other leaves no signature behind.
+  const results = await Promise.all(
+    [1, 2].map(() => resolveFlowGate({ gateId, decision: 'approve', signatureDataUrl })),
+  )
+  expect(results.filter((result) => result.ok)).toHaveLength(1)
+  const [row] = await admin.db.select().from(flowGates).where(eq(flowGates.id, gateId))
+  const files = await admin.db.select().from(attachments).where(eq(attachments.tenantId, tenantId))
+  expect(row).toMatchObject({ status: 'approved', decidedByTenantUserId: membershipId })
+  expect(files.map((file) => [file.id, file.uploadedBy])).toEqual([
+    [row!.signatureAttachmentId, userId],
+  ])
+  expect([...stored.keys()]).toEqual([files[0]!.r2Key])
+
+  // Refusing needs no signature.
+  expect(await resolveFlowGate({ gateId: await signed(), decision: 'reject' })).toEqual({
+    ok: true,
+  })
 })

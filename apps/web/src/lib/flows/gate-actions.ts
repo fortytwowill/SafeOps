@@ -12,13 +12,18 @@ import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
 import { canAccessResponseTemplate } from '@/app/(app)/apps/_lib/access'
+import { decodeSignatureDataUrl, withStoredSignatureAttachment } from '@/lib/signature-storage'
 import { canSeeGateRecord } from './gate-visibility'
 import { buildFlowAdapter, canManageSubjectGates } from './registry'
+
+class GateResolvedError extends Error {}
 
 export async function resolveFlowGate(args: {
   gateId: string
   decision: 'approve' | 'reject'
   comment?: string | null
+  /** Drawn signature; needed to approve a gate that asks for one. */
+  signatureDataUrl?: string | null
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const ctx = await requireRequestContext()
   if (!ctx.tenantId) return { ok: false, error: 'Active tenant required' }
@@ -60,10 +65,21 @@ export async function resolveFlowGate(args: {
     }
   }
 
+  const needsSignature = decision === 'approve' && gate.signatureRequired
+  if (needsSignature) {
+    try {
+      if (typeof args.signatureDataUrl !== 'string') throw new Error('No signature')
+      decodeSignatureDataUrl(args.signatureDataUrl)
+    } catch {
+      return { ok: false, error: 'Sign to approve.' }
+    }
+  }
+
   // Atomic transition: only a still-pending gate flips, so two concurrent
   // approvals can never both resume the branch and double-fire its actions.
   const decidedAt = new Date()
-  const [decided] = await ctx.db(async (tx) => {
+  const signature = needsSignature ? args.signatureDataUrl : null
+  const decide = withStoredSignatureAttachment(ctx, signature, async (tx, attachmentId) => {
     const rows = await tx
       .update(flowGates)
       .set({
@@ -71,35 +87,41 @@ export async function resolveFlowGate(args: {
         decidedByTenantUserId: me,
         decidedAt,
         comment,
+        signatureAttachmentId: attachmentId,
         updatedAt: new Date(),
       })
       .where(and(eq(flowGates.id, gateId), eq(flowGates.status, 'pending')))
       .returning({ id: flowGates.id })
-    if (rows[0]) {
-      await recordDomainEvent(tx, {
-        tenantId: ctx.tenantId,
-        eventType: 'flow.gate.decided',
-        subjectId: gateId,
-        dedupKey: `flow.gate.decided:${gateId}`,
-        payload: {
-          web: {
-            kind: 'flow_gate_decided',
-            subjectId: gateId,
-            gateId,
-            decision,
-            actor: {
-              userId: ctx.userId,
-              membershipId: ctx.membership?.id ?? null,
-              personId: ctx.personId,
-              timezone: ctx.timezone,
-            },
+    // Thrown, not returned: this also removes the signature that was just stored.
+    if (!rows[0]) throw new GateResolvedError()
+    await recordDomainEvent(tx, {
+      tenantId: ctx.tenantId,
+      eventType: 'flow.gate.decided',
+      subjectId: gateId,
+      dedupKey: `flow.gate.decided:${gateId}`,
+      payload: {
+        web: {
+          kind: 'flow_gate_decided',
+          subjectId: gateId,
+          gateId,
+          decision,
+          actor: {
+            userId: ctx.userId,
+            membershipId: ctx.membership?.id ?? null,
+            personId: ctx.personId,
+            timezone: ctx.timezone,
           },
         },
-      })
-    }
-    return rows
+      },
+    })
   })
-  if (!decided) return { ok: false, error: 'This approval was already resolved' }
+  try {
+    await decide
+  } catch (error) {
+    if (error instanceof GateResolvedError)
+      return { ok: false, error: 'This approval was already resolved' }
+    throw error
+  }
 
   const adapter = buildFlowAdapter(ctx, gate.subjectType, gate.subjectKey, gate.subjectId)
 
