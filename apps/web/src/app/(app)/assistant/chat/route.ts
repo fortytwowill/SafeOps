@@ -15,12 +15,8 @@ import { consumeRateLimit } from '@beaconhs/jobs/rate-limit'
 import { can } from '@beaconhs/tenant'
 import { getRequestContext } from '@/lib/auth'
 import { getTenantAiConfig } from '@/lib/ai-config'
-import {
-  appendMessage,
-  createConversation,
-  getConversationMessagePage,
-  resolveConversationAccess,
-} from '@/lib/ai-conversations'
+import { appendMessage, createConversation } from '@/lib/ai-conversation-writes'
+import { getConversationMessagePage, resolveConversationAccess } from '@/lib/ai-conversations'
 import { buildToolRegistry } from '@/lib/assistant/registry'
 import { assistantSystemPrompt } from '@/lib/assistant/system-prompt'
 import { MAX_ASSISTANT_REQUEST_BYTES } from '@/lib/assistant/limits'
