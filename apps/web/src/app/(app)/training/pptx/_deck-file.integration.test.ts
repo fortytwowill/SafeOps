@@ -10,7 +10,9 @@ vi.mock('@/lib/auth', () => ({ requireRequestContext: mocks.context }))
 vi.mock('@/lib/active-tenant', () => ({ tenantIsActive: async () => true }))
 vi.mock('@/lib/collabora', () => ({
   getCollaboraEditUrl: async () => 'https://office.test/edit',
+  getCollaboraViewUrl: async () => 'https://office.test/view',
   buildEditorUrl: (url: string) => url,
+  buildPresentationUrl: (url: string) => url,
 }))
 
 import { eq } from 'drizzle-orm'
@@ -19,18 +21,22 @@ import {
   attachments,
   incidentAttachments,
   incidents,
+  people,
   storageObjectDeletionOutbox,
   tenants,
   trainingContentItems,
   trainingCourseModules,
   trainingCourses,
+  trainingEnrollments,
   trainingLessons,
   users,
 } from '@beaconhs/db/schema'
 import { PPTX_MIME_TYPE } from '@beaconhs/office/limits'
 import { deleteLesson, importLessonPptx } from '../courses/[id]/studio/_actions'
 import { deleteContentItem, importContentItemPptx } from '../library/_actions'
-import { getPptxEditorSession } from './_actions'
+import { verifyWopiToken } from '@/lib/wopi'
+import { wopiGrantCanAccessFile } from '@/lib/wopi-access'
+import { getPptxEditorSession, getPptxLearnerPlaybackSession } from './_actions'
 
 const url = process.env.DATABASE_URL
 const adminUrl = process.env.SUPERADMIN_DATABASE_URL
@@ -176,3 +182,35 @@ it.each(['content_item', 'lesson'] as const)(
     expect(await exists(foreign)).toBe(true)
   },
 )
+
+it('closes the deck of a deleted course, also to a session that is already open', async () => {
+  const lessonId = await DECKS.lesson.create()
+  const attachmentId = await file()
+  await DECKS.lesson.adopt(lessonId, attachmentId)
+  const person = only(
+    await admin.db
+      .insert(people)
+      .values({ tenantId, userId, firstName: 'L', lastName: 'Earner' })
+      .returning(),
+  )
+  const enrollment = only(
+    await admin.db
+      .insert(trainingEnrollments)
+      .values({ tenantId, courseId, personId: person.id, status: 'in_progress' })
+      .returning(),
+  )
+  const session = await getPptxLearnerPlaybackSession(lessonId, enrollment.id)
+  if (!session.ok) throw new Error(session.error)
+  const grant = verifyWopiToken(session.accessToken, attachmentId)!
+  expect(await db((tx) => wopiGrantCanAccessFile(tx, grant))).toBe(true)
+
+  await admin.db
+    .update(trainingCourses)
+    .set({ deletedAt: new Date() })
+    .where(eq(trainingCourses.id, courseId))
+  expect(await db((tx) => wopiGrantCanAccessFile(tx, grant))).toBe(false)
+  expect(await getPptxLearnerPlaybackSession(lessonId, enrollment.id)).toEqual({
+    ok: false,
+    error: 'access_denied',
+  })
+})

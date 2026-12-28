@@ -9,6 +9,7 @@ import {
   attachments,
   people,
   trainingContentItems,
+  trainingCourses,
   trainingEnrollments,
   trainingLessons,
 } from '@beaconhs/db/schema'
@@ -216,6 +217,13 @@ export async function getPptxLearnerPlaybackSession(
       })
       .from(trainingEnrollments)
       .innerJoin(people, eq(people.id, trainingEnrollments.personId))
+      .innerJoin(
+        trainingCourses,
+        and(
+          eq(trainingCourses.id, trainingEnrollments.courseId),
+          isNull(trainingCourses.deletedAt),
+        ),
+      )
       .innerJoin(
         trainingLessons,
         and(
