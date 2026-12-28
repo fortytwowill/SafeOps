@@ -8,7 +8,10 @@ export function peopleWorkerTypeWhere(
   return workerType === 'all' ? undefined : sql`${people.metadata}->>'personType' = ${workerType}`
 }
 
-/** A suspended or archived tenant cannot be used, and nothing scheduled runs for it. */
+/**
+ * A suspended or archived tenant cannot be used, and nothing scheduled runs for it. One
+ * exception, on purpose: a missed check-in of a lone worker still raises its alert.
+ */
 export function activeTenantsWhere(): SQL {
   return eq(tenants.status, 'active')
 }
