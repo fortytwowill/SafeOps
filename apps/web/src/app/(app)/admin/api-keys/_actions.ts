@@ -8,6 +8,7 @@ import { apiKeys, formTemplates } from '@beaconhs/db/schema'
 import { assertNotImpersonating } from '@beaconhs/tenant'
 import { GRANT_CEILING_ERROR, loadGrantCeiling } from '@/lib/access-grants'
 import { recordAuditInTransaction } from '@/lib/audit'
+import { pageMessageParam } from '@/lib/page-message'
 import { requireApiKeyAdmin } from './_guard'
 import {
   readApiKeyExpiresAt,
@@ -74,10 +75,10 @@ export async function createApiKey(formData: FormData) {
     builderTemplateIds = readBuilderTemplateGrantIds(formData)
     expiresAt = readApiKeyExpiresAt(formData)
   } catch (error) {
-    redirect(`/admin/api-keys?error=${encodeURIComponent(errorMessage(error))}`)
+    redirect(`/admin/api-keys?error=${pageMessageParam(errorMessage(error))}`)
   }
   if (permissions.length === 0) {
-    redirect(`/admin/api-keys?error=${encodeURIComponent('Choose at least one permission.')}`)
+    redirect(`/admin/api-keys?error=${pageMessageParam('Choose at least one permission.')}`)
   }
 
   const secret = `bhs_live_${randomBytes(32).toString('base64url')}`
@@ -115,7 +116,7 @@ export async function createApiKey(formData: FormData) {
     })
   } catch (error) {
     if (error instanceof ApiKeyMutationError) {
-      redirect(`/admin/api-keys?error=${encodeURIComponent(error.message)}`)
+      redirect(`/admin/api-keys?error=${pageMessageParam(error.message)}`)
     }
     throw error
   }
@@ -138,7 +139,7 @@ export async function updateApiKey(formData: FormData) {
   try {
     id = readApiKeyId(formData)
   } catch (error) {
-    redirect(`/admin/api-keys?error=${encodeURIComponent(errorMessage(error))}`)
+    redirect(`/admin/api-keys?error=${pageMessageParam(errorMessage(error))}`)
   }
   const errorPath = `/admin/api-keys/${id}`
   let name: string
@@ -151,10 +152,10 @@ export async function updateApiKey(formData: FormData) {
     builderTemplateIds = readBuilderTemplateGrantIds(formData)
     expiresAt = readApiKeyExpiresAt(formData)
   } catch (error) {
-    redirect(`${errorPath}?error=${encodeURIComponent(errorMessage(error))}`)
+    redirect(`${errorPath}?error=${pageMessageParam(errorMessage(error))}`)
   }
   if (permissions.length === 0) {
-    redirect(`${errorPath}?error=${encodeURIComponent('Choose at least one permission.')}`)
+    redirect(`${errorPath}?error=${pageMessageParam('Choose at least one permission.')}`)
   }
 
   let outcome: 'changed' | 'unchanged' | 'revoked'
@@ -214,12 +215,12 @@ export async function updateApiKey(formData: FormData) {
     })
   } catch (error) {
     if (error instanceof ApiKeyMutationError) {
-      redirect(`${errorPath}?error=${encodeURIComponent(error.message)}`)
+      redirect(`${errorPath}?error=${pageMessageParam(error.message)}`)
     }
     throw error
   }
   if (outcome === 'revoked') {
-    redirect(`${errorPath}?error=${encodeURIComponent('Revoked API keys cannot be edited.')}`)
+    redirect(`${errorPath}?error=${pageMessageParam('Revoked API keys cannot be edited.')}`)
   }
   if (outcome === 'unchanged') return
   revalidatePath('/admin/api-keys')
@@ -233,7 +234,7 @@ export async function revokeApiKey(formData: FormData) {
   try {
     id = readApiKeyId(formData)
   } catch (error) {
-    redirect(`/admin/api-keys?error=${encodeURIComponent(errorMessage(error))}`)
+    redirect(`/admin/api-keys?error=${pageMessageParam(errorMessage(error))}`)
   }
 
   const changed = await ctx.db(async (tx) => {

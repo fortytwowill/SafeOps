@@ -24,6 +24,7 @@ import { SearchInput } from '@/components/search-input'
 import { requireModuleManage } from '@/lib/module-admin/guard'
 import { TabNav, pickActiveTab } from '@/components/tab-nav'
 import { isUuid, parseListParams } from '@/lib/list-params'
+import { readPageMessage } from '@/lib/page-message'
 import {
   archiveTitle,
   restoreTitle,
@@ -55,7 +56,7 @@ export default async function TitleDetailPage({
 
   const sp = await searchParams
   const active = pickActiveTab(sp, TABS, 'description')
-  const errorMessage = typeof sp.error === 'string' ? sp.error : null
+  const errorMessage = readPageMessage(sp.error) ?? null
   const personParams = parseListParams(
     {
       q: sp.personQ,

@@ -19,6 +19,7 @@ import { PageContainer } from '@/components/page-layout'
 import { formatDateTime } from '@/lib/datetime'
 import { isUuid } from '@/lib/list-params'
 import { PERMISSION_GROUPS } from '@/lib/permissions-meta'
+import { readPageMessage } from '@/lib/page-message'
 import { PermissionMatrix } from '../../roles/_components/permission-matrix'
 import { revokeApiKey, updateApiKey } from '../_actions'
 import { requireApiKeyAdmin } from '../_guard'
@@ -90,7 +91,7 @@ export default async function ApiKeyEditPage({
 
   const ctx = await requireApiKeyAdmin()
   const sp = await searchParams
-  const error = typeof sp.error === 'string' ? sp.error : undefined
+  const error = readPageMessage(sp.error)
 
   const [key, builderApps] = await Promise.all([
     ctx.db(async (tx) => {

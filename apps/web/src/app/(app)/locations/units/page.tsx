@@ -27,6 +27,7 @@ import { requireModuleManage } from '@/lib/module-admin/guard'
 import { getOrgUnitSyncOrigins } from '@/lib/org-sync'
 import { levelLabel } from '@/lib/org-hierarchy'
 import { mergeHref, parseListParams, pickString } from '@/lib/list-params'
+import { readPageMessage } from '@/lib/page-message'
 import { SearchInput } from '@/components/search-input'
 import { TableToolbar } from '@/components/table-toolbar'
 import { FilterChips } from '@/components/filter-bar'
@@ -63,7 +64,7 @@ export default async function OrgUnitsPage({
     perPage: 25,
     allowedSorts: UNIT_SORTS,
   })
-  const errorMsg = pickString(sp.error)
+  const errorMsg = readPageMessage(sp.error)
   const statusFilter = pickString(sp.status) ?? 'active'
   const rawLevel = pickString(sp.level)
   const levelFilter = LEVELS.includes(rawLevel as (typeof LEVELS)[number])

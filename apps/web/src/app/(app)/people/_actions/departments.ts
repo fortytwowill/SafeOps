@@ -14,6 +14,7 @@ import { countComplianceAudienceTargetUses } from '@beaconhs/compliance'
 import { requireRequestContext } from '@/lib/auth'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
+import { pageMessageParam } from '@/lib/page-message'
 
 const BASE = '/people/departments'
 
@@ -159,21 +160,21 @@ export async function deleteDepartment(formData: FormData): Promise<void> {
     revalidatePath('/equipment', 'layout')
     revalidatePath(BASE)
     redirect(
-      `${BASE}?error=${encodeURIComponent(
+      `${BASE}?error=${pageMessageParam(
         `"${result.row.name}" is assigned to ${result.usage} ${result.usage === 1 ? 'person' : 'people'}. Reassign them before deleting.`,
       )}`,
     )
   }
   if (result.state === 'equipment' || result.state === 'incidents') {
     redirect(
-      `${BASE}?error=${encodeURIComponent(`"${result.row.name}" is used by ${result.usage} ${result.state === 'equipment' ? 'equipment' : 'incident'} records. Reassign them before deleting.`)}`,
+      `${BASE}?error=${pageMessageParam(`"${result.row.name}" is used by ${result.usage} ${result.state === 'equipment' ? 'equipment' : 'incident'} records. Reassign them before deleting.`)}`,
     )
   }
   if (result.state === 'required') {
     revalidatePath('/equipment', 'layout')
     revalidatePath(BASE)
     redirect(
-      `${BASE}?error=${encodeURIComponent(
+      `${BASE}?error=${pageMessageParam(
         `"${result.row.name}" is used by ${result.requirements} compliance ${result.requirements === 1 ? 'requirement' : 'requirements'}. Change those audiences before deleting.`,
       )}`,
     )

@@ -33,6 +33,7 @@ import { setActiveTenant } from '@/lib/actions'
 import { sendMembershipInviteEmail } from '@/lib/invite-email'
 import { removeTenantMembership, restoreRemovedMembership } from '@/lib/tenant-membership-lifecycle'
 import { upsertRoleAssignments } from '@/lib/role-assignment-upsert'
+import { signPageMessage } from '@/lib/page-message'
 
 type Ctx = Awaited<ReturnType<typeof requireRequestContext>>
 
@@ -51,8 +52,8 @@ function userPath(userId: string): string {
 /** Redirect back to a user's identity page, optionally carrying an error/notice. */
 function backToUser(userId: string, msg: { error?: string; notice?: string } = {}): never {
   const q = new URLSearchParams()
-  if (msg.error) q.set('error', msg.error)
-  if (msg.notice) q.set('notice', msg.notice)
+  if (msg.error) q.set('error', signPageMessage(msg.error))
+  if (msg.notice) q.set('notice', signPageMessage(msg.notice))
   const qs = q.toString()
   redirect(qs ? `${userPath(userId)}?${qs}` : userPath(userId))
 }

@@ -50,6 +50,7 @@ import { TableToolbar } from '@/components/table-toolbar'
 import { formatDate, formatDateTime } from '@/lib/datetime'
 import { parseListParams, pickString } from '@/lib/list-params'
 import { permissionGroupLabel } from '@/lib/permissions-meta'
+import { readPageMessage } from '@/lib/page-message'
 import { PermissionMatrix } from '../roles/_components/permission-matrix'
 import { createApiKey, dismissReveal, revokeApiKey } from './_actions'
 import { requireApiKeyAdmin } from './_guard'
@@ -205,7 +206,7 @@ export default async function ApiKeysPage({
       },
     ]
   })
-  const error = typeof sp.error === 'string' ? sp.error : undefined
+  const error = readPageMessage(sp.error)
 
   const h = await headers()
   const host = h.get('host') ?? 'your-host'

@@ -26,6 +26,7 @@ import {
 import { crews, people, trades } from '@beaconhs/db/schema'
 import { requireModuleManage } from '@/lib/module-admin/guard'
 import { mergeHref, parseListParams, pickString } from '@/lib/list-params'
+import { readPageMessage } from '@/lib/page-message'
 import { ListPageLayout } from '@/components/page-layout'
 import { Pagination } from '@/components/pagination'
 import { SearchInput } from '@/components/search-input'
@@ -65,7 +66,7 @@ export async function NameTaxonomyList({
   const sp = await searchParams
   const params = parseListParams(sp, { sort: 'name', dir: 'asc', perPage: 25, allowedSorts: SORTS })
   const drawerParam = pickString(sp.drawer)
-  const errorMsg = pickString(sp.error)
+  const errorMsg = readPageMessage(sp.error)
   const ctx = await requireModuleManage('people')
 
   const { rows, total } = await ctx.db(async (tx) => {

@@ -34,6 +34,7 @@ import { DetailPageLayout } from '@/components/page-layout'
 import { ModuleSubNav } from '@/components/module-admin/module-sub-nav'
 import { pickActiveTab } from '@/components/tab-nav'
 import { isUuid, mergeHref } from '@/lib/list-params'
+import { readPageMessage } from '@/lib/page-message'
 import { DashboardGrid } from '@/app/(app)/dashboard/_dashboard-grid'
 import { loadDashboardEditCanvas } from '@/app/(app)/dashboard/_edit-canvas'
 import { DEFAULT_LAYOUTS } from '@/app/(app)/dashboard/_role-defaults'
@@ -82,7 +83,7 @@ export default async function AdminRoleEditPage({
   if (!can(ctx, 'admin.roles.manage')) redirect('/admin')
   const sp = await searchParams
   const active = pickActiveTab(sp, ROLE_TABS, 'details')
-  const error = typeof sp.error === 'string' ? sp.error : undefined
+  const error = readPageMessage(sp.error)
   const basePath = `/admin/roles/${id}`
   // Editing who holds a role is a membership change, so the members tab is only
   // editable with admin.users.manage (matching the bulk role manager); without

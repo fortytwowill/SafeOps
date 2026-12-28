@@ -14,6 +14,7 @@ import { can } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { recordAudit } from '@/lib/audit'
 import { isOrgUnitSynced } from '@/lib/org-sync'
+import { pageMessageParam } from '@/lib/page-message'
 
 type SaveResult = { ok: true } | { ok: false; error: string }
 
@@ -70,7 +71,7 @@ export async function deleteOrgUnit(formData: FormData): Promise<void> {
   if (synced) {
     revalidatePath(BASE)
     redirect(
-      `${BASE}?error=${encodeURIComponent(
+      `${BASE}?error=${pageMessageParam(
         `"${before.name}" is synced from an external system and can't be archived here. Delete its data-sync connection first.`,
       )}`,
     )

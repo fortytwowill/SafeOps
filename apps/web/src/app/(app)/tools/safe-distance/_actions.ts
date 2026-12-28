@@ -23,6 +23,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { nextReference } from '@/lib/reference'
 import { isUuid } from '@/lib/list-params'
 import { SAFE_DISTANCE_PERMISSION } from '@/lib/safe-distance-access'
+import { pageMessageParam } from '@/lib/page-message'
 import { segmentVolumeM3 } from './_lib'
 import { MAX_SAFE_DISTANCE_FORM_SEGMENTS_BYTES } from './_constraints'
 import {
@@ -345,7 +346,7 @@ export async function deleteSafeDistanceRecordAndRedirect(formData: FormData): P
   if (!result.ok) {
     redirect(
       isUuid(id)
-        ? `/tools/safe-distance/${id}?error=${encodeURIComponent(result.error)}`
+        ? `/tools/safe-distance/${id}?error=${pageMessageParam(result.error)}`
         : '/tools/safe-distance',
     )
   }
@@ -362,7 +363,7 @@ export async function toggleLockSafeDistanceRecord(formData: FormData): Promise<
   if (!result.ok) {
     redirect(
       isUuid(id)
-        ? `/tools/safe-distance/${id}?error=${encodeURIComponent(result.error)}`
+        ? `/tools/safe-distance/${id}?error=${pageMessageParam(result.error)}`
         : '/tools/safe-distance',
     )
   }

@@ -19,8 +19,9 @@ import {
 import { safeDistanceRecords, safeDistanceSegments } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { recentActivityForEntity } from '@/lib/audit'
-import { isUuid, pickString } from '@/lib/list-params'
+import { isUuid } from '@/lib/list-params'
 import { canUseSafeDistance } from '@/lib/safe-distance-access'
+import { readPageMessage } from '@/lib/page-message'
 import { ActivityFeed } from '@/components/activity-feed'
 import { DetailPageLayout } from '@/components/page-layout'
 import { TabNav, pickActiveTab } from '@/components/tab-nav'
@@ -51,7 +52,7 @@ export default async function SafeDistanceDetailPage({
 
   const sp = await searchParams
   const tab = pickActiveTab<Tab>(sp, TABS, 'calculator')
-  const mutationError = pickString(sp.error)?.slice(0, 300) ?? null
+  const mutationError = readPageMessage(sp.error)?.slice(0, 300) ?? null
   const ctx = await requireRequestContext()
   if (!canUseSafeDistance(ctx)) notFound()
 

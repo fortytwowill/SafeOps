@@ -35,6 +35,7 @@ import { GRANT_CEILING_ERROR, loadGrantCeiling } from '@/lib/access-grants'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
 import { upsertRoleAssignments } from '@/lib/role-assignment-upsert'
+import { pageMessageParam, signPageMessage } from '@/lib/page-message'
 import { parseRoleScope } from '../users/_scope-data'
 import {
   DashboardLayoutInputSchema,
@@ -95,14 +96,14 @@ function readPermissions(formData: FormData): string[] {
 
 function rolesPath(msg: { error?: string; notice?: string } = {}): string {
   const q = new URLSearchParams()
-  if (msg.error) q.set('error', msg.error)
-  if (msg.notice) q.set('notice', msg.notice)
+  if (msg.error) q.set('error', signPageMessage(msg.error))
+  if (msg.notice) q.set('notice', signPageMessage(msg.notice))
   const qs = q.toString()
   return qs ? `/admin/roles?${qs}` : '/admin/roles'
 }
 
 function rolePath(id: string, error: string): string {
-  return `/admin/roles/${id}?error=${encodeURIComponent(error)}`
+  return `/admin/roles/${id}?error=${pageMessageParam(error)}`
 }
 
 function uniqueFormStrings(formData: FormData, key: string): string[] {
@@ -278,11 +279,11 @@ export async function createRole(formData: FormData): Promise<void> {
   const description = String(formData.get('description') ?? '').trim() || null
   const permissions = readPermissions(formData)
   if (!name) {
-    redirect(`/admin/roles/new?error=${encodeURIComponent('Give the role a name.')}`)
+    redirect(`/admin/roles/new?error=${pageMessageParam('Give the role a name.')}`)
   }
   const withinCeiling = await ctx.db((tx) => loadGrantCeiling(ctx, tx))
   if (!withinCeiling(permissions)) {
-    redirect(`/admin/roles/new?error=${encodeURIComponent(GRANT_CEILING_ERROR)}`)
+    redirect(`/admin/roles/new?error=${pageMessageParam(GRANT_CEILING_ERROR)}`)
   }
   const key = await uniqueKey(ctx, name)
   const [row] = await ctx.db((tx) =>
@@ -668,7 +669,7 @@ export async function updateRoleDetails(formData: FormData): Promise<void> {
   const name = String(formData.get('name') ?? '').trim()
   const description = String(formData.get('description') ?? '').trim() || null
   if (!name) {
-    redirect(`/admin/roles/${id}?error=${encodeURIComponent('Give the role a name.')}`)
+    redirect(`/admin/roles/${id}?error=${pageMessageParam('Give the role a name.')}`)
   }
   const before = await ctx.db(async (tx) => {
     const [r] = await tx.select().from(roles).where(eq(roles.id, id)).limit(1)
@@ -830,18 +831,18 @@ export async function deleteRole(formData: FormData): Promise<void> {
   })
   if (result.state === 'missing') return
   if (result.state === 'built_in') {
-    redirect(`/admin/roles/${id}?error=${encodeURIComponent("Built-in roles can't be deleted.")}`)
+    redirect(`/admin/roles/${id}?error=${pageMessageParam("Built-in roles can't be deleted.")}`)
   }
   if (result.state === 'assigned') {
     redirect(
-      `/admin/roles/${id}?error=${encodeURIComponent(
+      `/admin/roles/${id}?error=${pageMessageParam(
         `Still assigned to ${result.assignments} member${result.assignments === 1 ? '' : 's'} — remove those first.`,
       )}`,
     )
   }
   if (result.state === 'required') {
     redirect(
-      `/admin/roles/${id}?error=${encodeURIComponent(
+      `/admin/roles/${id}?error=${pageMessageParam(
         `Role "${result.role.name}" is used by ${result.requirements} compliance ${result.requirements === 1 ? 'requirement' : 'requirements'}. Change those audiences before deleting.`,
       )}`,
     )

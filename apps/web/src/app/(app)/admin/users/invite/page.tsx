@@ -6,6 +6,7 @@ import { Button, Card, CardContent, DetailHeader, Input, Label, Select } from '@
 import { roles } from '@beaconhs/db/schema'
 import { can } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
+import { readPageMessage } from '@/lib/page-message'
 import { PageContainer } from '@/components/page-layout'
 import { ScopePicker } from '../_components/scope-picker'
 import { loadScopeOptions } from '../_scope-data'
@@ -26,7 +27,7 @@ export default async function InviteUserPage({
   const ctx = await requireRequestContext()
   if (!can(ctx, 'admin.users.manage')) redirect('/admin')
   const sp = await searchParams
-  const error = typeof sp.error === 'string' ? sp.error : undefined
+  const error = readPageMessage(sp.error)
 
   const allRoles = await ctx.db((tx) =>
     tx.select({ id: roles.id, name: roles.name }).from(roles).orderBy(asc(roles.name)),

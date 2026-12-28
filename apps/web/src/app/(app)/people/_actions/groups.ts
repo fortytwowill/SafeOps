@@ -1,6 +1,6 @@
 'use server'
 
-import { activePeopleWhere } from '@beaconhs/db'
+import { isUniqueViolation, activePeopleWhere } from '@beaconhs/db'
 
 // Server actions for /people/groups admin pages. Every mutation records an
 // audit entry and refreshes the denormalised `people.groupIds` cache so list
@@ -27,10 +27,10 @@ import {
   lockPersonGroupMembershipGraph,
   refreshPersonGroupCache,
 } from '@/lib/person-group-memberships'
+import { pageMessageParam } from '@/lib/page-message'
 
 function isDuplicateGroupName(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error)
-  return message.includes('person_groups_tenant_normalized_name_ux')
+  return isUniqueViolation(error, 'person_groups_tenant_normalized_name_ux')
 }
 
 function parseIds(values: FormDataEntryValue[]): string[] {
@@ -71,9 +71,7 @@ export async function createGroup(formData: FormData): Promise<void> {
     })
   } catch (error) {
     if (isDuplicateGroupName(error)) {
-      redirect(
-        `/people/groups?error=${encodeURIComponent('A group with that name already exists.')}`,
-      )
+      redirect(`/people/groups?error=${pageMessageParam('A group with that name already exists.')}`)
     }
     throw error
   }
@@ -126,7 +124,7 @@ export async function updateGroup(formData: FormData): Promise<void> {
   } catch (error) {
     if (isDuplicateGroupName(error)) {
       redirect(
-        `/people/groups/${id}?error=${encodeURIComponent('A group with that name already exists.')}`,
+        `/people/groups/${id}?error=${pageMessageParam('A group with that name already exists.')}`,
       )
     }
     throw error
@@ -204,7 +202,7 @@ export async function deleteGroup(formData: FormData): Promise<void> {
   if (!deleted) return
   if (deleted.blocked) {
     redirect(
-      `/people/groups/${id}?error=${encodeURIComponent(
+      `/people/groups/${id}?error=${pageMessageParam(
         `“${deleted.name}” is still used by a notification rule, Flow, or role scope. Remove those references before deleting it.`,
       )}`,
     )
