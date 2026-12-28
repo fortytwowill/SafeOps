@@ -7,6 +7,7 @@ import { analyseDataset, type DatasetAnalysis } from '@beaconhs/ai'
 import type { AiCardConfig } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { getTenantAiConfig } from '@/lib/ai-config'
+import { aiRequestRefusal } from '@/lib/ai-request-limit'
 import { recordAudit } from '@/lib/audit'
 import { runAuthorizedBhql } from '@/lib/analytics-access'
 import { canViewInsights } from './_access'
@@ -34,6 +35,9 @@ export async function runInsightAiCard(cardId: string): Promise<InsightAiResult>
   if (!cfg || cfg.kind !== 'ai' || !cfg.prompt.trim()) {
     return { ok: false, error: 'This AI card has no instruction configured.' }
   }
+
+  const refusal = await aiRequestRefusal(ctx)
+  if (refusal) return { ok: false, error: refusal }
 
   let result
   try {

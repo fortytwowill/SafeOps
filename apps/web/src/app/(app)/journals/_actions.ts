@@ -27,6 +27,7 @@ import { getObject, headObject } from '@beaconhs/storage'
 import type { RequestContext } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { getTenantAiConfig, getTenantAutoJournalAi } from '@/lib/ai-config'
+import { aiRequestRefusal } from '@/lib/ai-request-limit'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { journalEntrySubmittedEvent } from '@beaconhs/integrations'
 import { moduleFlowCommand, recordDomainEvent, recordModuleFlowEvent } from '@beaconhs/events'
@@ -600,6 +601,9 @@ export async function describeJournalPhoto(
     return !!e
   })
   if (!visible) return { ok: false, error: 'Photo not found.' }
+
+  const refusal = await aiRequestRefusal(ctx)
+  if (refusal) return { ok: false, error: refusal }
 
   // Fetch bytes server-side — the model provider can't reach a dev/localhost
   // object store via URL, so we send the image data directly.
