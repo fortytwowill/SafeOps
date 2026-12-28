@@ -25,6 +25,7 @@ import { canUpdateAnyResponse } from '@beaconhs/tenant'
 import { domainEventActor, recordDomainEvent } from '@beaconhs/events'
 import { formSubmittedEvent } from '@beaconhs/integrations'
 import { requireRequestContext } from '@/lib/auth'
+import { answerReferenceErrors } from '@/lib/forms/answer-references'
 import { recordAudit } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
 import { computeFormScore } from '@/app/(app)/apps/_lib/score-router'
@@ -230,6 +231,12 @@ export async function finalizeResponse(formData: FormData) {
   )
   if (validationErrors.length > 0) {
     redirect(`/apps/responses/${responseId}?finalizeError=${validationErrors.length}`)
+  }
+  const referenceErrors = await ctx.db((tx) =>
+    answerReferenceErrors(tx, ctx.tenantId, rec.schema, data),
+  )
+  if (referenceErrors.length > 0) {
+    redirect(`/apps/responses/${responseId}?finalizeError=${referenceErrors.length}`)
   }
 
   const rows: Record<string, Array<Record<string, unknown>>> = {}

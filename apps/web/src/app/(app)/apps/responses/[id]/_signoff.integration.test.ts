@@ -21,6 +21,8 @@ import {
   formResponseSteps,
   formTemplates,
   formTemplateVersions,
+  orgUnits,
+  people,
   storageObjectDeletionOutbox,
   tenants,
   tenantUsers,
@@ -30,7 +32,7 @@ import {
 import { createFormFlowAdapter } from '@/app/(app)/apps/_lib/form-flow-adapter'
 import { saveAppRecordEdits } from '@/app/(app)/apps/_lib/record-edits'
 import { advanceWorkflowStep, rejectWorkflowStep } from './_actions'
-import { reopenResponse } from './_lifecycle-actions'
+import { finalizeResponse, reopenResponse } from './_lifecycle-actions'
 
 const url = process.env.DATABASE_URL
 const adminUrl = process.env.SUPERADMIN_DATABASE_URL
@@ -53,7 +55,11 @@ const schema = {
     {
       id: 'main',
       title: { en: 'Main' },
-      fields: [{ id: 'note', type: 'text', label: { en: 'Note' } }],
+      fields: [
+        { id: 'note', type: 'text', label: { en: 'Note' } },
+        { id: 'lead', type: 'person_picker', label: { en: 'Lead' } },
+        { id: 'site', type: 'site_picker', label: { en: 'Site' } },
+      ],
     },
   ],
   workflow: {
@@ -320,4 +326,46 @@ it('keeps a signature that never covered the section being filled in', async () 
   await sign('supervisor', 1)
   await fill('note', 'rewritten', 'signed text')
   expect(await signedSteps()).toEqual([])
+})
+
+it('accepts only active people and locations of the right level in an edit or on finalize', async () => {
+  const [active, left] = await admin.db
+    .insert(people)
+    .values([
+      { tenantId, firstName: 'Ann', lastName: 'Active' },
+      { tenantId, firstName: 'Lee', lastName: 'Left', status: 'terminated' },
+    ])
+    .returning()
+  const [project] = await admin.db
+    .insert(orgUnits)
+    .values({ tenantId, name: 'Project', level: 'project' })
+    .returning()
+  const set = (fieldId: string, value: string, base: string | null = null) =>
+    saveAppRecordEdits(auth.context!, responseId, [{ fieldId, value, base }] as never)
+  await admin.db
+    .update(formResponses)
+    .set({ data: { lead: null, site: null } })
+    .where(eq(formResponses.id, responseId))
+  expect(await set('lead', left!.id)).toMatchObject({
+    ok: false,
+    error: expect.stringContaining('not active'),
+  })
+  expect(await set('site', project!.id)).toMatchObject({ ok: false })
+  expect(await set('lead', active!.id)).toMatchObject({ ok: true })
+
+  // Someone who leaves later does not block changes to other answers.
+  await admin.db
+    .update(formResponses)
+    .set({ data: { note: 'a', lead: left!.id } })
+    .where(eq(formResponses.id, responseId))
+  expect(await edit('b', 'a')).toMatchObject({ ok: true })
+
+  await admin.db
+    .update(formResponses)
+    .set({ status: 'draft' })
+    .where(eq(formResponses.id, responseId))
+  const form = new FormData()
+  form.set('responseId', responseId)
+  await expect(finalizeResponse(form)).rejects.toThrow('NEXT_REDIRECT')
+  expect((await response()).status).toBe('draft')
 })
