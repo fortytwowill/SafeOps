@@ -7,12 +7,13 @@
 // re-published with the same deterministic job id.
 
 import { and, asc, desc, eq, inArray, isNotNull, lt, lte, sql } from 'drizzle-orm'
-import { db, withSuperAdmin, type Database } from '@beaconhs/db'
+import { activeTenantsWhere, db, withSuperAdmin, type Database } from '@beaconhs/db'
 import {
   briefRuns,
   briefs,
   briefSchedules,
   departments,
+  tenants,
   type BriefRunDelivery,
 } from '@beaconhs/db/schema'
 import { enqueueAiJob } from '@beaconhs/jobs'
@@ -60,7 +61,14 @@ async function claimDueSchedules(tx: Database, now: Date): Promise<ClaimedRun[]>
       briefs,
       and(eq(briefs.tenantId, briefSchedules.tenantId), eq(briefs.id, briefSchedules.briefId)),
     )
-    .where(and(eq(briefSchedules.active, true), lte(briefSchedules.nextRunAt, now)))
+    .innerJoin(tenants, eq(tenants.id, briefSchedules.tenantId))
+    .where(
+      and(
+        eq(briefSchedules.active, true),
+        lte(briefSchedules.nextRunAt, now),
+        activeTenantsWhere(),
+      ),
+    )
     .orderBy(asc(briefSchedules.nextRunAt), asc(briefSchedules.id))
     .limit(50)
     .for('update', { of: briefSchedules, skipLocked: true })
