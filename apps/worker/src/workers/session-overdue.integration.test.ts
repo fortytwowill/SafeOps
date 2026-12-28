@@ -157,6 +157,16 @@ async function session(flows: AutomationAction[][], data: Record<string, unknown
   return { tenantId, responseId }
 }
 
+// By default more sessions than one tick may escalate, all due at the same moment as the original.
+async function addCopies(responseId: string, set: { deletedAt?: Date } = {}, count = 500) {
+  await withSuperAdmin(db, async (tx) => {
+    const [row] = await tx.select().from(formResponses).where(eq(formResponses.id, responseId))
+    await tx
+      .insert(formResponses)
+      .values(Array.from({ length: count }, () => ({ ...row!, ...set, id: randomUUID() })))
+  })
+}
+
 const notify = (message: string): AutomationAction => ({
   action: 'notify_role',
   role: 'lead',
@@ -294,5 +304,60 @@ describe('monitored session overdue scan', () => {
     expect(await status(broken.responseId)).toBe('escalated')
     expect(sent(broken.tenantId)).toHaveLength(2)
     expect(sent(healthy.tenantId)).toHaveLength(1)
+  })
+
+  it('reaches a later session past a full tick of archived ones', { timeout: 60_000 }, async () => {
+    const old = await session([])
+    await addCopies(old.responseId, { deletedAt: new Date() })
+    const later = await session([[notify('Check in')]])
+
+    await scan()
+
+    expect(await status(later.responseId)).toBe('escalated')
+  })
+
+  it('reaches a later session past a full tick of failing ones', { timeout: 60_000 }, async () => {
+    const broken = await session([[notify('Check in')]])
+    await addCopies(broken.responseId)
+    const later = await session([[notify('Check in')]])
+    state.outage = broken.tenantId
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    await expect(scan()).rejects.toThrow('501 failed')
+    log.mockRestore()
+
+    expect(await status(later.responseId)).toBe('escalated')
+  })
+
+  it('stops at its time limit and continues there on the next tick', async () => {
+    // Clear what earlier cases left overdue: more than one tick may escalate.
+    await scan()
+    await scan()
+    const broken = await session([[notify('Check in')]])
+    await addCopies(broken.responseId, {}, 1)
+    const later = await session([[notify('Check in')]])
+    state.outage = broken.tenantId
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    // Every look at the clock is past the limit, so each tick handles one session.
+    let now = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 60_000))
+
+    try {
+      await expect(scan()).rejects.toThrow('1 failed')
+      await expect(scan()).rejects.toThrow('1 failed')
+      expect(await status(later.responseId)).toBe('active')
+      await scan()
+      expect(await status(later.responseId)).toBe('escalated')
+
+      // Having reached the end, the scan starts again from the oldest session.
+      await scan()
+      state.outage = null
+      await scan()
+      await scan()
+      expect(await status(broken.responseId)).toBe('escalated')
+    } finally {
+      clock.mockRestore()
+      log.mockRestore()
+    }
   })
 })
