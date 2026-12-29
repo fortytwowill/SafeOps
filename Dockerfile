@@ -6,8 +6,8 @@
 # Bun is the package manager and the web/worker runtime (see docs/adr/0002).
 # Node 24 stays in the image for the build-time Chrome download and as the
 # documented fallback runtime.
-ARG NODE_VERSION=24.18.0
-ARG NODE_IMAGE_DIGEST=sha256:cb4e8f7c443347358b7875e717c29e27bf9befc8f5a26cf18af3c3dec80e58c5
+ARG NODE_VERSION=24.24.0
+ARG NODE_IMAGE_DIGEST=sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 ARG BUN_VERSION=1.5.0
 ARG BUN_IMAGE_DIGEST=sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
 FROM oven/bun:${BUN_VERSION}-slim@${BUN_IMAGE_DIGEST} AS bun
@@ -60,7 +60,8 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
 # --- Runtime ---
 FROM base AS runner
 ARG TARGETARCH
-RUN test "$TARGETARCH" = amd64 || { echo "SafeOps runtime requires linux/amd64" >&2; exit 1; }
+# Chrome for Testing publishes its Linux headless shell for these two CPU types only.
+RUN case "$TARGETARCH" in amd64|arm64) ;; *) echo "SafeOps runtime requires linux/amd64 or linux/arm64" >&2; exit 1 ;; esac
 ENV NODE_ENV=production
 
 # Headless-browser shared libs for PDF rendering (worker), plus LibreOffice
@@ -78,7 +79,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # silently broke every PDF render. The pinned shell build is version-locked,
 # print-oriented (no dbus/profile/signin subsystems), and puppeteer-tested.
 ARG HEADLESS_SHELL_VERSION=159.0.8154.112
-RUN npx --yes @puppeteer/browsers@3.0.6 install chrome-headless-shell@${HEADLESS_SHELL_VERSION} --path /opt/chrome \
+# Keep at 3.3.3 or newer: 3.0.6 downloaded the x86-64 build on arm64.
+RUN npx --yes @puppeteer/browsers@3.3.3 install chrome-headless-shell@${HEADLESS_SHELL_VERSION} --path /opt/chrome \
     && shell_path="$(find /opt/chrome/chrome-headless-shell -type f -name chrome-headless-shell -perm -111 -print -quit)" \
     && test -n "$shell_path" \
     && ln -s "$shell_path" /usr/local/bin/chrome-headless-shell

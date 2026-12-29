@@ -323,8 +323,9 @@ typecheck, lint, dead-code check, host-safeguard tests, the migration twice,
 tests and build. `deploy-dev` is gated to the upstream repository and does not
 run on this fork.
 
-`.github/workflows/safeops-image.yml` builds `linux/amd64` with the Docker
-build-push action and does not push. It starts the local services,
+`.github/workflows/safeops-image.yml` builds `linux/amd64` and `linux/arm64`,
+each on a runner of that CPU type, with the Docker build-push action and does
+not push. It starts the local services,
 migrates with the image, runs `storage-init`, `web`, `worker` and the one-shot
 `scheduler`, checks `/api/health/ready`, checks the worker log for
 `[worker] starting`, and prints a PDF from the worker.
