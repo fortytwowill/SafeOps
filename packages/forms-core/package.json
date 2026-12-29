@@ -16,13 +16,13 @@
   "dependencies": {
     "@beaconhs/email-render": "workspace:*",
     "@beaconhs/i18n": "workspace:*",
-    "isomorphic-dompurify": "^4.10.0",
+    "isomorphic-dompurify": "^4.11.0",
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@types/node": "^24.13.2",
+    "@types/node": "^24.19.5",
     "typescript": "^6.0.3",
-    "vite": "8.4.4",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   }
 }

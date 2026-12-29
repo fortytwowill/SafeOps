@@ -22,10 +22,10 @@
     "drizzle-orm": "^0.45.4",
     "mssql": "^12.8.9",
     "mysql2": "^3.27.0",
-    "postgres": "^4.3.0"
+    "postgres": "^4.4.0"
   },
   "devDependencies": {
-    "@types/node": "^24.13.2",
+    "@types/node": "^24.19.5",
     "tsx": "^4.23.16",
     "typescript": "^6.0.3"
   }

@@ -15,11 +15,11 @@
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {
-    "ai": "^7.1.15",
+    "ai": "^7.1.21",
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@types/node": "^24.13.2",
+    "@types/node": "^24.19.5",
     "tsx": "^4.23.16",
     "typescript": "^6.0.3"
   }
