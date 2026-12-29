@@ -37,10 +37,19 @@ function styleAttributeDeclarations(style: string | undefined): Declaration[] {
   }
 }
 
-/** Throw when the document is too deep or too big. Walks by level, before any selector runs. */
-function checkTreeSize($: Parameters<typeof juice.juiceDocument>[0]): void {
-  type Node = { children?: Node[] }
-  let level: Node[] = $.root().toArray()
+type DomNode = {
+  name?: string
+  data?: string
+  attribs?: Record<string, string>
+  children?: DomNode[]
+}
+type Element = DomNode & { attribs: Record<string, string> }
+
+/** Throw when the document is too deep or too big, else return its elements.
+ *  Walks by level, before any selector runs. */
+function checkTreeSize($: Parameters<typeof juice.juiceDocument>[0]): Element[] {
+  const elements: Element[] = []
+  let level: DomNode[] = $.root().toArray()
   let nodes = 0
   for (let depth = 0; level.length > 0; depth++) {
     nodes += level.length
@@ -54,16 +63,17 @@ function checkTreeSize($: Parameters<typeof juice.juiceDocument>[0]): void {
         'The email design is nested too deeply. Remove some blocks inside blocks.',
       )
     }
+    for (const node of level) if (node.attribs) elements.push(node as Element)
     level = level.flatMap((node) => node.children ?? [])
   }
+  return elements
 }
 
 /**
  * Throw when the style text juice is about to write could be too large. Returns whether
  * substituting var() as well still fits under the same limit.
  */
-function checkInlinedSize($: Parameters<typeof juice.juiceDocument>[0]): boolean {
-  const elements: { attribs: Record<string, string> }[] = $('*').toArray()
+function checkInlinedSize(elements: Element[]): boolean {
   const targets = new Map<string, number>()
   for (const { attribs } of elements) {
     const names = new Set(attribs.class?.split(/\s+/).map((name) => `.${name}`))
@@ -72,9 +82,9 @@ function checkInlinedSize($: Parameters<typeof juice.juiceDocument>[0]): boolean
   }
 
   // The same CSS, read by the same parser, that juice inlines.
-  const css = $('style:not([data-embed])')
-    .toArray()
-    .map((style: unknown) => $(style).text())
+  const css = elements
+    .filter(({ name, attribs }) => name === 'style' && !('data-embed' in attribs))
+    .map((style) => style.children?.map((child) => child.data ?? '').join('') ?? '')
     .join('\n')
   const rules = utils.parseCSS(css)
   const inline = elements.flatMap(({ attribs }) => styleAttributeDeclarations(attribs.style))
@@ -119,8 +129,7 @@ function checkInlinedSize($: Parameters<typeof juice.juiceDocument>[0]): boolean
 // juice() looks this up on each call, which gives the check juice's own parsed document.
 const juiceDocument = juice.juiceDocument
 juice.juiceDocument = (document, options) => {
-  checkTreeSize(document)
-  const resolveCSSVariables = checkInlinedSize(document)
+  const resolveCSSVariables = checkInlinedSize(checkTreeSize(document))
   return juiceDocument(document, { ...options, resolveCSSVariables })
 }
 
