@@ -10,7 +10,7 @@ Upstream colours its brand with Tailwind `teal-*` utilities (about 1,800 uses), 
 - `packages/ui/src/styles.css` primary is `25 113 194` (dark `77 171 247`).
 - Hard-coded brand hexes are replaced by a fixed map (`#0f766e`→`#1971c2`, `#0d9488`→`#1c7ed6`, …). The data-chart palette, the swatch list, one error-message example and two schema comments keep their teal values on purpose.
 - `brand-color-guard.test.ts` fails if an old brand hex reappears outside those files.
-- Fonts are Outfit and JetBrains Mono through `next/font/google`.
+- Fonts are Allo (the `allo-font` package) and JetBrains Mono (`next/font/google`).
 - One `ThemeProvider` now sits in the root layout, so signed-out pages, the toaster, Excalidraw and ECharts all follow the theme. Public pages get a small preferences button (`PublicPreferences`). `global-error.tsx` no longer uses next-intl (there is no provider when it renders) and carries its own en/fr/es copy and a dark variant.
 
 ## Consequences

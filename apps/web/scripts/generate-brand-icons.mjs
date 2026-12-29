@@ -1,8 +1,7 @@
 // Regenerates the brand artwork from the SafeOps mark: PWA manifest icons, apple-touch icon,
 // PNG favicon fallback, SVG favicon, push badge, README logo (light and dark) and the banner.
 // The mark's paths come from src/components/brand-mark.ts, the ones components/brand-logo.tsx
-// draws. The banner step needs network access (Google Fonts) and, when not on macOS, an
-// installed Chrome. Run from anywhere:
+// draws. The banner step needs, when not on macOS, an installed Chrome. Run from anywhere:
 //
 //   bun apps/web/scripts/generate-brand-icons.mjs
 
@@ -21,9 +20,9 @@ const WORD_BLUE = '#168CF3'
 const WORD_BLUE_DARK = '#5AADF6'
 const WORD_ORANGE = '#F6821E'
 
-// "SafeOps" in Outfit Bold as outlines on the lockup grid: 300 high, baseline 362, from x 572,
+// "SafeOps" in Allo Bold as outlines on the lockup grid: 300 high, baseline 362, from x 572,
 // squeezed to 1000 wide, the same as the live <text> in brand-logo.tsx. Outlines, because
-// GitHub and librsvg have no Outfit font and would draw live text in a fallback face.
+// GitHub and librsvg have no Allo font and would draw live text in a fallback face.
 const WORDMARK = readFileSync(
   new URL('./safeops-wordmark-path.txt', import.meta.url),
   'utf8',
@@ -66,12 +65,12 @@ const logo = (
 // shows on the right, and a scrim in the page surface colour keeps the left clear for the lockup
 // and headline. The scene box is 1440 wide and anchored right: at that size the 3:2 scene keeps
 // the hard hat, the tablet and both hands in frame, and its left edge hides under the scrim.
-// A browser draws the banner, because the text is set in Outfit, the app's typeface, which sharp
-// does not have. Outfit comes from Google Fonts, as it does for the app (next/font).
+// A browser draws the banner, because the text is set in Allo, the app's typeface, which sharp
+// does not have. Allo is read from the allo-font package, as the app does.
 const SURFACE = '#F5F7FB'
-const bannerPage = (scene) => `<!doctype html><html><head><meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700&display=block">
+const bannerPage = (scene, font) => `<!doctype html><html><head><meta charset="utf-8">
 <style>
+  @font-face { font-family: "Allo"; font-weight: 100 900; src: url(data:font/woff2;base64,${font}) format("woff2"); }
   html, body { margin: 0; }
   body { width: 1600px; height: 800px; position: relative; overflow: hidden; }
   img, svg { position: absolute; top: 0; height: 800px; }
@@ -79,7 +78,7 @@ const bannerPage = (scene) => `<!doctype html><html><head><meta charset="utf-8">
   svg { left: 0; width: 1600px; }
 </style></head><body>
 <img src="data:image/webp;base64,${scene}" alt="">
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800" font-family="Outfit, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800" font-family="Allo, sans-serif">
   <defs>
     <linearGradient id="scrim" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1600" y2="0">
       <stop offset="0.47" stop-color="${SURFACE}" />
@@ -119,21 +118,24 @@ const render = (svg, size, file) =>
 // true when a font never loaded, so the guard counts the faces that load() returns.
 const renderBanner = async (file) => {
   const scene = readFileSync(join(assetsDir, 'safeops-banner-scene.webp')).toString('base64')
+  const font = readFileSync(
+    fileURLToPath(import.meta.resolve('allo-font/fonts/webfonts/AlloVariableFriendly.woff2')),
+  ).toString('base64')
   const view = new Bun.WebView({ width: 1600, height: 800 })
   try {
     await view.navigate(
-      `data:text/html;base64,${Buffer.from(bannerPage(scene)).toString('base64')}`,
+      `data:text/html;base64,${Buffer.from(bannerPage(scene, font)).toString('base64')}`,
     )
-    const outfit = await view.evaluate(`(async () => {
+    const loaded = await view.evaluate(`(async () => {
       await document.images[0].decode()
       const faces = await Promise.all([
-        document.fonts.load('700 56px Outfit'),
-        document.fonts.load('400 26px Outfit'),
+        document.fonts.load('700 56px Allo'),
+        document.fonts.load('400 26px Allo'),
       ])
       return faces.every((loaded) => loaded.length > 0)
     })()`)
-    if (!outfit) {
-      throw new Error('Outfit did not load; the banner text would use a fallback face.')
+    if (!loaded) {
+      throw new Error('Allo did not load; the banner text would use a fallback face.')
     }
     // The screenshot is 3200 x 1600 on a 2x display.
     const shot = Buffer.from(await (await view.screenshot()).arrayBuffer())

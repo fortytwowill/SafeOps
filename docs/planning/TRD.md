@@ -128,7 +128,7 @@ A host must provide PostgreSQL 19 with point-in-time recovery, Redis 7 with appe
 | Email, HTTP, Slack, Google Sheets and SQL destinations                                       | Send data out after an event or on a schedule      | Tenant, sealed in `tenant_integrations`             | Optional                                         |
 | OpenStreetMap tiles and Nominatim                                                            | Maps and address search                            | No key                                              | Optional                                         |
 | cardPresso Web Print Server                                                                  | Prints plastic cards                               | Tenant, `/admin/printing`                           | Optional                                         |
-| Google Fonts                                                                                 | Supplies Outfit and JetBrains Mono at build time   | No key                                              | Required to build the web app                    |
+| Google Fonts                                                                                 | Supplies JetBrains Mono at build time              | No key                                              | Required to build the web app                    |
 
 Bug reports use the platform email provider and go to `BUG_REPORT_EMAIL` ([ADR 0013](../adr/0013-email-bug-reports-to-the-operator.md)). The environment variable list is in [the backend guide](../BACKEND.md).
 
@@ -167,7 +167,7 @@ Protective measures in the code: a strict per-request content security policy (`
 | Bug reports by email ([0013](../adr/0013-email-bug-reports-to-the-operator.md))                                                                                                                                                | Reuses email delivery with no new table                                                              | Storing screenshots in the database |
 | Isolation in the database                                                                                                                                                                                                      | A missed filter in app code cannot expose another tenant's rows                                      | App-only filtering                  |
 
-SafeOps shares some choices with its sibling projects Waycheck and iCTRL: Bun, PostgreSQL 19, and the Outfit and JetBrains Mono fonts with the blue palette. It keeps its own UI kit instead of Mantine, its own translation system, and database-level isolation.
+SafeOps shares some choices with its sibling projects Waycheck and iCTRL: Bun, PostgreSQL 19, and the Allo and JetBrains Mono fonts with the blue palette. It keeps its own UI kit instead of Mantine, its own translation system, and database-level isolation.
 
 ### Licence duties
 

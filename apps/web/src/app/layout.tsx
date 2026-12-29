@@ -1,7 +1,8 @@
 import { GeneratedValue } from '@/i18n/generated'
 import './globals.css'
+import 'allo-font/allo-friendly.css'
 import type { Metadata, Viewport } from 'next'
-import { JetBrains_Mono, Outfit } from 'next/font/google'
+import { JetBrains_Mono } from 'next/font/google'
 import { headers } from 'next/headers'
 import { NextIntlClientProvider } from 'next-intl'
 import { INTL_LOCALE, type AppLocale } from '@beaconhs/i18n'
@@ -15,7 +16,6 @@ import { PRODUCT_NAME } from '@/lib/brand'
 import { getClientMessages } from '@/i18n/client-messages'
 import { BOOT_SPLASH_INIT } from '@/lib/boot-splash'
 
-const outfit = Outfit({ subsets: ['latin'], display: 'swap', variable: '--font-outfit' })
 const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
   display: 'swap',
@@ -73,7 +73,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html
       lang={INTL_LOCALE[locale as AppLocale]}
-      className={`h-full ${outfit.variable} ${jetbrainsMono.variable}`}
+      className={`h-full ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <head>
