@@ -212,7 +212,7 @@ menu item use the `Source` and `Shell` overlay namespaces.
 ## Logo and icons
 
 `apps/web/src/components/brand-logo.tsx` draws the mark (a white shield outline wearing an orange
-hard hat on a navy tile) and the "SafeOps" wordmark (Outfit, blue-to-orange gradient). The mark's
+hard hat on a navy tile) and the "SafeOps" wordmark (Allo, blue-to-orange gradient). The mark's
 paths live in `apps/web/src/components/brand-mark.ts`, traced from
 `.github/assets/safeops-mark-source.webp` (generation prompt:
 `.github/assets/safeops-mark-source.prompt.txt`). `animated` and `draw` fade in once and do
@@ -221,9 +221,9 @@ regenerate the PNG and SVG icons, the outlined README logo (`.github/assets/safe
 and the banner (`.github/assets/safeops-banner.png`). The README shows the banner under the logo,
 and the same file is the GitHub social preview: after it changes, upload it by hand in the
 repository settings under Social preview. A headless browser (`Bun.WebView`) draws the banner:
-the photo `.github/assets/safeops-banner-scene.webp` under code-drawn text set in Outfit from
-Google Fonts. The script therefore needs network access and, when not on macOS, an installed
-Chrome; it stops with an error when Outfit does not load. The photo's exact generation prompt is
+the photo `.github/assets/safeops-banner-scene.webp` under code-drawn text set in Allo, read from
+the `allo-font` package. When not on macOS the script needs an installed Chrome; it stops with an
+error when Allo does not load. The photo's exact generation prompt is
 `.github/assets/safeops-banner-scene.prompt.txt`.
 
 ## Palette, fonts and dark mode
