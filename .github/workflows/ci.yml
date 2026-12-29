@@ -129,7 +129,7 @@ jobs:
       - run: bun run build
 
   deploy-dev:
-    name: Deploy tested commit to dev
+    name: Release tested commit
     if: github.repository == 'braedonsaunders/beaconhs' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: ci
     permissions:
