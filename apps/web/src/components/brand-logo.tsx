@@ -1,5 +1,5 @@
 // SafeOps brand logo — a white shield outline wearing an orange hard hat on a navy tile, and the
-// "SafeOps" wordmark in the Outfit font filled with the blue-to-orange brand gradient.
+// "SafeOps" wordmark in the Allo font filled with the blue-to-orange brand gradient.
 //
 //   <Logo />        mark + wordmark lockup
 //   <LogoMark />    the tile alone
@@ -85,7 +85,7 @@ export function Logo({ animated, className, ...rest }: LogoProps) {
         x={WORD_X}
         y={WORD_BASELINE}
         fill={`url(#${gradientId})`}
-        fontFamily="var(--font-outfit), ui-sans-serif, system-ui, sans-serif"
+        fontFamily="Allo, ui-sans-serif, system-ui, sans-serif"
         fontSize={WORD_FONT_SIZE}
         fontWeight="700"
         textLength={WORD_WIDTH}

@@ -12,7 +12,7 @@ export default {
     extend: {
       fontFamily: {
         sans: [
-          'var(--font-outfit)',
+          'Allo',
           'ui-sans-serif',
           'system-ui',
           '-apple-system',

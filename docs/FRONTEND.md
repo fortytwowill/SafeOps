@@ -230,8 +230,9 @@ Chrome; it stops with an error when Outfit does not load. The photo's exact gene
 
 `teal-*` utilities render the SafeOps blue scale: `apps/web/src/app/safeops-theme.css` aliases the
 scale and overrides AppKit's `--ch-primary*` tokens (ADR 0007). Primary is `#1971c2` (dark
-`#4dabf7`). Do not add a second brand colour; use `teal-*` for the accent. Fonts are Outfit
-(`font-sans`) and JetBrains Mono (`font-mono`) from `next/font/google`. `brand-color-guard.test.ts`
+`#4dabf7`). Do not add a second brand colour; use `teal-*` for the accent. Fonts are Allo
+(`font-sans`, from the `allo-font` package) and JetBrains Mono (`font-mono`, from
+`next/font/google`). `brand-color-guard.test.ts`
 blocks the old teal hexes. Dark mode reaches Sonner (`ThemedToaster`), Excalidraw and ECharts through
 `useTheme().resolvedTheme`. `global-error.tsx` has no providers, so it keeps its own copy and styles.
 

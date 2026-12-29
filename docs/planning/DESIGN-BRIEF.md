@@ -71,7 +71,7 @@ The person can choose the `light`, `dark` or `system` theme. The choice is kept 
 
 ## Fonts and sizes
 
-Text uses **Outfit**. Codes and references use **JetBrains Mono**. Both load through `next/font/google` in `apps/web/src/app/layout.tsx`, with system fonts as a fallback.
+Text uses **Allo**, from the `allo-font` package. Codes and references use **JetBrains Mono**, through `next/font/google`. `apps/web/src/app/layout.tsx` loads both, with system fonts as a fallback.
 
 | Use                           | Size and weight                  |
 | ----------------------------- | -------------------------------- |
@@ -141,7 +141,7 @@ Shared by iCTRL, Waycheck, WrenchIO and SafeOps. A difference from a rule is lis
 3. **Spacing.** 8, 12, 16, 24, 32 px.
 4. **Corners.** 8 px.
 5. **Icons.** lucide only. No emoji.
-6. **Fonts.** Outfit for text, JetBrains Mono for codes. The app serves them itself.
+6. **Fonts.** Allo for text, JetBrains Mono for codes. The app serves them itself.
 7. **Buttons.** One filled blue action per view. Other actions are outlined (`default`). A delete trigger is quiet red (light or subtle); its confirm button is filled red. Cancel sits left of confirm.
 8. **Confirmations.** A confirmation with no text field sits on the bottom edge on phones. A form never does.
 9. **Target size.** On a touch screen every control is at least 44 px and field text is 16 px. With a mouse nothing is under 24 px.
