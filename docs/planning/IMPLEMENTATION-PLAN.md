@@ -52,7 +52,7 @@ Then open `/api/health/ready` on the test address. It must report ready at the d
 
 - Choose the host and region.
 - Publish the image. The `SafeOps image` workflow builds and tests it but does not push it.
-- Write a SafeOps deployment. The Dokploy files belong to upstream and are not used.
+- Write a SafeOps deployment. The Dokploy and Kubernetes files belong to upstream and are not used.
 - Put `deploy/maintenance.html` behind the proxy.
 
 ## Step 2: database and login

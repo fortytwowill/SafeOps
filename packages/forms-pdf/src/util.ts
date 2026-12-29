@@ -428,6 +428,9 @@ export function getBrowser(): Promise<Browser> {
       .launch({
         executablePath: resolveExecutablePath(),
         timeout: BROWSER_LAUNCH_TIMEOUT_MS,
+        // The worker finishes its jobs after SIGTERM and then exits, which ends the
+        // browser. Closing it on the signal itself would fail the PDFs in progress.
+        handleSIGTERM: false,
         args: chromiumLaunchArgs(sandbox),
       })
       .catch((error: unknown) => {
