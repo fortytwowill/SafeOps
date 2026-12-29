@@ -37,7 +37,7 @@ Versions come from the package manifests, and from the installed packages where 
 
 | Part                 | Choice                                                                                                         |
 | -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Runtime and packages | Bun 1.5.0; Node 24.18.0 for the tasks in [ADR 0002](../adr/0002-run-on-bun-with-documented-node-only-paths.md) |
+| Runtime and packages | Bun 1.5.0; Node 24.24.0 for the tasks in [ADR 0002](../adr/0002-run-on-bun-with-documented-node-only-paths.md) |
 | Monorepo             | Bun workspaces and Turborepo: `apps/web`, `apps/worker`, `packages/*`                                          |
 | Language             | TypeScript 6.0.3, strict                                                                                       |
 | Web                  | Next.js 16.4.6 (App Router), React 19.3.1                                                                      |

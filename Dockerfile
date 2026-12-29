@@ -6,8 +6,8 @@
 # Bun is the package manager and the web/worker runtime (see docs/adr/0002).
 # Node 24 stays in the image for the build-time Chrome download and as the
 # documented fallback runtime.
-ARG NODE_VERSION=24.18.0
-ARG NODE_IMAGE_DIGEST=sha256:cb4e8f7c443347358b7875e717c29e27bf9befc8f5a26cf18af3c3dec80e58c5
+ARG NODE_VERSION=24.24.0
+ARG NODE_IMAGE_DIGEST=sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 ARG BUN_VERSION=1.5.0
 ARG BUN_IMAGE_DIGEST=sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
 FROM oven/bun:${BUN_VERSION}-slim@${BUN_IMAGE_DIGEST} AS bun
