@@ -103,7 +103,7 @@ What exists:
 - `Dockerfile` builds one `linux/amd64` image that runs as an unprivileged user.
 - `PDF_CHROMIUM_SANDBOX=1` with `docker/seccomp-chromium.json` runs the PDF browser in its own sandbox on `web` and `worker`. It is off by default.
 - `.github/workflows/safeops-image.yml` builds the image and tests every role. It does not publish it.
-- `deploy/dokploy-dev.compose.yaml` and `.github/workflows/deploy-dev.yml` are upstream's Dokploy setup. SafeOps keeps them but does not run them.
+- `deploy/dokploy-dev.compose.yaml`, `deploy/k8s/` and `.github/workflows/deploy-dev.yml` are upstream's Dokploy and Kubernetes setups. SafeOps keeps them but does not run them; the Kubernetes files start upstream's Node bundle, which the SafeOps image does not contain.
 - `deploy/maintenance.html` is a static page a proxy can show during an outage. No proxy configuration uses it yet.
 - Local services run on Kiri with `docker-compose.yml`. CI keeps `docker compose`.
 

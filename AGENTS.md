@@ -32,7 +32,7 @@ Rules:
 
 ## Fork rules
 
-- SafeOps is pinned at upstream commit `abe32fe4c2d48fee740b88b0756f11c46f58535d` (2026-12-03) of `braedonsaunders/beaconhs`.
+- SafeOps is pinned at upstream commit `3c93d9daf3de329d155a0525e06a5f031fd1138c` (2026-12-25) of `braedonsaunders/beaconhs`.
 - The GitHub repository is `fortytwowill/SafeOps` (ADR 0012). Keep the root package name `beaconhs`, the `@beaconhs/*` package scope, database role names, environment variable names and upstream identifiers.
 - Put SafeOps logic in new files or in one choke point many callers already use. Keep edits to upstream files small.
 - Never edit `packages/i18n/src/messages/{en,fr,es}.json`. SafeOps translations are overlays in `packages/i18n/src/messages/safeops/`.
