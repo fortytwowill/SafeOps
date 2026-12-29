@@ -132,6 +132,47 @@ Text uses **Outfit**. Codes and references use **JetBrains Mono**. Both load thr
 | Empty          | Dashed box with an icon, a title, one sentence and, when allowed, the first action                       |
 | Error          | Card with a red border, a plain explanation, a reference code and "Try again"                            |
 
+## Family rules
+
+Shared by iCTRL, Waycheck, WrenchIO and SafeOps. A difference from a rule is listed under "Deliberate differences".
+
+1. **Primary colour.** Mantine blue 8, `#1971c2`, in light and dark. White text on it measures 5.02:1.
+2. **Text contrast.** Every text colour measures at least 4.5:1 on the surface it sits on. That includes grey secondary text, placeholders, error text and the words in coloured badges.
+3. **Spacing.** 8, 12, 16, 24, 32 px.
+4. **Corners.** 8 px.
+5. **Icons.** lucide only. No emoji.
+6. **Fonts.** Outfit for text, JetBrains Mono for codes. The app serves them itself.
+7. **Buttons.** One filled blue action per view. Other actions are outlined (`default`). A delete trigger is quiet red (light or subtle); its confirm button is filled red. Cancel sits left of confirm.
+8. **Confirmations.** A confirmation with no text field sits on the bottom edge on phones. A form never does.
+9. **Target size.** On a touch screen every control is at least 44 px and field text is 16 px. With a mouse nothing is under 24 px.
+10. **Headings.** One `h1` per page, drawn at 26 px, weight 600, plain colour. Sections are `h2` at 18 px. The gradient is for the wordmark and the 404 number only.
+11. **Phones.** A list is cards or blocks, not a table that scrolls sideways. Navigation is a bottom tab bar plus a menu.
+12. **Toasts.** Bottom right, above the tab bar. A red toast stays until closed. Green and yellow toasts close themselves.
+13. **Saved.** A form that stays on screen confirms on its own Save button: a check and "Saved" for 2 s. A dialog that closes confirms with a green toast.
+14. **Lists.** Loading shows placeholder rows. Empty shows one sentence and the first action. A failed load shows the reason and "Try again".
+15. **Status.** A badge with a colour and a word. Never colour alone.
+16. **Capitals.** Sentence case for labels, buttons and titles. Product names and glossary terms keep their capitals.
+17. **Lines.** Field edges measure at least 3:1. Other lines stay light.
+18. **Motion.** 150 to 220 ms, ease-out, only to show a change of state. Reduced motion is respected.
+19. **Disabled.** A submit button is not disabled for missing input; the form says what is missing. Applies to new forms.
+20. **Forms.** One column on phones. Two columns only on wide screens, for long forms.
+21. **Style name.** "Swiss-leaning soft minimal: strict grid, one sans, one blue accent, borders not shadows."
+22. **Choices.** Up to five options are shown side by side (segmented control or radios). Six to fifteen use a dropdown. A longer list can be searched by typing. Applies to new forms.
+
+## Deliberate differences from the family
+
+| Rule | SafeOps                                                                                                                                                                              | Why                                                                               |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| 1    | Dark primary is `#4dabf7`                                                                                                                                                            | Upstream palette, aliased by ADR 0007                                             |
+| 7, 8 | Drawers and a promise-based `confirmDialog`; no bottom sheet                                                                                                                         | Upstream `packages/ui`                                                            |
+| 8    | Two `window.confirm` calls: `apps/web/src/components/custom-fields/custom-fields-designer-drawer.tsx:233`, `apps/web/src/app/(app)/hazard-assessments/_crew-signature-drawer.tsx:37` | Upstream files                                                                    |
+| 9    | Small buttons are 32 px on touch outside field forms                                                                                                                                 | Upstream `packages/ui/src/button.tsx` (340 uses)                                  |
+| 12   | Toasts sit top right and close after 4 s, red ones too                                                                                                                               | Phone forms have a sticky footer at the bottom; a bottom toast would cover Submit |
+| 13   | Saving confirms with a toast                                                                                                                                                         | Upstream forms                                                                    |
+| 16   | Title Case navigation labels and uppercase table headers                                                                                                                             | Upstream message catalogue and `packages/ui/src/table.tsx`                        |
+| 5    | Emoji glyphs on about 10 lines                                                                                                                                                       | Upstream files                                                                    |
+| 18   | Press scale is 0.98                                                                                                                                                                  | Upstream `packages/ui/src/button.tsx`                                             |
+
 ## Open questions
 
 1. Is WCAG 2.2 level AA a requirement? No target is recorded.
