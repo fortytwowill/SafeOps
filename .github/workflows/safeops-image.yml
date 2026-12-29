@@ -1,7 +1,8 @@
 name: SafeOps image
 
-# Builds the production image and smoke-tests every runtime role against real
-# services. Nothing is pushed.
+# Builds the production image for amd64 and for arm64, each on a runner of that
+# CPU type, and smoke-tests every runtime role against real services. Nothing
+# is pushed.
 
 on:
   pull_request:
@@ -13,7 +14,18 @@ permissions:
 
 jobs:
   image:
-    runs-on: ubuntu-latest
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: image
+            arch: amd64
+            runner: ubuntu-latest
+          - name: image-arm64
+            arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,14 +48,14 @@ jobs:
           context: .
           push: false
           load: true
-          platforms: linux/amd64
+          platforms: linux/${{ matrix.arch }}
           tags: safeops:ci
           build-args: |
             DEPLOYMENT_VERSION=${{ github.sha }}
           secret-files: |
             next_server_actions_key=${{ runner.temp }}/next_server_actions_key
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=image-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=image-${{ matrix.arch }}
       - name: Start local services
         run: |
           docker compose --profile local-db up -d --wait postgres redis minio mailpit

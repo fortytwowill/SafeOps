@@ -100,7 +100,7 @@ Production hosting is not decided. No SafeOps deployment is recorded in the repo
 
 What exists:
 
-- `Dockerfile` builds one `linux/amd64` image that runs as an unprivileged user.
+- `Dockerfile` builds one image, for `linux/amd64` or `linux/arm64`, that runs as an unprivileged user.
 - `PDF_CHROMIUM_SANDBOX=1` with `docker/seccomp-chromium.json` runs the PDF browser in its own sandbox on `web` and `worker`. It is off by default.
 - `.github/workflows/safeops-image.yml` builds the image and tests every role. It does not publish it.
 - `deploy/dokploy-dev.compose.yaml`, `deploy/k8s/` and `.github/workflows/deploy-dev.yml` are upstream's Dokploy and Kubernetes setups. SafeOps keeps them but does not run them; the Kubernetes files start upstream's Node bundle, which the SafeOps image does not contain.
@@ -165,6 +165,7 @@ Protective measures in the code: a strict per-request content security policy (`
 | Dependency pins and holds ([0009](../adr/0009-clear-the-dependency-advisories-inherited-from-upstream.md), [0010](../adr/0010-update-dependencies-within-major-versions.md), [0011](../adr/0011-update-major-dependencies.md)) | Clears advisories without breaking patched packages                                                  | Updating everything at once         |
 | Repository named SafeOps ([0012](../adr/0012-rename-the-github-repository-to-safeops.md))                                                                                                                                      | Matches the product; code names stay                                                                 | Renaming packages too               |
 | Bug reports by email ([0013](../adr/0013-email-bug-reports-to-the-operator.md))                                                                                                                                                | Reuses email delivery with no new table                                                              | Storing screenshots in the database |
+| Image for amd64 and arm64 ([0014](../adr/0014-build-the-image-for-arm64-as-well.md))                                                                                                                                           | Runs on arm64 hosts without emulation; CI builds and tests both CPU types                            | An amd64-only image                 |
 | Isolation in the database                                                                                                                                                                                                      | A missed filter in app code cannot expose another tenant's rows                                      | App-only filtering                  |
 
 SafeOps shares some choices with its sibling projects Waycheck and iCTRL: Bun, PostgreSQL 19, and the Allo and JetBrains Mono fonts with the blue palette. It keeps its own UI kit instead of Mantine, its own translation system, and database-level isolation.

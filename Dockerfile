@@ -60,7 +60,8 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
 # --- Runtime ---
 FROM base AS runner
 ARG TARGETARCH
-RUN test "$TARGETARCH" = amd64 || { echo "SafeOps runtime requires linux/amd64" >&2; exit 1; }
+# Chrome for Testing publishes its Linux headless shell for these two CPU types only.
+RUN case "$TARGETARCH" in amd64|arm64) ;; *) echo "SafeOps runtime requires linux/amd64 or linux/arm64" >&2; exit 1 ;; esac
 ENV NODE_ENV=production
 
 # Headless-browser shared libs for PDF rendering (worker), plus LibreOffice
@@ -78,7 +79,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # silently broke every PDF render. The pinned shell build is version-locked,
 # print-oriented (no dbus/profile/signin subsystems), and puppeteer-tested.
 ARG HEADLESS_SHELL_VERSION=159.0.8154.112
-RUN npx --yes @puppeteer/browsers@3.0.6 install chrome-headless-shell@${HEADLESS_SHELL_VERSION} --path /opt/chrome \
+# Keep at 3.3.3 or newer: 3.0.6 downloaded the x86-64 build on arm64.
+RUN npx --yes @puppeteer/browsers@3.3.3 install chrome-headless-shell@${HEADLESS_SHELL_VERSION} --path /opt/chrome \
     && shell_path="$(find /opt/chrome/chrome-headless-shell -type f -name chrome-headless-shell -perm -111 -print -quit)" \
     && test -n "$shell_path" \
     && ln -s "$shell_path" /usr/local/bin/chrome-headless-shell
