@@ -43,8 +43,8 @@ Versions come from the package manifests, and from the installed packages where 
 | Web                  | Next.js 16.4.6 (App Router), React 19.3.1                                                                      |
 | Styling              | Tailwind CSS 4.3.5, `@beaconhs/ui`, `lucide-react` icons                                                       |
 | Data access          | Drizzle ORM 0.45.4 over postgres.js                                                                            |
-| Login                | Better Auth 1.7.31                                                                                             |
-| Jobs                 | BullMQ 6.9.0 on Redis 7                                                                                        |
+| Login                | Better Auth 1.7.32                                                                                             |
+| Jobs                 | BullMQ 6.9.3 on Redis 7                                                                                        |
 | Languages            | next-intl with stored codes `en`, `fr`, `es`, formatted as `en-CA`, `fr-CA`, `es-419`                          |
 | PDF and Office       | Puppeteer with headless Chrome; LibreOffice and poppler in the image                                           |
 | Tests                | Vitest 5 on Bun, plus Bun's own runner for some packages                                                       |
