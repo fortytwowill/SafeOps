@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => {
   const instance = { api: { getSession: vi.fn() }, handler: vi.fn() }
   const state: {
     options?: {
+      advanced?: { ipAddress?: { trustedProxies?: string[] } }
       emailAndPassword?: {
         sendResetPassword?: (
           args: { user: { id: string; email: string }; url: string },
@@ -134,6 +135,17 @@ describe('lazy auth runtime', () => {
     expect(mocks.nextCookies).toHaveBeenCalledTimes(1)
     expect(mocks.betterAuth).toHaveBeenCalledTimes(1)
     expect(mocks.state.magicLinkOptions?.expiresIn).toBe(15 * 60)
+  })
+
+  it('tells Better Auth which proxies stand in front of the app', async () => {
+    process.env.AUTH_DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
+    process.env.BETTER_AUTH_SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    process.env.AUTH_TRUSTED_PROXIES = '192.0.2.10/32, 192.0.2.11/32,'
+    const { getAuth } = await import('./server')
+    getAuth()
+
+    const { trustedProxies } = mocks.state.options?.advanced?.ipAddress ?? {}
+    expect(trustedProxies).toEqual(['192.0.2.10/32', '192.0.2.11/32'])
   })
 
   it('extends only server-authorized invitation credentials and emails the seven-day lifetime', async () => {
