@@ -86,9 +86,11 @@ export function SearchSelect({
   const [query, setQuery] = useState('')
   const [isDesktop, setIsDesktop] = useState(true)
   const [mounted, setMounted] = useState(false)
+  const typedRef = useRef(false)
   const combobox = useCombobox({
     loop: false,
     onDropdownOpen: () => {
+      typedRef.current = false
       setQuery('')
       onSearchChange?.('')
     },
@@ -165,13 +167,14 @@ export function SearchSelect({
     }
   }, [open, isDesktop])
 
-  // Highlight the current value on open, then the first match while searching.
+  // Highlight the current value on open, then the first match once the user types
+  // (also after clearing the search again).
   // Keyed on the option values so a parent re-render keeps the arrow position.
   const filteredKey = JSON.stringify(filtered.map((o) => o.value))
   const { selectActiveOption, selectFirstOption } = combobox
   useEffect(() => {
     if (!open) return
-    if (query) selectFirstOption()
+    if (typedRef.current) selectFirstOption()
     else selectActiveOption()
   }, [filteredKey, open, query, selectActiveOption, selectFirstOption])
 
@@ -292,6 +295,7 @@ export function SearchSelect({
         value={query}
         onChange={(e) => {
           const next = e.currentTarget.value
+          typedRef.current = true
           setQuery(next)
           onSearchChange?.(next)
         }}
