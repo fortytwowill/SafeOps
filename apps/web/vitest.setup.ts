@@ -22,5 +22,13 @@ vi.mock('@mantine/core', async (importOriginal) => {
     ...mantine,
     Button: provided(mantine.Button),
     InputLabel: provided(mantine.InputLabel),
+    // Keeps the compound parts (Combobox.Target, Combobox.Option, ...).
+    Combobox: Object.assign(provided(mantine.Combobox), {
+      ...mantine.Combobox,
+      displayName: 'Combobox',
+    }),
   }
 })
+
+// jsdom has no layout, so Mantine's Combobox needs this to highlight an option.
+if (typeof Element !== 'undefined') Element.prototype.scrollIntoView ??= () => {}

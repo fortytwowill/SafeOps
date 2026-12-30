@@ -100,7 +100,7 @@ Text uses **Allo**, from the `allo-font` package. Codes and references use **Jet
 
 ## Corners and spacing
 
-- Corners: 8 px for buttons, text fields and labels from the Mantine theme, 6 px for selects until they move (ADR 0015), 8 px for cards and tables, 12 px for empty states and error cards, full for badges.
+- Corners: 8 px for buttons, text fields, select boxes and labels from the Mantine theme (ADR 0015), 8 px for cards and tables, 12 px for empty states and error cards, full for badges.
 - Spacing uses 4 px steps. Pages use 12 to 16 px of padding on small screens and 24 px from 640 px.
 - Content is at most 1,536 px wide.
 - Breakpoints: 640, 768, 1024, 1280 and 1536 px.

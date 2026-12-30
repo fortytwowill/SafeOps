@@ -1,7 +1,7 @@
 'use client'
 
 // SearchSelect — a slick, mobile-first searchable select / typeahead.
-//   • Desktop: anchored dropdown with a search box + keyboard nav.
+//   • Desktop: Mantine Combobox dropdown with a search box + keyboard nav.
 //   • Mobile (<lg): an iOS/Android-style bottom sheet that slides up, with a
 //     big search field and large tap targets + safe-area padding.
 // Animated (framer-motion), portal'd sheet, Esc + click-out + scroll-lock.
@@ -11,10 +11,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Combobox, useCombobox } from '@mantine/core'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Check, ChevronDown, Search, X } from 'lucide-react'
 import { useUiText } from './text-context'
-import { cn } from './utils'
+import { cn, FIELD_CLASSES } from './utils'
 import { useVisualViewport } from './use-visual-viewport'
 
 export type SelectOption = {
@@ -82,23 +83,22 @@ export function SearchSelect({
   id?: string
 }) {
   const t = useUiText()
-  const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const [highlight, setHighlight] = useState(0)
   const [isDesktop, setIsDesktop] = useState(true)
   const [mounted, setMounted] = useState(false)
-  // Viewport coordinates for the portaled desktop menu. Anchored `top` when the
-  // menu opens below the trigger, `bottom` when it flips above (bottom-anchoring
-  // avoids measuring the menu's own height before the first paint).
-  const [menuPos, setMenuPos] = useState<{
-    left: number
-    width: number
-    top?: number
-    bottom?: number
-  } | null>(null)
-  const wrapRef = useRef<HTMLDivElement>(null)
+  const typedRef = useRef(false)
+  const combobox = useCombobox({
+    loop: false,
+    onDropdownOpen: () => {
+      typedRef.current = false
+      setQuery('')
+      onSearchChange?.('')
+    },
+  })
+  const open = combobox.dropdownOpened
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  const searchRef = useRef<HTMLInputElement>(null)
+  const searchRef = combobox.searchRef
   const listRef = useRef<HTMLDivElement>(null)
   const viewport = useVisualViewport(open)
 
@@ -152,27 +152,9 @@ export function SearchSelect({
     )
   }, [allOptions, query, remote])
 
-  function firstEnabled(items: SelectOption[], start: number) {
-    if (start >= 0 && start < items.length && !items[start]?.disabled) return start
-    const fwd = items.findIndex((o) => !o.disabled)
-    return fwd === -1 ? 0 : fwd
-  }
-
-  function openMenu() {
-    if (disabled) return
-    setQuery('')
-    onSearchChange?.('')
-    setHighlight(
-      firstEnabled(
-        allOptions,
-        allOptions.findIndex((o) => o.value === value),
-      ),
-    )
-    setOpen(true)
-  }
   function choose(v: string) {
     onChange(v)
-    setOpen(false)
+    combobox.closeDropdown()
   }
 
   useEffect(() => {
@@ -180,80 +162,32 @@ export function SearchSelect({
     const timer = window.setTimeout(() => searchRef.current?.focus({ preventScroll: true }), 60)
     return () => {
       window.clearTimeout(timer)
-      const trigger = wrapRef.current?.querySelector('button')
+      const trigger = triggerRef.current
       if (trigger?.isConnected) trigger.focus({ preventScroll: true })
     }
   }, [open, isDesktop])
+
+  // Highlight the current value on open, then the first match once the user types
+  // (also after clearing the search again).
+  // Keyed on the option values so a parent re-render keeps the arrow position.
+  const filteredKey = JSON.stringify(filtered.map((o) => o.value))
+  const { selectActiveOption, selectFirstOption } = combobox
+  useEffect(() => {
+    if (!open) return
+    if (typedRef.current) selectFirstOption()
+    else selectActiveOption()
+  }, [filteredKey, open, query, selectActiveOption, selectFirstOption])
 
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = 0
   }, [query])
 
+  // Mobile sheet: Escape, Tab trap and scroll lock. Arrows and Enter are Mantine's.
+  const { closeDropdown } = combobox
   useEffect(() => {
-    if (!open) return
-    listRef.current?.querySelectorAll<HTMLElement>('[role="option"]')[highlight]?.scrollIntoView?.({
-      block: 'nearest',
-    })
-  }, [highlight, open])
-
-  // Click-outside (desktop). The menu is portaled to document.body, so a click
-  // inside it is NOT inside wrapRef — check both containers.
-  useEffect(() => {
-    if (!open || !isDesktop) return
-    function onDoc(e: MouseEvent) {
-      const target = e.target as Node
-      if (wrapRef.current?.contains(target) || menuRef.current?.contains(target)) return
-      setOpen(false)
-    }
-    document.addEventListener('mousedown', onDoc)
-    return () => document.removeEventListener('mousedown', onDoc)
-  }, [open, isDesktop])
-
-  // Anchor the portaled desktop menu to the trigger. Fixed viewport coordinates
-  // escape both overflow-hidden ancestors and the app shell's framer-motion
-  // transforms (which would capture position:fixed rendered in place), and the
-  // scroll/resize listeners keep the menu glued to the trigger. Flip above the
-  // trigger when the space below can't fit the menu and above is roomier.
-  useEffect(() => {
-    if (!open || !isDesktop) return
-    const GAP = 6
-    const MENU_MAX_HEIGHT = 320 // search box + max-h-64 list + status row
-    const update = () => {
-      const rect = wrapRef.current?.getBoundingClientRect()
-      if (!rect) return
-      const width = rect.width
-      const left = Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(width, 192) - 8))
-      const spaceBelow = window.innerHeight - rect.bottom
-      const openUp = spaceBelow < MENU_MAX_HEIGHT + GAP && rect.top > spaceBelow
-      setMenuPos(
-        openUp
-          ? { left, width, bottom: window.innerHeight - rect.top + GAP }
-          : { left, width, top: rect.bottom + GAP },
-      )
-    }
-    update()
-    window.addEventListener('scroll', update, true)
-    window.addEventListener('resize', update)
-    return () => {
-      window.removeEventListener('scroll', update, true)
-      window.removeEventListener('resize', update)
-      setMenuPos(null)
-    }
-  }, [open, isDesktop])
-
-  // Keyboard nav + scroll-lock on the mobile sheet.
-  useEffect(() => {
-    if (!open) return
-    const nextEnabled = (from: number, dir: 1 | -1) => {
-      let index = from
-      while (true) {
-        index += dir
-        if (index < 0 || index >= filtered.length) return from
-        if (!filtered[index]?.disabled) return index
-      }
-    }
+    if (!open || isDesktop) return
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Tab' && !isDesktop && menuRef.current) {
+      if (e.key === 'Tab' && menuRef.current) {
         const controls = Array.from(
           menuRef.current.querySelectorAll<HTMLElement>(
             'button:not([disabled]), input:not([disabled])',
@@ -271,78 +205,58 @@ export function SearchSelect({
       }
       if (e.key === 'Escape') {
         e.preventDefault()
-        setOpen(false)
-      } else if (e.key === 'ArrowDown') {
-        e.preventDefault()
-        setHighlight((h) => nextEnabled(h, 1))
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault()
-        setHighlight((h) => nextEnabled(h, -1))
-      } else if (e.key === 'Enter') {
-        e.preventDefault()
-        const o = filtered[highlight]
-        if (o && !o.disabled) {
-          onChange(o.value)
-          setOpen(false)
-        }
+        closeDropdown()
       }
     }
     document.addEventListener('keydown', onKey)
-    let restore: (() => void) | undefined
-    if (!isDesktop) {
-      const prev = document.body.style.overflow
-      document.body.style.overflow = 'hidden'
-      restore = () => {
-        document.body.style.overflow = prev
-      }
-    }
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     return () => {
       document.removeEventListener('keydown', onKey)
-      restore?.()
+      document.body.style.overflow = prev
     }
-  }, [filtered, highlight, isDesktop, onChange, open])
+  }, [open, isDesktop, closeDropdown])
+
+  // An open list owns Escape, so a surrounding drawer stays open.
+  const claimEscape = (e: React.KeyboardEvent) => {
+    if (open && e.key === 'Escape') e.preventDefault()
+  }
 
   const optionList = (
     <>
-      <ul role="listbox" className="py-1">
+      <Combobox.Options className="py-1">
         {filtered.length === 0 && !loading ? (
-          <li
-            role="option"
-            aria-disabled="true"
-            className="px-3 py-8 text-center text-sm text-slate-400 dark:text-slate-500"
-          >
+          <Combobox.Empty className="px-3 py-8 text-center text-sm text-slate-400 dark:text-slate-500">
             {t('No matches')}
-          </li>
+          </Combobox.Empty>
         ) : null}
         {filtered.map((o, i) => {
           const active = o.value === value
           const prevGroup = i > 0 ? filtered[i - 1]?.group : undefined
           const header = o.group && o.group !== prevGroup ? o.group : null
           return (
-            <li key={o.value || `__opt-${i}`} role="presentation">
+            <div key={o.value || `__opt-${i}`} role="presentation">
               {header ? (
                 <div className="px-4 pt-2.5 pb-1 text-[11px] font-semibold tracking-wide text-slate-400 uppercase lg:px-3 dark:text-slate-500">
                   {header}
                 </div>
               ) : null}
-              <button
-                type="button"
-                role="option"
+              <Combobox.Option
+                value={o.value}
+                active={active}
                 aria-selected={active}
                 disabled={o.disabled}
-                onMouseEnter={() => !o.disabled && setHighlight(i)}
-                onClick={() => !o.disabled && choose(o.value)}
+                onMouseEnter={() => !o.disabled && combobox.selectOption(i)}
                 className={cn(
-                  'flex h-12 w-full items-center gap-2.5 px-4 text-left text-[15px] transition-colors lg:h-9 lg:px-3 lg:text-sm',
+                  'flex h-12 w-full items-center gap-2.5 rounded-none px-4 py-0 text-left text-[15px] transition-colors lg:h-9 lg:px-3 lg:text-sm',
                   o.disabled
-                    ? 'cursor-not-allowed text-slate-300 dark:text-slate-600'
-                    : i === highlight
-                      ? 'bg-teal-50 dark:bg-teal-950/50'
-                      : 'active:bg-slate-100 dark:active:bg-slate-700',
-                  !o.disabled &&
-                    (active
-                      ? 'font-medium text-teal-900 dark:text-teal-300'
-                      : 'text-slate-700 dark:text-slate-200'),
+                    ? 'cursor-not-allowed bg-transparent text-slate-300 opacity-100 dark:text-slate-600'
+                    : cn(
+                        'bg-transparent hover:bg-transparent active:bg-slate-100 data-combobox-selected:bg-teal-50 dark:hover:bg-transparent dark:active:bg-slate-700 dark:data-combobox-selected:bg-teal-950/50',
+                        active
+                          ? 'font-medium text-teal-900 dark:text-teal-300'
+                          : 'text-slate-700 dark:text-slate-200',
+                      ),
                 )}
               >
                 <span className="min-w-0 flex-1 truncate">
@@ -354,11 +268,11 @@ export function SearchSelect({
                   ) : null}
                 </span>
                 {active ? <Check size={17} className="shrink-0 text-teal-600" /> : null}
-              </button>
-            </li>
+              </Combobox.Option>
+            </div>
           )
         })}
-      </ul>
+      </Combobox.Options>
       {loading || localizedStatusMessage ? (
         <div
           role={statusTone === 'error' ? 'alert' : 'status'}
@@ -376,164 +290,157 @@ export function SearchSelect({
   )
 
   const searchBox = (largeText: boolean) => (
-    <div className="relative px-3 pt-3">
-      <Search
-        size={16}
-        className="absolute top-1/2 left-6 -translate-y-1/2 text-slate-400 dark:text-slate-500"
-      />
-      <input
-        ref={searchRef}
+    <div className="px-3 pt-3">
+      <Combobox.Search
         value={query}
         onChange={(e) => {
-          const next = e.target.value
+          const next = e.currentTarget.value
+          typedRef.current = true
           setQuery(next)
           onSearchChange?.(next)
-          setHighlight(0)
         }}
+        onKeyDown={claimEscape}
         placeholder={localizedSearchPlaceholder}
         aria-label={localizedSearchPlaceholder}
         aria-busy={loading || undefined}
-        className={cn(
-          'w-full rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-9 transition outline-none focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/20 dark:border-slate-800 dark:bg-slate-900 dark:focus:bg-slate-900',
+        leftSection={<Search size={16} className="text-slate-400 dark:text-slate-500" />}
+        classNames={{
           // 16px below sm — anything smaller makes iOS Safari zoom on focus.
-          largeText ? 'h-11 text-base' : 'h-9 text-base sm:text-sm',
-        )}
+          input: cn(FIELD_CLASSES, 'pr-3 pl-9', largeText ? 'h-11 sm:text-base' : 'h-9'),
+        }}
       />
     </div>
   )
 
   return (
-    <div ref={wrapRef} className={cn('relative', className)}>
-      <button
-        type="button"
-        id={id}
-        onClick={() => (open ? setOpen(false) : openMenu())}
-        disabled={disabled}
-        aria-label={ariaLabel}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-invalid={invalid || undefined}
-        className={cn(
-          'flex h-10 w-full items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-left text-sm shadow-sm transition dark:border-slate-700 dark:bg-slate-900',
-          'focus:border-teal-500 focus:ring-2 focus:ring-teal-500/25 focus:outline-none',
-          disabled && 'cursor-not-allowed bg-slate-50 opacity-70 dark:bg-slate-800',
-          open && 'border-teal-500 ring-2 ring-teal-500/25',
-          invalid && 'border-red-400 focus:border-red-500 focus:ring-red-500/30',
-          triggerClassName,
-        )}
+    <div className={cn('relative', className)}>
+      <Combobox
+        store={combobox}
+        onOptionSubmit={choose}
+        position="bottom-start"
+        offset={6}
+        width="target"
+        zIndex={80}
+        keepMounted={false}
       >
-        <span
-          className={cn(
-            'min-w-0 flex-1 truncate',
-            isPlaceholder
-              ? 'text-slate-400 dark:text-slate-500'
-              : 'text-slate-800 dark:text-slate-100',
-          )}
-        >
-          {display}
-        </span>
-        <ChevronDown
-          size={16}
-          className={cn(
-            'shrink-0 text-slate-400 transition-transform dark:text-slate-500',
-            open && 'rotate-180',
-          )}
-        />
-      </button>
-
-      {/* Desktop dropdown — portaled to document.body so no overflow-hidden
-          ancestor can clip it (see the positioning effect above). */}
-      {mounted && open && isDesktop && menuPos
-        ? createPortal(
-            <div
-              ref={menuRef}
-              style={{
-                left: menuPos.left,
-                width: menuPos.width,
-                top: menuPos.top,
-                bottom: menuPos.bottom,
-              }}
-              className="fixed z-[80] min-w-[12rem] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"
+        <Combobox.Target targetType="button" withAriaAttributes={false}>
+          <button
+            ref={triggerRef}
+            type="button"
+            id={id}
+            onClick={() => combobox.toggleDropdown()}
+            onKeyDown={claimEscape}
+            disabled={disabled}
+            aria-label={ariaLabel}
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            aria-invalid={invalid || undefined}
+            className={cn(
+              FIELD_CLASSES,
+              'flex h-10 items-center gap-2 py-0 text-left shadow-sm',
+              open && 'border-teal-500 ring-2 ring-teal-500/25',
+              triggerClassName,
+            )}
+          >
+            <span
+              className={cn(
+                'min-w-0 flex-1 truncate',
+                isPlaceholder && 'text-slate-400 dark:text-slate-500',
+              )}
             >
-              {showSearch ? searchBox(false) : null}
-              <div ref={listRef} className={cn('max-h-64 overflow-y-auto', showSearch && 'mt-1')}>
-                {optionList}
-              </div>
-            </div>,
-            document.body,
-          )
-        : null}
+              {display}
+            </span>
+            <ChevronDown
+              size={16}
+              className={cn(
+                'shrink-0 text-slate-400 transition-transform dark:text-slate-500',
+                open && 'rotate-180',
+              )}
+            />
+          </button>
+        </Combobox.Target>
 
-      {/* Mobile bottom sheet */}
-      {mounted && !isDesktop
-        ? createPortal(
-            <AnimatePresence>
-              {open ? (
-                <div
-                  className="fixed inset-0 z-[80]"
-                  style={
-                    viewport
-                      ? {
-                          top: viewport.top,
-                          left: viewport.left,
-                          width: viewport.width,
-                          height: viewport.height,
-                          right: 'auto',
-                          bottom: 'auto',
-                        }
-                      : undefined
-                  }
-                >
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.15 }}
-                    className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"
-                    onClick={() => setOpen(false)}
-                  />
-                  <motion.div
-                    ref={menuRef}
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label={localizedSheetTitle ?? localizedPlaceholder}
-                    initial={{ y: '100%' }}
-                    animate={{ y: 0 }}
-                    exit={{ y: '100%' }}
-                    transition={{ type: 'spring', damping: 34, stiffness: 340, mass: 0.8 }}
-                    style={{ maxHeight: '92%' }}
-                    className="absolute inset-x-0 bottom-0 flex flex-col rounded-t-2xl border-t border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+        {/* Desktop dropdown — portaled so no overflow-hidden ancestor can clip it. */}
+        {isDesktop ? (
+          <Combobox.Dropdown className="min-w-48 overflow-hidden rounded-xl border border-slate-200 bg-white p-0 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            {showSearch ? searchBox(false) : null}
+            <div ref={listRef} className={cn('max-h-64 overflow-y-auto', showSearch && 'mt-1')}>
+              {optionList}
+            </div>
+          </Combobox.Dropdown>
+        ) : null}
+
+        {/* Mobile bottom sheet */}
+        {mounted && !isDesktop
+          ? createPortal(
+              <AnimatePresence>
+                {open ? (
+                  <div
+                    className="fixed inset-0 z-[80]"
+                    style={
+                      viewport
+                        ? {
+                            top: viewport.top,
+                            left: viewport.left,
+                            width: viewport.width,
+                            height: viewport.height,
+                            right: 'auto',
+                            bottom: 'auto',
+                          }
+                        : undefined
+                    }
                   >
-                    <div className="flex items-center justify-center pt-2.5">
-                      <span className="h-1.5 w-10 rounded-full bg-slate-300" />
-                    </div>
-                    <div className="flex items-center justify-between px-4 pt-2 pb-1">
-                      <span className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                        {localizedSheetTitle ?? t('Select')}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setOpen(false)}
-                        aria-label={t('Close')}
-                        className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-                      >
-                        <X size={18} />
-                      </button>
-                    </div>
-                    {showSearch ? searchBox(true) : null}
-                    <div
-                      ref={listRef}
-                      className="mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"
+                      onClick={() => closeDropdown()}
+                    />
+                    <motion.div
+                      ref={menuRef}
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label={localizedSheetTitle ?? localizedPlaceholder}
+                      initial={{ y: '100%' }}
+                      animate={{ y: 0 }}
+                      exit={{ y: '100%' }}
+                      transition={{ type: 'spring', damping: 34, stiffness: 340, mass: 0.8 }}
+                      style={{ maxHeight: '92%' }}
+                      className="absolute inset-x-0 bottom-0 flex flex-col rounded-t-2xl border-t border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
                     >
-                      {optionList}
-                    </div>
-                  </motion.div>
-                </div>
-              ) : null}
-            </AnimatePresence>,
-            document.body,
-          )
-        : null}
+                      <div className="flex items-center justify-center pt-2.5">
+                        <span className="h-1.5 w-10 rounded-full bg-slate-300" />
+                      </div>
+                      <div className="flex items-center justify-between px-4 pt-2 pb-1">
+                        <span className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                          {localizedSheetTitle ?? t('Select')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => closeDropdown()}
+                          aria-label={t('Close')}
+                          className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                        >
+                          <X size={18} />
+                        </button>
+                      </div>
+                      {showSearch ? searchBox(true) : null}
+                      <div
+                        ref={listRef}
+                        className="mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+                      >
+                        {optionList}
+                      </div>
+                    </motion.div>
+                  </div>
+                ) : null}
+              </AnimatePresence>,
+              document.body,
+            )
+          : null}
+      </Combobox>
     </div>
   )
 }
