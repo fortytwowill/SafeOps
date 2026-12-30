@@ -13,6 +13,7 @@ SafeOps should look and behave like its sibling projects Waycheck and iCTRL, whi
 - `Input` and `Textarea` stay native elements that use the Mantine theme's colours and radius. Mantine's `Input` adds a wrapper `<div>`, which dropped the `space-y-*` spacing in 462 places (136 files).
 - `Button` renders Mantine's button with its two inner wrappers set to `display: contents`, and keeps the native `type="submit"` default.
 - `SearchSelect` (and `Select` over it) uses Mantine's `Combobox` for the list, keyboard and desktop dropdown. The phone bottom sheet stays the kit's own, because Mantine has no equivalent with the on-screen keyboard handling.
+- `Badge`, `Alert`, `EmptyState`, `Card` (as `Paper`) and `Skeleton` take Mantine's look: borderless tinted badges, flat alerts, unboxed empty states, bordered cards with no shadow, pulsing skeletons. Badges stay in sentence case and use SafeOps colours, not Mantine's uppercase and palette.
 - `Drawer`, `Popover`, `SignaturePad`, `Sparkline`, `AnimatedNumber`, `RichTextEditor`, `FileUploader` and `PageHeader` keep their own code.
 - Plain elements in pages stay as they are.
 - If buttons and inputs need style fixes across many pages, stop and theme the existing kit instead.

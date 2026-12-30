@@ -19,8 +19,7 @@ listed in `transpilePackages` in `apps/web/next.config.ts`.
 Shared design tokens are CSS variables in `packages/ui/src/styles.css`:
 `--color-bg`, `--color-fg`, `--color-muted`, `--color-border`, `--color-primary`,
 `--color-primary-fg`, `--color-danger`, `--color-warning`, `--color-success`
-and `--radius`, with a `.dark` override block. That file also defines the
-`bhs-shimmer` keyframe used by `Skeleton`. `apps/web/src/app/globals.css`
+and `--radius`, with a `.dark` override block. `apps/web/src/app/globals.css`
 imports it. Use the existing component before adding a local lookalike.
 
 ## Mantine
@@ -28,7 +27,8 @@ imports it. Use the existing component before adding a local lookalike.
 The kit is moving to Mantine components inside the same exports and props
 (ADR 0015). Pages keep importing from `@beaconhs/ui`. Theme and provider are in
 `apps/web/src/components/safeops-mantine-provider.tsx`; component stylesheets are
-imported in `apps/web/src/app/globals.css`.
+imported in `apps/web/src/app/globals.css`. A new component also goes in the
+provider mock in `apps/web/vitest.setup.ts`.
 
 ## Tailwind
 

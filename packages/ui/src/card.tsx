@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { Paper } from '@mantine/core'
 import { cn } from './utils'
 
 export type CardProps = React.HTMLAttributes<HTMLDivElement> & {
@@ -33,14 +34,16 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
           }
         : undefined
     return (
-      <div
+      <Paper
         ref={ref}
+        radius="md"
+        withBorder
         onClick={onClick}
         role={clickable ? 'button' : undefined}
         tabIndex={clickable ? 0 : undefined}
         onKeyDown={handleKeyDown}
         className={cn(
-          'rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900',
+          'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900',
           isInteractive &&
             'cursor-pointer transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-teal-500/40 focus-visible:outline-none motion-reduce:transition-none motion-reduce:hover:translate-y-0 dark:hover:border-slate-600',
           className,

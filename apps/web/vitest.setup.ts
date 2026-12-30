@@ -18,15 +18,23 @@ vi.mock('@mantine/core', async (importOriginal) => {
     Provided.displayName = 'ProvidedMantineComponent'
     return Provided
   }
+  // Keeps the compound parts (Combobox.Target, EmptyState.Title, ...).
+  function compound<T extends { displayName?: string }>(component: T) {
+    return Object.assign(provided(component), {
+      ...component,
+      displayName: component.displayName,
+    })
+  }
   return {
     ...mantine,
     Button: provided(mantine.Button),
     InputLabel: provided(mantine.InputLabel),
-    // Keeps the compound parts (Combobox.Target, Combobox.Option, ...).
-    Combobox: Object.assign(provided(mantine.Combobox), {
-      ...mantine.Combobox,
-      displayName: 'Combobox',
-    }),
+    Badge: provided(mantine.Badge),
+    Paper: provided(mantine.Paper),
+    Alert: provided(mantine.Alert),
+    Skeleton: provided(mantine.Skeleton),
+    EmptyState: compound(mantine.EmptyState),
+    Combobox: compound(mantine.Combobox),
   }
 })
 
