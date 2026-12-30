@@ -11,7 +11,7 @@ The audience is site crews, supervisors and safety staff. They often use a phone
 ## References
 
 - The mark is a white shield outline wearing an orange hard hat on a navy tile. The paths are in `apps/web/src/components/brand-mark.ts`; the logo is `.github/assets/safeops-logo.svg` and `.github/assets/safeops-logo-dark.svg`.
-- The blue scale is the Mantine blue scale, shared with the sibling projects Waycheck and iCTRL. SafeOps does not use Mantine components.
+- The blue scale is the Mantine blue scale, shared with the sibling projects Waycheck and iCTRL. The shared UI kit is moving to Mantine components one group at a time (ADR 0015).
 - The in-house kit `packages/ui` is the reference for every component. Icons come from `lucide-react` only.
 - The product name is always rendered as **SafeOps** through `packages/safeops-brand`.
 

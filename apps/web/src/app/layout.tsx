@@ -10,6 +10,7 @@ import { getLocale, getMessages, getTimeZone } from 'next-intl/server'
 import { AppLinkProvider } from '@/components/app-link-provider'
 import { SplashScreen } from '@/components/brand-splash'
 import { PublicPreferences } from '@/components/public-preferences'
+import { SafeOpsMantineProvider } from '@/components/safeops-mantine-provider'
 import { ThemeProvider } from '@/components/theme-provider'
 import { getGeneratedTranslations } from '@/i18n/generated.server'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -60,7 +61,7 @@ export const dynamic = 'force-dynamic'
 // tokens (AppKit) fall back to `prefers-color-scheme` when neither class is
 // present, which would force those surfaces dark on a dark-OS machine even while
 // the app is in light mode.
-const THEME_INIT = `(function(){try{var t=localStorage.getItem('theme')||'system';var m=window.matchMedia('(prefers-color-scheme: dark)').matches;var d=t==='dark'||(t==='system'&&m);var e=document.documentElement;e.classList.toggle('dark',d);e.classList.toggle('light',!d);}catch(e){}})();`
+const THEME_INIT = `(function(){try{var t=localStorage.getItem('theme')||'system';var m=window.matchMedia('(prefers-color-scheme: dark)').matches;var d=t==='dark'||(t==='system'&&m);var e=document.documentElement;e.classList.toggle('dark',d);e.classList.toggle('light',!d);e.setAttribute('data-mantine-color-scheme',d?'dark':'light');}catch(e){}})();`
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [headerStore, locale, messages, timeZone] = await Promise.all([
@@ -92,10 +93,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           timeZone={timeZone}
         >
           <ThemeProvider>
-            <AppLinkProvider>
-              <GeneratedValue value={children} />
-            </AppLinkProvider>
-            <PublicPreferences />
+            <SafeOpsMantineProvider>
+              <AppLinkProvider>
+                <GeneratedValue value={children} />
+              </AppLinkProvider>
+              <PublicPreferences />
+            </SafeOpsMantineProvider>
           </ThemeProvider>
         </NextIntlClientProvider>
         <SplashScreen />

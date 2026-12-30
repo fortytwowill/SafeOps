@@ -1,4 +1,10 @@
+/* Mantine sits below `utilities` so Tailwind classes still override it (ADR 0015). */
+@layer theme, base, mantine, components, utilities;
 @import 'tailwindcss';
+/* Not `styles.layer.css`: its baseline sheet would restyle <body>. Each
+   component adds its own stylesheet here when the UI kit starts using it. */
+@import '@mantine/core/styles/default-css-variables.layer.css';
+@import '@mantine/core/styles/global.layer.css';
 @import '@beaconhs/ui/styles.css';
 @import '@braedonsaunders/appkit-ui/styles.css';
 @config '../../tailwind.config.ts';

@@ -47,6 +47,8 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@excalidraw/excalidraw": "^0.18.1",
     "@grapesjs/react": "^2.0.0",
+    "@mantine/core": "9.9.2",
+    "@mantine/hooks": "9.9.2",
     "@napi-rs/canvas": "^1.2.1",
     "@sentry/bun": "11.29.0",
     "@sentry/nextjs": "11.29.0",
