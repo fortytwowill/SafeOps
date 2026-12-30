@@ -1,7 +1,7 @@
 // A lib-agnostic chart description for Insights visualizations.
-// The engine/registry build this from a query result; the single client ECharts
-// component maps it to an ECharts option. Keeping it echarts-free means neither
-// the engine nor the viz registry ever drags echarts into a bundle.
+// The engine/registry build this from a query result; the single client chart
+// component draws it. Keeping it library-free means neither the engine nor the
+// viz registry ever drags a chart library into a bundle.
 
 import type { FlatResult } from '../result'
 import type { VizSettings } from './registry'
