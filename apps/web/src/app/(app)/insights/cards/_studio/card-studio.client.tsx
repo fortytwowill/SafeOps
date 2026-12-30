@@ -730,7 +730,7 @@ export function CardStudio({
           onChange={(e) => setName(e.target.value)}
           placeholder={tGenerated('m_1638c2bd7144e8')}
           aria-label={tGenerated('m_1638c2bd7144e8')}
-          className="h-9 flex-1 rounded-md border border-transparent px-2 text-sm font-semibold outline-none hover:border-slate-200 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:text-slate-100 dark:hover:border-slate-700"
+          className="h-9 flex-1 rounded-md border border-transparent bg-transparent px-2 text-sm font-semibold outline-none hover:border-slate-200 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:text-slate-100 dark:hover:border-slate-700"
         />
         <Button
           type="button"
