@@ -172,12 +172,12 @@ function draw(spec: VizChartSpec, donut: boolean, format: (value: number) => str
           tick: { fontSize: 12, fill: 'currentColor' },
           height: 64,
           padding: { left: 32 },
-          interval: 0 as const,
+          minTickGap: 0,
           tickFormatter: truncate(14),
         }
       : undefined,
     yAxisProps: horizontal
-      ? { width: 'auto' as const, interval: 0 as const, tickFormatter: truncate(22) }
+      ? { width: 'auto' as const, minTickGap: 0, tickFormatter: truncate(22) }
       : { width: 'auto' as const },
     referenceLines: spec.markLines?.map((m) => ({ y: m.y, label: m.label, color: '#f43f5e' })),
   }
@@ -212,6 +212,8 @@ function draw(spec: VizChartSpec, donut: boolean, format: (value: number) => str
             ? ('area' as const)
             : (spec.series[i]!.type ?? ('line' as const)),
       }))}
+      // A missing value is a gap, not a line drawn across it.
+      connectNulls={false}
       withRightYAxis={spec.secondaryY}
       rightYAxisProps={{ width: 'auto' }}
       maxBarWidth={26}
