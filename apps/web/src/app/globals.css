@@ -15,6 +15,7 @@
 @import '@mantine/core/styles/Alert.layer.css';
 @import '@mantine/core/styles/EmptyState.layer.css';
 @import '@mantine/core/styles/Skeleton.layer.css';
+@import '@mantine/core/styles/Table.layer.css';
 @import '@beaconhs/ui/styles.css';
 @import '@braedonsaunders/appkit-ui/styles.css';
 @config '../../tailwind.config.ts';

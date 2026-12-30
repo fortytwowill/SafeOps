@@ -35,6 +35,7 @@ vi.mock('@mantine/core', async (importOriginal) => {
     Skeleton: provided(mantine.Skeleton),
     EmptyState: compound(mantine.EmptyState),
     Combobox: compound(mantine.Combobox),
+    Table: compound(mantine.Table),
   }
 })
 

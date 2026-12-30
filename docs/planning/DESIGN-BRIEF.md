@@ -91,7 +91,7 @@ Text uses **Allo**, from the `allo-font` package. Codes and references use **Jet
 | Text area   | At least 80 px high, or 96 px inside `.ff-surface` under the same condition                                                                |
 | Select      | Always `Select` or `SearchSelect`, never a bare native menu. A dropdown on desktop, a sheet from the bottom on small screens               |
 | Card        | White or dark surface, 1 px border, no shadow, 24 px padding. Clickable cards lift slightly and work from the keyboard                     |
-| Table       | Border, horizontal scroll, 12 px cell padding. Always has search, relevant filters and pagination                                          |
+| Table       | Border, horizontal scroll, 12 px cell padding, sentence-case bold headers, row hover. Always has search, relevant filters and pagination   |
 | Badge       | Full pill with a tinted fill and no border: default, secondary, outline (bordered), destructive, warning, success                          |
 | Drawer      | Opens over a dimmed page, with header, scrolling body and footer actions                                                                   |
 | Page header | Title, description and actions. On small screens the actions fold into a "More actions" button                                             |
@@ -169,7 +169,7 @@ Shared by iCTRL, Waycheck, WrenchIO and SafeOps. A difference from a rule is lis
 | 9    | Small buttons are 32 px on touch outside field forms                                                                                                                                 | Upstream `packages/ui/src/button.tsx` (340 uses)                                  |
 | 12   | Toasts sit top right and close after 4 s, red ones too                                                                                                                               | Phone forms have a sticky footer at the bottom; a bottom toast would cover Submit |
 | 13   | Saving confirms with a toast                                                                                                                                                         | Upstream forms                                                                    |
-| 16   | Title Case navigation labels and uppercase table headers                                                                                                                             | Upstream message catalogue and `packages/ui/src/table.tsx`                        |
+| 16   | Title Case navigation labels, and uppercase headers on hand-written tables                                                                                                           | Upstream message catalogue and pages with their own `<table>`                     |
 | 5    | Emoji glyphs on about 10 lines                                                                                                                                                       | Upstream files                                                                    |
 
 ## Open questions
