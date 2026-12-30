@@ -7,7 +7,17 @@ import { GeneratedText, useGeneratedTranslations, GeneratedValue } from '@/i18n/
 // drawer. Uses the element's real label / options / config, not placeholders.
 
 import { AlertTriangle, BarChart3, MapPin, ScanLine, Sparkles, Star } from 'lucide-react'
-import { Input, Select, Textarea } from '@beaconhs/ui'
+import {
+  Input,
+  Select,
+  Textarea,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@beaconhs/ui'
 import type { FormField } from '@beaconhs/forms-core'
 import { localizeText, type AppLocale } from '@beaconhs/i18n'
 
@@ -279,38 +289,38 @@ function ElementInput({
         { value: '3', label: '3' },
       ]
       return (
-        <table className="w-full text-[10px]">
-          <thead>
-            <tr>
-              <th />
+        <Table bare withRowBorders={false} className="w-full text-[10px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead />
               <GeneratedValue
                 value={scale.map((s) => (
-                  <th key={s.value} className="px-1 text-center font-normal text-slate-400">
+                  <TableHead key={s.value} className="px-1 text-center">
                     <GeneratedValue value={s.label} />
-                  </th>
+                  </TableHead>
                 ))}
               />
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             <GeneratedValue
               value={rows.slice(0, 3).map((r) => (
-                <tr key={r.key}>
-                  <td className="pr-1 text-slate-500">
+                <TableRow key={r.key}>
+                  <TableCell className="pr-1 text-slate-500">
                     <GeneratedValue value={r.label} />
-                  </td>
+                  </TableCell>
                   <GeneratedValue
                     value={scale.map((s) => (
-                      <td key={s.value} className="text-center">
+                      <TableCell key={s.value} className="text-center">
                         <input type="radio" disabled />
-                      </td>
+                      </TableCell>
                     ))}
                   />
-                </tr>
+                </TableRow>
               ))}
             />
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       )
     }
     case 'risk_matrix':

@@ -8,23 +8,33 @@ import { cn } from './utils'
 
 export const Table = React.forwardRef<
   HTMLTableElement,
-  React.TableHTMLAttributes<HTMLTableElement>
->((props, ref) => (
-  <Paper
-    radius="md"
-    withBorder
-    className="w-full overflow-x-auto border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
-  >
+  React.TableHTMLAttributes<HTMLTableElement> & {
+    /** Grids that bring their own frame and cell padding: no card, spacing or hover. */
+    bare?: boolean
+    withRowBorders?: boolean
+  }
+>(({ bare = false, ...props }, ref) => {
+  const table = (
     <MantineTable
       ref={ref}
-      highlightOnHover
-      horizontalSpacing="sm"
-      verticalSpacing="sm"
+      highlightOnHover={!bare}
+      horizontalSpacing={bare ? 0 : 'sm'}
+      verticalSpacing={bare ? 0 : 'sm'}
       borderColor="light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5))"
       {...props}
     />
-  </Paper>
-))
+  )
+  if (bare) return table
+  return (
+    <Paper
+      radius="md"
+      withBorder
+      className="w-full overflow-x-auto border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+    >
+      {table}
+    </Paper>
+  )
+})
 Table.displayName = 'Table'
 
 export const TableHeader = React.forwardRef<
@@ -38,6 +48,12 @@ export const TableBody = React.forwardRef<
   React.HTMLAttributes<HTMLTableSectionElement>
 >((props, ref) => <MantineTable.Tbody ref={ref} {...props} />)
 TableBody.displayName = 'TableBody'
+
+export const TableFooter = React.forwardRef<
+  HTMLTableSectionElement,
+  React.HTMLAttributes<HTMLTableSectionElement>
+>((props, ref) => <MantineTable.Tfoot ref={ref} {...props} />)
+TableFooter.displayName = 'TableFooter'
 
 export const TableRow = React.forwardRef<
   HTMLTableRowElement,

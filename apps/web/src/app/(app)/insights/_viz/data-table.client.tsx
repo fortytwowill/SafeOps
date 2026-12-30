@@ -14,7 +14,16 @@ import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsUpDown } from 'lucide-react'
-import { Select, cn } from '@beaconhs/ui'
+import {
+  Select,
+  cn,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@beaconhs/ui'
 import {
   conditionalRules,
   resolveCellStyle,
@@ -91,18 +100,18 @@ export function DataTable({
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
       <div className="min-h-0 flex-1 overflow-auto">
-        <table className="min-w-full border-separate border-spacing-0 text-xs">
-          <thead>
-            <tr className="bg-slate-50 dark:bg-slate-800">
+        <Table bare className="min-w-full border-separate border-spacing-0 text-xs">
+          <TableHeader>
+            <TableRow>
               <GeneratedValue
                 value={result.columns.map((c) => {
                   const active = sort?.key === c.key
                   return (
-                    <th
+                    <TableHead
                       key={c.key}
                       onClick={() => toggleSort(c.key)}
                       className={cn(
-                        'sticky top-0 z-10 cursor-pointer border-b border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-600 select-none hover:text-slate-900 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-slate-100',
+                        'sticky top-0 z-10 cursor-pointer border-b border-(--table-border-color) bg-white px-3 py-2 select-none hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800',
                         c.role === 'measure' ? 'text-right' : 'text-left',
                       )}
                     >
@@ -127,24 +136,24 @@ export function DataTable({
                           }
                         />
                       </span>
-                    </th>
+                    </TableHead>
                   )
                 })}
               />
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             <GeneratedValue
               value={pageRows.map((row, ri) => (
-                <tr key={start + ri} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <TableRow key={start + ri} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <GeneratedValue
                     value={result.columns.map((c) => {
                       const style = resolveCellStyle(row[c.key], c.key, rules)
                       return (
-                        <td
+                        <TableCell
                           key={c.key}
                           className={cn(
-                            'border-b border-slate-100 px-3 py-1.5 dark:border-slate-800',
+                            'border-b border-(--table-border-color) px-3 py-1.5',
                             c.role === 'measure'
                               ? 'text-right font-medium text-slate-800 tabular-nums dark:text-slate-200'
                               : 'text-slate-600 dark:text-slate-300',
@@ -157,29 +166,29 @@ export function DataTable({
                           }
                         >
                           <GeneratedValue value={fmtCell(row[c.key], c, intlTag)} />
-                        </td>
+                        </TableCell>
                       )
                     })}
                   />
-                </tr>
+                </TableRow>
               ))}
             />
             <GeneratedValue
               value={
                 total === 0 ? (
-                  <tr>
-                    <td
+                  <TableRow>
+                    <TableCell
                       colSpan={result.columns.length}
                       className="px-3 py-6 text-center text-xs text-slate-400 dark:text-slate-500"
                     >
                       <GeneratedText id="m_126f736e7419f7" />
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : null
               }
             />
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
       {/* Pagination footer */}

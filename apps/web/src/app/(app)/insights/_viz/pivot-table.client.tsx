@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { cn } from '@beaconhs/ui'
+import { cn, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@beaconhs/ui'
 import {
   pivotAxisLabel,
   pivotConditionalRules,
@@ -116,7 +116,8 @@ export function PivotTable({
         </p>
       ) : null}
       <div className="min-h-0 flex-1 overflow-auto">
-        <table
+        <Table
+          bare
           className="table-fixed border-separate border-spacing-0 text-xs"
           style={{ width: 220 + columns.length * columnWidth }}
         >
@@ -126,38 +127,38 @@ export function PivotTable({
               <col key={index} style={{ width: columnWidth }} />
             ))}
           </colgroup>
-          <thead>
-            <tr>
-              <th
+          <TableHeader>
+            <TableRow>
+              <TableHead
                 scope="col"
-                className="sticky top-0 left-0 z-20 border-b border-slate-200 bg-slate-50 px-3 py-2 text-left font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                className="sticky top-0 left-0 z-20 border-b border-(--table-border-color) bg-white px-3 py-2 text-left dark:bg-slate-900"
               >
                 <GeneratedValue value={rowLabel} />
-              </th>
+              </TableHead>
               {columns.map((column, index) => (
-                <th
+                <TableHead
                   key={index}
                   scope="col"
                   title={translate(column)}
-                  className="sticky top-0 z-10 border-b border-l border-slate-200 bg-slate-50 px-2 py-2 text-left font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                  className="sticky top-0 z-10 border-b border-l border-(--table-border-color) bg-white px-2 py-2 text-left dark:bg-slate-900"
                 >
                   <span className="block truncate">
                     <GeneratedValue value={column} />
                   </span>
-                </th>
+                </TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {pageRows.map((row) => (
-              <tr key={row.index}>
-                <th
+              <TableRow key={row.index}>
+                <TableHead
                   scope="row"
                   title={translate(row.label)}
-                  className="sticky left-0 z-10 truncate border-b border-slate-100 bg-white px-3 py-2 text-left font-normal text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+                  className="sticky left-0 z-10 truncate border-b border-(--table-border-color) bg-white px-3 py-2 text-left font-normal dark:bg-slate-900"
                 >
                   <GeneratedValue value={row.label} />
-                </th>
+                </TableHead>
                 {columns.map((column, index) => {
                   const cell = result.cells[row.index]?.[index] ?? null
                   const raw = cell?.[value.key] ?? null
@@ -165,13 +166,13 @@ export function PivotTable({
                   const status = translate(raw === null ? '' : tEnum(String(raw)))
                   const style = resolveCellStyle(raw, value.key, rules)
                   return (
-                    <td
+                    <TableCell
                       key={index}
                       title={[translate(row.label), translate(column), status, translate(display)]
                         .filter(Boolean)
                         .join(' · ')}
                       className={cn(
-                        'truncate border-b border-l border-slate-100 px-2 py-2 text-center tabular-nums dark:border-slate-800',
+                        'truncate border-b border-l border-(--table-border-color) px-2 py-2 text-center tabular-nums',
                         style.className,
                         !style.className && 'text-slate-600 dark:text-slate-300',
                       )}
@@ -182,25 +183,25 @@ export function PivotTable({
                       }
                     >
                       <GeneratedValue value={display} />
-                    </td>
+                    </TableCell>
                   )
                 })}
-              </tr>
+              </TableRow>
             ))}
             {pageRows.length === 0 ? (
-              <tr>
-                <td
+              <TableRow>
+                <TableCell
                   colSpan={columns.length + 1}
                   className="px-3 py-8 text-slate-500 dark:text-slate-400"
                 >
                   <GeneratedValue
                     value={query ? 'No matching people.' : 'No data for these filters.'}
                   />
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : null}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <Pagination
         basePath={pathname}
