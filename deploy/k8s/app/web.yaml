@@ -22,7 +22,6 @@ spec:
       containers:
         - name: web
           image: beaconhs
-          command: [node, apps/web/server.js]
           envFrom: [{configMapRef: {name: beaconhs}}, {configMapRef: {name: beaconhs-release}}, {secretRef: {name: beaconhs}}]
           env:
             - {name: HOSTNAME, value: 0.0.0.0}  # Next listens on this; Kubernetes would set the pod's name

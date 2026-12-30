@@ -17,7 +17,7 @@ spec:
       initContainers:
         - name: database
           image: beaconhs
-          command: [node, apps/worker/dist/db/migrate.js]
+          command: [sh, -c, "cd /worker && exec bun packages/db/src/migrate.ts"]
           # The only place that gets the migration login.
           envFrom: [{secretRef: {name: beaconhs-migrate}}]
           env:
@@ -29,7 +29,7 @@ spec:
         # Keeps the bucket private, sets when unfinished uploads expire, and proves that nobody can read it anonymously.
         - name: storage
           image: beaconhs
-          command: [node, apps/worker/dist/storage-init.js]
+          env: [{name: APP_ROLE, value: storage-init}]
           envFrom: [{configMapRef: {name: beaconhs}}, {secretRef: {name: beaconhs}}]
           resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {memory: 1Gi}}
           securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
@@ -37,7 +37,7 @@ spec:
         # Writes the repeating jobs to Redis and exits. The queue hands each occurrence to one worker.
         - name: schedule
           image: beaconhs
-          command: [node, apps/worker/dist/scheduler.js]
+          env: [{name: APP_ROLE, value: scheduler}]
           envFrom: [{configMapRef: {name: beaconhs}}, {secretRef: {name: beaconhs}}]
           resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {memory: 1Gi}}
           securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}

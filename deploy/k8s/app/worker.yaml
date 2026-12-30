@@ -23,12 +23,11 @@ spec:
       containers:
         - name: worker
           image: beaconhs
-          command: [node, apps/worker/dist/index.js]
           envFrom: [{configMapRef: {name: beaconhs}}, {configMapRef: {name: beaconhs-release}}, {secretRef: {name: beaconhs}}]
-          env: [{name: INTERNAL_WEB_URL, value: "http://web"}]
+          env: [{name: APP_ROLE, value: worker}, {name: INTERNAL_WEB_URL, value: "http://web"}]
           # Checks both database logins and Redis once, before an old copy leaves. No liveness probe on them: the
           # worker reconnects by itself, and a restart would cut off its jobs.
-          startupProbe: {exec: {command: [node, apps/worker/dist/health.js]}, periodSeconds: 5, timeoutSeconds: 10, failureThreshold: 30}
+          startupProbe: {exec: {command: [sh, -c, "cd /worker && exec bun apps/worker/src/health.ts"]}, periodSeconds: 5, timeoutSeconds: 10, failureThreshold: 30}
           resources: {requests: {cpu: 250m, memory: 768Mi}, limits: {memory: 4Gi}}
           securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
 ---
