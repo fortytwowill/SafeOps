@@ -10,6 +10,12 @@ const plan = (rules: ServiceRule[], match: 'any' | 'all' = 'any') => ({
   isActive: true,
 })
 describe('periodic equipment servicing', () => {
+  it('rejects a due date that is not on the calendar with the form message', () => {
+    for (const dueOn of ['2026-13-01', '2026-02-30', '2026-00-10'])
+      expect(() => validateServiceRules([{ ...calendar, dueOn }])).toThrow(
+        'Enter a valid next due date.',
+      )
+  })
   it('becomes due by hours before its calendar date, then overdue only past the reading', () => {
     expect(
       evaluateServicePlan(plan([calendar, hours]), { engine_hours: 1250 }, today),

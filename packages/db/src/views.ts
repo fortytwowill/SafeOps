@@ -28,6 +28,16 @@ function skillAdditionalFields(
   ) fields)`
 }
 
+/** Distance of one `truck_log_entries tl` row, however it was entered. */
+const TRUCK_LOG_TOTAL_KM = `CASE
+       WHEN tl.km_driven IS NOT NULL THEN tl.km_driven
+       WHEN tl.business_km IS NOT NULL OR tl.personal_km IS NOT NULL
+         THEN COALESCE(tl.business_km, 0) + COALESCE(tl.personal_km, 0)
+       WHEN tl.start_odometer IS NOT NULL AND tl.end_odometer IS NOT NULL
+         THEN GREATEST(tl.end_odometer - tl.start_odometer, 0)
+       ELSE NULL
+     END`
+
 export const REPORT_VIEWS_SQL: string[] = [
   // report_equipment_fleet shed its financial columns and report_equipment_charges
   // was removed entirely (equipment financials moved to a separate financial system).
@@ -292,14 +302,7 @@ export const REPORT_VIEWS_SQL: string[] = [
      tl.business_km                         AS business_km,
      tl.personal_km                         AS personal_km,
      tl.km_driven                           AS km_driven,
-     CASE
-       WHEN tl.km_driven IS NOT NULL THEN tl.km_driven
-       WHEN tl.business_km IS NOT NULL OR tl.personal_km IS NOT NULL
-         THEN COALESCE(tl.business_km, 0) + COALESCE(tl.personal_km, 0)
-       WHEN tl.start_odometer IS NOT NULL AND tl.end_odometer IS NOT NULL
-         THEN GREATEST(tl.end_odometer - tl.start_odometer, 0)
-       ELSE NULL
-     END                                    AS total_km,
+     ${TRUCK_LOG_TOTAL_KM}                  AS total_km,
      tl.site_org_unit_id                    AS site_org_unit_id,
      site.code                              AS site_code,
      site.name                              AS site_name,
@@ -417,7 +420,7 @@ export const REPORT_VIEWS_SQL: string[] = [
    ) sched ON true
    LEFT JOIN LATERAL (
      SELECT
-       COALESCE(SUM(tl.km_driven)     FILTER (WHERE tl.entry_date >= date_trunc('year', CURRENT_DATE)::date), 0) AS km_ytd
+       COALESCE(SUM(${TRUCK_LOG_TOTAL_KM}) FILTER (WHERE tl.entry_date >= date_trunc('year', CURRENT_DATE)::date), 0) AS km_ytd
      FROM truck_log_entries tl
      WHERE tl.equipment_item_id = e.id AND tl.tenant_id = e.tenant_id
    ) usage ON true

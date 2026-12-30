@@ -2747,9 +2747,13 @@ async function seedIncidentClassifications(tx: any, tenantId: string): Promise<v
   // realistic for a ~40-person field-ops crew.
   const today = new Date()
   for (let m = 1; m <= 3; m++) {
-    const monthStart = new Date(today.getFullYear(), today.getMonth() - m, 1)
-    const monthEnd = new Date(today.getFullYear(), today.getMonth() - m + 1, 0)
-    const label = monthStart.toLocaleString('en-US', { month: 'long', year: 'numeric' })
+    const monthStart = new Date(Date.UTC(today.getFullYear(), today.getMonth() - m, 1))
+    const monthEnd = new Date(Date.UTC(today.getFullYear(), today.getMonth() - m + 1, 0))
+    const label = monthStart.toLocaleString('en-US', {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    })
     // Slight per-month variance to make the rate chart visibly interesting.
     const hours = (6400 + m * 250).toFixed(2)
     const headcount = 40 + (m % 2)

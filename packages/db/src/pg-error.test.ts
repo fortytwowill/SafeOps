@@ -27,6 +27,12 @@ const uniqueViolation = Object.assign(new Error('duplicate key value violates un
 })
 
 describe('pgError', () => {
+  it.each(['EPIPE', 'EPERM', 'EBUSY'])('does not treat the Node code %s as a SQLSTATE', (code) => {
+    const error = Object.assign(new Error('socket closed'), { code })
+    expect(pgError(error)).toBeNull()
+    expect(safeDbErrorMessage(error, 'fallback')).toBe('socket closed')
+  })
+
   it('reads the code through the drizzle wrapper', () => {
     expect(pgErrorCode(drizzleWrapped(uniqueViolation))).toBe('23505')
     expect(pgError(drizzleWrapped(uniqueViolation))?.constraint).toBe('ppe_items_tenant_serial_ux')

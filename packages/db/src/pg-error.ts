@@ -41,9 +41,9 @@ export function pgError(error: unknown): PgErrorInfo | null {
   for (let depth = 0; depth < 10 && current && typeof current === 'object'; depth += 1) {
     const candidate = current as Record<string, unknown>
     const code = candidate.code
-    // SQLSTATE is always five alphanumeric characters — this keeps us from
-    // mistaking Node's own string codes (ENOENT, MODULE_NOT_FOUND, …) for one.
-    if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) {
+    // SQLSTATE is always five alphanumeric characters, and no class starts with E —
+    // this keeps us from mistaking Node's own codes (EPIPE, EPERM, …) for one.
+    if (typeof code === 'string' && /^[0-9A-DF-Z][0-9A-Z]{4}$/.test(code)) {
       return {
         code,
         constraint: field(candidate, 'constraint_name', 'constraint'),

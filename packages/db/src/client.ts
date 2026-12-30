@@ -71,6 +71,7 @@ export function extractRows(result: unknown): Record<string, unknown>[] {
 export function parameterizedSql(query: string, parameters: readonly unknown[] = []): SQL {
   const chunks: SQL[] = []
   let cursor = 0
+  let bound = false
   // `$n` inside a string literal or a quoted identifier is text, such as a
   // tenant's own field key, so those are consumed whole and left alone.
   for (const match of query.matchAll(/'(?:[^']|'')*'|"(?:[^"]|"")*"|\$(\d+)/g)) {
@@ -85,10 +86,11 @@ export function parameterizedSql(query: string, parameters: readonly unknown[] =
     }
     if (offset > cursor) chunks.push(sql.raw(query.slice(cursor, offset)))
     chunks.push(sql`${parameters[parameterIndex]}`)
+    bound = true
     cursor = offset + match[0].length
   }
   if (cursor < query.length) chunks.push(sql.raw(query.slice(cursor)))
-  if (parameters.length > 0 && chunks.length === 0) {
+  if (parameters.length > 0 && !bound) {
     throw new Error('SQL parameters were provided but the statement has no placeholders')
   }
   return sql.join(chunks, sql.raw(''))

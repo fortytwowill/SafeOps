@@ -46,6 +46,7 @@ export function validateServiceRules(value: unknown): ServiceRule[] {
         (typeof r.dueOn !== 'string' ||
           !DATE.test(r.dueOn) ||
           r.dueOn < '1902-01-01' ||
+          Number.isNaN(Date.parse(r.dueOn)) ||
           new Date(r.dueOn + 'T00:00:00Z').toISOString().slice(0, 10) !== r.dueOn)
       )
         throw new Error('Enter a valid next due date.')

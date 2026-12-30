@@ -9,6 +9,7 @@
 //   cd packages/db && bun --env-file=../../apps/web/.env.local src/scripts/reseed-lift-plan.ts
 // (or point --env-file at whichever .env holds SUPERADMIN_DATABASE_URL).
 
+import { isDeepStrictEqual } from 'node:util'
 import { and, desc, eq } from 'drizzle-orm'
 import { createSuperClient } from '../client'
 import * as s from '../schema'
@@ -23,7 +24,8 @@ import {
 
 async function main() {
   const { db, sql } = createSuperClient({ max: 1 })
-  const target = JSON.stringify(LIFT_PLAN_TEMPLATE_SCHEMA)
+  // Compared by value: jsonb does not keep the key order it was given.
+  const target: unknown = JSON.parse(JSON.stringify(LIFT_PLAN_TEMPLATE_SCHEMA))
   try {
     const tenants = await db.select({ id: s.tenants.id }).from(s.tenants)
     const out: unknown[] = []
@@ -48,7 +50,7 @@ async function main() {
         .where(eq(s.formTemplateVersions.templateId, tmpl.id))
         .orderBy(desc(s.formTemplateVersions.version))
         .limit(1)
-      if (latest && JSON.stringify(latest.schema) === target) {
+      if (latest && isDeepStrictEqual(latest.schema, target)) {
         out.push({ tenantId: t.id, action: 'up-to-date', version: latest.version })
         continue
       }

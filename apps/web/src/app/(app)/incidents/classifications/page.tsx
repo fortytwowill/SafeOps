@@ -34,7 +34,7 @@ import {
   TableRow,
 } from '@beaconhs/ui'
 import { incidentClassifications, incidents } from '@beaconhs/db/schema'
-import { isForeignKeyViolation, isUniqueViolation } from '@beaconhs/db'
+import { isForeignKeyViolation, isUniqueViolation, type Database } from '@beaconhs/db'
 import { requireRequestContext } from '@/lib/auth'
 import { getRegulatoryTerminology } from '@beaconhs/tenant'
 import { requireModuleManage, assertCanManageModule } from '@/lib/module-admin/guard'
@@ -68,9 +68,24 @@ type ClassificationRow = {
   sortOrder: number | null
 }
 
+const DUPLICATE_NAME = 'A classification with that name already exists at this level.'
+
+// The unique index treats NULL parents as distinct, so top-level names are checked here. The lock
+// stops two saves from both finding the name free.
+async function topLevelNameTaken(tx: Database, tenantId: string, name: string): Promise<boolean> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${`incident_classification:${tenantId}`}))`,
+  )
+  const [match] = await tx
+    .select({ id: incidentClassifications.id })
+    .from(incidentClassifications)
+    .where(and(isNull(incidentClassifications.parentId), eq(incidentClassifications.name, name)))
+    .limit(1)
+  return Boolean(match)
+}
+
 function classificationWriteError(error: unknown): string {
-  if (isUniqueViolation(error))
-    return 'A classification with that name already exists at this level.'
+  if (isUniqueViolation(error)) return DUPLICATE_NAME
   if (isForeignKeyViolation(error)) return 'The selected parent classification no longer exists.'
   return 'Could not save the classification. Please try again.'
 }
@@ -101,7 +116,7 @@ async function saveClassification(input: {
   if (input.id) {
     if (!isUuid(input.id)) return { ok: false, error: 'Classification not found.' }
     const classificationId = input.id
-    let before: typeof incidentClassifications.$inferSelect | null
+    let before: typeof incidentClassifications.$inferSelect | 'duplicate' | null
     try {
       before = await ctx.db(async (tx) => {
         const [existing] = await tx
@@ -111,6 +126,13 @@ async function saveClassification(input: {
           .limit(1)
           .for('update')
         if (!existing) return null
+        // Only a changed name is checked, so older duplicates stay editable.
+        if (
+          !existing.parentId &&
+          existing.name !== name &&
+          (await topLevelNameTaken(tx, ctx.tenantId, name))
+        )
+          return 'duplicate' as const
         const [updated] = await tx
           .update(incidentClassifications)
           .set({ name, description, code, isRecordable })
@@ -122,6 +144,7 @@ async function saveClassification(input: {
       return { ok: false, error: classificationWriteError(error) }
     }
     if (!before) return { ok: false, error: 'Classification not found.' }
+    if (before === 'duplicate') return { ok: false, error: DUPLICATE_NAME }
     await recordAudit(ctx, {
       entityType: 'incident_classification',
       entityId: classificationId,
@@ -150,7 +173,8 @@ async function saveClassification(input: {
   }
   let created: {
     row: typeof incidentClassifications.$inferSelect | null
-    invalidParent: boolean
+    invalidParent?: boolean
+    duplicate?: boolean
   }
   try {
     created = await ctx.db(async (tx) => {
@@ -168,6 +192,8 @@ async function saveClassification(input: {
           )
           .limit(1)
         if (!parent) return { row: null, invalidParent: true }
+      } else if (await topLevelNameTaken(tx, ctx.tenantId, name)) {
+        return { row: null, duplicate: true }
       }
 
       // Append at the end of the parent's children in the same transaction as
@@ -199,6 +225,7 @@ async function saveClassification(input: {
   } catch (error) {
     return { ok: false, error: classificationWriteError(error) }
   }
+  if (created.duplicate) return { ok: false, error: DUPLICATE_NAME }
   if (created.invalidParent) {
     return { ok: false, error: 'Parent must be an active top-level classification.' }
   }

@@ -221,6 +221,21 @@ describe('people filter and assignment SQL boundaries', () => {
     expect(response.status).toBe(200)
     return captured.at(-1)!
   }
+  it.each([
+    ['training-record-people', '"people"."id"'],
+    ['vehicle-equipment', '"equipment_items"."id"'],
+    ['equipment-work-order-items', '"equipment_items"."id"'],
+  ])('keeps every %s option when a value is selected and nothing is typed', async (lookup, id) => {
+    const selected = '10000000-0000-4000-8000-000000000001'
+    const query = await queries(lookup, false, selected)
+    const [filter, order] = query.text.split(' order by ')
+    expect(filter).not.toContain(`${id} = $`)
+    expect(order).toContain(`${id} = $`)
+  })
+  it('keeps a selected free-text course type that contains spaces', async () => {
+    const query = await queries('report-course-types', false, 'Fall%20Protection')
+    expect(query.values).toContain('Fall Protection')
+  })
   it.each(historical)(
     'defaults %s to active people and allows historical opt-in',
     async (lookup, table) => {
@@ -261,8 +276,9 @@ describe('people filter and assignment SQL boundaries', () => {
       expect(query.values).toContain('active')
       // Eligibility remains an AND clause; a selected ID only helps match/order eligible rows.
       expect(query.text).toMatch(
-        /where \(\("people"\."status" = \$\d+ and "people"\."deleted_at" is null\)/,
+        /where \(\(?"people"\."status" = \$\d+ and "people"\."deleted_at" is null\)/,
       )
+      expect(query.text).not.toContain(' or "people"."id" =')
     },
   )
   it.each([
