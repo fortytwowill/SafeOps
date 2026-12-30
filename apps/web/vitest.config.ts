@@ -4,6 +4,6 @@ import { defineConfig } from 'vitest/config'
 // Next preserves JSX for its compiler. Component tests need Vite to compile it.
 export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  test: {},
+  test: { setupFiles: ['./vitest.setup.ts'] },
   oxc: { jsx: { runtime: 'automatic' } },
 })

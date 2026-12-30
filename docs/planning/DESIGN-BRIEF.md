@@ -100,7 +100,7 @@ Text uses **Allo**, from the `allo-font` package. Codes and references use **Jet
 
 ## Corners and spacing
 
-- Corners: 6 px for buttons and fields, 8 px for cards and tables, 12 px for empty states and error cards, full for badges.
+- Corners: 8 px for buttons, text fields and labels from the Mantine theme, 6 px for selects until they move (ADR 0015), 8 px for cards and tables, 12 px for empty states and error cards, full for badges.
 - Spacing uses 4 px steps. Pages use 12 to 16 px of padding on small screens and 24 px from 640 px.
 - Content is at most 1,536 px wide.
 - Breakpoints: 640, 768, 1024, 1280 and 1536 px.
@@ -122,9 +122,9 @@ Text uses **Allo**, from the `allo-font` package. Codes and references use **Jet
 | State          | Appearance                                                                                               |
 | -------------- | -------------------------------------------------------------------------------------------------------- |
 | Hover          | Darker fill, or a light grey fill for quiet buttons                                                      |
-| Pressed        | Darker again, and the button shrinks to 98% unless motion is reduced                                     |
+| Pressed        | Darker fill; buttons move down 1 px                                                                      |
 | Focus          | 2 px blue ring; fields also get a blue border                                                            |
-| Disabled       | 50% opacity and no pointer                                                                               |
+| Disabled       | Buttons: grey fill and a not-allowed cursor. Fields: 50% opacity                                         |
 | Invalid        | Red border and red ring                                                                                  |
 | Loading a page | Skeleton blocks with a 1.5 second shimmer. The mark appears only after 0.3 seconds                       |
 | First start    | Splash with the mark for about 2.4 seconds, once per tab. It leaves after 4 seconds even without scripts |
@@ -171,7 +171,6 @@ Shared by iCTRL, Waycheck, WrenchIO and SafeOps. A difference from a rule is lis
 | 13   | Saving confirms with a toast                                                                                                                                                         | Upstream forms                                                                    |
 | 16   | Title Case navigation labels and uppercase table headers                                                                                                                             | Upstream message catalogue and `packages/ui/src/table.tsx`                        |
 | 5    | Emoji glyphs on about 10 lines                                                                                                                                                       | Upstream files                                                                    |
-| 18   | Press scale is 0.98                                                                                                                                                                  | Upstream `packages/ui/src/button.tsx`                                             |
 
 ## Open questions
 

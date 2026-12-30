@@ -1,66 +1,94 @@
+'use client'
+
+import { Button as MantineButton } from '@mantine/core'
 import * as React from 'react'
-import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from './utils'
 
-const buttonVariants = cva(
-  [
-    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium',
-    'ring-offset-white dark:ring-offset-slate-950 transition-[background-color,box-shadow,border-color,transform,color] duration-150 ease-out',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-teal-500',
-    'active:scale-[0.98] motion-reduce:active:scale-100',
-    'disabled:pointer-events-none disabled:opacity-50',
-  ].join(' '),
-  {
-    variants: {
-      variant: {
-        default:
-          'bg-teal-700 text-white shadow-sm hover:bg-teal-800 hover:shadow active:bg-teal-900',
-        outline:
-          'border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:border-slate-300 dark:hover:border-slate-600 active:bg-slate-100 dark:active:bg-slate-700',
-        ghost:
-          'text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-slate-200 dark:active:bg-slate-700',
-        destructive:
-          'bg-red-600 text-white shadow-sm hover:bg-red-700 hover:shadow active:bg-red-800',
-        secondary:
-          'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700 active:bg-slate-300 dark:active:bg-slate-600',
-        link: 'text-teal-700 dark:text-teal-300 underline-offset-4 hover:underline focus-visible:ring-offset-0',
-      },
-      size: {
-        sm: 'h-8 px-3',
-        md: 'h-10 px-4 py-2',
-        lg: 'h-11 px-6',
-        icon: 'h-10 w-10',
-      },
-    },
-    defaultVariants: { variant: 'default', size: 'md' },
-  },
-)
+const MANTINE_VARIANTS = {
+  default: { variant: 'filled' },
+  outline: { variant: 'default' },
+  secondary: { variant: 'light', color: 'gray' },
+  ghost: { variant: 'subtle', color: 'gray' },
+  destructive: { variant: 'filled', color: 'red' },
+  link: { variant: 'transparent' },
+} as const
 
-export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean
-  }
+// Heights stay what pages were laid out around; Mantine's own are taller.
+const SIZE_CLASSES = {
+  sm: 'h-8 px-3',
+  md: 'h-10 px-4',
+  lg: 'h-11 px-6',
+  icon: 'h-10 w-10 px-0',
+}
+
+// The `dark:` backgrounds keep a caller's light-only `hover:bg-red-50` from winning in dark mode.
+const VARIANT_CLASSES: Partial<Record<keyof typeof MANTINE_VARIANTS, string>> = {
+  outline: 'dark:bg-slate-900 dark:hover:bg-slate-800/60',
+  secondary: 'text-slate-900 dark:text-slate-100',
+  ghost: 'text-slate-900 dark:text-slate-100 dark:hover:bg-slate-800',
+  link: 'underline-offset-4 hover:underline',
+}
+
+export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: keyof typeof MANTINE_VARIANTS | null
+  size?: keyof typeof SIZE_CLASSES | null
+  asChild?: boolean
+}
+
+type ChildProps = { className?: string; children?: React.ReactNode }
+
+/** An element passed from a server component can arrive as a lazy reference. */
+function resolveChild(node: React.ReactNode): React.ReactNode {
+  const lazy = node as { $$typeof?: symbol; _payload?: PromiseLike<React.ReactNode> } | null
+  return lazy?.$$typeof === Symbol.for('react.lazy') && lazy._payload
+    ? React.use(lazy._payload)
+    : node
+}
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, children, ...props }, ref) => {
-    const classes = cn(buttonVariants({ variant, size }), className)
+  ({ className, variant, size, asChild = false, type, children, ...props }, ref) => {
+    const look = variant ?? 'default'
+    const target = asChild ? resolveChild(children) : undefined
+    const child = React.isValidElement<ChildProps>(target) ? target : undefined
+    const shared = {
+      ...props,
+      ...MANTINE_VARIANTS[look],
+      ref,
+      size: 'sm',
+      className: cn(
+        'inline-flex items-center justify-center gap-2 leading-5 whitespace-nowrap',
+        'overflow-visible',
+        SIZE_CLASSES[size ?? 'md'],
+        VARIANT_CLASSES[look],
+        className,
+      ),
+      // Without Mantine's two wrapper spans, a caller's flex and gap classes
+      // still arrange the button's own children.
+      classNames: { inner: 'contents', label: 'contents whitespace-[inherit]' },
+    }
 
-    if (asChild && React.isValidElement(children)) {
-      const child = children as React.ReactElement<{
-        className?: string
-        ref?: React.Ref<HTMLElement>
-      }>
-      return React.cloneElement(child, {
-        ...props,
-        ref: ref as React.Ref<HTMLElement>,
-        className: cn(classes, child.props.className),
-      })
+    if (child) {
+      return (
+        <MantineButton
+          {...shared}
+          renderRoot={({ type: _type, className: rootClassName, children: content, ...root }) =>
+            React.cloneElement(
+              child,
+              { ...root, className: cn(rootClassName, child.props.className) },
+              content,
+            )
+          }
+        >
+          {child.props.children}
+        </MantineButton>
+      )
     }
 
     return (
-      <button ref={ref} className={classes} {...props}>
+      // Mantine defaults to type="button"; forms here rely on the native "submit".
+      <MantineButton {...shared} type={type ?? 'submit'}>
         {children}
-      </button>
+      </MantineButton>
     )
   },
 )
