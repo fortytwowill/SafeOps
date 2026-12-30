@@ -41,7 +41,7 @@ Versions come from the package manifests, and from the installed packages where 
 | Monorepo             | Bun workspaces and Turborepo: `apps/web`, `apps/worker`, `packages/*`                                          |
 | Language             | TypeScript 6.0.3, strict                                                                                       |
 | Web                  | Next.js 16.4.6 (App Router), React 19.3.1                                                                      |
-| Styling              | Tailwind CSS 4.3.5, `@beaconhs/ui`, `lucide-react` icons, Mantine 9.9.2                                        |
+| Styling              | Tailwind CSS 4.3.5, `@beaconhs/ui`, `lucide-react` icons, Mantine 9.9.2 (graphs: `@mantine/charts`, Recharts)  |
 | Data access          | Drizzle ORM 0.45.4 over postgres.js                                                                            |
 | Login                | Better Auth 1.7.32                                                                                             |
 | Jobs                 | BullMQ 6.9.3 on Redis 7                                                                                        |
