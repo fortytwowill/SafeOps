@@ -5,7 +5,7 @@ import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 import { useGeneratedTranslations } from '@/i18n/generated'
 
 import { useState } from 'react'
-import { Input } from '@beaconhs/ui'
+import { Input, TableCell } from '@beaconhs/ui'
 
 export function CompletionDecisionFields({
   attendeeId,
@@ -28,7 +28,7 @@ export function CompletionDecisionFields({
 
   return (
     <>
-      <td className="px-3 py-2 text-center">
+      <TableCell className="text-center">
         <input
           type="checkbox"
           name={`attended__${attendeeId}`}
@@ -41,8 +41,8 @@ export function CompletionDecisionFields({
           className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500 dark:border-slate-700"
           aria-label={tGenerated('m_02497d0c780d25')}
         />
-      </td>
-      <td className="px-3 py-2">
+      </TableCell>
+      <TableCell>
         <Input
           name={`grade__${attendeeId}`}
           type="number"
@@ -83,8 +83,8 @@ export function CompletionDecisionFields({
             ) : null
           }
         />
-      </td>
-      <td className="px-3 py-2 text-center">
+      </TableCell>
+      <TableCell className="text-center">
         <input
           type="checkbox"
           name={`passed__${attendeeId}`}
@@ -94,7 +94,7 @@ export function CompletionDecisionFields({
           className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700"
           aria-label={tGenerated('m_10cad12b9fc18d')}
         />
-      </td>
+      </TableCell>
     </>
   )
 }

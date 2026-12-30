@@ -19,7 +19,18 @@ import {
 import { useMemo, useRef, useState } from 'react'
 import { useLocale } from 'next-intl'
 import { FileDown, Image as ImageIcon, Loader2, PenLine } from 'lucide-react'
-import { Badge, Button, Drawer, cn } from '@beaconhs/ui'
+import {
+  Badge,
+  Button,
+  Drawer,
+  cn,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from '@beaconhs/ui'
 import type { AppLocale } from '@beaconhs/i18n'
 import { DownloadLink } from '@/components/download-link'
 import { SortTh } from '@/components/sortable-th'
@@ -139,10 +150,10 @@ export function JournalRecordsTable({
       </MobileCardList>
 
       {/* Tablet/desktop: sortable table, whole row opens the flyout. */}
-      <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white sm:block dark:border-slate-800 dark:bg-slate-900">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50/60 text-left text-xs tracking-wide text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
+      <div className="hidden sm:block">
+        <Table>
+          <TableHeader>
+            <TableRow>
               <SortTh column="reference" {...sortProps}>
                 <GeneratedText id="m_17dc61a19b605c" />
               </SortTh>
@@ -155,53 +166,51 @@ export function JournalRecordsTable({
               <SortTh column="site" {...sortProps}>
                 <GeneratedText id="m_020146dd3d3d5a" />
               </SortTh>
-              <th className="px-3 py-2">
+              <TableHead>
                 <GeneratedText id="m_1560d4e2a09d09" />
-              </th>
-              <th className="px-3 py-2">
+              </TableHead>
+              <TableHead>
                 <GeneratedText id="m_168fcd8afec105" />
-              </th>
+              </TableHead>
               <SortTh column="status" {...sortProps}>
                 <GeneratedText id="m_0b9da892d6faf0" />
               </SortTh>
-              <th className="w-10 px-3 py-2 text-center">
+              <TableHead className="w-10 text-center">
                 <ImageIcon size={13} className="inline" />
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             <GeneratedValue
               value={items.map((it) => (
-                <tr
+                <TableRow
                   key={it.id}
                   onClick={() => openRead(it.id)}
                   className={cn(
                     'cursor-pointer transition-colors',
-                    it.id === readId
-                      ? 'bg-teal-50/60 dark:bg-teal-500/10'
-                      : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/60',
+                    it.id === readId ? 'bg-teal-50/60 dark:bg-teal-500/10' : '',
                   )}
                 >
-                  <td className="px-3 py-2 font-mono text-xs font-medium text-slate-900 dark:text-slate-100">
+                  <TableCell className="font-mono text-xs font-medium text-slate-900 dark:text-slate-100">
                     <GeneratedValue value={it.reference} />
-                  </td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">
+                  </TableCell>
+                  <TableCell className="text-slate-700 dark:text-slate-300">
                     <GeneratedValue
                       value={it.authorName ?? <GeneratedText id="m_10d1d0d92a9aaa" />}
                     />
-                  </td>
-                  <td className="px-3 py-2 whitespace-nowrap text-slate-600 tabular-nums dark:text-slate-400">
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-slate-600 tabular-nums dark:text-slate-400">
                     <GeneratedValue value={formatLongDate(it.entryDate, locale)} />
-                  </td>
-                  <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
+                  </TableCell>
+                  <TableCell className="text-slate-600 dark:text-slate-400">
                     <GeneratedValue value={it.siteName ?? '—'} />
-                  </td>
-                  <td className="max-w-[22rem] px-3 py-2 text-slate-600 dark:text-slate-400">
+                  </TableCell>
+                  <TableCell className="max-w-[22rem] text-slate-600 dark:text-slate-400">
                     <span className="line-clamp-1">
                       <GeneratedValue value={it.snippet || '—'} />
                     </span>
-                  </td>
-                  <td className="px-3 py-2">
+                  </TableCell>
+                  <TableCell>
                     <div className="flex max-w-[14rem] flex-wrap gap-1">
                       <GeneratedValue
                         value={it.tags.slice(0, 3).map((t) => (
@@ -218,18 +227,18 @@ export function JournalRecordsTable({
                         }
                       />
                     </div>
-                  </td>
-                  <td className="px-3 py-2">
+                  </TableCell>
+                  <TableCell>
                     <StatusBadge status={it.status} />
-                  </td>
-                  <td className="px-3 py-2 text-center text-xs text-slate-400">
+                  </TableCell>
+                  <TableCell className="text-center text-xs text-slate-400">
                     <GeneratedValue value={it.photoCount || ''} />
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
             />
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
       {/* Read-only flyout */}

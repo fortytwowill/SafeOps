@@ -28,6 +28,12 @@ import {
   DetailHeader,
   EmptyState,
   Input,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
 } from '@beaconhs/ui'
 import { MAX_TRAINING_CLASS_COMPLETION_NOTE_LENGTH } from '@/lib/training-class-policy'
 import {
@@ -810,28 +816,28 @@ export default async function TrainingClassPage({
                                     className="space-y-3 text-sm"
                                   >
                                     <input type="hidden" name="classId" value={id} />
-                                    <div className="overflow-x-auto rounded-md border border-slate-200 dark:border-slate-800">
-                                      <table className="w-full min-w-[860px] text-sm">
-                                        <thead className="bg-slate-50 dark:bg-slate-800">
-                                          <tr className="text-left text-xs tracking-wide text-slate-500 uppercase dark:text-slate-400">
-                                            <th className="px-3 py-2">
+                                    <div>
+                                      <Table className="min-w-[860px]">
+                                        <TableHeader>
+                                          <TableRow>
+                                            <TableHead>
                                               <GeneratedText id="m_12e926c9216094" />
-                                            </th>
-                                            <th className="px-3 py-2">
+                                            </TableHead>
+                                            <TableHead>
                                               <GeneratedValue value={tGeneratedValue('Comments')} />
-                                            </th>
-                                            <th className="w-24 px-3 py-2 text-center">
+                                            </TableHead>
+                                            <TableHead className="w-24 text-center">
                                               <GeneratedText id="m_02497d0c780d25" />
-                                            </th>
-                                            <th className="w-28 px-3 py-2">
+                                            </TableHead>
+                                            <TableHead className="w-28">
                                               <GeneratedText id="m_1f58a1228c4406" />
-                                            </th>
-                                            <th className="w-20 px-3 py-2 text-center">
+                                            </TableHead>
+                                            <TableHead className="w-20 text-center">
                                               <GeneratedText id="m_10cad12b9fc18d" />
-                                            </th>
-                                          </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
+                                            </TableHead>
+                                          </TableRow>
+                                        </TableHeader>
+                                        <TableBody className="bg-white dark:bg-slate-900">
                                           <GeneratedValue
                                             value={attendees.map((row) => {
                                               const quiz = quizByPerson.get(row.person.id) ?? null
@@ -846,8 +852,8 @@ export default async function TrainingClassPage({
                                                 ? row.att.completionGrade
                                                 : (quiz?.score ?? null)
                                               return (
-                                                <tr key={row.att.id}>
-                                                  <td className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
+                                                <TableRow key={row.att.id}>
+                                                  <TableCell className="font-medium text-slate-900 dark:text-slate-100">
                                                     <input
                                                       type="hidden"
                                                       name="attendeeId"
@@ -869,8 +875,8 @@ export default async function TrainingClassPage({
                                                         <GeneratedText id="m_1b91e1a434803f" />
                                                       )}
                                                     </span>
-                                                  </td>
-                                                  <td className="px-3 py-2">
+                                                  </TableCell>
+                                                  <TableCell>
                                                     <Input
                                                       name={`notes__${row.att.id}`}
                                                       defaultValue={row.att.notes ?? ''}
@@ -882,7 +888,7 @@ export default async function TrainingClassPage({
                                                       )}
                                                       aria-label={tGeneratedValue('Comment')}
                                                     />
-                                                  </td>
+                                                  </TableCell>
                                                   <CompletionDecisionFields
                                                     attendeeId={row.att.id}
                                                     initialAttended={initialAttended}
@@ -891,12 +897,12 @@ export default async function TrainingClassPage({
                                                     quiz={quiz}
                                                     hasQuiz={hasQuiz}
                                                   />
-                                                </tr>
+                                                </TableRow>
                                               )
                                             })}
                                           />
-                                        </tbody>
-                                      </table>
+                                        </TableBody>
+                                      </Table>
                                     </div>
                                     <p className="text-xs text-slate-500 dark:text-slate-400">
                                       <GeneratedText id="m_0b6364c784d557" />

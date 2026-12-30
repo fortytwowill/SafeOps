@@ -1,6 +1,18 @@
 import Link from 'next/link'
 import { and, count, desc, eq, ilike, inArray, or } from 'drizzle-orm'
-import { Badge, Card, CardContent, CardHeader, CardTitle } from '@beaconhs/ui'
+import {
+  Badge,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from '@beaconhs/ui'
 import { emailLog, people, tenantUsers, users } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
 import { getGeneratedValueTranslations } from '@/i18n/generated.server'
@@ -181,52 +193,49 @@ export async function RecordEmails({
             />
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-left text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                  <th className="py-2 pr-3 font-medium">
+          <div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pr-3">
                     <GeneratedValue value={t('Subject')} />
-                  </th>
-                  <th className="py-2 pr-3 font-medium">
+                  </TableHead>
+                  <TableHead className="pr-3">
                     <GeneratedValue value={t('Recipients')} />
-                  </th>
-                  <th className="py-2 pr-3 font-medium">
+                  </TableHead>
+                  <TableHead className="pr-3">
                     <GeneratedValue value={t('Status')} />
-                  </th>
-                  <th className="py-2 pr-3 font-medium">
+                  </TableHead>
+                  <TableHead className="pr-3">
                     <GeneratedValue value={t('Sent')} />
-                  </th>
-                  <th className="py-2 font-medium">
+                  </TableHead>
+                  <TableHead>
                     <GeneratedValue value={t('Error')} />
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {data.rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="border-b border-slate-100 align-top dark:border-slate-800"
-                  >
-                    <td className="py-2 pr-3">
+                  <TableRow key={row.id} className="align-top">
+                    <TableCell className="pr-3">
                       <Link
                         href={`/admin/email-log/${row.id}`}
                         className="text-teal-700 hover:underline dark:text-teal-300"
                       >
                         <GeneratedValue value={row.subject} />
                       </Link>
-                    </td>
-                    <td className="py-2 pr-3 text-slate-700 dark:text-slate-200">
+                    </TableCell>
+                    <TableCell className="pr-3 text-slate-700 dark:text-slate-200">
                       <GeneratedValue
                         value={row.recipients.map(recipientLabel).join(', ') || '—'}
                       />
-                    </td>
-                    <td className="py-2 pr-3">
+                    </TableCell>
+                    <TableCell className="pr-3">
                       <Badge variant={statusVariant(row.status)}>
                         <GeneratedValue value={t(row.status)} />
                       </Badge>
-                    </td>
-                    <td className="py-2 pr-3 whitespace-nowrap text-slate-600 dark:text-slate-300">
+                    </TableCell>
+                    <TableCell className="pr-3 whitespace-nowrap text-slate-600 dark:text-slate-300">
                       <GeneratedValue
                         value={
                           row.sentAt
@@ -234,19 +243,19 @@ export async function RecordEmails({
                             : formatDateTime(row.createdAt, ctx.timezone, ctx.locale)
                         }
                       />
-                    </td>
-                    <td className="py-2">
+                    </TableCell>
+                    <TableCell>
                       <span
                         className="block max-w-md truncate text-xs text-red-600 dark:text-red-400"
                         title={errorLabel(row.errorMessage)}
                       >
                         <GeneratedValue value={errorLabel(row.errorMessage) ?? ''} />
                       </span>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
         <Pagination

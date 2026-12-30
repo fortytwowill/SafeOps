@@ -26,6 +26,12 @@ import {
   Select,
   Textarea,
   UrlDrawer,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
 } from '@beaconhs/ui'
 import { can } from '@beaconhs/tenant'
 import {
@@ -302,10 +308,10 @@ export default async function DataSourcesPage({
                   />
                 </MobileCardList>
 
-                <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white sm:block dark:border-slate-800 dark:bg-slate-900">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50/60 text-left text-xs tracking-wide text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
+                <div className="hidden sm:block">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
                         <SortTh
                           basePath={BASE}
                           currentParams={sp}
@@ -343,22 +349,19 @@ export default async function DataSourcesPage({
                         >
                           <GeneratedText id="m_03be2202673df4" />
                         </SortTh>
-                        <th className="px-3 py-2">
+                        <TableHead>
                           <GeneratedText id="m_0b47933c7ed907" />
-                        </th>
-                        <th className="px-3 py-2 text-right">
+                        </TableHead>
+                        <TableHead className="text-right">
                           <GeneratedText id="m_0a7f1858f2ec46" />
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       <GeneratedValue
                         value={sources.map((s) => (
-                          <tr
-                            key={s.id}
-                            className="hover:bg-slate-50/50 dark:hover:bg-slate-800/60"
-                          >
-                            <td className="px-3 py-2">
+                          <TableRow key={s.id}>
+                            <TableCell>
                               <Link
                                 href={`/admin/data-sources/${s.id}` as any}
                                 className="font-medium text-slate-900 hover:underline dark:text-slate-100"
@@ -374,13 +377,13 @@ export default async function DataSourcesPage({
                                   ) : null
                                 }
                               />
-                            </td>
-                            <td className="px-3 py-2">
+                            </TableCell>
+                            <TableCell>
                               <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                                 {s.key}
                               </code>
-                            </td>
-                            <td className="px-3 py-2">
+                            </TableCell>
+                            <TableCell>
                               <Badge variant={s.kind === 'responses' ? 'secondary' : 'outline'}>
                                 <GeneratedValue
                                   value={
@@ -392,8 +395,8 @@ export default async function DataSourcesPage({
                                   }
                                 />
                               </Badge>
-                            </td>
-                            <td className="px-3 py-2 text-right text-slate-600 tabular-nums dark:text-slate-300">
+                            </TableCell>
+                            <TableCell className="text-right text-slate-600 tabular-nums dark:text-slate-300">
                               <GeneratedValue
                                 value={
                                   s.kind === 'reference' ? (
@@ -403,8 +406,8 @@ export default async function DataSourcesPage({
                                   )
                                 }
                               />
-                            </td>
-                            <td className="px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
+                            </TableCell>
+                            <TableCell className="text-xs text-slate-500 dark:text-slate-400">
                               <GeneratedValue
                                 value={
                                   s.usage.length > 0 ? (
@@ -442,8 +445,8 @@ export default async function DataSourcesPage({
                                   )
                                 }
                               />
-                            </td>
-                            <td className="px-3 py-2 text-right">
+                            </TableCell>
+                            <TableCell className="text-right">
                               <div className="inline-flex items-center gap-1">
                                 <Link
                                   href={`/admin/data-sources/${s.id}` as any}
@@ -463,12 +466,12 @@ export default async function DataSourcesPage({
                                   </button>
                                 </form>
                               </div>
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         ))}
                       />
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               </>
             )

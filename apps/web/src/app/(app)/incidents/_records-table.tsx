@@ -1,5 +1,7 @@
 'use client'
 
+import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@beaconhs/ui'
+
 import {
   GeneratedText,
   GeneratedValue,
@@ -98,16 +100,16 @@ export function IncidentsRecordsTable({
       </MobileCardList>
 
       {/* Tablet/desktop: full sortable table. */}
-      <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white sm:block dark:border-slate-800 dark:bg-slate-900">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50/60 text-left text-xs tracking-wide text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
+      <div className="hidden sm:block">
+        <Table>
+          <TableHeader>
+            <TableRow>
               <GeneratedValue
                 value={
                   selectable ? (
-                    <th className="w-8 px-3 py-2">
+                    <TableHead className="w-8">
                       <SelectVisibleRowsButton allSelected={allSelected} onToggleAll={toggleAll} />
-                    </th>
+                    </TableHead>
                   ) : null
                 }
               />
@@ -132,68 +134,64 @@ export function IncidentsRecordsTable({
               <SortTh column="site" {...sortProps}>
                 <GeneratedText id="m_020146dd3d3d5a" />
               </SortTh>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             <GeneratedValue
               value={rows.map((r) => {
                 const isSelected = selected.has(r.id)
                 return (
-                  <tr
+                  <TableRow
                     key={r.id}
-                    className={
-                      isSelected
-                        ? 'bg-teal-50/40 dark:bg-teal-500/10'
-                        : 'hover:bg-slate-50/50 dark:hover:bg-slate-800/60'
-                    }
+                    className={isSelected ? 'bg-teal-50/40 dark:bg-teal-500/10' : ''}
                   >
                     <GeneratedValue
                       value={
                         selectable ? (
-                          <td className="w-8 px-3 py-2">
+                          <TableCell className="w-8">
                             <RowSelectionButton
                               id={r.id}
                               selected={isSelected}
                               onToggle={toggleOne}
                             />
-                          </td>
+                          </TableCell>
                         ) : null
                       }
                     />
-                    <td className="px-3 py-2 font-mono text-xs text-slate-600 dark:text-slate-400">
+                    <TableCell className="font-mono text-xs text-slate-600 dark:text-slate-400">
                       <Link href={`/incidents/${r.id}` as any} className="hover:underline">
                         <GeneratedValue value={r.reference} />
                       </Link>
-                    </td>
-                    <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
+                    </TableCell>
+                    <TableCell className="text-slate-600 dark:text-slate-400">
                       <GeneratedValue value={r.occurredOn} />
-                    </td>
-                    <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
+                    </TableCell>
+                    <TableCell className="text-slate-600 dark:text-slate-400">
                       <EnumLabel value={r.type} />
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell>
                       <SeverityBadge severity={r.severity} />
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell>
                       <StatusBadge status={r.status} isDraft={r.isDraft} />
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell>
                       <Link
                         href={`/incidents/${r.id}` as any}
                         className="font-medium text-slate-900 hover:underline dark:text-slate-100"
                       >
                         <GeneratedValue value={r.title} />
                       </Link>
-                    </td>
-                    <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
+                    </TableCell>
+                    <TableCell className="text-slate-600 dark:text-slate-400">
                       <GeneratedValue value={r.siteName ?? '—'} />
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )
               })}
             />
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <GeneratedValue
         value={

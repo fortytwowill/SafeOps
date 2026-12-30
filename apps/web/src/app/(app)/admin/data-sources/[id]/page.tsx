@@ -23,6 +23,12 @@ import {
   Label,
   Select,
   Textarea,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
 } from '@beaconhs/ui'
 import { can } from '@beaconhs/tenant'
 import {
@@ -603,35 +609,30 @@ export default async function DataSourceDetailPage({
                                       )}
                                     />
                                   ) : (
-                                    <div className="overflow-x-auto">
-                                      <table className="w-full text-sm">
-                                        <thead>
-                                          <tr className="border-b border-slate-200 text-left text-xs tracking-wide text-slate-400 uppercase dark:border-slate-800">
+                                    <div>
+                                      <Table>
+                                        <TableHeader>
+                                          <TableRow>
                                             <GeneratedValue
                                               value={cols.map((c) => (
-                                                <th key={c.key} className="px-2 py-1.5 font-medium">
-                                                  {c.label}
-                                                </th>
+                                                <TableHead key={c.key}>{c.label}</TableHead>
                                               ))}
                                             />
-                                            <th className="px-2 py-1.5" />
-                                          </tr>
-                                        </thead>
-                                        <tbody>
+                                            <TableHead />
+                                          </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
                                           <GeneratedValue
                                             value={rows.map((r) => {
                                               const rd = (r.data as Record<string, unknown>) ?? {}
                                               const isEditing = editingRow === r.id
                                               if (isEditing) {
                                                 return (
-                                                  <tr
+                                                  <TableRow
                                                     key={r.id}
-                                                    className="border-b border-slate-100 bg-teal-50/30 dark:border-slate-800 dark:bg-teal-500/10"
+                                                    className="bg-teal-50/30 dark:bg-teal-500/10"
                                                   >
-                                                    <td
-                                                      colSpan={cols.length + 1}
-                                                      className="px-2 py-2"
-                                                    >
+                                                    <TableCell colSpan={cols.length + 1}>
                                                       <form
                                                         action={updateRow}
                                                         className="flex flex-wrap items-end gap-2"
@@ -688,19 +689,16 @@ export default async function DataSourceDetailPage({
                                                           <GeneratedText id="m_112e2e8ecda428" />
                                                         </Link>
                                                       </form>
-                                                    </td>
-                                                  </tr>
+                                                    </TableCell>
+                                                  </TableRow>
                                                 )
                                               }
                                               return (
-                                                <tr
-                                                  key={r.id}
-                                                  className="border-b border-slate-100 hover:bg-slate-50/60 dark:border-slate-800 dark:hover:bg-slate-800/40"
-                                                >
+                                                <TableRow key={r.id}>
                                                   {cols.map((c) => (
-                                                    <td
+                                                    <TableCell
                                                       key={c.key}
-                                                      className="px-2 py-1.5 text-slate-700 dark:text-slate-300"
+                                                      className="text-slate-700 dark:text-slate-300"
                                                     >
                                                       {c.type === 'boolean'
                                                         ? rd[c.key]
@@ -709,9 +707,9 @@ export default async function DataSourceDetailPage({
                                                         : rd[c.key] == null || rd[c.key] === ''
                                                           ? '—'
                                                           : String(rd[c.key])}
-                                                    </td>
+                                                    </TableCell>
                                                   ))}
-                                                  <td className="px-2 py-1.5 text-right whitespace-nowrap">
+                                                  <TableCell className="text-right whitespace-nowrap">
                                                     <Link
                                                       href={mergeHref(
                                                         `/admin/data-sources/${src.id}`,
@@ -746,13 +744,13 @@ export default async function DataSourceDetailPage({
                                                         <Trash2 size={13} />
                                                       </button>
                                                     </form>
-                                                  </td>
-                                                </tr>
+                                                  </TableCell>
+                                                </TableRow>
                                               )
                                             })}
                                           />
-                                        </tbody>
-                                      </table>
+                                        </TableBody>
+                                      </Table>
                                     </div>
                                   )
                                 }

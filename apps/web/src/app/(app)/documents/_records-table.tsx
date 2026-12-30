@@ -8,7 +8,7 @@ import {
 } from '@/i18n/generated'
 
 import Link from 'next/link'
-import { Badge } from '@beaconhs/ui'
+import { Badge, Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@beaconhs/ui'
 import { RowSelectionButton, SelectVisibleRowsButton } from '@/components/row-selection-buttons'
 import { SortTh } from '@/components/sortable-th'
 import { ListCard, MobileCardList } from '@/components/list-card'
@@ -97,58 +97,54 @@ export function DocumentsRecordsTable({
       </MobileCardList>
 
       {/* Tablet/desktop: full sortable table. */}
-      <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white sm:block dark:border-slate-800 dark:bg-slate-900">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50/60 text-left text-xs tracking-wide text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
-              <th className="w-8 px-3 py-2">
+      <div className="hidden sm:block">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-8">
                 <SelectVisibleRowsButton allSelected={allSelected} onToggleAll={toggleAll} />
-              </th>
+              </TableHead>
               <SortTh column="title" {...sortProps}>
                 <GeneratedText id="m_0decefd558c355" />
               </SortTh>
               <SortTh column="category" {...sortProps}>
                 <GeneratedText id="m_108b41637f364f" />
               </SortTh>
-              <th className="px-3 py-2">
+              <TableHead>
                 <GeneratedText id="m_074ba2f160c506" />
-              </th>
+              </TableHead>
               <SortTh column="status" {...sortProps}>
                 <GeneratedText id="m_0b9da892d6faf0" />
               </SortTh>
               <SortTh column="next_review_on" {...sortProps}>
                 <GeneratedText id="m_146d385340eb4f" />
               </SortTh>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             <GeneratedValue
               value={rows.map((r) => {
                 const isSelected = selected.has(r.id)
                 return (
-                  <tr
+                  <TableRow
                     key={r.id}
-                    className={
-                      isSelected
-                        ? 'bg-teal-50/40 dark:bg-teal-500/10'
-                        : 'hover:bg-slate-50/50 dark:hover:bg-slate-800/60'
-                    }
+                    className={isSelected ? 'bg-teal-50/40 dark:bg-teal-500/10' : ''}
                   >
-                    <td className="w-8 px-3 py-2">
+                    <TableCell className="w-8">
                       <RowSelectionButton id={r.id} selected={isSelected} onToggle={toggleOne} />
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell>
                       <Link
                         href={`/documents/${r.id}` as any}
                         className="font-medium text-slate-900 hover:underline dark:text-slate-100"
                       >
                         <GeneratedValue value={r.title} />
                       </Link>
-                    </td>
-                    <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
+                    </TableCell>
+                    <TableCell className="text-slate-600 dark:text-slate-400">
                       <GeneratedValue value={r.category ?? '—'} />
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell>
                       <GeneratedValue
                         value={
                           r.type ? (
@@ -177,21 +173,21 @@ export function DocumentsRecordsTable({
                           )
                         }
                       />
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell>
                       <Badge variant={r.status === 'published' ? 'success' : 'secondary'}>
                         <EnumLabel value={r.status} />
                       </Badge>
-                    </td>
-                    <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
+                    </TableCell>
+                    <TableCell className="text-slate-600 dark:text-slate-400">
                       <GeneratedValue value={r.nextReviewOn ?? '—'} />
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )
               })}
             />
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <BulkDocumentsBar selectedIds={selectedIds} onClear={clear} books={books} />
     </>

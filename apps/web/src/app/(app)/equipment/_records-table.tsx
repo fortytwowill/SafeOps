@@ -3,7 +3,7 @@
 import { GeneratedText, GeneratedValue, useGeneratedValueTranslations } from '@/i18n/generated'
 
 import Link from 'next/link'
-import { Badge } from '@beaconhs/ui'
+import { Badge, Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@beaconhs/ui'
 import { RowSelectionButton, SelectVisibleRowsButton } from '@/components/row-selection-buttons'
 import { SortTh } from '@/components/sortable-th'
 import { ListCard, MobileCardList } from '@/components/list-card'
@@ -118,8 +118,8 @@ export function EquipmentRecordsTable({
       </MobileCardList>
 
       {/* Tablet/desktop: full sortable table. */}
-      <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white sm:block dark:border-slate-800 dark:bg-slate-900">
-        <table className="w-full min-w-[1400px] table-fixed text-sm">
+      <div className="hidden sm:block">
+        <Table className="min-w-[1400px] table-fixed">
           <colgroup>
             {canBulk && <col className="w-10" />}
             <col className="w-24" />
@@ -131,14 +131,14 @@ export function EquipmentRecordsTable({
             <col className="w-36" />
             <col className="w-36" />
           </colgroup>
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50/60 text-left text-xs tracking-wide text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
+          <TableHeader>
+            <TableRow>
               <GeneratedValue
                 value={
                   canBulk ? (
-                    <th className="w-8 px-3 py-2">
+                    <TableHead className="w-8">
                       <SelectVisibleRowsButton allSelected={allSelected} onToggleAll={toggleAll} />
-                    </th>
+                    </TableHead>
                   ) : null
                 }
               />
@@ -166,66 +166,62 @@ export function EquipmentRecordsTable({
               <SortTh column="holder" {...sortProps}>
                 <GeneratedText id="m_1dd437d2b4ab7f" />
               </SortTh>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             <GeneratedValue
               value={rows.map((r) => {
                 const isSelected = selected.has(r.id)
                 return (
-                  <tr
+                  <TableRow
                     key={r.id}
-                    className={
-                      isSelected
-                        ? 'bg-teal-50/40 dark:bg-teal-500/10'
-                        : 'hover:bg-slate-50/50 dark:hover:bg-slate-800/60'
-                    }
+                    className={isSelected ? 'bg-teal-50/40 dark:bg-teal-500/10' : ''}
                   >
                     <GeneratedValue
                       value={
                         canBulk ? (
-                          <td className="w-8 px-3 py-2">
+                          <TableCell className="w-8">
                             <RowSelectionButton
                               id={r.id}
                               selected={isSelected}
                               onToggle={toggleOne}
                             />
-                          </td>
+                          </TableCell>
                         ) : null
                       }
                     />
-                    <td className="truncate px-3 py-2 font-mono text-xs" title={r.assetTag}>
+                    <TableCell className="truncate font-mono text-xs" title={r.assetTag}>
                       <Link href={`/equipment/${r.id}` as any} className="hover:underline">
                         <GeneratedValue value={r.assetTag} />
                       </Link>
-                    </td>
-                    <td className="truncate px-3 py-2" title={tGeneratedValue(r.name)}>
+                    </TableCell>
+                    <TableCell className="truncate" title={tGeneratedValue(r.name)}>
                       <Link
                         href={`/equipment/${r.id}` as any}
                         className="font-medium text-slate-900 hover:underline dark:text-slate-100"
                       >
                         <GeneratedValue value={r.name} />
                       </Link>
-                    </td>
-                    <td
-                      className="truncate px-3 py-2 text-slate-600 dark:text-slate-400"
+                    </TableCell>
+                    <TableCell
+                      className="truncate text-slate-600 dark:text-slate-400"
                       title={tGeneratedValue(r.categoryName ?? undefined)}
                     >
                       <GeneratedValue value={r.categoryName ?? '—'} />
-                    </td>
-                    <td
-                      className="truncate px-3 py-2 text-slate-600 dark:text-slate-400"
+                    </TableCell>
+                    <TableCell
+                      className="truncate text-slate-600 dark:text-slate-400"
                       title={tGeneratedValue(r.typeName ?? undefined)}
                     >
                       <GeneratedValue value={r.typeName ?? '—'} />
-                    </td>
-                    <td
-                      className="truncate px-3 py-2 text-slate-600 dark:text-slate-400"
+                    </TableCell>
+                    <TableCell
+                      className="truncate text-slate-600 dark:text-slate-400"
                       title={tGeneratedValue(r.departmentName ?? undefined)}
                     >
                       <GeneratedValue value={r.departmentName ?? '—'} />
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell>
                       <div className="flex items-center gap-1 whitespace-nowrap">
                         <Badge variant={r.status === 'in_service' ? 'success' : 'warning'}>
                           <GeneratedValue
@@ -254,25 +250,25 @@ export function EquipmentRecordsTable({
                           }
                         />
                       </div>
-                    </td>
-                    <td
-                      className="truncate px-3 py-2 text-slate-600 dark:text-slate-400"
+                    </TableCell>
+                    <TableCell
+                      className="truncate text-slate-600 dark:text-slate-400"
                       title={tGeneratedValue(r.siteName ?? undefined)}
                     >
                       <GeneratedValue value={r.siteName ?? '—'} />
-                    </td>
-                    <td
-                      className="truncate px-3 py-2 text-slate-600 dark:text-slate-400"
+                    </TableCell>
+                    <TableCell
+                      className="truncate text-slate-600 dark:text-slate-400"
                       title={tGeneratedValue(r.holderName ?? undefined)}
                     >
                       <GeneratedValue value={r.holderName ?? '—'} />
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )
               })}
             />
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <GeneratedValue
         value={

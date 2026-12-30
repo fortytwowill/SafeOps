@@ -8,7 +8,16 @@ import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { AlertTriangle, Clock } from 'lucide-react'
 import { and, asc, eq, inArray, isNull, lt } from 'drizzle-orm'
-import { Badge, EmptyState, PageHeader } from '@beaconhs/ui'
+import {
+  Badge,
+  EmptyState,
+  PageHeader,
+  Table,
+  TableHeader,
+  TableRow,
+  TableBody,
+  TableCell,
+} from '@beaconhs/ui'
 import { correctiveActions, orgUnits, tenantUsers, users as user } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
@@ -278,10 +287,10 @@ export default async function OverdueReport({
               )}
             />
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-100 text-left text-xs tracking-wide text-slate-500 uppercase dark:border-slate-800 dark:text-slate-400">
+            <div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
                     <SortTh
                       basePath={BASE}
                       currentParams={sp}
@@ -354,29 +363,29 @@ export default async function OverdueReport({
                     >
                       <GeneratedText id="m_020146dd3d3d5a" />
                     </SortTh>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   <GeneratedValue
                     value={pageRows.map((r) => (
-                      <tr key={r.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/60">
-                        <td className="px-4 py-2 font-mono text-xs">
+                      <TableRow key={r.id}>
+                        <TableCell className="font-mono text-xs">
                           <Link
                             href={`/corrective-actions/${r.id}` as any}
                             className="hover:underline"
                           >
                             <GeneratedValue value={r.reference} />
                           </Link>
-                        </td>
-                        <td className="px-4 py-2">
+                        </TableCell>
+                        <TableCell>
                           <Link
                             href={`/corrective-actions/${r.id}` as any}
                             className="font-medium text-slate-900 hover:underline dark:text-slate-100"
                           >
                             <GeneratedValue value={r.title} />
                           </Link>
-                        </td>
-                        <td className="px-4 py-2">
+                        </TableCell>
+                        <TableCell>
                           <Badge
                             variant={
                               r.severity === 'critical' || r.severity === 'high'
@@ -388,13 +397,13 @@ export default async function OverdueReport({
                           >
                             <EnumLabel value={r.severity} />
                           </Badge>
-                        </td>
-                        <td className="px-4 py-2">
+                        </TableCell>
+                        <TableCell>
                           <Badge variant="warning">
                             <EnumLabel value={r.status} />
                           </Badge>
-                        </td>
-                        <td className="px-4 py-2 text-slate-600 dark:text-slate-400">
+                        </TableCell>
+                        <TableCell className="text-slate-600 dark:text-slate-400">
                           <div>
                             <GeneratedValue value={r.ownerName} />
                           </div>
@@ -407,21 +416,21 @@ export default async function OverdueReport({
                               ) : null
                             }
                           />
-                        </td>
-                        <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
+                        </TableCell>
+                        <TableCell className="text-slate-700 dark:text-slate-300">
                           <GeneratedValue value={r.dueOn ?? '—'} />
-                        </td>
-                        <td className="px-4 py-2 font-medium text-red-700 dark:text-red-400">
+                        </TableCell>
+                        <TableCell className="font-medium text-red-700 dark:text-red-400">
                           <GeneratedValue value={r.daysOverdue} />
-                        </td>
-                        <td className="px-4 py-2 text-slate-600 dark:text-slate-400">
+                        </TableCell>
+                        <TableCell className="text-slate-600 dark:text-slate-400">
                           <GeneratedValue value={r.siteName ?? '—'} />
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
                   />
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )
         }

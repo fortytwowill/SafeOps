@@ -1,4 +1,17 @@
-import { Button, Card, CardContent, CardHeader, CardTitle, cn } from '@beaconhs/ui'
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  cn,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from '@beaconhs/ui'
 import type { RequestContext } from '@beaconhs/tenant'
 import { getGeneratedValueTranslations } from '@/i18n/generated.server'
 import { GeneratedValue } from '@/i18n/generated'
@@ -131,40 +144,37 @@ export async function AutomationDeliveries({
             <GeneratedValue value={t('No deliveries yet.')} />
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-left text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                  <th className="py-2 pr-3 font-medium">
+          <div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pr-3">
                     <GeneratedValue value={t('Record')} />
-                  </th>
-                  <th className="py-2 pr-3 font-medium">
+                  </TableHead>
+                  <TableHead className="pr-3">
                     <GeneratedValue value={t('Status')} />
-                  </th>
-                  <th className="py-2 pr-3 font-medium">
+                  </TableHead>
+                  <TableHead className="pr-3">
                     <GeneratedValue value={t('Last attempt')} />
-                  </th>
-                  <th className="py-2 pr-3 font-medium">
+                  </TableHead>
+                  <TableHead className="pr-3">
                     <GeneratedValue value={t('Error')} />
-                  </th>
-                  <th className="py-2 font-medium" />
-                </tr>
-              </thead>
-              <tbody>
+                  </TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {pageRows.map((d) => (
-                  <tr
-                    key={`${d.subjectId}:${d.triggerKey}`}
-                    className="border-b border-slate-100 align-top dark:border-slate-800"
-                  >
-                    <td className="py-2 pr-3">
+                  <TableRow key={`${d.subjectId}:${d.triggerKey}`} className="align-top">
+                    <TableCell className="pr-3">
                       <span className="block text-slate-900 dark:text-slate-100">
                         <GeneratedValue value={subjectLabel} />
                       </span>
                       <span className="block font-mono text-xs text-slate-500 dark:text-slate-400">
                         <GeneratedValue value={d.subjectId.slice(0, 8)} />
                       </span>
-                    </td>
-                    <td className="py-2 pr-3">
+                    </TableCell>
+                    <TableCell className="pr-3">
                       <span
                         className={cn(
                           'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1',
@@ -173,8 +183,8 @@ export async function AutomationDeliveries({
                       >
                         <GeneratedValue value={statusLabel(t, d.status)} />
                       </span>
-                    </td>
-                    <td className="py-2 pr-3 whitespace-nowrap text-slate-600 dark:text-slate-300">
+                    </TableCell>
+                    <TableCell className="pr-3 whitespace-nowrap text-slate-600 dark:text-slate-300">
                       <GeneratedValue
                         value={
                           d.lastAttemptAt
@@ -182,8 +192,8 @@ export async function AutomationDeliveries({
                             : '—'
                         }
                       />
-                    </td>
-                    <td className="py-2 pr-3">
+                    </TableCell>
+                    <TableCell className="pr-3">
                       <span
                         className="block max-w-md truncate text-xs text-red-600 dark:text-red-400"
                         title={d.error ?? undefined}
@@ -199,16 +209,16 @@ export async function AutomationDeliveries({
                           ))}
                         </span>
                       ) : null}
-                    </td>
-                    <td className="py-2">
+                    </TableCell>
+                    <TableCell>
                       {d.status !== 'delivered' ? (
                         <ResendForm delivery={d} label={t('Re-send')} />
                       ) : null}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
         <Pagination
@@ -309,35 +319,32 @@ export async function SubjectDeliveries({
             <GeneratedValue value={t('No deliveries yet.')} />
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-left text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                  <th className="py-2 pr-3 font-medium">
+          <div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pr-3">
                     <GeneratedValue value={t('Integration')} />
-                  </th>
-                  <th className="py-2 pr-3 font-medium">
+                  </TableHead>
+                  <TableHead className="pr-3">
                     <GeneratedValue value={t('Status')} />
-                  </th>
-                  <th className="py-2 pr-3 font-medium">
+                  </TableHead>
+                  <TableHead className="pr-3">
                     <GeneratedValue value={t('Last attempt')} />
-                  </th>
-                  <th className="py-2 pr-3 font-medium">
+                  </TableHead>
+                  <TableHead className="pr-3">
                     <GeneratedValue value={t('Error')} />
-                  </th>
-                  <th className="py-2 font-medium" />
-                </tr>
-              </thead>
-              <tbody>
+                  </TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {pageRows.map((d) => (
-                  <tr
-                    key={`${d.automationId}:${d.triggerKey}`}
-                    className="border-b border-slate-100 align-top dark:border-slate-800"
-                  >
-                    <td className="py-2 pr-3 text-slate-900 dark:text-slate-100">
+                  <TableRow key={`${d.automationId}:${d.triggerKey}`} className="align-top">
+                    <TableCell className="pr-3 text-slate-900 dark:text-slate-100">
                       <GeneratedValue value={d.automationName ?? t('Integration')} />
-                    </td>
-                    <td className="py-2 pr-3">
+                    </TableCell>
+                    <TableCell className="pr-3">
                       <span
                         className={cn(
                           'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1',
@@ -346,8 +353,8 @@ export async function SubjectDeliveries({
                       >
                         <GeneratedValue value={statusLabel(t, d.status)} />
                       </span>
-                    </td>
-                    <td className="py-2 pr-3 whitespace-nowrap text-slate-600 dark:text-slate-300">
+                    </TableCell>
+                    <TableCell className="pr-3 whitespace-nowrap text-slate-600 dark:text-slate-300">
                       <GeneratedValue
                         value={
                           d.lastAttemptAt
@@ -355,24 +362,24 @@ export async function SubjectDeliveries({
                             : '—'
                         }
                       />
-                    </td>
-                    <td className="py-2 pr-3">
+                    </TableCell>
+                    <TableCell className="pr-3">
                       <span
                         className="block max-w-md truncate text-xs text-red-600 dark:text-red-400"
                         title={d.error ?? undefined}
                       >
                         <GeneratedValue value={d.error ?? ''} />
                       </span>
-                    </td>
-                    <td className="py-2">
+                    </TableCell>
+                    <TableCell>
                       {canResend && d.status !== 'delivered' ? (
                         <ResendForm delivery={d} classId={classId} label={t('Re-send')} />
                       ) : null}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
         <Pagination
