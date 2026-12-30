@@ -41,7 +41,7 @@ Versions come from the package manifests, and from the installed packages where 
 | Monorepo             | Bun workspaces and Turborepo: `apps/web`, `apps/worker`, `packages/*`                                          |
 | Language             | TypeScript 6.0.3, strict                                                                                       |
 | Web                  | Next.js 16.4.6 (App Router), React 19.3.1                                                                      |
-| Styling              | Tailwind CSS 4.3.5, `@beaconhs/ui`, `lucide-react` icons                                                       |
+| Styling              | Tailwind CSS 4.3.5, `@beaconhs/ui`, `lucide-react` icons, Mantine 9.9.2                                        |
 | Data access          | Drizzle ORM 0.45.4 over postgres.js                                                                            |
 | Login                | Better Auth 1.7.32                                                                                             |
 | Jobs                 | BullMQ 6.9.3 on Redis 7                                                                                        |
@@ -168,7 +168,7 @@ Protective measures in the code: a strict per-request content security policy (`
 | Image for amd64 and arm64 ([0014](../adr/0014-build-the-image-for-arm64-as-well.md))                                                                                                                                           | Runs on arm64 hosts without emulation; CI builds and tests both CPU types                            | An amd64-only image                 |
 | Isolation in the database                                                                                                                                                                                                      | A missed filter in app code cannot expose another tenant's rows                                      | App-only filtering                  |
 
-SafeOps shares some choices with its sibling projects Waycheck and iCTRL: Bun, PostgreSQL 19, and the Allo and JetBrains Mono fonts with the blue palette. It keeps its own UI kit instead of Mantine, its own translation system, and database-level isolation.
+SafeOps shares some choices with its sibling projects Waycheck and iCTRL: Bun, PostgreSQL 19, and the Allo and JetBrains Mono fonts with the blue palette. Its UI kit is moving to Mantine inside (ADR 0015); it keeps its own translation system, and database-level isolation.
 
 ### Licence duties
 
