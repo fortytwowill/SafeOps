@@ -5,6 +5,9 @@
    component adds its own stylesheet here when the UI kit starts using it. */
 @import '@mantine/core/styles/default-css-variables.layer.css';
 @import '@mantine/core/styles/global.layer.css';
+@import '@mantine/core/styles/UnstyledButton.layer.css';
+@import '@mantine/core/styles/Button.layer.css';
+@import '@mantine/core/styles/Input.layer.css';
 @import '@beaconhs/ui/styles.css';
 @import '@braedonsaunders/appkit-ui/styles.css';
 @config '../../tailwind.config.ts';

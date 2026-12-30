@@ -572,6 +572,8 @@
       "version": "0.1.0",
       "dependencies": {
         "@beaconhs/office": "workspace:*",
+        "@mantine/core": "9.9.2",
+        "@mantine/hooks": "9.9.2",
         "@tiptap/extension-link": "^3.35.3",
         "@tiptap/extension-placeholder": "^3.35.3",
         "@tiptap/react": "^3.35.3",
