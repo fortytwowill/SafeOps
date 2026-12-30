@@ -907,7 +907,7 @@ export function VehicleLogWorkspaceClient({
                     isOdometer ? 'min-w-[560px]' : 'min-w-[760px]',
                   )}
                 >
-                  <thead className="bg-slate-50 text-[11px] tracking-wide text-slate-500 uppercase dark:bg-slate-950 dark:text-slate-400">
+                  <thead className="bg-slate-50 text-[11px] text-slate-500 dark:bg-slate-950 dark:text-slate-400">
                     <GeneratedValue
                       value={
                         isOdometer ? (

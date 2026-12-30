@@ -3,7 +3,20 @@ import { getGeneratedValueTranslations } from '@/i18n/generated.server'
 import { and, asc, count, eq, ilike, or } from 'drizzle-orm'
 import { equipmentItems, equipmentMeters, equipmentServicePlans } from '@beaconhs/db/schema'
 import { evaluateServicePlan } from '@beaconhs/db/equipment-service'
-import { Badge, Button, Card, CardHeader, CardTitle, CardContent } from '@beaconhs/ui'
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from '@beaconhs/ui'
 import { GeneratedValue } from '@/i18n/generated'
 import { requireRequestContext } from '@/lib/auth'
 import { SearchInput } from '@/components/search-input'
@@ -129,35 +142,35 @@ export async function ServicePanel({
               ]}
             />
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[650px] text-left text-sm">
-              <thead>
-                <tr className="border-b text-xs text-slate-500">
-                  <th className="px-3 py-2">
+          <div>
+            <Table className="min-w-[650px]">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>
                     <GeneratedValue value="Maintenance" />
-                  </th>
-                  <th className="px-3 py-2">
+                  </TableHead>
+                  <TableHead>
                     <GeneratedValue value="Next due" />
-                  </th>
-                  <th className="px-3 py-2">
+                  </TableHead>
+                  <TableHead>
                     <GeneratedValue value="Last completed" />
-                  </th>
-                  <th className="px-3 py-2">
+                  </TableHead>
+                  <TableHead>
                     <GeneratedValue value="Status" />
-                  </th>
-                  <th className="px-3 py-2">
+                  </TableHead>
+                  <TableHead>
                     <span className="sr-only">
                       <GeneratedValue value="Actions" />
                     </span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {plans.map((plan) => {
                   const state = evaluateServicePlan(plan, readings, today)
                   return (
-                    <tr key={plan.id} className="border-b align-top">
-                      <td className="px-3 py-3">
+                    <TableRow key={plan.id} className="align-top">
+                      <TableCell>
                         <p className="font-medium">{plan.name}</p>
                         <p className="text-xs text-slate-500">
                           {plan.rules.length > 1 ? (
@@ -170,8 +183,8 @@ export async function ServicePanel({
                             />
                           ) : null}
                         </p>
-                      </td>
-                      <td className="space-y-1 px-3 py-3">
+                      </TableCell>
+                      <TableCell className="space-y-1">
                         {plan.rules.map((r, i) => (
                           <div key={i} className="text-xs">
                             {r.kind === 'calendar' ? (
@@ -194,9 +207,11 @@ export async function ServicePanel({
                             )}
                           </div>
                         ))}
-                      </td>
-                      <td className="px-3 py-3 whitespace-nowrap">{plan.lastCompletedOn ?? '—'}</td>
-                      <td className="px-3 py-3">
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {plan.lastCompletedOn ?? '—'}
+                      </TableCell>
+                      <TableCell>
                         <Badge
                           className="whitespace-nowrap"
                           variant={state.due ? 'warning' : 'secondary'}
@@ -213,8 +228,8 @@ export async function ServicePanel({
                             }
                           />
                         </Badge>
-                      </td>
-                      <td className="px-3 py-3">
+                      </TableCell>
+                      <TableCell>
                         {canEdit ? (
                           <div className="flex flex-wrap gap-2">
                             <Button size="sm" variant="outline" asChild>
@@ -231,12 +246,12 @@ export async function ServicePanel({
                             ) : null}
                           </div>
                         ) : null}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
           {!plans.length ? (
             <p className="py-6 text-center text-sm text-slate-500">

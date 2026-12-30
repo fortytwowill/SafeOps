@@ -5,7 +5,18 @@ import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm'
-import { Badge, Button, DetailHeader, EmptyState } from '@beaconhs/ui'
+import {
+  Badge,
+  Button,
+  DetailHeader,
+  EmptyState,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from '@beaconhs/ui'
 import { roleAssignments, roles, tenantUsers, users as user } from '@beaconhs/db/schema'
 import { can } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
@@ -235,51 +246,51 @@ export default async function AdminRolesPage({
                 )}
               />
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50/60 text-left text-xs tracking-wide text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
+              <div>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
                       <SortTh column="name" {...sortProps}>
                         <GeneratedText id="m_02b18d5c7f6f2d" />
                       </SortTh>
-                      <th className="px-3 py-2">
+                      <TableHead>
                         <GeneratedText id="m_14d923495cf14c" />
-                      </th>
+                      </TableHead>
                       <SortTh column="permissions" {...sortProps}>
                         <GeneratedText id="m_0f16ebbc2ed672" />
                       </SortTh>
                       <SortTh column="members" {...sortProps}>
                         <GeneratedText id="m_0ef3898622f868" />
                       </SortTh>
-                      <th className="px-3 py-2">
+                      <TableHead>
                         <GeneratedText id="m_074ba2f160c506" />
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     <GeneratedValue
                       value={rows.map((r) => (
-                        <tr key={r.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/60">
-                          <td className="px-3 py-2">
+                        <TableRow key={r.id}>
+                          <TableCell>
                             <Link
                               href={`/admin/roles/${r.id}` as any}
                               className="font-medium text-slate-900 hover:underline dark:text-slate-100"
                             >
                               <GeneratedValue value={r.name} />
                             </Link>
-                          </td>
-                          <td className="max-w-md px-3 py-2 text-slate-600 dark:text-slate-400">
+                          </TableCell>
+                          <TableCell className="max-w-md text-slate-600 dark:text-slate-400">
                             <span className="line-clamp-1">
                               <GeneratedValue value={r.description ?? '—'} />
                             </span>
-                          </td>
-                          <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
+                          </TableCell>
+                          <TableCell className="text-slate-600 dark:text-slate-400">
                             <GeneratedValue value={r.permissionCount} />
-                          </td>
-                          <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
+                          </TableCell>
+                          <TableCell className="text-slate-600 dark:text-slate-400">
                             <GeneratedValue value={r.memberCount} />
-                          </td>
-                          <td className="px-3 py-2">
+                          </TableCell>
+                          <TableCell>
                             <GeneratedValue
                               value={
                                 r.isBuiltIn ? (
@@ -293,12 +304,12 @@ export default async function AdminRolesPage({
                                 )
                               }
                             />
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ))}
                     />
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )
           }

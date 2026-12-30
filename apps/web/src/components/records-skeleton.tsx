@@ -1,5 +1,14 @@
 import { GeneratedText, useGeneratedTranslations, GeneratedValue } from '@/i18n/generated'
-import { cn, Skeleton } from '@beaconhs/ui'
+import {
+  cn,
+  Skeleton,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from '@beaconhs/ui'
 
 /**
  * Full-height loading placeholder for records pages. Mirrors the real records
@@ -61,29 +70,29 @@ export function RecordsSkeleton({
       </ul>
 
       {/* Tablet/desktop: a table that fills the available height. */}
-      <div className="hidden min-h-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm sm:block dark:border-slate-800 dark:bg-slate-900">
-        <table className="w-full caption-bottom text-sm">
-          <thead className="bg-slate-50/95 shadow-[inset_0_-1px_0_rgb(226_232_240)] dark:bg-slate-900/80">
-            <tr>
+      <div className="hidden min-h-full shadow-sm sm:block">
+        <Table className="caption-bottom">
+          <TableHeader>
+            <TableRow>
               <GeneratedValue
                 value={Array.from({ length: cols }).map((_, i) => (
-                  <th key={`h-${i}`} className="h-10 px-3 text-left align-middle">
+                  <TableHead key={`h-${i}`} className="h-10 align-middle">
                     <Skeleton className="h-3 w-16" />
-                  </th>
+                  </TableHead>
                 ))}
               />
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             <GeneratedValue
               value={Array.from({ length: rows }).map((_, r) => (
-                <tr key={`r-${r}`} className="border-b border-slate-100 dark:border-slate-800">
+                <TableRow key={`r-${r}`}>
                   <GeneratedValue
                     value={Array.from({ length: cols }).map((_, c) => {
                       const w = widths[(r + c) % widths.length]
                       const isStatus = c === 1 && r % 3 === 0
                       return (
-                        <td key={`c-${r}-${c}`} className="px-3 py-3 align-middle">
+                        <TableCell key={`c-${r}-${c}`} className="align-middle">
                           <GeneratedValue
                             value={
                               isStatus ? (
@@ -93,15 +102,15 @@ export function RecordsSkeleton({
                               )
                             }
                           />
-                        </td>
+                        </TableCell>
                       )
                     })}
                   />
-                </tr>
+                </TableRow>
               ))}
             />
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <span className="sr-only">
         <GeneratedText id="m_0e65697ec32c03" />

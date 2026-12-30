@@ -8,7 +8,16 @@ import { GeneratedText, GeneratedValue, EnumLabel } from '@/i18n/generated'
 import Link from 'next/link'
 import { LinkIcon, ListChecks } from 'lucide-react'
 import { and, count, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
-import { Badge, EmptyState, PageHeader } from '@beaconhs/ui'
+import {
+  Badge,
+  EmptyState,
+  PageHeader,
+  Table,
+  TableHeader,
+  TableRow,
+  TableBody,
+  TableCell,
+} from '@beaconhs/ui'
 import { correctiveActions, incidents } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { INTL_LOCALE } from '@beaconhs/i18n'
@@ -232,10 +241,10 @@ export default async function BySourceReport({
               )}
             />
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/60 text-left text-xs tracking-wide text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
+            <div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
                     <SortTh
                       basePath={BASE}
                       currentParams={sp}
@@ -298,21 +307,18 @@ export default async function BySourceReport({
                     >
                       <GeneratedText id="m_08d00ceb0352a5" />
                     </SortTh>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   <GeneratedValue
                     value={pageRows.map((r) => (
-                      <tr
-                        key={`${r.sourceEntityType}:${r.sourceEntityId ?? '_'}`}
-                        className="hover:bg-slate-50/50 dark:hover:bg-slate-800/60"
-                      >
-                        <td className="px-4 py-2">
+                      <TableRow key={`${r.sourceEntityType}:${r.sourceEntityId ?? '_'}`}>
+                        <TableCell>
                           <Badge variant="outline">
                             <EnumLabel value={r.sourceEntityType} />
                           </Badge>
-                        </td>
-                        <td className="px-4 py-2">
+                        </TableCell>
+                        <TableCell>
                           <GeneratedValue
                             value={
                               r.sourceHref ? (
@@ -330,26 +336,26 @@ export default async function BySourceReport({
                               )
                             }
                           />
-                        </td>
-                        <td className="px-4 py-2 text-right font-mono text-xs">
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs">
                           <GeneratedValue value={r.total} />
-                        </td>
-                        <td className="px-4 py-2 text-right font-mono text-xs text-amber-700 dark:text-amber-400">
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs text-amber-700 dark:text-amber-400">
                           <GeneratedValue value={r.open} />
-                        </td>
-                        <td className="px-4 py-2 text-right font-mono text-xs text-emerald-700 dark:text-emerald-400">
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs text-emerald-700 dark:text-emerald-400">
                           <GeneratedValue value={r.closed} />
-                        </td>
-                        <td className="px-4 py-2 text-right font-mono text-xs text-slate-700 dark:text-slate-300">
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs text-slate-700 dark:text-slate-300">
                           <GeneratedValue
                             value={r.costImpact > 0 ? formatMoney(r.costImpact, intlTag) : '—'}
                           />
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
                   />
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )
         }

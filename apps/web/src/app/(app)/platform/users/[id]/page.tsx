@@ -26,6 +26,12 @@ import {
   Input,
   Label,
   Select,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
 } from '@beaconhs/ui'
 import { db, withSuperAdmin } from '@beaconhs/db'
 import { roleAssignments, roles, tenantUsers, tenants, users } from '@beaconhs/db/schema'
@@ -452,45 +458,42 @@ export default async function PlatformUserDetailPage({
                     />
                   </p>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="border-b border-slate-200 text-left text-xs tracking-wide text-slate-500 uppercase dark:border-slate-800 dark:text-slate-400">
+                  <div>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
                           <SortTh column="tenant" {...membershipSortProps}>
                             <GeneratedText id="m_1fd4a056042e4d" />
                           </SortTh>
                           <SortTh column="status" {...membershipSortProps}>
                             <GeneratedText id="m_0b9da892d6faf0" />
                           </SortTh>
-                          <th className="px-3 py-2">
+                          <TableHead>
                             <GeneratedText id="m_1ed71c1e30c002" />
-                          </th>
+                          </TableHead>
                           <SortTh column="joined" {...membershipSortProps}>
                             <GeneratedText id="m_00b9a2f359be11" />
                           </SortTh>
-                          <th className="px-3 py-2 text-right">
+                          <TableHead className="text-right">
                             <GeneratedText id="m_0a7f1858f2ec46" />
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
                         <GeneratedValue
                           value={memberRows.map(({ membership, tenant }) => {
                             const roleNames = rolesByMembership.get(membership.id) ?? []
                             return (
-                              <tr
-                                key={membership.id}
-                                className="hover:bg-slate-50/50 dark:hover:bg-slate-800/60"
-                              >
-                                <td className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
+                              <TableRow key={membership.id}>
+                                <TableCell className="font-medium text-slate-900 dark:text-slate-100">
                                   <GeneratedValue value={tenant.name} />
-                                </td>
-                                <td className="px-3 py-2">
+                                </TableCell>
+                                <TableCell>
                                   <Badge variant={statusVariant(membership.status)}>
                                     <EnumLabel value={membership.status} />
                                   </Badge>
-                                </td>
-                                <td className="px-3 py-2">
+                                </TableCell>
+                                <TableCell>
                                   <GeneratedValue
                                     value={
                                       roleNames.length === 0 ? (
@@ -514,8 +517,8 @@ export default async function PlatformUserDetailPage({
                                       )
                                     }
                                   />
-                                </td>
-                                <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
+                                </TableCell>
+                                <TableCell className="text-slate-600 dark:text-slate-400">
                                   <GeneratedValue
                                     value={
                                       membership.joinedAt
@@ -527,8 +530,8 @@ export default async function PlatformUserDetailPage({
                                         : '—'
                                     }
                                   />
-                                </td>
-                                <td className="px-3 py-2">
+                                </TableCell>
+                                <TableCell>
                                   <div className="flex flex-wrap items-center justify-end gap-1.5">
                                     <GeneratedValue
                                       value={
@@ -621,13 +624,13 @@ export default async function PlatformUserDetailPage({
                                       </ConfirmButton>
                                     </form>
                                   </div>
-                                </td>
-                              </tr>
+                                </TableCell>
+                              </TableRow>
                             )
                           })}
                         />
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
                 )
               }

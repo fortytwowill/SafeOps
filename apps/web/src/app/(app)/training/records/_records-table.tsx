@@ -9,7 +9,16 @@ import {
 
 import Link from 'next/link'
 import { FileText } from 'lucide-react'
-import { Badge, Button } from '@beaconhs/ui'
+import {
+  Badge,
+  Button,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from '@beaconhs/ui'
 import { RowSelectionButton, SelectVisibleRowsButton } from '@/components/row-selection-buttons'
 import { SortTh } from '@/components/sortable-th'
 import { ListCard, MobileCardList } from '@/components/list-card'
@@ -136,16 +145,16 @@ export function TrainingRecordsTable({
       </MobileCardList>
 
       {/* Tablet/desktop: full sortable table. */}
-      <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white sm:block dark:border-slate-800 dark:bg-slate-900">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50/60 text-left text-xs tracking-wide text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
+      <div className="hidden sm:block">
+        <Table>
+          <TableHeader>
+            <TableRow>
               <GeneratedValue
                 value={
                   bulkEnabled ? (
-                    <th className="w-8 px-3 py-2">
+                    <TableHead className="w-8">
                       <SelectVisibleRowsButton allSelected={allSelected} onToggleAll={toggleAll} />
-                    </th>
+                    </TableHead>
                   ) : null
                 }
               />
@@ -164,12 +173,12 @@ export function TrainingRecordsTable({
               <SortTh column="source" {...sortProps}>
                 <GeneratedText id="m_1d05fa7a091a9b" />
               </SortTh>
-              <th className="px-3 py-2 text-right">
+              <TableHead className="text-right">
                 <GeneratedText id="m_1894c01eeb4f73" />
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             <GeneratedValue
               value={rows.map((r) => {
                 const isSelected = selected.has(r.id)
@@ -182,28 +191,24 @@ export function TrainingRecordsTable({
                         ? 'text-amber-700 dark:text-amber-400 font-medium'
                         : 'text-slate-700 dark:text-slate-300'
                 return (
-                  <tr
+                  <TableRow
                     key={r.id}
-                    className={
-                      isSelected
-                        ? 'bg-teal-50/40 dark:bg-teal-500/10'
-                        : 'hover:bg-slate-50/50 dark:hover:bg-slate-800/60'
-                    }
+                    className={isSelected ? 'bg-teal-50/40 dark:bg-teal-500/10' : ''}
                   >
                     <GeneratedValue
                       value={
                         bulkEnabled ? (
-                          <td className="w-8 px-3 py-2">
+                          <TableCell className="w-8">
                             <RowSelectionButton
                               id={r.id}
                               selected={isSelected}
                               onToggle={toggleOne}
                             />
-                          </td>
+                          </TableCell>
                         ) : null
                       }
                     />
-                    <td className="px-3 py-2">
+                    <TableCell>
                       <Link
                         href={`/people/${r.personId}?tab=training` as any}
                         className="font-medium text-slate-900 hover:underline dark:text-slate-100"
@@ -220,8 +225,8 @@ export function TrainingRecordsTable({
                           ) : null
                         }
                       />
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell>
                       <Link
                         href={`/training/records/${r.id}` as any}
                         className="text-slate-700 hover:underline dark:text-slate-300"
@@ -231,11 +236,11 @@ export function TrainingRecordsTable({
                         </span>{' '}
                         · <GeneratedValue value={r.courseName} />
                       </Link>
-                    </td>
-                    <td className="px-3 py-2 text-slate-600 tabular-nums dark:text-slate-400">
+                    </TableCell>
+                    <TableCell className="text-slate-600 tabular-nums dark:text-slate-400">
                       <GeneratedValue value={r.completedOn ?? '—'} />
-                    </td>
-                    <td className={`px-3 py-2 tabular-nums ${expiryClass}`}>
+                    </TableCell>
+                    <TableCell className={`tabular-nums ${expiryClass}`}>
                       <GeneratedValue
                         value={r.expiresOn ?? <GeneratedText id="m_1ab6ba88ce908e" />}
                       />
@@ -252,11 +257,11 @@ export function TrainingRecordsTable({
                           ) : null
                         }
                       />
-                    </td>
-                    <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-400">
+                    </TableCell>
+                    <TableCell className="text-xs text-slate-600 dark:text-slate-400">
                       <EnumLabel value={r.source} />
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell>
                       <div className="flex justify-end">
                         <Button asChild variant="ghost" size="sm">
                           <Link href={`/training/records/${r.id}?tab=outputs`}>
@@ -264,13 +269,13 @@ export function TrainingRecordsTable({
                           </Link>
                         </Button>
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )
               })}
             />
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <GeneratedValue
         value={

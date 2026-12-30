@@ -169,7 +169,7 @@ Shared by iCTRL, Waycheck, WrenchIO and SafeOps. A difference from a rule is lis
 | 9    | Small buttons are 32 px on touch outside field forms                                                                                                                                 | Upstream `packages/ui/src/button.tsx` (340 uses)                                  |
 | 12   | Toasts sit top right and close after 4 s, red ones too                                                                                                                               | Phone forms have a sticky footer at the bottom; a bottom toast would cover Submit |
 | 13   | Saving confirms with a toast                                                                                                                                                         | Upstream forms                                                                    |
-| 16   | Title Case navigation labels, and uppercase headers on hand-written tables                                                                                                           | Upstream message catalogue and pages with their own `<table>`                     |
+| 16   | Title Case navigation labels                                                                                                                                                         | Upstream message catalogue                                                        |
 | 5    | Emoji glyphs on about 10 lines                                                                                                                                                       | Upstream files                                                                    |
 
 ## Open questions

@@ -81,8 +81,7 @@ export function SortableTh({ className, ...props }: SortLinkProps & { className?
 
 /**
  * Sortable header for the raw `<table>` record lists (corrective actions,
- * incidents, people, …). Renders a plain `<th className="px-3 py-2">` so it
- * drops in next to the existing non-sortable `<th>` cells, and derives `active`
+ * incidents, people, …). Derives `active`
  * from the current `sort` so callers only thread `sort`/`dir` through once.
  */
 export function SortTh({
@@ -91,8 +90,8 @@ export function SortTh({
   ...props
 }: Omit<SortLinkProps, 'active'> & { sort: string; className?: string }) {
   return (
-    <th className={cn('px-3 py-2', className)}>
+    <TableHead className={className}>
       <SortLink {...props} active={sort === props.column} />
-    </th>
+    </TableHead>
   )
 }

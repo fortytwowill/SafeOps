@@ -8,7 +8,19 @@ import {
   syncConnections,
 } from '@beaconhs/db/schema'
 import { assertCan } from '@beaconhs/tenant'
-import { Badge, Card, CardContent, CardHeader, CardTitle } from '@beaconhs/ui'
+import {
+  Badge,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from '@beaconhs/ui'
 import { requireRequestContext } from '@/lib/auth'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { mergeHref, parsePrefixedListParams, pickString } from '@/lib/list-params'
@@ -250,61 +262,58 @@ export async function EquipmentTelemetryPanel({
                     { value: 'stationary', label: 'Stationary' },
                   ]}
                 />
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-200 dark:border-slate-700">
-                        <th className="p-2">
+                <div>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>
                           <GeneratedValue value={'GPS observed'} />
-                        </th>
-                        <th className="p-2">
+                        </TableHead>
+                        <TableHead>
                           <GeneratedValue value={'Latitude'} />
-                        </th>
-                        <th className="p-2">
+                        </TableHead>
+                        <TableHead>
                           <GeneratedValue value={'Longitude'} />
-                        </th>
-                        <th className="p-2">
+                        </TableHead>
+                        <TableHead>
                           <GeneratedValue value={'Speed'} />
-                        </th>
-                        <th className="p-2">
+                        </TableHead>
+                        <TableHead>
                           <GeneratedValue value={'Engine'} />
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {data.history.map((point) => (
-                        <tr
-                          key={point.id}
-                          className="border-b border-slate-100 dark:border-slate-800"
-                        >
-                          <td className="p-2">{time(point.observedAt)}</td>
-                          <td className="p-2">{point.latitude.toFixed(5)}</td>
-                          <td className="p-2">{point.longitude.toFixed(5)}</td>
-                          <td className="p-2">
+                        <TableRow key={point.id}>
+                          <TableCell>{time(point.observedAt)}</TableCell>
+                          <TableCell>{point.latitude.toFixed(5)}</TableCell>
+                          <TableCell>{point.longitude.toFixed(5)}</TableCell>
+                          <TableCell>
                             <GeneratedValue
                               value={point.speedKph === null ? '—' : `${point.speedKph} km/h`}
                             />
-                          </td>
-                          <td className="p-2">
+                          </TableCell>
+                          <TableCell>
                             <GeneratedValue
                               value={point.engineOn === null ? '—' : point.engineOn ? 'On' : 'Off'}
                             />
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ))}
                       {!data.history.length ? (
-                        <tr>
-                          <td colSpan={5} className="p-4 text-center text-slate-500">
+                        <TableRow>
+                          <TableCell colSpan={5} className="text-center text-slate-500">
                             <GeneratedValue
                               value={
                                 'No matching GPS history. Equipment history begins when its tracker link takes effect; earlier source history is available to administrators on the tracker record.'
                               }
                             />
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ) : null}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
                 <Pagination
                   basePath={basePath}

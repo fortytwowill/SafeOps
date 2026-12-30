@@ -28,7 +28,16 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react'
-import { Badge, cn } from '@beaconhs/ui'
+import {
+  Badge,
+  cn,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from '@beaconhs/ui'
 import { DocumentPreviewCard, useDocumentReader, type DocRef } from './document-reader'
 
 // ---------------------------------------------------------------------------
@@ -155,35 +164,29 @@ function RecordLinkTable({
   if (rows.length === 0) return null
   return (
     <ResultShell>
-      <div className="app-scroll overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 dark:border-slate-800">
+      <div>
+        <Table className="border-collapse">
+          <TableHeader>
+            <TableRow>
               <GeneratedValue
                 value={columns.map((c) => (
-                  <th
+                  <TableHead
                     key={c.key}
-                    className={cn(
-                      'px-3 py-2 text-left text-[11px] font-semibold tracking-wide whitespace-nowrap text-slate-400 uppercase dark:text-slate-500',
-                      c.className,
-                    )}
+                    className={cn('text-[11px] whitespace-nowrap', c.className)}
                   >
                     <GeneratedValue value={c.label} />
-                  </th>
+                  </TableHead>
                 ))}
               />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             <GeneratedValue
               value={rows.map((r) => (
-                <tr
-                  key={r.id}
-                  className="group transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                >
+                <TableRow key={r.id} className="group transition-colors">
                   <GeneratedValue
                     value={columns.map((c) => (
-                      <td key={c.key} className={cn('px-3 py-2 align-middle', c.className)}>
+                      <TableCell key={c.key} className={cn('align-middle', c.className)}>
                         <GeneratedValue
                           value={
                             c.primary ? (
@@ -207,14 +210,14 @@ function RecordLinkTable({
                             )
                           }
                         />
-                      </td>
+                      </TableCell>
                     ))}
                   />
-                </tr>
+                </TableRow>
               ))}
             />
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <GeneratedValue value={data ? <TruncationNote data={data} noun={noun} /> : null} />
     </ResultShell>
