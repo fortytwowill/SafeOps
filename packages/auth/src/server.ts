@@ -156,6 +156,14 @@ export function withAuthEmailContext<T>(
   return authEmailContext.run(context, operation)
 }
 
+/** Addresses or ranges of the proxies in front of the app: AUTH_TRUSTED_PROXIES, separated by commas. */
+function trustedProxies(): string[] {
+  return (process.env.AUTH_TRUSTED_PROXIES ?? '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+}
+
 function createAuth() {
   // Its own login: sessions, credentials and tokens are closed to the app role.
   const databaseUrl = process.env.AUTH_DATABASE_URL
@@ -182,10 +190,14 @@ function createAuth() {
     database: authPool,
     baseURL,
     secret,
-    // Mail for a reset goes out after the answer. Waiting for it made the answer
-    // slower for a registered address, which told anyone who asks that it exists.
-    // The server process lives on after a request, so nothing has to keep it alive.
+    // Behind more than one proxy X-Forwarded-For holds several addresses. Without the
+    // proxies' own addresses Better Auth can't tell which one is the visitor, and
+    // counts everybody's sign-ins together.
     advanced: {
+      ipAddress: { trustedProxies: trustedProxies() },
+      // Mail for a reset goes out after the answer. Waiting for it made the answer
+      // slower for a registered address, which told anyone who asks that it exists.
+      // The server process lives on after a request, so nothing has to keep it alive.
       backgroundTasks: {
         handler: (task) =>
           void task.catch((error) => console.error('[auth] background task failed', error)),
