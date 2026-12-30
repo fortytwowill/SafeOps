@@ -90,9 +90,9 @@ Text uses **Allo**, from the `allo-font` package. Codes and references use **Jet
 | Field       | 40 px high, 1 px border, 12 px side padding. On touch screens and widths up to 640 px, fields inside `.ff-surface` are at least 48 px high |
 | Text area   | At least 80 px high, or 96 px inside `.ff-surface` under the same condition                                                                |
 | Select      | Always `Select` or `SearchSelect`, never a bare native menu. A dropdown on desktop, a sheet from the bottom on small screens               |
-| Card        | White or dark surface, 1 px border, small shadow, 24 px padding. Clickable cards lift slightly and work from the keyboard                  |
+| Card        | White or dark surface, 1 px border, no shadow, 24 px padding. Clickable cards lift slightly and work from the keyboard                     |
 | Table       | Border, horizontal scroll, 12 px cell padding. Always has search, relevant filters and pagination                                          |
-| Badge       | Full pill: default, secondary, outline, destructive, warning, success                                                                      |
+| Badge       | Full pill with a tinted fill and no border: default, secondary, outline (bordered), destructive, warning, success                          |
 | Drawer      | Opens over a dimmed page, with header, scrolling body and footer actions                                                                   |
 | Page header | Title, description and actions. On small screens the actions fold into a "More actions" button                                             |
 | Main menu   | Sidebar from 1024 px wide, and it can collapse. Below that, up to four tabs and a Menu button at the bottom                                |
@@ -100,11 +100,11 @@ Text uses **Allo**, from the `allo-font` package. Codes and references use **Jet
 
 ## Corners and spacing
 
-- Corners: 8 px for buttons, text fields, select boxes and labels from the Mantine theme (ADR 0015), 8 px for cards and tables, 12 px for empty states and error cards, full for badges.
+- Corners: 8 px for buttons, text fields, select boxes, labels, alerts and cards from the Mantine theme (ADR 0015), 8 px for tables, 12 px for error cards, full for badges.
 - Spacing uses 4 px steps. Pages use 12 to 16 px of padding on small screens and 24 px from 640 px.
 - Content is at most 1,536 px wide.
 - Breakpoints: 640, 768, 1024, 1280 and 1536 px.
-- Card shadow: `0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)`.
+- Cards have a border and no shadow.
 
 ## Usability
 
@@ -119,18 +119,18 @@ Text uses **Allo**, from the `allo-font` package. Codes and references use **Jet
 
 ## States
 
-| State          | Appearance                                                                                               |
-| -------------- | -------------------------------------------------------------------------------------------------------- |
-| Hover          | Darker fill, or a light grey fill for quiet buttons                                                      |
-| Pressed        | Darker fill; buttons move down 1 px                                                                      |
-| Focus          | 2 px blue ring; fields also get a blue border                                                            |
-| Disabled       | Buttons: grey fill and a not-allowed cursor. Fields: 50% opacity                                         |
-| Invalid        | Red border and red ring                                                                                  |
-| Loading a page | Skeleton blocks with a 1.5 second shimmer. The mark appears only after 0.3 seconds                       |
-| First start    | Splash with the mark for about 2.4 seconds, once per tab. It leaves after 4 seconds even without scripts |
-| Saving         | The button is disabled and its text changes, for example "Working…"                                      |
-| Empty          | Dashed box with an icon, a title, one sentence and, when allowed, the first action                       |
-| Error          | Card with a red border, a plain explanation, a reference code and "Try again"                            |
+| State          | Appearance                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------ |
+| Hover          | Darker fill, or a light grey fill for quiet buttons                                                          |
+| Pressed        | Darker fill; buttons move down 1 px                                                                          |
+| Focus          | 2 px blue ring; fields also get a blue border                                                                |
+| Disabled       | Buttons: grey fill and a not-allowed cursor. Fields: 50% opacity                                             |
+| Invalid        | Red border and red ring                                                                                      |
+| Loading a page | Skeleton blocks with a 1.5 second pulse, still under reduced motion. The mark appears only after 0.3 seconds |
+| First start    | Splash with the mark for about 2.4 seconds, once per tab. It leaves after 4 seconds even without scripts     |
+| Saving         | The button is disabled and its text changes, for example "Working…"                                          |
+| Empty          | Centred icon, title, one sentence and, when allowed, the first action, with no box                           |
+| Error          | Card with a red border, a plain explanation, a reference code and "Try again"                                |
 
 ## Family rules
 
