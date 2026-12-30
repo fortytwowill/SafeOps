@@ -1,10 +1,11 @@
 // Component tests render pages without the root layout, so the Mantine components
 // behind `@beaconhs/ui` get a provider here. Add each new one the kit starts to use.
+import type * as Mantine from '@mantine/core'
 import { createElement, forwardRef, type ComponentType } from 'react'
 import { vi } from 'vitest'
 
 vi.mock('@mantine/core', async (importOriginal) => {
-  const mantine = await importOriginal<typeof import('@mantine/core')>()
+  const mantine = await importOriginal<typeof Mantine>()
   function provided(component: unknown) {
     const Provided = forwardRef<unknown, object>((props, ref) =>
       createElement(
