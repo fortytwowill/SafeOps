@@ -11,12 +11,12 @@ const alertVariants = cva(
     variants: {
       variant: {
         default: 'bg-slate-100 dark:bg-slate-800',
-        destructive: 'bg-red-50 dark:bg-red-950/40 [&>h5]:text-red-700 dark:[&>h5]:text-red-300',
+        destructive: 'bg-red-50 dark:bg-red-950/40 [&_h5]:text-red-700 dark:[&_h5]:text-red-300',
         warning:
-          'bg-amber-50 dark:bg-amber-950/40 [&>h5]:text-amber-800 dark:[&>h5]:text-amber-300',
+          'bg-amber-50 dark:bg-amber-950/40 [&_h5]:text-amber-800 dark:[&_h5]:text-amber-300',
         success:
-          'bg-green-50 dark:bg-green-950/40 [&>h5]:text-green-800 dark:[&>h5]:text-green-300',
-        info: 'bg-sky-50 dark:bg-sky-950/40 [&>h5]:text-sky-800 dark:[&>h5]:text-sky-300',
+          'bg-green-50 dark:bg-green-950/40 [&_h5]:text-green-800 dark:[&_h5]:text-green-300',
+        info: 'bg-sky-50 dark:bg-sky-950/40 [&_h5]:text-sky-800 dark:[&_h5]:text-sky-300',
       },
     },
     defaultVariants: { variant: 'default' },
