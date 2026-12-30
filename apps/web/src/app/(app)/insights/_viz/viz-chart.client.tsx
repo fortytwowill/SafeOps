@@ -218,6 +218,8 @@ function draw(spec: VizChartSpec, donut: boolean, format: (value: number) => str
       barProps={{ radius: 3 }}
       // A scatter plot is a line chart with the line itself hidden.
       strokeWidth={scatter ? 0 : 2}
+      withBarValueLabel={spec.showValues}
+      composedChartProps={spec.showValues ? { margin: { top: 20 } } : undefined}
       dotProps={scatter ? { r: 4 } : undefined}
     />
   )

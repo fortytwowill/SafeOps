@@ -70,7 +70,5 @@ TableHead.displayName = 'TableHead'
 export const TableCell = React.forwardRef<
   HTMLTableCellElement,
   React.TdHTMLAttributes<HTMLTableCellElement>
->(({ className, ...props }, ref) => (
-  <MantineTable.Td ref={ref} className={cn('align-middle', className)} {...props} />
-))
+>((props, ref) => <MantineTable.Td ref={ref} {...props} />)
 TableCell.displayName = 'TableCell'

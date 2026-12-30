@@ -139,7 +139,8 @@ export function buildChartSpec(
     name: m.label,
     data: result.rows.map((r) => num(r[m.key])),
     // combo: render the 2nd+ measures as lines on a secondary axis.
-    type: vizKey === 'combo' && i > 0 ? 'line' : cartesianType === 'line' ? 'line' : 'bar',
+    // Area is a filled line; only bar, row and combo's first measure are bars.
+    type: (vizKey === 'combo' && i > 0) || cartesianType !== 'bar' ? 'line' : 'bar',
     yAxisIndex: vizKey === 'combo' && i > 0 ? 1 : 0,
     areaStyle: cartesianType === 'area',
     pointColors: i === 0 ? pointColors : undefined,
