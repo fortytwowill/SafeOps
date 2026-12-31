@@ -75,10 +75,12 @@ export function RecordBehaviorPanel({
   templateId,
   initial,
   roles,
+  reviewDefault,
 }: {
   templateId: string
   initial?: RecordConfig
   roles: { key: string; name: string }[]
+  reviewDefault: boolean
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
@@ -94,7 +96,7 @@ export function RecordBehaviorPanel({
   const [unlockRoles, setUnlockRoles] = useState<Set<string>>(
     new Set(initial?.locking?.unlockRoles ?? []),
   )
-  const [tabReview, setTabReview] = useState<boolean>(initial?.tabs?.review ?? false)
+  const [tabReview, setTabReview] = useState<boolean>(initial?.tabs?.review ?? reviewDefault)
   const [tabComments, setTabComments] = useState<boolean>(initial?.tabs?.comments ?? true)
   const [tabAudit, setTabAudit] = useState<boolean>(initial?.tabs?.audit ?? true)
   const [pending, start] = useTransition()

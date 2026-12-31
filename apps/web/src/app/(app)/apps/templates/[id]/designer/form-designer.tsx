@@ -622,9 +622,19 @@ export function FormDesigner({
   function moveSection(sectionId: string, delta: -1 | 1) {
     update((draft) => {
       const i = draft.sections.findIndex((s) => s.id === sectionId)
-      const j = i + delta
-      if (i < 0 || j < 0 || j >= draft.sections.length) return draft
-      ;[draft.sections[i], draft.sections[j]] = [draft.sections[j]!, draft.sections[i]!]
+      if (i < 0) return draft
+      const tabs = draft.tabs ?? []
+      const tabId = tabs.length ? (draft.sections[i]!.tabId ?? tabs[0]!.id) : null
+      const siblings = draft.sections
+        .map((section, index) => ({ section, index }))
+        .filter(({ section }) => (tabId === null ? true : (section.tabId ?? tabs[0]!.id) === tabId))
+      const pos = siblings.findIndex(({ index }) => index === i)
+      const target = siblings[pos + delta]
+      if (!target) return draft
+      ;[draft.sections[i], draft.sections[target.index]] = [
+        draft.sections[target.index]!,
+        draft.sections[i]!,
+      ]
       return draft
     })
   }
@@ -885,6 +895,19 @@ export function FormDesigner({
                     templateId={templateId}
                     initial={recordConfig}
                     roles={roles}
+                    reviewDefault={
+                      schema.sections.some((section) =>
+                        section.fields.some((field) =>
+                          [
+                            'pass_fail_na',
+                            'rating',
+                            'yes_no_comment',
+                            'traffic_light',
+                            'matrix',
+                          ].includes(field.type),
+                        ),
+                      ) || (schema.workflow?.steps ?? []).some((step) => step.signatureRequired)
+                    }
                   />
                 ) : leftTab === 'list' ? (
                   <RecordListPanel
@@ -893,7 +916,11 @@ export function FormDesigner({
                     fields={listFields}
                   />
                 ) : leftTab === 'actions' ? (
-                  <RecordActionsPanel templateId={templateId} flows={flows} />
+                  <RecordActionsPanel
+                    templateId={templateId}
+                    flows={flows}
+                    onOpenFlows={() => setSurface('flows')}
+                  />
                 ) : leftTab === 'assignments' ? (
                   <AssignmentsPanel templateId={templateId} />
                 ) : leftTab === 'permissions' ? (
@@ -936,7 +963,7 @@ export function FormDesigner({
                             const targetSection =
                               selection.kind === 'section' || selection.kind === 'field'
                                 ? selection.sectionId
-                                : schema.sections[schema.sections.length - 1]?.id
+                                : visibleSections[visibleSections.length - 1]?.id
                             if (targetSection) addField(targetSection, t)
                           }}
                         />
@@ -1031,7 +1058,18 @@ export function FormDesigner({
                               locale={contentLocale}
                               defaultLocale={defaultLocale}
                               onChange={(steps) =>
-                                setSchema((s) => ({ ...s, workflow: { steps } }))
+                                setSchema((s) => {
+                                  const keys = new Set(steps.map((step) => step.key))
+                                  return {
+                                    ...s,
+                                    workflow: { steps },
+                                    sections: s.sections.map((section) =>
+                                      section.step && !keys.has(section.step)
+                                        ? { ...section, step: undefined }
+                                        : section,
+                                    ),
+                                  }
+                                })
                               }
                             />
                           ) : null
@@ -1943,7 +1981,13 @@ function FieldProperties({
         <Label className="text-xs">
           <GeneratedValue value="Move to section…" />
         </Label>
-        <Select value={sectionId} onChange={(event) => onMoveToSection(event.target.value)}>
+        <Select
+          value=""
+          onChange={(event) => {
+            if (event.target.value) onMoveToSection(event.target.value)
+          }}
+        >
+          <option value="">{'\u2014'}</option>
           {schema.sections
             .filter((section) => section.id !== sectionId)
             .map((section) => (
@@ -2123,8 +2167,15 @@ function FieldBasicTab({
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
-                checked={field.required ?? false}
-                onChange={(e) => onChange({ required: e.target.checked })}
+                checked={field.required ?? field.validation?.required ?? false}
+                onChange={(e) => {
+                  const validation = { ...(field.validation ?? {}) }
+                  delete validation.required
+                  onChange({
+                    required: e.target.checked,
+                    validation: Object.keys(validation).length ? validation : undefined,
+                  })
+                }}
               />
               <GeneratedText id="m_12fe2fe7a9ddad" />
             </label>
@@ -3235,8 +3286,15 @@ function FieldValidationTab({
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
-          checked={v.required ?? field.required ?? false}
-          onChange={(e) => set({ required: e.target.checked })}
+          checked={field.required ?? v.required ?? false}
+          onChange={(e) => {
+            const validation = { ...v }
+            delete validation.required
+            onChange({
+              required: e.target.checked,
+              validation: Object.keys(validation).length ? validation : undefined,
+            })
+          }}
         />
         <GeneratedText id="m_0316664a18ded7" />
       </label>
@@ -3677,7 +3735,8 @@ function TableConfigEditor({
           size="sm"
           variant="outline"
           onClick={() => {
-            const n = columns.length + 1
+            let n = columns.length + 1
+            while (columns.some((column) => column.key === `col_${n}`)) n += 1
             setColumns([...columns, { key: `col_${n}`, label: `Column ${n}`, type: 'text' }])
           }}
         >
