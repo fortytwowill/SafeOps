@@ -1,7 +1,7 @@
 // A lib-agnostic chart description for Insights visualizations.
-// The engine/registry build this from a query result; the single client ECharts
-// component maps it to an ECharts option. Keeping it echarts-free means neither
-// the engine nor the viz registry ever drags echarts into a bundle.
+// The engine/registry build this from a query result; the single client chart
+// component draws it. Keeping it library-free means neither the engine nor the
+// viz registry ever drags a chart library into a bundle.
 
 import type { FlatResult } from '../result'
 import type { VizSettings } from './registry'
@@ -139,7 +139,8 @@ export function buildChartSpec(
     name: m.label,
     data: result.rows.map((r) => num(r[m.key])),
     // combo: render the 2nd+ measures as lines on a secondary axis.
-    type: vizKey === 'combo' && i > 0 ? 'line' : cartesianType === 'line' ? 'line' : 'bar',
+    // Area is a filled line; only bar, row and combo's first measure are bars.
+    type: (vizKey === 'combo' && i > 0) || cartesianType !== 'bar' ? 'line' : 'bar',
     yAxisIndex: vizKey === 'combo' && i > 0 ? 1 : 0,
     areaStyle: cartesianType === 'area',
     pointColors: i === 0 ? pointColors : undefined,

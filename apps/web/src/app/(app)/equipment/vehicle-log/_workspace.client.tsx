@@ -38,7 +38,19 @@ import {
   Trash2,
   Zap,
 } from 'lucide-react'
-import { Badge, Button, Select, cn } from '@beaconhs/ui'
+import {
+  Badge,
+  Button,
+  Select,
+  cn,
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@beaconhs/ui'
 import { confirmDialog } from '@/lib/confirm'
 import { useReseededState } from '@/lib/use-reseeded-state'
 import type {
@@ -901,91 +913,80 @@ export function VehicleLogWorkspaceClient({
                 data-vlog-grid
                 className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm md:block dark:border-slate-800 dark:bg-slate-900"
               >
-                <table
+                <Table
+                  bare
                   className={cn(
                     'w-full border-collapse text-sm',
                     isOdometer ? 'min-w-[560px]' : 'min-w-[760px]',
                   )}
                 >
-                  <thead className="bg-slate-50 text-[11px] tracking-wide text-slate-500 uppercase dark:bg-slate-950 dark:text-slate-400">
+                  <TableHeader className="text-[11px]">
                     <GeneratedValue
                       value={
                         isOdometer ? (
                           <>
-                            <tr>
-                              <th rowSpan={2} className="w-24 px-3 py-2 text-left font-medium">
+                            <TableRow>
+                              <TableHead rowSpan={2} className="w-24 px-3 py-2 text-left">
                                 <GeneratedText id="m_0285c38761c540" />
-                              </th>
-                              <th
-                                colSpan={2}
-                                className="border-b border-slate-200/70 px-2 pt-2 pb-1 text-center font-semibold dark:border-slate-800"
-                              >
+                              </TableHead>
+                              <TableHead colSpan={2} className="px-2 pt-2 pb-1 text-center">
                                 <GeneratedText id="m_1813babf2bffab" />
-                              </th>
-                              <th
+                              </TableHead>
+                              <TableHead
                                 rowSpan={2}
-                                className={cn(
-                                  'w-32 px-2 py-2 text-right font-medium',
-                                  personalTint,
-                                )}
+                                className={cn('w-32 px-2 py-2 text-right', personalTint)}
                               >
                                 <GeneratedText id="m_129f7534dde503" />
-                              </th>
-                              <th rowSpan={2} className="w-28 px-3 py-2 text-right font-medium">
+                              </TableHead>
+                              <TableHead rowSpan={2} className="w-28 px-3 py-2 text-right">
                                 <GeneratedText id="m_037751db52c978" />
-                              </th>
-                            </tr>
-                            <tr>
-                              <th className="w-36 px-2 pt-1 pb-2 text-right font-medium">
+                              </TableHead>
+                            </TableRow>
+                            <TableRow>
+                              <TableHead className="w-36 px-2 pt-1 pb-2 text-right">
                                 <GeneratedText id="m_144de7fabb13dc" />
-                              </th>
-                              <th className="w-36 px-2 pt-1 pb-2 text-right font-medium">
+                              </TableHead>
+                              <TableHead className="w-36 px-2 pt-1 pb-2 text-right">
                                 <GeneratedText id="m_0459a16054e623" />
-                              </th>
-                            </tr>
+                              </TableHead>
+                            </TableRow>
                           </>
                         ) : (
                           <>
-                            <tr>
-                              <th rowSpan={2} className="w-24 px-3 py-2 text-left font-medium">
+                            <TableRow>
+                              <TableHead rowSpan={2} className="w-24 px-3 py-2 text-left">
                                 <GeneratedText id="m_0285c38761c540" />
-                              </th>
-                              <th
-                                colSpan={3}
-                                className="border-b border-slate-200/70 px-2 pt-2 pb-1 text-center font-semibold dark:border-slate-800"
-                              >
+                              </TableHead>
+                              <TableHead colSpan={3} className="px-2 pt-2 pb-1 text-center">
                                 <GeneratedText id="m_1b346fbac4521e" />
-                              </th>
-                              <th
+                              </TableHead>
+                              <TableHead
                                 rowSpan={2}
-                                className={cn(
-                                  'w-32 px-2 py-2 text-right font-medium',
-                                  personalTint,
-                                )}
+                                className={cn('w-32 px-2 py-2 text-right', personalTint)}
                               >
                                 <GeneratedText id="m_129f7534dde503" />
-                              </th>
-                              <th rowSpan={2} className="w-28 px-3 py-2 text-right font-medium">
+                              </TableHead>
+                              <TableHead rowSpan={2} className="w-28 px-3 py-2 text-right">
                                 <GeneratedText id="m_037751db52c978" />
-                              </th>
-                            </tr>
-                            <tr>
-                              <th className="px-2 pt-1 pb-2 text-left font-medium">
+                              </TableHead>
+                            </TableRow>
+                            <TableRow>
+                              <TableHead className="px-2 pt-1 pb-2 text-left">
                                 <GeneratedText id="m_09ec32e549824e" />
-                              </th>
-                              <th className="w-52 px-2 pt-1 pb-2 text-left font-medium">
+                              </TableHead>
+                              <TableHead className="w-52 px-2 pt-1 pb-2 text-left">
                                 <GeneratedText id="m_1e9064554bf894" />
-                              </th>
-                              <th className="w-28 px-2 pt-1 pb-2 text-right font-medium">
+                              </TableHead>
+                              <TableHead className="w-28 px-2 pt-1 pb-2 text-right">
                                 <GeneratedText id="m_0113080e78fdc5" />
-                              </th>
-                            </tr>
+                              </TableHead>
+                            </TableRow>
                           </>
                         )
                       }
                     />
-                  </thead>
-                  <tbody>
+                  </TableHeader>
+                  <TableBody>
                     <GeneratedValue
                       value={workspace.rows.map((row, index) => {
                         const draft = drafts[row.date] ?? cloneDraft(row.entry, workspace.mode)
@@ -1016,43 +1017,45 @@ export function VehicleLogWorkspaceClient({
                         )
                       })}
                     />
-                  </tbody>
-                  <tfoot className="border-t border-slate-200 bg-slate-50 text-sm font-semibold dark:border-slate-800 dark:bg-slate-950">
-                    <tr>
+                  </TableBody>
+                  <TableFooter className="border-t border-(--table-border-color) text-sm font-semibold">
+                    <TableRow>
                       <GeneratedValue
                         value={
                           isOdometer ? (
-                            <td
+                            <TableCell
                               colSpan={3}
                               className="px-3 py-2.5 text-right text-[11px] tracking-wide text-slate-500 uppercase dark:text-slate-400"
                             >
                               <GeneratedText id="m_07f605af5a8c18" />
-                            </td>
+                            </TableCell>
                           ) : (
                             <>
-                              <td
+                              <TableCell
                                 colSpan={3}
                                 className="px-3 py-2.5 text-right text-[11px] tracking-wide text-slate-500 uppercase dark:text-slate-400"
                               >
                                 <GeneratedText id="m_07f605af5a8c18" />
-                              </td>
-                              <td className="px-2 py-2.5 text-right tabular-nums">
+                              </TableCell>
+                              <TableCell className="px-2 py-2.5 text-right tabular-nums">
                                 <GeneratedValue value={formatKm(computed.business, intlTag)} />
-                              </td>
+                              </TableCell>
                             </>
                           )
                         }
                       />
-                      <td className={cn('px-2 py-2.5 text-right tabular-nums', personalTint)}>
+                      <TableCell
+                        className={cn('px-2 py-2.5 text-right tabular-nums', personalTint)}
+                      >
                         <GeneratedValue value={formatKm(computed.personal, intlTag)} />
-                      </td>
-                      <td className="px-3 py-2.5 text-right tabular-nums">
+                      </TableCell>
+                      <TableCell className="px-3 py-2.5 text-right tabular-nums">
                         <GeneratedValue value={formatKm(computed.grand, intlTag)} />{' '}
                         <GeneratedText id="m_052eec8e5ae8ca" />
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
+                </Table>
               </div>
 
               {/* Mobile: one card per day, large touch targets. */}
@@ -1336,13 +1339,8 @@ function VehicleLogTableRow({
   const endInvalid = endBelowStart(draft, prevEnd)
   return (
     <>
-      <tr
-        className={cn(
-          'border-t border-slate-100 dark:border-slate-800',
-          row.isWeekend && 'bg-slate-50/70 dark:bg-slate-950/40',
-        )}
-      >
-        <td className="px-3 py-1">
+      <TableRow className={cn(row.isWeekend && 'bg-slate-50/70 dark:bg-slate-950/40')}>
+        <TableCell className="px-3 py-1">
           <div className="flex items-center gap-1.5">
             <span className="w-6 text-sm font-semibold text-slate-900 tabular-nums dark:text-slate-100">
               <GeneratedValue value={row.day} />
@@ -1352,12 +1350,12 @@ function VehicleLogTableRow({
             </span>
             <RowStatus state={state} importStatus={draft.importStatus} />
           </div>
-        </td>
+        </TableCell>
         <GeneratedValue
           value={
             mode === 'odometer' ? (
               <>
-                <td className="px-1 py-1">
+                <TableCell className="px-1 py-1">
                   <KmInput
                     value={
                       draft.startOdometerCarried
@@ -1384,8 +1382,8 @@ function VehicleLogTableRow({
                       })
                     }
                   />
-                </td>
-                <td className="px-1 py-1">
+                </TableCell>
+                <TableCell className="px-1 py-1">
                   <KmInput
                     value={draft.endOdometer}
                     onValue={(v) => updateDraft(row.date, { endOdometer: v })}
@@ -1396,11 +1394,11 @@ function VehicleLogTableRow({
                     invalid={endInvalid}
                     title={tGenerated('m_050a89c0ade550')}
                   />
-                </td>
+                </TableCell>
               </>
             ) : (
               <>
-                <td className="px-1 py-1">
+                <TableCell className="px-1 py-1">
                   <Select
                     value={draft.siteOrgUnitId ?? ''}
                     onChange={(e) =>
@@ -1421,8 +1419,8 @@ function VehicleLogTableRow({
                       </option>
                     ))}
                   </Select>
-                </td>
-                <td className="px-1 py-1">
+                </TableCell>
+                <TableCell className="px-1 py-1">
                   <TextCell
                     value={draft.otherDestination ?? ''}
                     onValue={(v) => updateDraft(row.date, { otherDestination: v })}
@@ -1432,8 +1430,8 @@ function VehicleLogTableRow({
                     disabled={!canEdit}
                     placeholder="—"
                   />
-                </td>
-                <td className="px-1 py-1">
+                </TableCell>
+                <TableCell className="px-1 py-1">
                   <KmInput
                     value={draft.businessKm}
                     onValue={(v) => updateDraft(row.date, { businessKm: v })}
@@ -1442,12 +1440,12 @@ function VehicleLogTableRow({
                     idx={index}
                     disabled={!canEdit}
                   />
-                </td>
+                </TableCell>
               </>
             )
           }
         />
-        <td className={cn('px-1 py-1', personalTint)}>
+        <TableCell className={cn('px-1 py-1', personalTint)}>
           <KmInput
             value={draft.personalKm}
             onValue={(v) => updateDraft(row.date, { personalKm: v })}
@@ -1456,8 +1454,8 @@ function VehicleLogTableRow({
             idx={index}
             disabled={!canEdit}
           />
-        </td>
-        <td className="px-3 py-1 text-right">
+        </TableCell>
+        <TableCell className="px-3 py-1 text-right">
           <span
             className={cn(
               'text-sm font-semibold tabular-nums',
@@ -1468,16 +1466,16 @@ function VehicleLogTableRow({
           >
             <GeneratedValue value={total != null ? formatKm(total, intlTag) : '—'} />
           </span>
-        </td>
-      </tr>
+        </TableCell>
+      </TableRow>
       <GeneratedValue
         value={
           error ? (
-            <tr>
-              <td colSpan={colCount} className="px-3 pb-1.5 text-xs text-red-600">
+            <TableRow>
+              <TableCell colSpan={colCount} className="px-3 pb-1.5 text-xs text-red-600">
                 <GeneratedValue value={error} />
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ) : null
         }
       />

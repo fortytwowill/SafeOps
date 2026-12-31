@@ -124,7 +124,7 @@ By hand: complete one inspection, hazard assessment, corrective action, Builder 
 - Decide whether new tenants receive the Toolbox Talk app. Only the local seed adds it.
 - Decide whether to move queues to PostgreSQL. [ADR 0004](../adr/0004-move-queues-to-the-bullmq-postgresql-backend.md) is proposed and not started.
 - Rank the launch features. Nothing is marked as optional today.
-- Move `@beaconhs/ui` to Mantine ([ADR 0015](../adr/0015-render-the-ui-kit-with-mantine.md)). Done: provider, theme and CSS layers. Left: form fields, display components, tables, selects.
+- Move `@beaconhs/ui` to Mantine ([ADR 0015](../adr/0015-render-the-ui-kit-with-mantine.md)). Done: provider, theme, CSS layers, buttons and labels; inputs use the theme's look on native elements; select boxes run on Mantine `Combobox`; badges, alerts, empty states, cards and skeletons use Mantine's look in SafeOps colours; tables, including record lists, data-entry grids and the Insights data and pivot tables, use the kit's `Table`; the Insights graphs use `@mantine/charts`.
 
 ## Step 5: errors, security and speed
 

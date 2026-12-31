@@ -65,6 +65,32 @@ it('searches displayed employee/job numbers and resets the results scroll withou
   await input('4271')
   expect(document.querySelector('[aria-selected="true"]')?.textContent).toContain('Worker Example')
 })
+it('highlights the first row again after the search is cleared', async () => {
+  const change = vi.fn()
+  await act(async () =>
+    root.render(
+      <SearchSelect
+        value="job"
+        onChange={change}
+        searchable
+        options={[
+          { value: 'worker', label: 'Worker Example' },
+          { value: 'job', label: 'Platform maintenance' },
+        ]}
+      />,
+    ),
+  )
+  await act(async () => container.querySelector('button')!.click())
+  await input('Platform')
+  await input('')
+  await act(async () => {
+    document
+      .querySelector('input')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }))
+  })
+  expect(change).toHaveBeenCalledWith('worker')
+})
+
 it('keeps the entire mobile sheet inside the visible screen as the keyboard opens and closes', async () => {
   await act(async () =>
     root.render(

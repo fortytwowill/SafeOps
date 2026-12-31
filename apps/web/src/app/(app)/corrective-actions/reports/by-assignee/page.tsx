@@ -4,7 +4,17 @@ import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 import Link from 'next/link'
 import { Users } from 'lucide-react'
 import { and, count, eq, isNull, sql } from 'drizzle-orm'
-import { Badge, EmptyState, PageHeader } from '@beaconhs/ui'
+import {
+  Badge,
+  EmptyState,
+  PageHeader,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from '@beaconhs/ui'
 import { correctiveActions, tenantUsers, users as user } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
@@ -248,10 +258,10 @@ export default async function ByAssigneeReport({
               )}
             />
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/60 text-left text-xs tracking-wide text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
+            <div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
                     <SortTh
                       basePath={BASE}
                       currentParams={sp}
@@ -283,15 +293,15 @@ export default async function ByAssigneeReport({
                     >
                       <GeneratedText id="m_107ab58c3c38bc" />
                     </SortTh>
-                    <th className="px-4 py-2 text-right">
+                    <TableHead className="text-right">
                       <GeneratedText id="m_1a03b06872ffd9" />
-                    </th>
-                    <th className="px-4 py-2 text-right">
+                    </TableHead>
+                    <TableHead className="text-right">
                       <GeneratedText id="m_1deef014073435" />
-                    </th>
-                    <th className="px-4 py-2 text-right">
+                    </TableHead>
+                    <TableHead className="text-right">
                       <GeneratedText id="m_003ea77d773d2d" />
-                    </th>
+                    </TableHead>
                     <SortTh
                       basePath={BASE}
                       currentParams={sp}
@@ -325,16 +335,13 @@ export default async function ByAssigneeReport({
                     >
                       <GeneratedText id="m_15581e2e7c5544" />
                     </SortTh>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   <GeneratedValue
                     value={pageRows.map((s) => (
-                      <tr
-                        key={s.ownerId ?? 'unassigned'}
-                        className="hover:bg-slate-50/50 dark:hover:bg-slate-800/60"
-                      >
-                        <td className="px-4 py-2">
+                      <TableRow key={s.ownerId ?? 'unassigned'}>
+                        <TableCell>
                           <div className="text-slate-900 dark:text-slate-100">
                             <GeneratedValue
                               value={
@@ -362,38 +369,38 @@ export default async function ByAssigneeReport({
                               ) : null
                             }
                           />
-                        </td>
-                        <td className="px-4 py-2 text-right font-mono text-xs">
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs">
                           <GeneratedValue value={s.total} />
-                        </td>
-                        <td className="px-4 py-2 text-right font-mono text-xs">
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs">
                           <GeneratedValue value={s.open} />
-                        </td>
-                        <td className="px-4 py-2 text-right font-mono text-xs">
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs">
                           <GeneratedValue value={s.inProgress} />
-                        </td>
-                        <td className="px-4 py-2 text-right font-mono text-xs">
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs">
                           <GeneratedValue value={s.pendingVerification} />
-                        </td>
-                        <td className="px-4 py-2 text-right font-mono text-xs text-emerald-700 dark:text-emerald-400">
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs text-emerald-700 dark:text-emerald-400">
                           <GeneratedValue value={s.closed} />
-                        </td>
-                        <td
-                          className={`px-4 py-2 text-right font-mono text-xs ${s.overdue > 0 ? 'font-medium text-red-700 dark:text-red-400' : ''}`}
+                        </TableCell>
+                        <TableCell
+                          className={`text-right font-mono text-xs ${s.overdue > 0 ? 'font-medium text-red-700 dark:text-red-400' : ''}`}
                         >
                           <GeneratedValue value={s.overdue} />
-                        </td>
-                        <td className="px-4 py-2 text-right">
+                        </TableCell>
+                        <TableCell className="text-right">
                           <CompletionBar value={s.completionRate} />
-                        </td>
-                        <td className="px-4 py-2 text-right font-mono text-xs text-slate-700 dark:text-slate-300">
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs text-slate-700 dark:text-slate-300">
                           <GeneratedValue value={s.avgDaysToClose ?? '—'} />
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
                   />
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )
         }

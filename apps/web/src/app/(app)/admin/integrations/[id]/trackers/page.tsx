@@ -10,7 +10,19 @@ import {
 } from '@beaconhs/db/schema'
 import { assertCan } from '@beaconhs/tenant'
 import { getConnector } from '@beaconhs/sync'
-import { Badge, Card, CardContent, CardHeader, CardTitle } from '@beaconhs/ui'
+import {
+  Badge,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from '@beaconhs/ui'
 import { requireRequestContext } from '@/lib/auth'
 import { formatDateTime } from '@/lib/datetime'
 import { isUuid, parseListParams, pickString } from '@/lib/list-params'
@@ -180,31 +192,28 @@ export default async function TrackerAssignmentsPage({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-700">
-                    <th className="p-2">
+            <div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>
                       <GeneratedValue value={'Source asset'} />
-                    </th>
-                    <th className="p-2">
+                    </TableHead>
+                    <TableHead>
                       <GeneratedValue value={'Device'} />
-                    </th>
-                    <th className="p-2">
+                    </TableHead>
+                    <TableHead>
                       <GeneratedValue value={'Health / last contact'} />
-                    </th>
-                    <th className="p-2">
+                    </TableHead>
+                    <TableHead>
                       <GeneratedValue value={'Equipment assignment'} />
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {data.rows.map(({ asset, item, health }) => (
-                    <tr
-                      key={asset.id}
-                      className="border-b border-slate-100 align-top dark:border-slate-800"
-                    >
-                      <td className="p-2">
+                    <TableRow key={asset.id} className="align-top">
+                      <TableCell>
                         <Link
                           href={`${basePath}/${asset.id}`}
                           className="text-teal-700 hover:underline dark:text-teal-400"
@@ -212,18 +221,18 @@ export default async function TrackerAssignmentsPage({
                           {asset.name}
                         </Link>
                         {asset.vin ? <p className="text-xs text-slate-500">{asset.vin}</p> : null}
-                      </td>
-                      <td className="p-2">
+                      </TableCell>
+                      <TableCell>
                         <GeneratedValue value={asset.deviceModels.join(', ') || 'No device'} />
                         <p className="text-xs text-slate-500">{asset.deviceSerials.join(', ')}</p>
-                      </td>
-                      <td className="space-y-1 p-2">
+                      </TableCell>
+                      <TableCell className="space-y-1">
                         <Badge>
                           <GeneratedValue value={TELEMETRY_HEALTH_LABELS[health]} />
                         </Badge>
                         <p className="text-xs">{time(asset.lastReportedAt)}</p>
-                      </td>
-                      <td className="p-2">
+                      </TableCell>
+                      <TableCell>
                         <TrackerBinding
                           key={`${asset.id}:${asset.itemId}:${asset.excluded}`}
                           trackerId={asset.id}
@@ -232,22 +241,22 @@ export default async function TrackerAssignmentsPage({
                           excluded={asset.excluded}
                           suggestion={data.suggestions.get(asset.id) ?? null}
                         />
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
                   {!data.rows.length ? (
-                    <tr>
-                      <td colSpan={4} className="p-6 text-center text-slate-500">
+                    <TableRow>
+                      <TableCell colSpan={4} className="p-6 text-center text-slate-500">
                         <GeneratedValue
                           value={
                             'No trackers match. Save credentials and use Run now on the integration to retrieve its inventory.'
                           }
                         />
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : null}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
             <Pagination
               basePath={basePath}

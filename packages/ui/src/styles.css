@@ -39,29 +39,11 @@
 
 /* --- Shared utility keyframes ------------------------------------------- */
 
-@keyframes bhs-shimmer {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
-}
-
-/* Skeleton shimmer sweep. Looped, 1.5s, respects prefers-reduced-motion. */
-.bhs-shimmer::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
-  animation: bhs-shimmer 1.5s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bhs-shimmer::after {
-    animation: none;
-    display: none;
+/* Mantine sets a fixed badge line height. A caller's text size drops the badge's
+   `leading-tight`, so fall back to the inherited one; utilities still win. */
+@layer components {
+  .bhs-badge {
+    line-height: inherit;
   }
 }
 

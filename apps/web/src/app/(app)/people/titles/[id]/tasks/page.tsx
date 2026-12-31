@@ -25,6 +25,12 @@ import {
   Input,
   Label,
   Textarea,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
 } from '@beaconhs/ui'
 import {
   jobTitleTaskAcknowledgments,
@@ -618,18 +624,18 @@ export default async function TitleTasksPage({
                           />
                         </p>
                       ) : (
-                        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
-                          <table className="w-full text-xs">
-                            <thead>
-                              <tr className="border-b border-slate-200 text-left dark:border-slate-800">
-                                <th className="sticky left-0 z-10 bg-white px-2 py-2 font-semibold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                        <div>
+                          <Table className="text-xs">
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead className="sticky left-0 z-10 bg-white dark:bg-slate-900">
                                   <GeneratedText id="m_12e926c9216094" />
-                                </th>
+                                </TableHead>
                                 <GeneratedValue
                                   value={tasks.map((t, i) => (
-                                    <th
+                                    <TableHead
                                       key={t.id}
-                                      className="px-1 py-2 text-center font-normal text-slate-500 dark:text-slate-400"
+                                      className="text-center font-normal"
                                       title={tGeneratedValue(t.task)}
                                     >
                                       <div className="rotate-180 text-[10px] [writing-mode:vertical-rl]">
@@ -639,24 +645,21 @@ export default async function TitleTasksPage({
                                         .<GeneratedValue value={' '} />
                                         <GeneratedValue value={t.task.slice(0, 40)} />
                                       </div>
-                                    </th>
+                                    </TableHead>
                                   ))}
                                 />
-                                <th className="px-2 py-2 text-right font-semibold text-slate-500 dark:text-slate-400">
+                                <TableHead className="text-right">
                                   <GeneratedText id="m_00609f822e0571" />
-                                </th>
-                              </tr>
-                            </thead>
-                            <tbody>
+                                </TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
                               <GeneratedValue
                                 value={assignments.map(({ person }) => {
                                   const done = perPersonComplete.get(person.id) ?? 0
                                   return (
-                                    <tr
-                                      key={person.id}
-                                      className="border-b border-slate-100 dark:border-slate-800"
-                                    >
-                                      <td className="sticky left-0 z-10 bg-white px-2 py-1 dark:bg-slate-900">
+                                    <TableRow key={person.id}>
+                                      <TableCell className="sticky left-0 z-10 bg-white dark:bg-slate-900">
                                         <Link
                                           href={`/people/${person.id}?tab=title`}
                                           className="font-medium hover:underline"
@@ -664,12 +667,12 @@ export default async function TitleTasksPage({
                                           <GeneratedValue value={person.lastName} />,{' '}
                                           <GeneratedValue value={person.firstName} />
                                         </Link>
-                                      </td>
+                                      </TableCell>
                                       <GeneratedValue
                                         value={tasks.map((t) => {
                                           const ack = ackMap.get(`${t.id}|${person.id}`)
                                           return (
-                                            <td key={t.id} className="px-1 py-1 text-center">
+                                            <TableCell key={t.id} className="text-center">
                                               {ack ? (
                                                 <form
                                                   action={revokeTitleTaskAck}
@@ -715,24 +718,24 @@ export default async function TitleTasksPage({
                                                   </button>
                                                 </form>
                                               )}
-                                            </td>
+                                            </TableCell>
                                           )
                                         })}
                                       />
-                                      <td className="px-2 py-1 text-right">
+                                      <TableCell className="text-right">
                                         <Badge
                                           variant={done === taskCount ? 'success' : 'secondary'}
                                         >
                                           <GeneratedValue value={done} />/
                                           <GeneratedValue value={taskCount} />
                                         </Badge>
-                                      </td>
-                                    </tr>
+                                      </TableCell>
+                                    </TableRow>
                                   )
                                 })}
                               />
-                            </tbody>
-                          </table>
+                            </TableBody>
+                          </Table>
                         </div>
                       )
                     }

@@ -17,7 +17,18 @@ import {
   or,
   type SQL,
 } from 'drizzle-orm'
-import { Badge, Button, DetailHeader, EmptyState } from '@beaconhs/ui'
+import {
+  Badge,
+  Button,
+  DetailHeader,
+  EmptyState,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from '@beaconhs/ui'
 import { roleAssignments, roles, tenantUsers, users as user } from '@beaconhs/db/schema'
 import { can } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
@@ -265,10 +276,10 @@ export default async function AdminUsersPage({
                 </MobileCardList>
 
                 {/* Tablet/desktop: sortable table. */}
-                <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white sm:block dark:border-slate-800 dark:bg-slate-900">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50/60 text-left text-xs tracking-wide text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
+                <div className="hidden sm:block">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
                         <SortTh column="name" {...sortProps}>
                           <GeneratedText id="m_02b18d5c7f6f2d" />
                         </SortTh>
@@ -278,22 +289,19 @@ export default async function AdminUsersPage({
                         <SortTh column="status" {...sortProps}>
                           <GeneratedText id="m_0b9da892d6faf0" />
                         </SortTh>
-                        <th className="px-3 py-2">
+                        <TableHead>
                           <GeneratedText id="m_1ed71c1e30c002" />
-                        </th>
+                        </TableHead>
                         <SortTh column="joined" {...sortProps}>
                           <GeneratedText id="m_00b9a2f359be11" />
                         </SortTh>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       <GeneratedValue
                         value={rows.map((r) => (
-                          <tr
-                            key={r.membershipId}
-                            className="hover:bg-slate-50/50 dark:hover:bg-slate-800/60"
-                          >
-                            <td className="px-3 py-2">
+                          <TableRow key={r.membershipId}>
+                            <TableCell>
                               <Link
                                 href={`/admin/users/${r.membershipId}` as any}
                                 className="font-medium text-slate-900 hover:underline dark:text-slate-100"
@@ -309,16 +317,16 @@ export default async function AdminUsersPage({
                                   ) : null
                                 }
                               />
-                            </td>
-                            <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
+                            </TableCell>
+                            <TableCell className="text-slate-600 dark:text-slate-400">
                               <GeneratedValue value={r.email} />
-                            </td>
-                            <td className="px-3 py-2">
+                            </TableCell>
+                            <TableCell>
                               <Badge variant={statusVariant(r.status)}>
                                 <EnumLabel value={r.status} />
                               </Badge>
-                            </td>
-                            <td className="px-3 py-2">
+                            </TableCell>
+                            <TableCell>
                               <div className="flex flex-wrap gap-1">
                                 <GeneratedValue
                                   value={
@@ -336,8 +344,8 @@ export default async function AdminUsersPage({
                                   }
                                 />
                               </div>
-                            </td>
-                            <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
+                            </TableCell>
+                            <TableCell className="text-slate-600 dark:text-slate-400">
                               <GeneratedValue
                                 value={
                                   r.joinedAt
@@ -345,12 +353,12 @@ export default async function AdminUsersPage({
                                     : '—'
                                 }
                               />
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         ))}
                       />
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               </>
             )

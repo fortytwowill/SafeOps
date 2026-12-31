@@ -14,7 +14,7 @@ import { GeneratedText } from '@/i18n/generated'
 
 import { useMemo, useState, useTransition } from 'react'
 import { Loader2, Save } from 'lucide-react'
-import { Button } from '@beaconhs/ui'
+import { Button, Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@beaconhs/ui'
 import { toast } from '@/lib/toast'
 import {
   CATEGORY_LABELS,
@@ -73,42 +73,42 @@ export function PreferencesForm({ initial }: { initial: Cell[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs tracking-wider text-slate-500 uppercase dark:bg-slate-800 dark:text-slate-400">
-            <tr>
-              <th className="px-4 py-3 font-medium">
+      <div className="shadow-sm">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>
                 <GeneratedText id="m_108b41637f364f" />
-              </th>
+              </TableHead>
               <GeneratedValue
                 value={NOTIFICATION_CHANNELS.map((ch) => (
-                  <th key={ch} className="px-4 py-3 text-center font-medium">
+                  <TableHead key={ch} className="text-center">
                     <GeneratedValue value={CHANNEL_LABELS[ch]} />
-                  </th>
+                  </TableHead>
                 ))}
               />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             <GeneratedValue
               value={NOTIFICATION_CATEGORIES.map((category) => {
                 const meta = CATEGORY_LABELS[category]
                 return (
-                  <tr key={category}>
-                    <td className="px-4 py-3 align-top">
+                  <TableRow key={category}>
+                    <TableCell className="align-top">
                       <div className="font-medium text-slate-900 dark:text-slate-100">
                         <GeneratedValue value={meta.title} />
                       </div>
                       <div className="text-xs text-slate-500 dark:text-slate-400">
                         <GeneratedValue value={meta.description} />
                       </div>
-                    </td>
+                    </TableCell>
                     <GeneratedValue
                       value={NOTIFICATION_CHANNELS.map((channel) => {
                         const key = `${category}:${channel}`
                         const checked = state[key] ?? true
                         return (
-                          <td key={channel} className="px-4 py-3 text-center align-top">
+                          <TableCell key={channel} className="text-center align-top">
                             <label className="inline-flex cursor-pointer items-center justify-center">
                               <input
                                 type="checkbox"
@@ -121,16 +121,16 @@ export function PreferencesForm({ initial }: { initial: Cell[] }) {
                                 })}
                               />
                             </label>
-                          </td>
+                          </TableCell>
                         )
                       })}
                     />
-                  </tr>
+                  </TableRow>
                 )
               })}
             />
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
       <div className="flex items-center justify-between gap-3">

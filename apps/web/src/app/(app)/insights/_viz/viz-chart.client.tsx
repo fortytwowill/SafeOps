@@ -1,43 +1,13 @@
 'use client'
 
-// The ONE ECharts importer for Insights. Consumes a lib-agnostic VizChartSpec
-// (built by @beaconhs/analytics, echarts-free) and maps it to an ECharts option.
-// Tree-shaken echarts/core + SVG renderer. Types-only import of the spec keeps
-// the analytics engine out of the client bundle.
+// The ONE chart-library importer for Insights. Consumes a lib-agnostic
+// VizChartSpec (built by @beaconhs/analytics, chart-library free) and draws it
+// with @mantine/charts (ADR 0015). Types-only import of the spec keeps the
+// analytics engine out of the client bundle.
 
-import { useEffect, useRef } from 'react'
-import * as echarts from 'echarts/core'
-import {
-  BarChart,
-  FunnelChart,
-  GaugeChart,
-  LineChart,
-  PieChart,
-  ScatterChart,
-} from 'echarts/charts'
-import {
-  GridComponent,
-  LegendComponent,
-  MarkLineComponent,
-  TooltipComponent,
-} from 'echarts/components'
-import { SVGRenderer } from 'echarts/renderers'
+import { BarChart, CompositeChart, FunnelChart, GaugeChart, PieChart } from '@mantine/charts'
 import type { VizChartSpec } from '@beaconhs/analytics'
-import { useTheme } from '@/components/theme-provider'
-
-echarts.use([
-  BarChart,
-  LineChart,
-  PieChart,
-  ScatterChart,
-  FunnelChart,
-  GaugeChart,
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-  MarkLineComponent,
-  SVGRenderer,
-])
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 const PALETTE = [
   '#0f766e',
@@ -50,233 +20,209 @@ const PALETTE = [
   '#06b6d4',
   '#a855f7',
 ]
-const AXIS_TEXT = '#94a3b8'
-const SPLIT_LINE = 'rgba(148, 163, 184, 0.18)'
+const colorAt = (i: number) => PALETTE[i % PALETTE.length]!
+
+// Pie and funnel charts have a fixed pixel size by default; this fills the card.
+const FILL = { '--chart-size': '100%' } as React.CSSProperties
+
+// Recharts legends cannot page, so a long one scrolls instead of covering the plot.
+const LEGEND = {
+  verticalAlign: 'bottom' as const,
+  wrapperStyle: { maxHeight: 72, overflowY: 'auto' as const },
+}
+
+function isBarOnly(spec: VizChartSpec): boolean {
+  const fallback = spec.cartesianType === 'line' || spec.cartesianType === 'area' ? 'line' : 'bar'
+  return spec.kind === 'cartesian' && spec.series.every((s) => (s.type ?? fallback) === 'bar')
+}
+
+/** One row per category. Series are keyed by position, since labels may contain dots. */
+export function chartRows(spec: VizChartSpec): Record<string, unknown>[] {
+  const first = spec.series[0]
+  // Per-category colours apply to single-series bar charts only.
+  const colored = isBarOnly(spec) && (first?.pointColors != null || spec.colorByPoint === true)
+  return spec.xLabels.map((x, i) => {
+    const row: Record<string, unknown> = { x }
+    spec.series.forEach((s, n) => {
+      row[`s${n}`] = s.data[i] ?? null
+    })
+    if (colored) row.color = first?.pointColors?.[i] ?? colorAt(i)
+    return row
+  })
+}
+
+/** Pie and funnel slices, coloured by position. */
+export function chartSlices(spec: VizChartSpec) {
+  return spec.xLabels.map((name, i) => ({
+    key: i,
+    name,
+    value: spec.series[0]?.data[i] ?? 0,
+    color: colorAt(i),
+  }))
+}
+
+function truncate(max: number) {
+  return (value: unknown) => {
+    const text = String(value)
+    return text.length > max ? `${text.slice(0, max - 1)}…` : text
+  }
+}
 
 export function VizChart({
   spec,
-  height,
   donut = false,
 }: {
   spec: VizChartSpec
-  height?: number
   /** Pie family: render with a hollow centre (the 'donut' viz type). */
   donut?: boolean
 }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const dark = useTheme().resolvedTheme === 'dark'
+  const intlTag = useIntlLocale()
+  const format = (value: number) => value.toLocaleString(intlTag)
 
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const chart = echarts.init(el, undefined, { renderer: 'svg' })
-    chart.setOption(buildOption(spec, donut, dark))
-    const ro = new ResizeObserver(() => chart.resize())
-    ro.observe(el)
-    return () => {
-      ro.disconnect()
-      chart.dispose()
-    }
-  }, [spec, donut, dark])
-
-  return <div ref={ref} style={height ? { height } : undefined} className="h-full min-h-0 w-full" />
+  return <div className="h-full min-h-0 w-full">{draw(spec, donut, format)}</div>
 }
 
-function buildOption(spec: VizChartSpec, donut: boolean, dark: boolean): echarts.EChartsCoreOption {
-  const multi = spec.series.length > 1
-  const base: echarts.EChartsCoreOption = {
-    color: PALETTE,
-    textStyle: { fontFamily: 'inherit' },
-    tooltip: {
-      trigger: spec.kind === 'cartesian' || spec.kind === 'scatter' ? 'axis' : 'item',
-      ...(dark
-        ? {
-            backgroundColor: '#0f172a',
-            borderColor: '#334155',
-            textStyle: { color: '#e2e8f0' },
-          }
-        : {}),
-    },
-    legend:
-      multi || spec.kind === 'pie'
-        ? {
-            bottom: 0,
-            type: 'scroll',
-            textStyle: { color: AXIS_TEXT, fontSize: 11 },
-            icon: 'circle',
-            itemWidth: 8,
-            itemHeight: 8,
-          }
-        : undefined,
-  }
-
+function draw(spec: VizChartSpec, donut: boolean, format: (value: number) => string) {
   if (spec.kind === 'pie') {
-    return {
-      ...base,
-      series: [
-        {
-          type: 'pie',
-          radius: donut ? ['52%', '78%'] : '74%',
-          center: ['50%', '46%'],
-          itemStyle: { borderRadius: 4, borderColor: 'transparent', borderWidth: 2 },
-          label: { show: false },
-          data: spec.xLabels.map((name, i) => ({ name, value: spec.series[0]?.data[i] ?? 0 })),
-        },
-      ],
-    }
+    return (
+      <PieChart
+        data={chartSlices(spec)}
+        h="100%"
+        w="100%"
+        style={FILL}
+        withTooltip
+        withLegend
+        legendProps={LEGEND}
+        tooltipDataSource="segment"
+        valueFormatter={format}
+        pieProps={{
+          innerRadius: donut ? '52%' : 0,
+          outerRadius: donut ? '78%' : '74%',
+          cornerRadius: 4,
+        }}
+      />
+    )
   }
 
   if (spec.kind === 'funnel') {
-    return {
-      ...base,
-      series: [
-        {
-          type: 'funnel',
-          left: 8,
-          right: 8,
-          label: { color: AXIS_TEXT, fontSize: 11 },
-          data: spec.xLabels.map((name, i) => ({ name, value: spec.series[0]?.data[i] ?? 0 })),
-        },
-      ],
-    }
+    return (
+      <FunnelChart
+        data={chartSlices(spec).sort((a, b) => b.value - a.value)}
+        h="100%"
+        w="100%"
+        style={FILL}
+        withLegend
+        legendProps={LEGEND}
+        withLabels
+        labelsPosition="inside"
+        tooltipDataSource="segment"
+        valueFormatter={format}
+      />
+    )
   }
 
   if (spec.kind === 'gauge') {
     const g = spec.gauge ?? { value: 0, min: 0, max: 100 }
-    return {
-      series: [
-        {
-          type: 'gauge',
-          min: g.min,
-          max: g.max,
-          progress: { show: true, width: 14 },
-          axisLine: { lineStyle: { width: 14 } },
-          detail: {
-            valueAnimation: true,
-            fontSize: 22,
-            color: 'inherit',
-            offsetCenter: [0, '70%'],
-          },
-          data: [{ value: g.value }],
-        },
-      ],
-    }
+    // The value is drawn outside the SVG: WebKit misplaces HTML inside a scaled foreignObject.
+    return (
+      <div className="relative h-full">
+        <GaugeChart
+          value={g.value}
+          min={g.min}
+          max={g.max}
+          thickness={14}
+          filledColor={PALETTE[0]}
+          valueFormatter={format}
+          label=""
+          aria-label={format(g.value)}
+          style={{ width: '100%', height: '100%' }}
+        />
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-2xl font-semibold">{format(g.value)}</span>
+          <span className="text-xs text-slate-500">
+            {format(g.min)} – {format(g.max)}
+          </span>
+        </div>
+      </div>
+    )
   }
 
-  if (spec.kind === 'scatter') {
-    return {
-      ...base,
-      xAxis: {
-        type: 'category',
-        data: spec.xLabels,
-        axisLabel: { color: AXIS_TEXT, fontSize: 11 },
-      },
-      yAxis: {
-        type: 'value',
-        axisLabel: { color: AXIS_TEXT, fontSize: 11 },
-        splitLine: { lineStyle: { color: SPLIT_LINE } },
-      },
-      grid: {
-        left: 4,
-        right: 12,
-        top: 12,
-        bottom: 8,
-        outerBoundsMode: 'same',
-        outerBoundsContain: 'axisLabel',
-      },
-      series: spec.series.map((s) => ({
-        name: s.name,
-        type: 'scatter',
-        data: s.data,
-        symbolSize: 8,
-      })),
-    }
-  }
-
-  // cartesian
+  const data = chartRows(spec)
+  const series = spec.series.map((s, i) => ({
+    name: `s${i}`,
+    label: s.name,
+    color: colorAt(i),
+    stackId: spec.stacked ? 'total' : undefined,
+    yAxisId: s.yAxisIndex === 1 ? 'right' : undefined,
+  }))
   const horizontal = spec.orientation === 'horizontal'
-  const categoryAxis = {
-    type: 'category' as const,
-    data: spec.xLabels,
-    axisLabel: {
-      color: AXIS_TEXT,
-      fontSize: 11,
-      ...(horizontal
-        ? { width: 140, overflow: 'truncate' as const }
-        : spec.xLabels.length > 8
-          ? { rotate: 35, width: 90, overflow: 'truncate' as const }
-          : {}),
-    },
-    axisLine: { lineStyle: { color: SPLIT_LINE } },
-    axisTick: { show: false },
+  const crowded = !horizontal && spec.xLabels.length > 8
+  const shared = {
+    data,
+    dataKey: 'x',
+    h: '100%',
+    valueFormatter: format,
+    withLegend: spec.series.length > 1,
+    legendProps: LEGEND,
+    xAxisProps: crowded
+      ? {
+          angle: -35,
+          textAnchor: 'end' as const,
+          // Mantine's default tick sets `transform`, which would cancel the rotation.
+          tick: { fontSize: 12, fill: 'currentColor' },
+          height: 64,
+          padding: { left: 32 },
+          minTickGap: 0,
+          tickFormatter: truncate(14),
+        }
+      : undefined,
+    yAxisProps: horizontal
+      ? { width: 'auto' as const, minTickGap: 0, tickFormatter: truncate(22) }
+      : { width: 'auto' as const },
+    referenceLines: spec.markLines?.map((m) => ({ y: m.y, label: m.label, color: '#f43f5e' })),
   }
-  const valueAxis = {
-    type: 'value' as const,
-    axisLabel: { color: AXIS_TEXT, fontSize: 11 },
-    splitLine: { lineStyle: { color: SPLIT_LINE } },
-  }
-  const secondaryValueAxis = { ...valueAxis }
 
-  return {
-    ...base,
-    grid: {
-      left: horizontal ? 8 : 4,
-      right: 12,
-      top: 12,
-      bottom: multi ? 32 : 8,
-      outerBoundsMode: 'same',
-      outerBoundsContain: 'axisLabel',
-    },
-    xAxis: horizontal ? valueAxis : categoryAxis,
-    yAxis: horizontal
-      ? { ...categoryAxis, inverse: true }
-      : spec.secondaryY
-        ? [valueAxis, secondaryValueAxis]
-        : valueAxis,
-    series: spec.series.map((s) => {
-      const type =
-        s.type ?? (spec.cartesianType === 'line' || spec.cartesianType === 'area' ? 'line' : 'bar')
-      const isBar = type === 'bar'
-      // Per-category bar colors: an explicit map wins, else cycle the palette
-      // when colorByPoint is set. Otherwise the single series keeps one color.
-      const colored = isBar && (s.pointColors != null || spec.colorByPoint)
-      const data = colored
-        ? s.data.map((v, i) => ({
-            value: v,
-            itemStyle: { color: s.pointColors?.[i] ?? PALETTE[i % PALETTE.length] },
-          }))
-        : s.data
-      return {
-        name: s.name,
-        type,
-        yAxisIndex: s.yAxisIndex ?? 0,
-        data,
-        stack: spec.stacked && isBar ? 'total' : undefined,
-        smooth: type === 'line' ? 0.25 : undefined,
-        areaStyle: s.areaStyle ? { opacity: 0.18 } : undefined,
-        // Slimmer bars — horizontal row charts especially read as chunky "lines"
-        // at the default cap, so keep them compact like the old dashboard tiles.
-        barMaxWidth: horizontal ? 16 : 26,
-        barCategoryGap: '30%',
-        itemStyle: isBar ? { borderRadius: spec.stacked ? 0 : 3 } : undefined,
-        label:
-          isBar && spec.showValues
-            ? {
-                show: true,
-                position: horizontal ? ('right' as const) : ('top' as const),
-                color: AXIS_TEXT,
-                fontSize: 11,
-              }
-            : undefined,
-        emphasis: { focus: 'series' },
-        markLine: spec.markLines?.length
-          ? {
-              symbol: 'none',
-              data: spec.markLines.map((m) => ({ yAxis: m.y, label: { formatter: m.label } })),
-              lineStyle: { color: '#f43f5e' },
-            }
-          : undefined,
-      }
-    }),
+  if (isBarOnly(spec)) {
+    return (
+      <BarChart
+        {...shared}
+        series={series}
+        orientation={horizontal ? 'vertical' : 'horizontal'}
+        gridAxis={horizontal ? 'y' : 'x'}
+        maxBarWidth={horizontal ? 16 : 26}
+        barProps={{ radius: spec.stacked ? 0 : 3 }}
+        withBarValueLabel={spec.showValues}
+        // Room for the value printed past the end of the longest bar.
+        barChartProps={
+          spec.showValues ? { margin: horizontal ? { right: 48 } : { top: 20 } } : undefined
+        }
+      />
+    )
   }
+
+  const scatter = spec.kind === 'scatter'
+  return (
+    <CompositeChart
+      {...shared}
+      series={series.map((s, i) => ({
+        ...s,
+        type: scatter
+          ? ('line' as const)
+          : spec.series[i]!.areaStyle
+            ? ('area' as const)
+            : (spec.series[i]!.type ?? ('line' as const)),
+      }))}
+      // A missing value is a gap, not a line drawn across it.
+      connectNulls={false}
+      withRightYAxis={spec.secondaryY}
+      rightYAxisProps={{ width: 'auto' }}
+      maxBarWidth={26}
+      barProps={{ radius: 3 }}
+      // A scatter plot is a line chart with the line itself hidden.
+      strokeWidth={scatter ? 0 : 2}
+      withBarValueLabel={spec.showValues}
+      composedChartProps={spec.showValues ? { margin: { top: 20 } } : undefined}
+      dotProps={scatter ? { r: 4 } : undefined}
+    />
+  )
 }

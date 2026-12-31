@@ -5,6 +5,20 @@
    component adds its own stylesheet here when the UI kit starts using it. */
 @import '@mantine/core/styles/default-css-variables.layer.css';
 @import '@mantine/core/styles/global.layer.css';
+@import '@mantine/core/styles/UnstyledButton.layer.css';
+@import '@mantine/core/styles/Button.layer.css';
+@import '@mantine/core/styles/Input.layer.css';
+@import '@mantine/core/styles/Popover.layer.css';
+@import '@mantine/core/styles/Combobox.layer.css';
+@import '@mantine/core/styles/Badge.layer.css';
+@import '@mantine/core/styles/Paper.layer.css';
+@import '@mantine/core/styles/Alert.layer.css';
+@import '@mantine/core/styles/EmptyState.layer.css';
+@import '@mantine/core/styles/Skeleton.layer.css';
+@import '@mantine/core/styles/Table.layer.css';
+@import '@mantine/core/styles/ColorSwatch.layer.css';
+@import '@mantine/core/styles/VisuallyHidden.layer.css';
+@import '@mantine/charts/styles.layer.css';
 @import '@beaconhs/ui/styles.css';
 @import '@braedonsaunders/appkit-ui/styles.css';
 @config '../../tailwind.config.ts';

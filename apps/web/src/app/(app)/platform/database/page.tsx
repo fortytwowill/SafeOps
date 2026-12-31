@@ -2,7 +2,20 @@ import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/
 
 import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 import { AlertTriangle, CheckCircle2, Database } from 'lucide-react'
-import { Button, Card, CardContent, DetailHeader, Input, cn } from '@beaconhs/ui'
+import {
+  Button,
+  Card,
+  CardContent,
+  DetailHeader,
+  Input,
+  cn,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from '@beaconhs/ui'
 import { MAINTENANCE_TABLES, resolveRetentionDays } from '@beaconhs/db'
 import { getRequestContext, requireSuperAdmin } from '@/lib/auth'
 import { INTL_LOCALE } from '@beaconhs/i18n'
@@ -65,51 +78,51 @@ export default async function PlatformDatabasePage() {
             </div>
 
             <form action={savePlatformDatabase} className="space-y-4">
-              <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
-                      <th className="px-3 py-2 font-medium">
+              <div>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>
                         <GeneratedText id="m_1ccaefc0402329" />
-                      </th>
-                      <th className="px-3 py-2 text-right font-medium">
+                      </TableHead>
+                      <TableHead className="text-right">
                         <GeneratedText id="m_11ad4bbeced31b" />
-                      </th>
-                      <th className="px-3 py-2 text-right font-medium">
+                      </TableHead>
+                      <TableHead className="text-right">
                         <GeneratedText id="m_03be2202673df4" />
-                      </th>
-                      <th className="px-3 py-2 font-medium">
+                      </TableHead>
+                      <TableHead>
                         <GeneratedText id="m_0d46d529e0f9ec" />
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     <GeneratedValue
                       value={MAINTENANCE_TABLES.map((t) => {
                         const size = sizeByTable.get(t.table)
                         const retention = resolveRetentionDays(settings, t)
                         return (
-                          <tr key={t.table} className="bg-white dark:bg-slate-900">
-                            <td className="px-3 py-2">
+                          <TableRow key={t.table} className="bg-white dark:bg-slate-900">
+                            <TableCell>
                               <div className="font-medium text-slate-900 dark:text-slate-100">
                                 <GeneratedValue value={t.label} />
                               </div>
                               <div className="font-mono text-xs text-slate-400 dark:text-slate-500">
                                 <GeneratedValue value={t.table} />
                               </div>
-                            </td>
-                            <td className="px-3 py-2 text-right text-slate-600 tabular-nums dark:text-slate-300">
+                            </TableCell>
+                            <TableCell className="text-right text-slate-600 tabular-nums dark:text-slate-300">
                               <GeneratedValue value={size?.prettySize ?? '—'} />
-                            </td>
-                            <td
-                              className="px-3 py-2 text-right text-slate-600 tabular-nums dark:text-slate-300"
+                            </TableCell>
+                            <TableCell
+                              className="text-right text-slate-600 tabular-nums dark:text-slate-300"
                               title={tGeneratedValue(
                                 size ? numberFmt.format(size.rows) : undefined,
                               )}
                             >
                               <GeneratedValue value={size ? formatRows(size.rows, intlTag) : '—'} />
-                            </td>
-                            <td className="px-3 py-2">
+                            </TableCell>
+                            <TableCell>
                               <Input
                                 type="number"
                                 min={0}
@@ -120,13 +133,13 @@ export default async function PlatformDatabasePage() {
                                 aria-label={tGenerated('m_1cd8cd406c6d4b', { value0: t.label })}
                                 className="h-9 w-36"
                               />
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         )
                       })}
                     />
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
               <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
                 <Button type="submit">
@@ -200,37 +213,37 @@ export default async function PlatformDatabasePage() {
                         <GeneratedText id="m_00ded356f0f424" />
                       </span>
                     </div>
-                    <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
-                      <table className="w-full text-sm">
-                        <thead>
-                          <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
-                            <th className="px-3 py-2 font-medium">
+                    <div>
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>
                               <GeneratedText id="m_1ccaefc0402329" />
-                            </th>
-                            <th className="px-3 py-2 text-right font-medium">
+                            </TableHead>
+                            <TableHead className="text-right">
                               <GeneratedText id="m_1b155fcab71a79" />
-                            </th>
-                            <th className="px-3 py-2 text-right font-medium">
+                            </TableHead>
+                            <TableHead className="text-right">
                               <GeneratedText id="m_0253b774dff267" />
-                            </th>
-                            <th className="px-3 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                               <GeneratedText id="m_0b9da892d6faf0" />
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            </TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
                           <GeneratedValue
                             value={lastRun.perTable.map((p) => {
                               const meta = MAINTENANCE_TABLES.find((t) => t.table === p.table)
                               return (
-                                <tr key={p.table} className="bg-white dark:bg-slate-900">
-                                  <td className="px-3 py-2 text-slate-900 dark:text-slate-100">
+                                <TableRow key={p.table} className="bg-white dark:bg-slate-900">
+                                  <TableCell className="text-slate-900 dark:text-slate-100">
                                     <GeneratedValue value={meta?.label ?? p.table} />
-                                  </td>
-                                  <td className="px-3 py-2 text-right text-slate-600 tabular-nums dark:text-slate-300">
+                                  </TableCell>
+                                  <TableCell className="text-right text-slate-600 tabular-nums dark:text-slate-300">
                                     <GeneratedValue value={numberFmt.format(p.deleted)} />
-                                  </td>
-                                  <td className="px-3 py-2 text-right text-slate-600 tabular-nums dark:text-slate-300">
+                                  </TableCell>
+                                  <TableCell className="text-right text-slate-600 tabular-nums dark:text-slate-300">
                                     <GeneratedValue
                                       value={
                                         p.retentionDays === null ? (
@@ -243,8 +256,8 @@ export default async function PlatformDatabasePage() {
                                         )
                                       }
                                     />
-                                  </td>
-                                  <td className="px-3 py-2 text-xs">
+                                  </TableCell>
+                                  <TableCell className="text-xs">
                                     <GeneratedValue
                                       value={
                                         p.error ? (
@@ -262,13 +275,13 @@ export default async function PlatformDatabasePage() {
                                         )
                                       }
                                     />
-                                  </td>
-                                </tr>
+                                  </TableCell>
+                                </TableRow>
                               )
                             })}
                           />
-                        </tbody>
-                      </table>
+                        </TableBody>
+                      </Table>
                     </div>
                   </div>
                 ) : (

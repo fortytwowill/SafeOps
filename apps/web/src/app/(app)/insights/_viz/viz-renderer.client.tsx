@@ -28,7 +28,7 @@ import { PivotTable } from './pivot-table.client'
 import { ProgressCard } from './progress-card.client'
 import { ScalarCard } from './scalar-card.client'
 
-// ECharts is heavy + client-only — defer it so DOM vizzes never pay for it.
+// The chart library is heavy + client-only — defer it so DOM vizzes never pay for it.
 const VizChart = dynamic(() => import('./viz-chart.client').then((m) => m.VizChart), {
   ssr: false,
   loading: () => (

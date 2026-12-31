@@ -9,7 +9,7 @@ import {
 } from '@/i18n/generated'
 
 import Link from 'next/link'
-import { Badge } from '@beaconhs/ui'
+import { Badge, Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@beaconhs/ui'
 import { RowSelectionButton, SelectVisibleRowsButton } from '@/components/row-selection-buttons'
 import { SortTh } from '@/components/sortable-th'
 import { ListCard, MobileCardList } from '@/components/list-card'
@@ -120,13 +120,13 @@ export function PpeRecordsTable({
       </MobileCardList>
 
       {/* Tablet/desktop: full sortable table. */}
-      <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white sm:block dark:border-slate-800 dark:bg-slate-900">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50/60 text-left text-xs tracking-wide text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
-              <th className="w-8 px-3 py-2">
+      <div className="hidden sm:block">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-8">
                 <SelectVisibleRowsButton allSelected={allSelected} onToggleAll={toggleAll} />
-              </th>
+              </TableHead>
               <SortTh column="type" {...sortProps}>
                 <GeneratedText id="m_01b37a056e66e4" />
               </SortTh>
@@ -142,25 +142,21 @@ export function PpeRecordsTable({
               <SortTh column="status_changed" {...sortProps}>
                 <GeneratedText id="m_123f40ae4eeb3d" />
               </SortTh>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             <GeneratedValue
               value={rows.map((r) => {
                 const isSelected = selected.has(r.id)
                 return (
-                  <tr
+                  <TableRow
                     key={r.id}
-                    className={
-                      isSelected
-                        ? 'bg-teal-50/40 dark:bg-teal-500/10'
-                        : 'hover:bg-slate-50/50 dark:hover:bg-slate-800/60'
-                    }
+                    className={isSelected ? 'bg-teal-50/40 dark:bg-teal-500/10' : ''}
                   >
-                    <td className="w-8 px-3 py-2">
+                    <TableCell className="w-8">
                       <RowSelectionButton id={r.id} selected={isSelected} onToggle={toggleOne} />
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell>
                       <Link
                         href={`/ppe/${r.id}` as any}
                         className="font-medium text-slate-900 hover:underline dark:text-slate-100"
@@ -174,8 +170,8 @@ export function PpeRecordsTable({
                           }
                         />
                       </div>
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell>
                       <div className="text-slate-700 dark:text-slate-300">
                         <GeneratedValue value={r.holderName ?? 'Unassigned'} />
                       </div>
@@ -184,8 +180,8 @@ export function PpeRecordsTable({
                           value={r.assignedOn ? `Assigned ${r.assignedOn}` : 'Not assigned'}
                         />
                       </div>
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell>
                       <div className="flex items-center gap-2">
                         <InspectionBadge state={r.inspectionState} kind={r.inspectionKind} />
                         <GeneratedValue
@@ -212,8 +208,8 @@ export function PpeRecordsTable({
                           }
                         />
                       </div>
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell>
                       <Badge
                         variant={
                           r.status === 'issued'
@@ -225,16 +221,16 @@ export function PpeRecordsTable({
                       >
                         <EnumLabel value={r.status} />
                       </Badge>
-                    </td>
-                    <td className="px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
+                    </TableCell>
+                    <TableCell className="text-xs text-slate-500 dark:text-slate-400">
                       <GeneratedValue value={r.statusChangedOn ?? '—'} />
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )
               })}
             />
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <BulkPpeBar selectedIds={selectedIds} onClear={clear} />
     </>

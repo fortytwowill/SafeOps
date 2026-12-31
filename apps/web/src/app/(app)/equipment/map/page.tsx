@@ -4,7 +4,21 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ArrowUpRight, MapPin } from 'lucide-react'
 import { can } from '@beaconhs/tenant'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, PageHeader } from '@beaconhs/ui'
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  PageHeader,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from '@beaconhs/ui'
 import { requireRequestContext } from '@/lib/auth'
 import { parseListParams, pickString } from '@/lib/list-params'
 import { formatDateTime } from '@/lib/datetime'
@@ -174,31 +188,31 @@ export default async function EquipmentLocationPage({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs text-slate-500 dark:border-slate-700">
-                    <th className="p-3">
+            <div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>
                       <GeneratedValue value={'Equipment / source'} />
-                    </th>
-                    <th className="p-3">
+                    </TableHead>
+                    <TableHead>
                       <GeneratedValue value={'Tracker health'} />
-                    </th>
-                    <th className="p-3">
+                    </TableHead>
+                    <TableHead>
                       <GeneratedValue value={'Last known position'} />
-                    </th>
-                    <th className="p-3">
+                    </TableHead>
+                    <TableHead>
                       <GeneratedValue value={'GPS observed / contact'} />
-                    </th>
-                    <th className="p-3">
+                    </TableHead>
+                    <TableHead>
                       <GeneratedValue value={'Movement'} />
-                    </th>
-                    <th className="p-3">
+                    </TableHead>
+                    <TableHead>
                       <GeneratedValue value={'Manual site / holder'} />
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {data.rows.map(
                     ({
                       asset,
@@ -209,11 +223,8 @@ export default async function EquipmentLocationPage({
                       holderFirstName,
                       holderLastName,
                     }) => (
-                      <tr
-                        key={asset.id}
-                        className="border-b border-slate-100 align-top dark:border-slate-800"
-                      >
-                        <td className="p-3">
+                      <TableRow key={asset.id} className="align-top">
+                        <TableCell>
                           <Link
                             className="font-semibold text-teal-700 hover:underline dark:text-teal-400"
                             href={`/equipment/${item.id}?tab=location`}
@@ -223,8 +234,8 @@ export default async function EquipmentLocationPage({
                           <p className="mt-1 text-xs text-slate-500">
                             {connectionName} · {asset.name}
                           </p>
-                        </td>
-                        <td className="p-3">
+                        </TableCell>
+                        <TableCell>
                           <Badge>
                             <GeneratedValue value={TELEMETRY_HEALTH_LABELS[health]} />
                           </Badge>
@@ -233,8 +244,8 @@ export default async function EquipmentLocationPage({
                               value={asset.deviceModels.join(', ') || 'No device model'}
                             />
                           </p>
-                        </td>
-                        <td className="min-w-48 p-3">
+                        </TableCell>
+                        <TableCell className="min-w-48">
                           <p>
                             <GeneratedValue value={asset.address || 'Address unavailable'} />
                           </p>
@@ -247,14 +258,14 @@ export default async function EquipmentLocationPage({
                               }
                             />
                           </p>
-                        </td>
-                        <td className="p-3 whitespace-nowrap">
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
                           <p>{time(asset.locationObservedAt)}</p>
                           <p className="mt-1 text-xs text-slate-500">
                             <GeneratedValue value={'Contact:'} /> {time(asset.lastReportedAt)}
                           </p>
-                        </td>
-                        <td className="p-3">
+                        </TableCell>
+                        <TableCell>
                           <p>
                             <GeneratedValue
                               value={
@@ -272,8 +283,8 @@ export default async function EquipmentLocationPage({
                               }
                             />
                           </p>
-                        </td>
-                        <td className="p-3">
+                        </TableCell>
+                        <TableCell>
                           <p>
                             <GeneratedValue value={siteName || 'No manual site'} />
                           </p>
@@ -286,19 +297,19 @@ export default async function EquipmentLocationPage({
                               }
                             />
                           </p>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ),
                   )}
                   {!data.rows.length ? (
-                    <tr>
-                      <td colSpan={6} className="p-8 text-center text-slate-500">
+                    <TableRow>
+                      <TableCell colSpan={6} className="p-8 text-center text-slate-500">
                         <GeneratedValue value={'No linked equipment matches these filters.'} />
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : null}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
             <Pagination
               basePath="/equipment/map"

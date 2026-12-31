@@ -80,6 +80,12 @@ import {
   Skeleton,
   Textarea,
   uploadReservedFile,
+  Table,
+  TableBody,
+  TableCell as GridCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from '@beaconhs/ui'
 import {
   evaluateFormulaTree,
@@ -2126,46 +2132,43 @@ function FieldInput({
       }
       return (
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr>
-                <th className="p-1.5" />
+          <Table bare className="w-full border-collapse text-sm">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="p-1.5" />
                 <GeneratedValue
                   value={scale.map((s) => (
-                    <th
-                      key={s.value}
-                      className="p-1.5 text-center text-xs font-medium text-slate-500"
-                    >
+                    <TableHead key={s.value} className="p-1.5 text-center text-xs">
                       <GeneratedValue value={s.label} />
-                    </th>
+                    </TableHead>
                   ))}
                 />
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               <GeneratedValue
                 value={rows.map((r) => (
-                  <tr key={r.key} className="border-t border-slate-100">
-                    <td className="py-1.5 pr-2 text-slate-700">
+                  <TableRow key={r.key}>
+                    <GridCell className="py-1.5 pr-2 text-slate-700 dark:text-slate-300">
                       <GeneratedValue value={r.label} />
-                    </td>
+                    </GridCell>
                     <GeneratedValue
                       value={scale.map((s) => (
-                        <td key={s.value} className="p-1.5 text-center">
+                        <GridCell key={s.value} className="p-1.5 text-center">
                           <input
                             type="radio"
                             name={`${field.id}_${r.key}`}
                             checked={v[r.key] === s.value}
                             onChange={() => onChange({ ...v, [r.key]: s.value })}
                           />
-                        </td>
+                        </GridCell>
                       ))}
                     />
-                  </tr>
+                  </TableRow>
                 ))}
               />
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )
     }
@@ -2776,57 +2779,47 @@ function TableField({
     <div className="space-y-2">
       {/* Desktop / wide: full table */}
       <div className="hidden overflow-x-auto rounded-md border border-slate-200 sm:block dark:border-slate-700">
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="bg-slate-50 dark:bg-slate-800/60">
+        <Table bare className="w-full border-collapse text-sm">
+          <TableHeader>
+            <TableRow>
               <GeneratedValue
                 value={
                   rowMode === 'fixed' ? (
-                    <th className="border-b border-slate-200 px-2 py-1.5 text-left text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300" />
+                    <TableHead className="px-2 py-1.5 text-left text-xs" />
                   ) : null
                 }
               />
               <GeneratedValue
                 value={columns.map((c) => (
-                  <th
-                    key={c.key}
-                    className="border-b border-slate-200 px-2 py-1.5 text-left text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300"
-                  >
+                  <TableHead key={c.key} className="px-2 py-1.5 text-left text-xs">
                     <GeneratedValue value={c.label || c.key} />
-                  </th>
+                  </TableHead>
                 ))}
               />
               <GeneratedValue
-                value={
-                  rowMode === 'addable' ? (
-                    <th className="w-8 border-b border-slate-200 dark:border-slate-700" />
-                  ) : null
-                }
+                value={rowMode === 'addable' ? <TableHead className="w-8" /> : null}
               />
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             <GeneratedValue
               value={
                 rows.length === 0 ? (
-                  <tr>
-                    <td
+                  <TableRow>
+                    <GridCell
                       colSpan={columns.length + 1}
                       className="px-2 py-3 text-center text-xs text-slate-400"
                     >
                       <GeneratedText id="m_1cee12b0954a84" />
-                    </td>
-                  </tr>
+                    </GridCell>
+                  </TableRow>
                 ) : (
                   rows.map((row, i) => (
-                    <tr
-                      key={i}
-                      className="border-b border-slate-100 last:border-b-0 dark:border-slate-800"
-                    >
+                    <TableRow key={i}>
                       <GeneratedValue
                         value={
                           rowMode === 'fixed' ? (
-                            <td className="px-2 py-1 text-xs font-medium whitespace-nowrap text-slate-700 dark:text-slate-300">
+                            <GridCell className="px-2 py-1 text-xs font-medium whitespace-nowrap text-slate-700 dark:text-slate-300">
                               <GeneratedValue
                                 value={
                                   fixedRows[i]?.label ?? (
@@ -2837,25 +2830,25 @@ function TableField({
                                   )
                                 }
                               />
-                            </td>
+                            </GridCell>
                           ) : null
                         }
                       />
                       <GeneratedValue
                         value={columns.map((c) => (
-                          <td key={c.key} className="px-1.5 py-1 align-top">
+                          <GridCell key={c.key} className="px-1.5 py-1 align-top">
                             <TableCell
                               column={c}
                               value={row[c.key]}
                               onChange={(v) => setCell(i, c.key, v)}
                             />
-                          </td>
+                          </GridCell>
                         ))}
                       />
                       <GeneratedValue
                         value={
                           rowMode === 'addable' ? (
-                            <td className="px-1 py-1 text-center align-middle">
+                            <GridCell className="px-1 py-1 text-center align-middle">
                               <button
                                 type="button"
                                 onClick={() => removeRow(i)}
@@ -2865,17 +2858,17 @@ function TableField({
                               >
                                 <Trash2 size={14} />
                               </button>
-                            </td>
+                            </GridCell>
                           ) : null
                         }
                       />
-                    </tr>
+                    </TableRow>
                   ))
                 )
               }
             />
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
         <GeneratedValue
           value={
             rowMode === 'addable' ? (
@@ -3524,39 +3517,41 @@ function DataTableInput({
           className="h-9 pr-3 pl-8"
         />
       </div>
-      <div className="overflow-x-auto rounded border border-slate-200">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-500">
+      <div className="overflow-x-auto rounded border border-slate-200 dark:border-slate-700">
+        <Table bare className="w-full text-sm">
+          <TableHeader>
+            <TableRow className="text-left text-xs">
               <GeneratedValue
-                value={selectable !== 'none' ? <th className="w-8 px-2 py-1.5" /> : null}
+                value={selectable !== 'none' ? <TableHead className="w-8 px-2 py-1.5" /> : null}
               />
               <GeneratedValue
                 value={showCols.map((c) => (
-                  <th key={c.key} className="px-2 py-1.5 font-medium">
+                  <TableHead key={c.key} className="px-2 py-1.5">
                     <GeneratedValue value={c.label} />
-                  </th>
+                  </TableHead>
                 ))}
               />
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             <GeneratedValue
               value={res.rows.map((r, i) => {
                 const rowId = String(r.__rowId ?? i)
                 const isSel = selected.includes(rowId)
                 return (
-                  <tr
+                  <TableRow
                     key={rowId}
-                    className={`border-b border-slate-100 ${isSel ? 'bg-teal-50' : ''} ${
-                      selectable !== 'none' ? 'cursor-pointer hover:bg-slate-50' : ''
+                    className={`${isSel ? 'bg-teal-50 dark:bg-teal-950/40' : ''} ${
+                      selectable !== 'none'
+                        ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                        : ''
                     }`}
                     onClick={selectable !== 'none' ? () => toggle(rowId) : undefined}
                   >
                     <GeneratedValue
                       value={
                         selectable !== 'none' ? (
-                          <td className="px-2 py-1.5">
+                          <GridCell className="px-2 py-1.5">
                             <input
                               type={selectable === 'single' ? 'radio' : 'checkbox'}
                               checked={isSel}
@@ -3567,25 +3562,28 @@ function DataTableInput({
                               onClick={(event) => event.stopPropagation()}
                               onChange={() => toggle(rowId)}
                             />
-                          </td>
+                          </GridCell>
                         ) : null
                       }
                     />
                     <GeneratedValue
                       value={showCols.map((c) => (
-                        <td key={c.key} className="px-2 py-1.5 text-slate-700">
+                        <GridCell
+                          key={c.key}
+                          className="px-2 py-1.5 text-slate-700 dark:text-slate-300"
+                        >
                           <GeneratedValue
                             value={r[c.key] == null || r[c.key] === '' ? '—' : String(r[c.key])}
                           />
-                        </td>
+                        </GridCell>
                       ))}
                     />
-                  </tr>
+                  </TableRow>
                 )
               })}
             />
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
         <GeneratedValue
           value={
             loading ? (
