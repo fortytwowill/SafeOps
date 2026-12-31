@@ -113,14 +113,24 @@ function formatListCell(
   defaultLocale: AppLocale,
 ): string {
   if (raw == null || raw === '') return '—'
-  if (Array.isArray(raw)) return raw.map((v) => String(v)).join(', ') || '—'
+  const opts = field?.validation?.options
+  if (Array.isArray(raw))
+    return (
+      raw
+        .map((value) => {
+          const match = opts?.find((option) => option.value === String(value))
+          return match
+            ? localizeText(match.label, locale, String(value), defaultLocale)
+            : String(value)
+        })
+        .join(', ') || '—'
+    )
   if (typeof raw === 'object') {
     const o = raw as Record<string, unknown>
     if (typeof o.answer === 'string') return o.answer
     if (typeof o.name === 'string') return o.name
     return '—'
   }
-  const opts = field?.validation?.options
   if (opts) {
     const match = opts.find((o) => o.value === raw)
     if (match) return localizeText(match.label, locale, String(raw), defaultLocale)

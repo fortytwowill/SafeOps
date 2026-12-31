@@ -1271,9 +1271,13 @@ it('keeps document campaigns on their assigned immutable edition and rejects cro
       { id: old, tenantId, documentId: doc, version: 1.1, publishedAt: new Date('2025-01-01') },
       { id: latest, tenantId, documentId: doc, version: 1.2, publishedAt: new Date('2026-01-01') },
     ])
-    await tx
-      .insert(documentAcknowledgments)
-      .values({ tenantId, documentId: doc, versionId: old, personId: alex })
+    await tx.insert(documentAcknowledgments).values({
+      tenantId,
+      documentId: doc,
+      versionId: old,
+      personId: alex,
+      acknowledgedAt: new Date('2026-10-19T12:00:00Z'),
+    })
     const [ob] = await tx
       .insert(complianceObligations)
       .values({

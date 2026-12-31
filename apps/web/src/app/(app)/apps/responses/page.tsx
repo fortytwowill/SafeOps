@@ -86,7 +86,11 @@ export default async function FormResponsesPage({
   const templateFilter = pickString(sp.template)
   if (templateFilter && !isUuid(templateFilter)) notFound()
   const ctx = await requireRequestContext()
-  const canExport = can(ctx, 'admin.data.export') && can(ctx, 'forms.response.read.self')
+  const canExport =
+    can(ctx, 'admin.data.export') &&
+    (can(ctx, 'forms.response.read.all') ||
+      can(ctx, 'forms.response.read.site') ||
+      can(ctx, 'forms.response.read.self'))
   const effectiveRoleKeys = await getEffectiveRoleKeys(ctx)
 
   const { rows, total, statusCounts, templateOptions } = await ctx.db(async (tx) => {
@@ -121,6 +125,7 @@ export default async function FormResponsesPage({
                 ? asc(formResponses.submittedAt)
                 : desc(formResponses.submittedAt),
             ]
+    orderBy.push(asc(formResponses.id))
 
     const [tot] = await tx
       .select({ c: count() })

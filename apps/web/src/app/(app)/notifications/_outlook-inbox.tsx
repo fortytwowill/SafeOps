@@ -811,7 +811,7 @@ export function OutlookInbox({
           const last = items[items.length - 1]
           if (!last) return
           const page = await fetchInboxPage({
-            cursor: { occurredAt: last.occurredAt, id: last.id },
+            cursor: { occurredAt: last.cursorAt, id: last.id },
             filter,
           })
           setItems((prev) => {

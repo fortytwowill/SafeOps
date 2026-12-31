@@ -25,6 +25,7 @@ import { canSeeRecord } from '@beaconhs/tenant/visibility'
 import { recordAudit } from '@/lib/audit'
 import { isUuid } from '@/lib/list-params'
 import { RawImage } from '@/components/raw-image'
+import { SanitizedRichContent } from '@/components/sanitized-rich-content'
 import { BrowserPrintButton } from '@/components/browser-print-controls'
 
 export async function generateMetadata() {
@@ -215,7 +216,10 @@ export default async function CorrectiveActionPrintPage({
           <Field label={tGenerated('m_020146dd3d3d5a')} value={site?.name ?? '—'} />
           <Field label={tGenerated('m_1a298419b85cba')} value={ownerLabel} />
           <Field label={tGenerated('m_1a1bb1fe70c59a')} value={assignedByLabel} />
-          <Field label={tGenerated('m_1d05fa7a091a9b')} value={ca.source ?? '—'} />
+          <Field
+            label={tGenerated('m_1d05fa7a091a9b')}
+            value={ca.source ? tEnum(ca.source) : '—'}
+          />
           <Field label={tGenerated('m_1b26f5ee6637e3')} value={ca.sourceEntityType ?? '—'} />
           <Field label={tGenerated('m_1e9e6bca0bc9ef')} value={ca.assignedOn ?? '—'} />
           <Field label={tGenerated('m_04bfc1eaee3a4b')} value={ca.dueOn ?? '—'} />
@@ -233,9 +237,7 @@ export default async function CorrectiveActionPrintPage({
                 <h2>
                   <GeneratedText id="m_14d923495cf14c" />
                 </h2>
-                <p className="pca-text">
-                  <GeneratedValue value={ca.description} />
-                </p>
+                <SanitizedRichContent html={ca.description} className="pca-text" />
               </div>
             ) : null
           }
@@ -247,9 +249,7 @@ export default async function CorrectiveActionPrintPage({
                 <h2>
                   <GeneratedText id="m_0e04308a7a3472" />
                 </h2>
-                <p className="pca-text">
-                  <GeneratedValue value={ca.rootCause} />
-                </p>
+                <SanitizedRichContent html={ca.rootCause} className="pca-text" />
               </div>
             ) : null
           }
@@ -261,9 +261,7 @@ export default async function CorrectiveActionPrintPage({
                 <h2>
                   <GeneratedText id="m_0da1a29f41377e" />
                 </h2>
-                <p className="pca-text">
-                  <GeneratedValue value={ca.actionTaken} />
-                </p>
+                <SanitizedRichContent html={ca.actionTaken} className="pca-text" />
               </div>
             ) : null
           }

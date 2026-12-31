@@ -109,6 +109,7 @@ export async function renewTrainingRecord(formData: FormData): Promise<void> {
       .for('update')
       .limit(1)
     if (!record) throw new Error('Training record not found.')
+    if (record.deletedAt) throw new Error('Revoked training records cannot be renewed.')
     if (!record.personId || !record.courseId) {
       throw new Error('Choose a person and course before renewing this record.')
     }

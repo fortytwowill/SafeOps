@@ -64,6 +64,7 @@ export async function GET(req: NextRequest) {
   if (templateFilter && !isUuid(templateFilter)) {
     return Response.json({ error: 'Invalid app filter' }, { status: 400 })
   }
+  const categoryFilter = pickString(sp.category)
   const ctx = await requireExportContext()
   const effectiveRoleKeys = await getEffectiveRoleKeys(ctx)
   // Read-tier floor: a caller with no forms.response read permission can never
@@ -91,6 +92,7 @@ export async function GET(req: NextRequest) {
     if (vis) filters.push(vis)
     if (statusFilter) filters.push(eq(formResponses.status, statusFilter))
     if (templateFilter) filters.push(eq(formResponses.templateId, templateFilter))
+    if (categoryFilter) filters.push(eq(formTemplates.category, categoryFilter))
     if (params.q) {
       const term = `%${params.q}%`
       const cond = ilike(formTemplates.name, term)
@@ -108,6 +110,7 @@ export async function GET(req: NextRequest) {
                 ? asc(formResponses.submittedAt)
                 : desc(formResponses.submittedAt),
             ]
+    orderBy.push(asc(formResponses.id))
 
     const rows = await tx
       .select({

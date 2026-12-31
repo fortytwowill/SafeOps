@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { createClient, withTenant } from '@beaconhs/db'
 import { notifications, tenants, users } from '@beaconhs/db/schema'
@@ -52,4 +52,42 @@ it('searches the inbox with at most 200 characters', async () => {
     filter: { kind: 'all', q: title + 'b'.repeat(100_000) },
   } as Parameters<typeof fetchInboxPage>[0])
   expect(JSON.stringify(page)).toContain(title)
+})
+it('keeps rows separated by microseconds across inbox pages', async () => {
+  const olderId = randomUUID()
+  const newerId = randomUUID()
+  await admin.db.insert(notifications).values([
+    {
+      id: olderId,
+      tenantId,
+      userId,
+      category: 'system',
+      type: 'test',
+      title: 'older',
+      occurredAt: new Date('2099-01-01T00:00:00.000Z'),
+    },
+    {
+      id: newerId,
+      tenantId,
+      userId,
+      category: 'system',
+      type: 'test',
+      title: 'newer',
+
+      occurredAt: new Date('2099-01-01T00:00:00.000Z'),
+    },
+  ])
+  await admin.db.execute(sql`
+    update ${notifications}
+    set occurred_at = case
+      when ${notifications.id} = ${olderId} then '2099-01-01T00:00:00.000001Z'::timestamptz
+      else '2099-01-01T00:00:00.000002Z'::timestamptz
+    end
+    where ${notifications.id} in (${olderId}, ${newerId})
+  `)
+
+  const first = await fetchInboxPage()
+  const newest = first.items.find((item) => item.id === newerId)!
+  const next = await fetchInboxPage({ cursor: { occurredAt: newest.cursorAt, id: newest.id } })
+  expect(next.items.map((item) => item.id)).toContain(olderId)
 })

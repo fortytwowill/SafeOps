@@ -540,7 +540,7 @@ export async function markClassComplete(formData: FormData): Promise<void> {
           endsAt: endsAt.toISOString(),
           hoursPerDay,
           lengthDays,
-          timeZone: ctx.timezone,
+          timeZone: classTimeZone,
           instructor:
             instructorPerson?.externalEmployeeId != null &&
             instructorPerson.externalEmployeeId !== ''

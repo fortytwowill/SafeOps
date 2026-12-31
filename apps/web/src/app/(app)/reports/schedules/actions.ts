@@ -130,6 +130,7 @@ export async function saveSchedule(
 
 export async function deleteSchedule(id: string): Promise<void> {
   const ctx = await requireRequestContext()
+  assertNotImpersonating(ctx, 'report schedules')
   assertCan(ctx, 'reports.schedule')
   const deleted = await ctx.db(async (tx) => {
     const [row] = await tx

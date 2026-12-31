@@ -17,7 +17,7 @@ vi.mock('next/headers', () => ({
   cookies: async () => ({ getAll: () => auth.cookies }),
 }))
 
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { createClient, withTenant } from '@beaconhs/db'
 import { tenants, tenantUsers, users } from '@beaconhs/db/schema'
 import AdminUserDetailPage from './[id]/page'
@@ -96,5 +96,65 @@ it('keeps the name of an invited account private until it accepts', async () => 
     expect(await found()).toBe(true)
   } finally {
     await admin.db.delete(users).where(eq(users.id, invited))
+  }
+})
+it('sorts by the rendered display-name fallback, including invited users', async () => {
+  const entries = [
+    {
+      name: 'Account Alpha',
+      email: `${randomUUID()}@example.test`,
+      displayName: 'Zulu Override',
+      status: 'active',
+    },
+    {
+      name: 'Account Zulu',
+      email: `${randomUUID()}@example.test`,
+      displayName: 'Alpha Override',
+      status: 'active',
+    },
+    {
+      name: 'Middle Name',
+      email: `${randomUUID()}@example.test`,
+      displayName: null,
+      status: 'active',
+    },
+    {
+      name: 'Private Name',
+      email: `Charlie Invite ${randomUUID()}@example.test`,
+      displayName: null,
+      status: 'invited',
+    },
+  ] as const
+  const userIds = entries.map(() => randomUUID())
+  const membershipIds = entries.map(() => randomUUID())
+  await admin.db.insert(users).values(
+    entries.map((entry, index) => ({
+      id: userIds[index]!,
+      name: entry.name,
+      email: entry.email,
+    })),
+  )
+  await admin.db.insert(tenantUsers).values(
+    entries.map((entry, index) => ({
+      id: membershipIds[index]!,
+      tenantId,
+      userId: userIds[index]!,
+      status: entry.status,
+      displayName: entry.displayName,
+    })),
+  )
+  try {
+    const page = await UsersPage({
+      searchParams: Promise.resolve({ status: 'all', sort: 'name', dir: 'asc' }),
+    })
+    const rendered = texts(page)
+    const positions = ['Alpha Override', entries[3].email, 'Middle Name', 'Zulu Override'].map(
+      (name) => rendered.indexOf(name),
+    )
+    expect(positions.every((position) => position >= 0)).toBe(true)
+    expect(positions).toEqual([...positions].sort((a, b) => a - b))
+  } finally {
+    await admin.db.delete(tenantUsers).where(inArray(tenantUsers.id, membershipIds))
+    await admin.db.delete(users).where(inArray(users.id, userIds))
   }
 })
