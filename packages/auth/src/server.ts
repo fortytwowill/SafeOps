@@ -286,7 +286,10 @@ function createAuth() {
           const account = await ctx?.context.internalAdapter.findUserByEmail(email)
           if (!account || !(await authEmailAllowed('sign-in-link', account.user.id))) return
           const t = createSystemTranslator(
-            await authEmailLocale(undefined, (ctx as { request?: Request } | undefined)?.request),
+            await authEmailLocale(
+              account.user.id,
+              (ctx as { request?: Request } | undefined)?.request,
+            ),
           )
           const invite = Boolean(
             invitationGrant(new URL(url).searchParams.get('callbackURL'), baseURL),

@@ -100,6 +100,8 @@ type PickerQuery = {
   hasQuery: boolean
   selected: string | null
   selectedKey: string | null
+  /** For lookups whose value is free text, such as a course type. */
+  selectedText: string | null
   contextId: string | null
 }
 type PersonOptionRow = {
@@ -131,9 +133,13 @@ function option(value: string, label: string, hint?: string | null, meta?: Optio
   }
 }
 
+/** The selected row joins a typed search. Untyped, nothing is filtered: ordering puts it first. */
+function searchOrSelected(search: SQL | undefined, selected: SQL | undefined): SQL | undefined {
+  return search && or(search, selected)
+}
+
 function personMatch(input: PickerQuery): SQL | undefined {
-  if (!input.hasQuery) return undefined
-  return or(
+  return searchOrSelected(
     recordSearchWhere('people', input.query),
     input.selected ? eq(people.id, input.selected) : undefined,
   )
@@ -463,6 +469,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       hasQuery: rawQuery.length > 0 || selected !== null || selectedKey !== null,
       selected,
       selectedKey,
+      selectedText: selectedParam?.slice(0, 240) || null,
       contextId: contextIdParam,
       includeInactive: url.searchParams.get('includeInactive') === '1',
     })
@@ -858,7 +865,7 @@ async function loadOptions(
       const match = input.hasQuery
         ? or(
             ilike(trainingCourses.courseType, input.term),
-            input.selectedKey ? eq(trainingCourses.courseType, input.selectedKey) : undefined,
+            input.selectedText ? eq(trainingCourses.courseType, input.selectedText) : undefined,
           )
         : undefined
       const rows = await tx
@@ -867,8 +874,8 @@ async function loadOptions(
         .where(and(isNull(trainingCourses.deletedAt), isNotNull(trainingCourses.courseType), match))
         .groupBy(trainingCourses.courseType)
         .orderBy(
-          ...(input.selectedKey
-            ? [desc(sql`${trainingCourses.courseType} = ${input.selectedKey}`)]
+          ...(input.selectedText
+            ? [desc(sql`${trainingCourses.courseType} = ${input.selectedText}`)]
             : []),
           asc(trainingCourses.courseType),
         )
@@ -1291,7 +1298,7 @@ async function loadOptions(
         .limit(1)
       if (!trainingClass) return boundPickerOptions([])
 
-      const candidateMatch = input.hasQuery
+      const candidateMatch = input.query
         ? or(
             personMatch(input),
             ilike(people.email, input.term),
@@ -2006,12 +2013,10 @@ async function loadOptions(
 
     if (lookup === 'vehicle-equipment') {
       const { where } = await resolveVehicleEquipmentWhere(ctx, tx)
-      const match = input.hasQuery
-        ? or(
-            recordSearchWhere('equipment', input.query),
-            input.selected ? eq(equipmentItems.id, input.selected) : undefined,
-          )
-        : undefined
+      const match = searchOrSelected(
+        recordSearchWhere('equipment', input.query),
+        input.selected ? eq(equipmentItems.id, input.selected) : undefined,
+      )
       const rows = await tx
         .select({
           id: equipmentItems.id,
@@ -2294,12 +2299,10 @@ async function loadOptions(
         siteCol: equipmentItems.currentSiteOrgUnitId,
         personCol: equipmentItems.currentHolderPersonId,
       })
-      const match = input.hasQuery
-        ? or(
-            recordSearchWhere('equipment', input.query),
-            input.selected ? eq(equipmentItems.id, input.selected) : undefined,
-          )
-        : undefined
+      const match = searchOrSelected(
+        recordSearchWhere('equipment', input.query),
+        input.selected ? eq(equipmentItems.id, input.selected) : undefined,
+      )
       const rows = await tx
         .select({
           id: equipmentItems.id,

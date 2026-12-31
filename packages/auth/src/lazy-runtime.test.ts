@@ -346,6 +346,22 @@ describe('lazy auth runtime', () => {
     )
   })
 
+  it('sends the magic link in the recipient membership locale', async () => {
+    process.env.AUTH_DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
+    process.env.BETTER_AUTH_SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    process.env.NODE_ENV = 'production'
+    mocks.poolQuery.mockResolvedValue({ rows: [['fr', 'en', ['en', 'fr']]] })
+    const { getAuth } = await import('./server')
+    getAuth()
+    await mocks.state.magicLinkOptions?.sendMagicLink?.(
+      { email: 'operator@example.com', url: 'http://localhost:3000/magic?token=t' },
+      { request: new Request('https://app.example.test/api/auth/magic-link') },
+    )
+    expect(mocks.enqueueEmail).toHaveBeenLastCalledWith(
+      expect.objectContaining({ subject: 'Ouvrir une session dans SafeOps' }),
+    )
+  })
+
   it('prefers the recipient membership locale over request headers', async () => {
     process.env.AUTH_DATABASE_URL = 'postgresql://app:secret@db.example.test/beaconhs'
     process.env.BETTER_AUTH_SECRET = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'

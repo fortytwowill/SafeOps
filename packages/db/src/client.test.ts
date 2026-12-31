@@ -28,6 +28,12 @@ describe('parameterizedSql', () => {
     expect(built.params).toEqual(['id-1'])
   })
 
+  it('fails closed when values are given but the statement has no placeholder', () => {
+    expect(() => parameterizedSql("select '$1' from t", ['tenant-1'])).toThrow(
+      'has no placeholders',
+    )
+  })
+
   it('fails closed when a placeholder has no value', () => {
     expect(() => parameterizedSql('select $2', ['only-one'])).toThrow(
       'SQL parameter $2 has no bound value',
