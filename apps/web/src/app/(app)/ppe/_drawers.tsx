@@ -94,8 +94,9 @@ function IssueDrawer({
   const [personId, setPersonId] = useState('')
   const [note, setNote] = useState('')
   const [issuedOn, setIssuedOn] = useState('')
-  // Rendered client-side only, so 'today' is the user's own date, not UTC.
-  const todayIso = new Date().toISOString().slice(0, 10)
+  // Rendered client-side only, so 'today' is the user's own local date, not UTC.
+  const now = new Date()
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 

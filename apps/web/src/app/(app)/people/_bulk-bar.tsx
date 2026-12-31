@@ -9,6 +9,7 @@ import {
 
 import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
 import { Download, Layers, ToggleRight, Users } from 'lucide-react'
 import { Button, Select } from '@beaconhs/ui'
 import {
@@ -61,7 +62,6 @@ export function BulkPeopleBar({
   const [departmentId, setDepartmentId] = useState('')
   const [status, setStatus] = useState<PeopleStatus>('active')
   const [error, setError] = useState<string | null>(null)
-  const [info, setInfo] = useState<string | null>(null)
 
   const label = useMemo(
     () => `${selectedIds.length} person${selectedIds.length === 1 ? '' : 's'} selected`,
@@ -73,7 +73,6 @@ export function BulkPeopleBar({
 
   function go() {
     setError(tGeneratedValue(null))
-    setInfo(null)
     if (action === 'group') {
       if (!groupId) {
         setError(tGenerated('m_090ff45a28fcfb'))
@@ -118,7 +117,7 @@ export function BulkPeopleBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        setInfo(`Updated ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(`Updated ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
         onClear()
         router.refresh()
       })
@@ -140,7 +139,7 @@ export function BulkPeopleBar({
       a.click()
       a.remove()
       URL.revokeObjectURL(url)
-      setInfo(`Exported ${selectedIds.length} row(s).`)
+      toast.success(`Exported ${selectedIds.length} row(s).`)
     })
   }
 
@@ -246,15 +245,6 @@ export function BulkPeopleBar({
           error ? (
             <span className="text-xs text-red-600 dark:text-red-400">
               <GeneratedValue value={error} />
-            </span>
-          ) : null
-        }
-      />
-      <GeneratedValue
-        value={
-          info ? (
-            <span className="text-xs text-emerald-700 dark:text-emerald-400">
-              <GeneratedValue value={info} />
             </span>
           ) : null
         }

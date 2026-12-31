@@ -114,7 +114,13 @@ export default async function LocationsPage({
       const projects = await tx
         .select({ parentId: orgUnits.parentId, c: count() })
         .from(orgUnits)
-        .where(and(eq(orgUnits.level, 'project'), inArray(orgUnits.parentId, customerIds)))
+        .where(
+          and(
+            eq(orgUnits.level, 'project'),
+            inArray(orgUnits.parentId, customerIds),
+            isNull(orgUnits.deletedAt),
+          ),
+        )
         .groupBy(orgUnits.parentId)
       for (const r of projects) {
         if (r.parentId) projectCounts.set(r.parentId, Number(r.c))

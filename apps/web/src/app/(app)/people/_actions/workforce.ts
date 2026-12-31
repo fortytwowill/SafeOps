@@ -7,8 +7,8 @@
 
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
-import { and, count, eq, isNull } from 'drizzle-orm'
-import { normalizeCatalogDisplayName } from '@beaconhs/db'
+import { and, count, eq, isNotNull, isNull } from 'drizzle-orm'
+import { isUniqueViolation, normalizeCatalogDisplayName } from '@beaconhs/db'
 import { crews, people, trades } from '@beaconhs/db/schema'
 import { countComplianceAudienceTargetUses } from '@beaconhs/compliance'
 import { requireRequestContext } from '@/lib/auth'
@@ -22,8 +22,7 @@ const TRADES_BASE = '/people/trades'
 const CREWS_BASE = '/people/crews'
 
 function isNormalizedNameConflict(error: unknown, indexName: string): boolean {
-  const message = error instanceof Error ? error.message : String(error)
-  return message.includes(indexName)
+  return isUniqueViolation(error, indexName)
 }
 
 export async function saveTrade(input: { id?: string; name: string }): Promise<SaveResult> {
@@ -98,7 +97,9 @@ export async function deleteTrade(formData: FormData): Promise<void> {
     const [u] = await tx
       .select({ c: count() })
       .from(people)
-      .where(and(eq(people.tenantId, ctx.tenantId), eq(people.tradeId, id)))
+      .where(
+        and(eq(people.tenantId, ctx.tenantId), eq(people.tradeId, id), isNull(people.deletedAt)),
+      )
     const usage = Number(u?.c ?? 0)
     if (usage > 0) return { state: 'assigned' as const, row, usage }
 
@@ -108,6 +109,12 @@ export async function deleteTrade(formData: FormData): Promise<void> {
     })
     if (requirements > 0) return { state: 'required' as const, row, requirements }
 
+    await tx
+      .update(people)
+      .set({ tradeId: null })
+      .where(
+        and(eq(people.tenantId, ctx.tenantId), eq(people.tradeId, id), isNotNull(people.deletedAt)),
+      )
     const [deleted] = await tx
       .delete(trades)
       .where(and(eq(trades.tenantId, ctx.tenantId), eq(trades.id, id)))
@@ -205,7 +212,11 @@ export async function deleteCrew(formData: FormData): Promise<void> {
   const id = String(formData.get('id') ?? '')
   if (!id) return
   const { row, usage } = await ctx.db(async (tx) => {
-    const [r] = await tx.select().from(crews).where(eq(crews.id, id)).limit(1)
+    const [r] = await tx
+      .select()
+      .from(crews)
+      .where(and(eq(crews.tenantId, ctx.tenantId), eq(crews.id, id)))
+      .limit(1)
     const [u] = await tx
       .select({ c: count() })
       .from(people)
@@ -221,7 +232,15 @@ export async function deleteCrew(formData: FormData): Promise<void> {
       )}`,
     )
   }
-  await ctx.db((tx) => tx.delete(crews).where(eq(crews.id, id)))
+  await ctx.db(async (tx) => {
+    await tx
+      .update(people)
+      .set({ crewId: null })
+      .where(
+        and(eq(people.tenantId, ctx.tenantId), eq(people.crewId, id), isNotNull(people.deletedAt)),
+      )
+    await tx.delete(crews).where(and(eq(crews.tenantId, ctx.tenantId), eq(crews.id, id)))
+  })
   await recordAudit(ctx, {
     entityType: 'crew',
     entityId: id,

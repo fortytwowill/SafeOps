@@ -807,6 +807,7 @@ export function OutlookInbox({
       async (entries) => {
         if (!entries[0]?.isIntersecting || loadingMoreRef.current) return
         loadingMoreRef.current = true
+        const requestId = reqRef.current
         try {
           const last = items[items.length - 1]
           if (!last) return
@@ -814,6 +815,7 @@ export function OutlookInbox({
             cursor: { occurredAt: last.cursorAt, id: last.id },
             filter,
           })
+          if (requestId !== reqRef.current) return
           setItems((prev) => {
             const seen = new Set(prev.map((i) => i.id))
             return [...prev, ...page.items.filter((i) => !seen.has(i.id))]
