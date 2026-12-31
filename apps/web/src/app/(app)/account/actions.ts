@@ -115,6 +115,52 @@ export async function updateProfile(_prev: Result | null, formData: FormData): P
   return { ok: true }
 }
 
+// Header language picker: changes only the signed-in user's language, leaving name and time zone alone.
+export async function setMyLanguage(value: string): Promise<Result> {
+  const ctx = await requireRequestContext()
+  assertNotImpersonating(ctx, 'account')
+  const t = await getTranslations('Account')
+
+  const localeOverride = parseAppLocale(value)
+  if (!localeOverride || !ctx.enabledLocales.includes(localeOverride) || !ctx.membership) {
+    return { error: t('invalidLanguage') }
+  }
+  const membershipId = ctx.membership.id
+
+  const before = await ctx.db(async (tx) => {
+    const [membership] = await tx
+      .select({ localeOverride: tenantUsers.localeOverride })
+      .from(tenantUsers)
+      .where(
+        and(
+          eq(tenantUsers.id, membershipId),
+          eq(tenantUsers.tenantId, ctx.tenantId),
+          eq(tenantUsers.userId, ctx.userId),
+        ),
+      )
+      .limit(1)
+    if (!membership) return null
+    await tx
+      .update(tenantUsers)
+      .set({ localeOverride, updatedAt: new Date() })
+      .where(eq(tenantUsers.id, membershipId))
+    return membership
+  })
+  if (!before) return { error: t('accountNotFound') }
+
+  await recordAudit(ctx, {
+    entityType: 'user',
+    entityId: ctx.userId,
+    action: 'update',
+    summary: 'Updated own account profile',
+    before,
+    after: { localeOverride },
+  })
+
+  revalidatePath('/', 'layout')
+  return { ok: true }
+}
+
 export async function changePassword(_prev: Result | null, formData: FormData): Promise<Result> {
   const ctx = await requireRequestContext()
   assertNotImpersonating(ctx, 'account')

@@ -126,8 +126,8 @@ This is a different thing from an Insights dashboard. This one is your personal 
 
 ## Turning on dark mode
 
-1. Tap your name in the top right corner.
-2. Use the theme switcher to pick **Light**, **System**, or **Dark**.
+- On a computer or tablet, use the theme buttons at the top right of the screen. Pick **Light**, **System**, or **Dark**.
+- On a phone, tap your name in the top right corner, then use the theme switcher there.
 
 ## Using BeaconHS on a phone or tablet
 
@@ -315,6 +315,8 @@ On iPhone and iPad, push only works after you install BeaconHS to your home scre
 Tap your name in the top right corner, then tap **Account settings**. Or go straight to [Account](/account).
 
 ## Updating your name, language, and time zone
+
+If your workspace has more than one language, you can also change your language without opening Account. On a computer or tablet, use the language menu at the top right of the screen. On a phone, tap your name in the top right corner, then tap a language.
 
 1. Open [Account](/account).
 2. In the **Profile** card, edit your **Name**.

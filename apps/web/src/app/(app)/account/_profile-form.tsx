@@ -87,6 +87,7 @@ export function ProfileForm({
             <GeneratedValue value={t('language')} />
           </Label>
           <Select
+            key={localeOverride ?? ''}
             id="acc-locale"
             name="locale"
             defaultValue={localeOverride ?? ''}

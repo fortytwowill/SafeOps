@@ -136,6 +136,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           canUseAssistant={can(ctx, 'assistant.use')}
           canUseFeedback={can(ctx, 'feedback.use') && feedback.ready}
           canReportBug={bugReportTo !== null}
+          canChangeLanguage={ctx.membership !== null && impersonation === null}
+          enabledLocales={ctx.enabledLocales}
           appVersion={appVersion()}
           locale={ctx.locale}
         >
