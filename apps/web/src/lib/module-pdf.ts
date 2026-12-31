@@ -161,12 +161,8 @@ export async function renderFormResponsePdfResponse(
   const adapter = buildFlowAdapter(ctx, 'form_template', head.templateId, responseId)
   if (!adapter) return Response.json({ error: 'Not found' }, { status: 404 })
 
-  let values: Record<string, unknown> = {}
-  try {
-    values = await adapter.loadValues()
-  } catch {
-    values = {}
-  }
+  // A failed load must fail the download, not print an empty record.
+  const values = await adapter.loadValues()
 
   const tpl = await getFormTemplateDefaultTemplate(ctx, head.templateId)
   if (tpl && Object.keys(values).length > 0) {

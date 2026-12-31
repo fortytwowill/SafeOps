@@ -184,6 +184,10 @@ async function fillWorkbook(
         }
         if (typeof cell.value !== 'string') return
         const marker = cell.value
+        if (!signatures.length && /^\{\{SIGNATURE-[A-Z]+\}\}$/.test(marker)) {
+          cell.value = ''
+          return
+        }
         if (marker === '{{SIGNATURE-NAME}}') {
           signatures.forEach((signature, index) => {
             worksheet.getCell(cell.fullAddress.row + index, cell.fullAddress.col).value =
