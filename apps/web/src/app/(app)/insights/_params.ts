@@ -59,7 +59,9 @@ export function resolveParamValues(
   const out: Record<string, string | number> = {}
   for (const p of params) {
     const fromUrl = urlValues[paramSearchKey(p.key)]
-    const raw = isSet(fromUrl) || Array.isArray(fromUrl) ? fromUrl : p.defaultValue
+    // An explicitly empty URL param clears a stored default; only a missing
+    // param falls back to the default value.
+    const raw = fromUrl !== undefined ? fromUrl : p.defaultValue
     const value = coerce(raw, p.type)
     if (typeof value !== 'undefined') out[p.key] = value
   }

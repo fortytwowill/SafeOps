@@ -6,6 +6,7 @@ import 'server-only'
 // of truth: the Overview references the same card rows (via the systemKey→id map)
 // rather than a separate hard-coded query.
 
+import { isDeepStrictEqual } from 'node:util'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { insightCards, type BhqlQuery } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
@@ -30,7 +31,7 @@ export function isTrustedSystemCard(card: {
   return Object.entries(BUILTIN_QUERIES).some(
     ([key, builtin]) =>
       INSIGHT_WIDGET_MAP.get(key)?.label === card.name &&
-      JSON.stringify(builtin.query) === JSON.stringify(card.query),
+      isDeepStrictEqual(builtin.query, card.query),
   )
 }
 
@@ -121,9 +122,9 @@ export async function ensureSystemCards(ctx: RequestContext): Promise<Map<string
       const c = keep.get(d.name)
       if (!c) continue
       const drifted =
-        JSON.stringify(c.query) !== JSON.stringify(d.query) ||
+        !isDeepStrictEqual(c.query, d.query) ||
         c.vizType !== d.vizType ||
-        JSON.stringify(c.vizSettings ?? {}) !== JSON.stringify(d.vizSettings ?? {})
+        !isDeepStrictEqual(c.vizSettings ?? {}, d.vizSettings ?? {})
       if (drifted) {
         await tx
           .update(insightCards)

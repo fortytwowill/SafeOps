@@ -336,7 +336,10 @@ export const BUILTIN_QUERIES: Record<
           source: 'incidents',
           filter: {
             combinator: 'and',
-            rules: [{ field: 'occurred_at', op: 'between_days_ago', value: 30 }],
+            rules: [
+              { field: 'occurred_at', op: 'between_days_ago', value: 30 },
+              { field: 'is_draft', op: 'is_false' },
+            ],
           },
           aggregations: [{ fn: 'count', alias: 'count' }],
         },
@@ -352,7 +355,16 @@ export const BUILTIN_QUERIES: Record<
       stages: [
         {
           source: 'corrective_actions',
-          filter: { combinator: 'and', rules: [{ field: 'status', op: 'eq', value: 'open' }] },
+          filter: {
+            combinator: 'and',
+            rules: [
+              {
+                field: 'status',
+                op: 'in',
+                value: ['open', 'in_progress', 'pending_verification'],
+              },
+            ],
+          },
           aggregations: [{ fn: 'count', alias: 'count' }],
         },
       ],
@@ -378,6 +390,13 @@ export const BUILTIN_QUERIES: Record<
       stages: [
         {
           source: 'incidents',
+          filter: {
+            combinator: 'and',
+            rules: [
+              { field: 'occurred_at', op: 'between_days_ago', value: 365 },
+              { field: 'is_draft', op: 'is_false' },
+            ],
+          },
           breakouts: [{ field: 'severity', alias: 'severity' }],
           aggregations: [{ fn: 'count', alias: 'count' }],
         },
@@ -420,6 +439,10 @@ export const BUILTIN_QUERIES: Record<
       stages: [
         {
           source: 'journal_entries',
+          filter: {
+            combinator: 'and',
+            rules: [{ field: 'created_at', op: 'between_days_ago', value: 84 }],
+          },
           breakouts: [
             { field: 'created_at', alias: 'week', bin: { kind: 'temporal', unit: 'week' } },
           ],
@@ -444,7 +467,10 @@ export const BUILTIN_QUERIES: Record<
           source: 'incidents',
           filter: {
             combinator: 'and',
-            rules: [{ field: 'occurred_at', op: 'between_days_ago', value: 365 }],
+            rules: [
+              { field: 'occurred_at', op: 'between_days_ago', value: 365 },
+              { field: 'is_draft', op: 'is_false' },
+            ],
           },
           aggregations: [
             {
@@ -494,15 +520,21 @@ export const BUILTIN_QUERIES: Record<
           source: 'incidents',
           filter: {
             combinator: 'and',
-            rules: [{ field: 'occurred_at', op: 'between_days_ago', value: 365 }],
+            rules: [
+              { field: 'occurred_at', op: 'between_days_ago', value: 365 },
+              { field: 'is_draft', op: 'is_false' },
+            ],
           },
           aggregations: [
             {
               fn: 'count',
               alias: 'd',
               filter: {
-                combinator: 'and',
-                rules: [{ field: 'lost_time', op: 'is_true' }],
+                combinator: 'or',
+                rules: [
+                  { field: 'lost_time', op: 'is_true' },
+                  { field: 'modified_duty', op: 'is_true' },
+                ],
               },
             },
             { kind: 'calc', alias: 'dart', numerator: 'd', denominator: 'hrs', multiplier: 200000 },
@@ -584,7 +616,10 @@ export const BUILTIN_QUERIES: Record<
           source: 'incidents',
           filter: {
             combinator: 'and',
-            rules: [{ field: 'occurred_at', op: 'between_days_ago', value: 90 }],
+            rules: [
+              { field: 'occurred_at', op: 'between_days_ago', value: 90 },
+              { field: 'is_draft', op: 'is_false' },
+            ],
           },
           breakouts: [{ field: 'site_org_unit_id.name', alias: 'site' }],
           aggregations: [{ fn: 'count', alias: 'count' }],
@@ -794,6 +829,7 @@ export const BUILTIN_QUERIES: Record<
       stages: [
         {
           source: 'incidents',
+          filter: { combinator: 'and', rules: [{ field: 'is_draft', op: 'is_false' }] },
           aggregations: [
             {
               kind: 'expr',

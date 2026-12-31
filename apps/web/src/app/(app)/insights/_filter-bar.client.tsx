@@ -85,7 +85,7 @@ export function DashboardFilters({
     const next = new URLSearchParams(sp.toString())
     const sk = paramSearchKey(key)
     if (value) next.set(sk, value)
-    else next.delete(sk)
+    else next.set(sk, '')
     commit(next)
   }
   function resetAll() {
@@ -260,6 +260,7 @@ type DraftParam = {
   type: DashboardParamType
   defaultValue: string
   targets: DraftTarget[]
+  keyEdited?: boolean
 }
 
 function toDraft(params: DashboardParam[], paramMap: DashboardParamMap): DraftParam[] {
@@ -269,6 +270,7 @@ function toDraft(params: DashboardParam[], paramMap: DashboardParamMap): DraftPa
     type: p.type,
     defaultValue: p.defaultValue == null ? '' : String(p.defaultValue),
     targets: (paramMap[p.key] ?? []).map((t) => ({ cardId: t.cardId, field: t.field })),
+    keyEdited: true,
   }))
 }
 
@@ -326,7 +328,10 @@ function ParamsSettingsBody({
     setDraft((d) => d.map((p, j) => (j === i ? { ...p, ...patch } : p)))
   }
   function addParam() {
-    setDraft((d) => [...d, { key: '', label: '', type: 'text', defaultValue: '', targets: [] }])
+    setDraft((d) => [
+      ...d,
+      { key: '', label: '', type: 'text', defaultValue: '', targets: [], keyEdited: false },
+    ])
   }
   function removeParam(i: number) {
     setDraft((d) => d.filter((_, j) => j !== i))
@@ -457,7 +462,10 @@ function ParamsSettingsBody({
                     <Input
                       value={p.label}
                       onChange={(e) =>
-                        update(pi, { label: e.target.value, key: p.key || slug(e.target.value) })
+                        update(pi, {
+                          label: e.target.value,
+                          ...(p.keyEdited ? {} : { key: slug(e.target.value) }),
+                        })
                       }
                       placeholder={tGenerated('m_1246a5bfeb46fa')}
                       className="h-9"
@@ -472,7 +480,7 @@ function ParamsSettingsBody({
                     </label>
                     <Input
                       value={p.key}
-                      onChange={(e) => update(pi, { key: slug(e.target.value) })}
+                      onChange={(e) => update(pi, { key: slug(e.target.value), keyEdited: true })}
                       placeholder={tGenerated('m_0415fcfa1df1a8')}
                       className="h-9 font-mono text-xs"
                     />
