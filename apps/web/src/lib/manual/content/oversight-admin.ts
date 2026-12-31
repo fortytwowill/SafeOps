@@ -12,7 +12,7 @@ export const OVERSIGHT_ADMIN_ARTICLES: ManualArticle[] = [
     iconKey: 'clipboard-check',
     summary: 'Delete an unlocked Builder entry or remove several from an app list.',
     keywords: ['delete response', 'archive response', 'remove entry', 'bulk delete'],
-    requiredPermission: 'forms.template.read',
+    requiredAnyPermission: ['forms.response.delete', 'forms.response.delete.own'],
     body: `You can delete an unlocked Builder response when your role allows it.
 
 ## Delete one response
@@ -272,6 +272,13 @@ On a location's page, the name, code, address, map position, geofence, and compa
     group: 'Oversight & reports',
     iconKey: 'file',
     summary: 'Preview print-ready reports, export them, and schedule email delivery.',
+    requiredAnyPermission: [
+      'reports.read',
+      'reports.builder',
+      'reports.schedule',
+      'briefs.read',
+      'briefs.manage',
+    ],
     keywords: [
       'reports',
       'export',
@@ -446,6 +453,7 @@ If AI is turned off, not set up, or over its monthly budget, scheduled briefs st
     group: 'Oversight & reports',
     iconKey: 'gauge',
     summary: 'Build live dashboards with cards and charts, and ask AI to build charts for you.',
+    requiredPermission: 'insights.read',
     keywords: [
       'insights',
       'dashboards',
