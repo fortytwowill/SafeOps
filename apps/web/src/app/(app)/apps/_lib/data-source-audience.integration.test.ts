@@ -160,3 +160,11 @@ it('gives reference rows only through an app that uses them and the member may o
   signIn('forms.template.create')
   expect(await rates()).toEqual([1, 1])
 })
+
+it('groups an aggregate by a column', async () => {
+  signIn('forms.response.read.all', 'forms.template.create')
+  const groups = async (sourceKey: string, groupBy: string) =>
+    (await aggregateDataSource({ sourceKey, templateId, fn: 'count', groupBy })).groups
+  expect(await groups('private-records', 'note')).toEqual([{ key: 'confidential', value: 1 }])
+  expect(await groups('rates', 'rate')).toEqual([{ key: '85', value: 1 }])
+})
