@@ -16,7 +16,12 @@ import { unstable_rethrow, useRouter } from 'next/navigation'
 import { toast } from '@/lib/toast'
 import { confirmDialog } from '@/lib/confirm'
 import { useReseededState } from '@/lib/use-reseeded-state'
-import { SortableList, SortableRow, useDebouncedCallback } from './sortable-list'
+import {
+  SortableList,
+  SortableRow,
+  useDebouncedCallback,
+  useKeyedDebouncedCallback,
+} from './sortable-list'
 import { BuilderSurfaceHeader } from './builder-shell'
 import {
   moveItemById,
@@ -254,7 +259,7 @@ export function useChecklistController<G extends ChecklistGroup, C extends Check
   const persistGroupOrder = useDebouncedCallback((ids: string[]) =>
     run(() => actions.reorderGroups(ids)),
   )
-  const persistCriteriaOrder = useDebouncedCallback((groupId: string | null, ids: string[]) =>
+  const persistCriteriaOrder = useKeyedDebouncedCallback((groupId: string | null, ids: string[]) =>
     run(() => actions.reorderCriteria(groupId, ids)),
   )
 

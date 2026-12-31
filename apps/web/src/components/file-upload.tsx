@@ -52,6 +52,11 @@ export function FileUpload({
     return () => forgetRecordSave(key)
   }, [])
   const inputRef = useRef<HTMLInputElement>(null)
+  // Latest saved list: an upload finishing must not write back a snapshot taken before removals.
+  const valueRef = useRef(value)
+  useEffect(() => {
+    valueRef.current = value
+  }, [value])
   const [pending, start] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const onUploadingChangeRef = useRef(onUploadingChange)
@@ -133,7 +138,7 @@ export function FileUpload({
               if (uploaded) next.push(uploaded)
               else failed = true
             }
-            if (next.length) onChange([...value, ...next])
+            if (next.length) onChange([...valueRef.current, ...next])
             if (inputRef.current) inputRef.current.value = ''
             if (failed)
               throw new Error('Some files did not upload. Please retry them before submitting.')

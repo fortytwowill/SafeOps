@@ -127,7 +127,14 @@ export function FlatCriteriaBankBuilder<C extends FlatBankCriterion, D>({
   function togglePublish() {
     const next = !published
     setPublished(next)
-    run(() => actions.setPublished(next))
+    run(async () => {
+      try {
+        await actions.setPublished(next)
+      } catch (error) {
+        setPublished(!next)
+        throw error
+      }
+    })
   }
 
   return (

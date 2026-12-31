@@ -93,6 +93,7 @@ export function GlobalSearch() {
 
   const inputRef = useRef<HTMLInputElement | null>(null)
   const containerRef = useRef<HTMLDivElement | null>(null)
+  const listRef = useRef<HTMLDivElement | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [portalRect, setPortalRect] = useState<{ top: number; left: number; width: number } | null>(
@@ -144,7 +145,10 @@ export function GlobalSearch() {
   useEffect(() => {
     function onClick(e: MouseEvent) {
       if (!containerRef.current) return
-      if (!containerRef.current.contains(e.target as Node)) setOpen(false)
+      const target = e.target as Node
+      // The results are portalled to <body>, so a click on a result is inside the search.
+      if (containerRef.current.contains(target) || listRef.current?.contains(target)) return
+      setOpen(false)
     }
     window.addEventListener('mousedown', onClick)
     return () => window.removeEventListener('mousedown', onClick)
@@ -154,12 +158,12 @@ export function GlobalSearch() {
   // typing so the UI never flashes stale results.
   const runSearch = useCallback(async (q: string) => {
     setActiveIndex(0)
+    abortRef.current?.abort()
     if (q.trim().length < 2) {
       setGroups([])
       setLoading(false)
       return
     }
-    abortRef.current?.abort()
     const ctrl = new AbortController()
     abortRef.current = ctrl
     setLoading(true)
@@ -293,6 +297,7 @@ export function GlobalSearch() {
           showDropdown && mounted && portalRect && typeof document !== 'undefined'
             ? createPortal(
                 <div
+                  ref={listRef}
                   id="global-search-results"
                   role="listbox"
                   className="fixed z-40 max-h-[70vh] overflow-y-auto rounded-md border border-slate-200 bg-white shadow-lg dark:border-slate-800 dark:bg-slate-900"
