@@ -45,10 +45,11 @@ export default async function NewTruckLogEntryPage({
   const tGenerated = await getGeneratedTranslations()
   const sp = await searchParams
   const presetTruckId = pickString(sp.truckId) ?? ''
-  const presetDate = pickString(sp.date) ?? new Date().toISOString().slice(0, 10)
+  const presetDate = pickString(sp.date)
   const presetMonth = pickString(sp.month)
+  const validMonth = presetMonth && /^\d{4}-\d{2}$/.test(presetMonth) ? presetMonth : null
   const initialDate =
-    presetDate || (presetMonth ? `${presetMonth}-01` : new Date().toISOString().slice(0, 10))
+    presetDate ?? (validMonth ? `${validMonth}-01` : new Date().toISOString().slice(0, 10))
   // If we already know the truck, prefer the drawer on the parent detail
   // page. The full-page route stays as a fallback when there is no item
   // context (e.g. linked from the truck-log calendar without a row click).

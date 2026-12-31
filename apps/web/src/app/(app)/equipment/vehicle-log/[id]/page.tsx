@@ -47,6 +47,7 @@ async function updateEntry(formData: FormData) {
     businessKm: formData.get('businessKm'),
     personalKm: formData.get('personalKm'),
     siteOrgUnitId: formData.get('siteOrgUnitId'),
+    otherDestination: formData.get('otherDestination'),
     notes: formData.get('notes'),
   })
   await updateVehicleLogEntry(ctx, id, input)
@@ -315,6 +316,13 @@ export default async function TruckLogDetailPage({
                           value={
                             entry.entryMode === 'destination' ? (
                               <>
+                                <Field label={tGenerated('m_1e9064554bf894')}>
+                                  <Input
+                                    name="otherDestination"
+                                    maxLength={500}
+                                    defaultValue={entry.otherDestination ?? ''}
+                                  />
+                                </Field>
                                 <Field label={tGenerated('m_195785a6f3a188')}>
                                   <Input
                                     name="businessKm"

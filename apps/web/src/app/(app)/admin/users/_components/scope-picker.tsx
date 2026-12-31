@@ -156,6 +156,7 @@ export function ScopePicker({
         return { type, personIds }
       case 'team':
         return { type, departmentIds, groupIds }
+      case 'tenant':
       case 'self':
         return { type }
       default:

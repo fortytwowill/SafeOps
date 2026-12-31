@@ -226,40 +226,51 @@ async function runBrief(tenantId: string, runId: string): Promise<void> {
     footerHtml: `${escapeHtml(run.briefName)} · ${escapeHtml(run.windowLabel)} · Page {{page}} of {{pages}}`,
   })
   const filename = `${run.briefName.replace(/[^\w.-]+/g, '-').slice(0, 60)}-${window.lastDay}.pdf`
-  const r2Key = newAttachmentKey({ tenantId, kind: 'document', filename })
-  await putObject({
-    key: r2Key,
-    body: pdf,
-    contentType: 'application/pdf',
-    contentDisposition: 'inline',
-  })
-  try {
-    await withTenant(db, tenantId, async (tx) => {
-      const [att] = await tx
-        .insert(attachments)
-        .values({
-          tenantId,
-          kind: 'document',
-          r2Key,
-          contentType: 'application/pdf',
-          sizeBytes: pdf.length,
-          filename,
-        })
-        .returning({ id: attachments.id })
-      if (!att) throw new Error('Brief PDF attachment was not stored')
-      await tx
-        .update(briefRuns)
-        .set({
-          result: generated.result,
-          evidence: generated.evidence,
-          aiMeta: generated.aiMeta,
-          pdfAttachmentId: att.id,
-        })
-        .where(and(eq(briefRuns.id, run.id), eq(briefRuns.tenantId, tenantId)))
+  // A retried run that already stored its PDF keeps that attachment and does
+  // not leave a second copy behind.
+  if (!run.pdfAttachmentId) {
+    const r2Key = newAttachmentKey({ tenantId, kind: 'document', filename })
+    await putObject({
+      key: r2Key,
+      body: pdf,
+      contentType: 'application/pdf',
+      contentDisposition: 'inline',
     })
-  } catch (error) {
-    await deleteObject({ key: r2Key }).catch(() => undefined)
-    throw error
+    try {
+      await withTenant(db, tenantId, async (tx) => {
+        const [att] = await tx
+          .insert(attachments)
+          .values({
+            tenantId,
+            kind: 'document',
+            r2Key,
+            contentType: 'application/pdf',
+            sizeBytes: pdf.length,
+            filename,
+          })
+          .returning({ id: attachments.id })
+        if (!att) throw new Error('Brief PDF attachment was not stored')
+        await tx
+          .update(briefRuns)
+          .set({
+            result: generated.result,
+            evidence: generated.evidence,
+            aiMeta: generated.aiMeta,
+            pdfAttachmentId: att.id,
+          })
+          .where(and(eq(briefRuns.id, run.id), eq(briefRuns.tenantId, tenantId)))
+      })
+    } catch (error) {
+      await deleteObject({ key: r2Key }).catch(() => undefined)
+      throw error
+    }
+  } else {
+    await withTenant(db, tenantId, (tx) =>
+      tx
+        .update(briefRuns)
+        .set({ result: generated.result, evidence: generated.evidence, aiMeta: generated.aiMeta })
+        .where(and(eq(briefRuns.id, run.id), eq(briefRuns.tenantId, tenantId))),
+    )
   }
 
   const delivery: BriefRunDelivery = run.delivery ?? {

@@ -31,7 +31,7 @@ import { DownloadLink } from '@/components/download-link'
 import { Fragment } from 'react'
 import { notFound, redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
-import { and, count, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, count, desc, eq, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import {
   AlertTriangle,
   ClipboardCheck,
@@ -431,11 +431,30 @@ async function deleteCertificate(formData: FormData) {
       .where(eq(ppeAnnualRecords.itemId, itemId))
       .orderBy(desc(ppeAnnualRecords.inspectedOn))
       .limit(1)
+    // Annual inspections recorded on the item also set the cached dates.
+    const [latestInspection] = await tx
+      .select({ inspectedOn: ppeInspections.inspectedOn, nextDueOn: ppeInspections.nextDueOn })
+      .from(ppeInspections)
+      .where(
+        and(
+          eq(ppeInspections.itemId, itemId),
+          eq(ppeInspections.kind, 'annual'),
+          eq(ppeInspections.status, 'submitted'),
+          ne(ppeInspections.result, 'n_a'),
+        ),
+      )
+      .orderBy(desc(ppeInspections.inspectedOn))
+      .limit(1)
+    const keep =
+      latestInspection &&
+      (!latest || (latestInspection.inspectedOn ?? '') > (latest.inspectedOn ?? ''))
+        ? latestInspection
+        : latest
     await tx
       .update(ppeItems)
       .set({
-        lastAnnualInspectionOn: latest?.inspectedOn ?? null,
-        nextAnnualInspectionDue: latest?.nextDueOn ?? null,
+        lastAnnualInspectionOn: keep?.inspectedOn ?? null,
+        nextAnnualInspectionDue: keep?.nextDueOn ?? null,
       })
       .where(eq(ppeItems.id, itemId))
     await recordAuditInTransaction(tx, ctx, {

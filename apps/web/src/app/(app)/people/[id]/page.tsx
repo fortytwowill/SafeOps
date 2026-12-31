@@ -72,7 +72,7 @@ import {
 import { can } from '@beaconhs/tenant'
 import { attachmentUrl } from '@/lib/attachment-url'
 import { requireRequestContext } from '@/lib/auth'
-import { formatDate } from '@/lib/datetime'
+import { dateIsoInTimeZone, formatDate } from '@/lib/datetime'
 import { recentActivityForEntity } from '@/lib/audit'
 import { ActivityFeed } from '@/components/activity-feed'
 import { RawImage } from '@/components/raw-image'
@@ -471,6 +471,7 @@ export default async function PersonDetailPage({
   const fieldDisabled = (field: string) => !canEdit || (synced && SYNC_OWNED_FIELDS.has(field))
 
   const today = new Date()
+  const todayIso = dateIsoInTimeZone(today, ctx.timezone)
   // Transcript = the person's CURRENT standing per course. `training` is ordered
   // newest-completed-first, so the first row seen for a course is its most recent
   // record; older rows for the same course are superseded (e.g. an expired cert
@@ -484,8 +485,12 @@ export default async function PersonDetailPage({
   const supersededCount = training.length - latestPerCourse.length
   const transcript = latestPerCourse
     .map((t) => {
-      const exp = t.record.expiresOn ? new Date(t.record.expiresOn) : null
-      const daysLeft = exp ? Math.round((exp.getTime() - today.getTime()) / 86_400_000) : null
+      const daysLeft = t.record.expiresOn
+        ? Math.round(
+            (Date.parse(`${t.record.expiresOn}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) /
+              86_400_000,
+          )
+        : null
       const status: 'ok' | 'expiring' | 'expired' | 'no_expiry' =
         daysLeft === null
           ? 'no_expiry'

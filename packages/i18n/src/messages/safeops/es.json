@@ -10893,7 +10893,8 @@
     "m_173eb645abdb49": "El impacto en los costos no es válido.",
     "m_1ae196a7d7e2d3": "Los registros de capacitación revocados no se pueden renovar.",
     "m_068408c595ff69": "Las asignaciones de habilidades revocadas no se pueden renovar.",
-    "m_0405b14a4b41fa": "No se puede reiniciar un cuestionario aprobado."
+    "m_0405b14a4b41fa": "No se puede reiniciar un cuestionario aprobado.",
+    "m_014bff57d9f454": "Ya existe un tipo de documento con esa clave."
   },
   "Languages": {
     "fr": "Francés (Canadá)",

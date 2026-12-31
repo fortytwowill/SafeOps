@@ -2,6 +2,7 @@ import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/
 
 import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
 import {
   and,
   asc,
@@ -80,6 +81,7 @@ async function createType(formData: FormData): Promise<void> {
       .onConflictDoNothing({ target: [documentTypes.tenantId, documentTypes.key] })
       .returning()
   })
+  if (!row) redirect(`${BASE}?error=duplicate`)
   if (row) {
     await recordAudit(ctx, {
       entityType: 'document_type',
@@ -237,6 +239,11 @@ export default async function DocumentTypesPage({
       }
     >
       <div className="space-y-5">
+        {pickString(sp.error) === 'duplicate' ? (
+          <p role="alert" className="text-sm text-red-600">
+            <GeneratedText id="m_014bff57d9f454" />
+          </p>
+        ) : null}
         <Card>
           <CardHeader>
             <CardTitle>

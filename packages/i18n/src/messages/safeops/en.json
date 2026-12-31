@@ -1804,7 +1804,8 @@
     "m_07b348dbe40c6a": "The issue could not be filed.",
     "m_1ae196a7d7e2d3": "Revoked training records cannot be renewed.",
     "m_068408c595ff69": "Revoked skill assignments cannot be renewed.",
-    "m_0405b14a4b41fa": "A passed quiz cannot be restarted."
+    "m_0405b14a4b41fa": "A passed quiz cannot be restarted.",
+    "m_014bff57d9f454": "A document type with that key already exists."
   },
   "Languages": {
     "fr": "French (Canada)",

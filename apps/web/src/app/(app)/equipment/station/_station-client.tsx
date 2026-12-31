@@ -485,11 +485,23 @@ export function StationClient(props: StationClientProps) {
   }
 
   // Deep-link: /equipment/scan/<token> lands here with the code prefilled.
+  // Stage the scanned item for review; loading a link must never change custody.
   const didInitial = useRef(false)
   useEffect(() => {
     if (didInitial.current || !initialScanCode) return
     didInitial.current = true
-    void submitCode(initialScanCode)
+    void (async () => {
+      try {
+        const found = await onSearch(initialScanCode, 'code')
+        if (found.equipment[0]) addEquipment(found.equipment[0])
+      } catch {
+        showFlash({
+          tone: 'error',
+          title: 'Search unavailable',
+          sub: 'Try again. No equipment was changed.',
+        })
+      }
+    })()
   })
 
   // Typeahead: surface matching assets + people as the operator types. A scan
