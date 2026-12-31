@@ -88,6 +88,17 @@ export function DocumentAiPanel({
     const history = [...messages, { role: 'user' as const, content: q }]
     setMessages(history)
     try {
+      const editor = editorRef.current
+      if (editor?.isLoaded()) {
+        try {
+          await editor.save()
+        } catch {
+          setMessages((prev) => prev.slice(0, -1))
+          setInput(q)
+          toast.error(tGenerated('m_0af1983403d12e'))
+          return
+        }
+      }
       const result = await runDocumentAiTurn(
         documentId,
         history.map((m) => ({ role: m.role, content: m.content })),

@@ -2,7 +2,21 @@ import { activePeopleWhere } from '@beaconhs/db'
 // Dashboard KPI queries. Centralised so the page stays readable and so we
 // can re-use them from /reports/dashboard previews later.
 
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  ne,
+  sql,
+} from 'drizzle-orm'
 import { htmlToSnippet } from '@beaconhs/forms-core'
 import type { Database } from '@beaconhs/db'
 import { can, type RequestContext } from '@beaconhs/tenant'
@@ -391,7 +405,14 @@ export async function loadDashboardMetrics(
       tx
         .select({ c: count() })
         .from(correctiveActions)
-        .where(and(isNull(correctiveActions.deletedAt), isNull(correctiveActions.closedAt)))
+        .where(
+          and(
+            isNull(correctiveActions.deletedAt),
+            isNull(correctiveActions.closedAt),
+            ne(correctiveActions.status, 'cancelled'),
+            ne(correctiveActions.status, 'closed'),
+          ),
+        )
         .then((r) => r[0]),
       tx
         .select({ c: count() })
@@ -400,8 +421,10 @@ export async function loadDashboardMetrics(
           and(
             isNull(correctiveActions.deletedAt),
             isNull(correctiveActions.closedAt),
+            ne(correctiveActions.status, 'cancelled'),
+            ne(correctiveActions.status, 'closed'),
             isNotNull(correctiveActions.dueOn),
-            lte(correctiveActions.dueOn, todayIso),
+            lt(correctiveActions.dueOn, todayIso),
           ),
         )
         .then((r) => r[0]),
@@ -456,7 +479,7 @@ export async function loadDashboardMetrics(
           and(
             isNull(ppeItems.deletedAt),
             isNotNull(ppeItems.nextAnnualInspectionDue),
-            lte(ppeItems.nextAnnualInspectionDue, todayIso),
+            lt(ppeItems.nextAnnualInspectionDue, todayIso),
           ),
         )
         .then((r) => r[0]),

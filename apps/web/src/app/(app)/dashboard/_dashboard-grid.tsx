@@ -278,7 +278,7 @@ export function DashboardGrid({
   // widget palette is now an overlay, so opening it no longer narrows the canvas.
   const commitLayout = useCallback(
     (next: Layout) => {
-      if (mode !== 'edit') return
+      if (mode !== 'edit' || width < BREAKPOINTS.md) return
       setLayout((prev) => {
         const map = new Map(prev.map((w) => [w.id, w]))
         const updated: LayoutWidget[] = []
@@ -289,7 +289,7 @@ export function DashboardGrid({
         return updated
       })
     },
-    [mode],
+    [mode, width],
   )
 
   // Phone: single stacked flow. Tablet: 2-col masonry. Natural heights in
@@ -358,13 +358,13 @@ export function DashboardGrid({
             // navigate-vs-drag in view mode), and the 3px threshold means a
             // genuine click still follows the link.
             dragConfig={{
-              enabled: mode === 'edit',
+              enabled: mode === 'edit' && width >= BREAKPOINTS.md,
               bounded: false,
               cancel: '.no-drag,button,input,select,textarea',
               threshold: 3,
             }}
             resizeConfig={{
-              enabled: mode === 'edit',
+              enabled: mode === 'edit' && width >= BREAKPOINTS.md,
               handles: RESIZE_HANDLES,
             }}
             onDragStop={(next: Layout) => commitLayout(next)}

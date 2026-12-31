@@ -123,6 +123,8 @@ export function recurrenceValueFromStored(rec: {
       frequency: 'year',
       reacknowledgeOnEdition: true,
       newEditionDueDays: rec.newEditionDueDays ?? 30,
+      remindBeforeDays: rec.remindBeforeDays ?? 7,
+      activeMonths: rec.activeMonths,
     }
   }
   if (rec.kind === 'one_time' && rec.afterEvent) {
