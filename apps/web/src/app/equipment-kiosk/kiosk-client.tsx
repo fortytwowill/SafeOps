@@ -11,6 +11,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { ScanLine } from 'lucide-react'
 import { StationClient } from '@/app/(app)/equipment/station/_station-client'
 import type { RemoteSearchLoader } from '@/components/remote-search-select'
+import { isKioskAuthError } from '@/lib/equipment/kiosk-auth'
 import {
   performKioskScan,
   searchEquipmentKioskPicker,
@@ -46,7 +47,7 @@ export function EquipmentKioskClient(props: { tenantId: string; tenantName: stri
         selected: input.selected,
       })
       if (!result.ok) {
-        if (/pin/i.test(result.error)) {
+        if (isKioskAuthError(result.error)) {
           setPin(null)
           setConfig(null)
         }
@@ -154,7 +155,7 @@ export function EquipmentKioskClient(props: { tenantId: string; tenantName: stri
           // A revoked/rotated PIN detected during search re-locks the kiosk,
           // matching how scans handle auth failures. Other errors (e.g. rate
           // limiting) resolve to no matches rather than a dead search box.
-          if (/pin/i.test(r.error)) {
+          if (isKioskAuthError(r.error)) {
             setPin(null)
             setConfig(null)
           }

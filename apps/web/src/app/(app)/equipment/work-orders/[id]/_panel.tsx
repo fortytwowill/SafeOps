@@ -107,19 +107,7 @@ async function updateOverview(formData: FormData) {
   const reportedByPersonId = optionalUuidInput(formData.get('reportedByPersonId'), 'Reporter')
 
   const itemId = await ctx.db(async (tx) => {
-    const [existing] = await tx
-      .select({ itemId: equipmentWorkOrders.itemId })
-      .from(equipmentWorkOrders)
-      .where(
-        and(
-          eq(equipmentWorkOrders.tenantId, ctx.tenantId),
-          eq(equipmentWorkOrders.id, id),
-          isNull(equipmentWorkOrders.deletedAt),
-        ),
-      )
-      .limit(1)
-      .for('update')
-    if (!existing) throw new Error('Work order was not found.')
+    const existing = await lockVisibleWorkOrder(ctx, tx, id)
     await assertEquipmentWorkOrderReferences(ctx, tx, {
       itemId: existing.itemId,
       assignedToTenantUserId,

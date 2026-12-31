@@ -252,7 +252,7 @@ export async function sendHazidEmail(
               .map((s) => {
                 const name = s.person
                   ? `${escapeHtml(s.person.firstName)} ${escapeHtml(s.person.lastName)}`
-                  : escapeHtml(s.row.externalName ?? 'Unknown')
+                  : escapeHtml(s.row.externalName ?? t('Unknown'))
                 return `<li>${name}${s.row.signedAt ? ` (${t('signed {value0}', { value0: escapeHtml(formatDateTime(s.row.signedAt, ctx.timezone, ctx.defaultLocale)) })})` : ` (${t('not signed')})`}</li>`
               })
               .join('')}</ul>`
