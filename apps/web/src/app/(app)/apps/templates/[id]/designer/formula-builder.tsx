@@ -129,7 +129,13 @@ const OPS: OpDef[] = [
   },
 ]
 
-function LiteralInput({ value, onChange }: { value: unknown; onChange: (value: unknown) => void }) {
+function LiteralInput({
+  value,
+  onChange,
+}: {
+  value: unknown
+  onChange: (value: string | number) => void
+}) {
   const [text, setText] = useState(() => String(value ?? ''))
   useEffect(() => {
     setText(String(value ?? ''))

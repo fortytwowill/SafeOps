@@ -7,7 +7,7 @@ import { useIntlLocale } from '@/i18n/use-intl-locale'
 // proposal in its output; this renders the preview + Apply/Discard. The real
 // mutation happens only in _commit-actions.ts after the user clicks Apply.
 
-import { useState, useTransition } from 'react'
+import { useRef, useState, useTransition } from 'react'
 import { Check, ExternalLink, FileWarning, Sparkles } from 'lucide-react'
 import { Button } from '@beaconhs/ui'
 import { commitCorrectiveAction, commitIncident, type CommitResult } from '../_commit-actions'
@@ -78,34 +78,44 @@ export function ProposalCard({ proposal }: { proposal: ProposalData }) {
   const [result, setResult] = useState<{ reference: string; href: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, start] = useTransition()
+  const busyRef = useRef(false)
 
   const label = KIND_LABEL[proposal.kind] ?? 'Change'
   const title = String(proposal.preview.title ?? 'Untitled')
   const description = proposal.preview.description ? String(proposal.preview.description) : null
 
   function apply() {
+    if (state === 'done' || pending || busyRef.current) return
+    busyRef.current = true
     setError(tGeneratedValue(null))
     start(async () => {
-      let res: CommitResult
-      if (proposal.kind === 'create_corrective_action') {
-        res = await commitCorrectiveAction({
-          preview: proposal.preview as never,
-          confirmToken: proposal.confirmToken,
-        })
-      } else if (proposal.kind === 'create_incident') {
-        res = await commitIncident({
-          preview: proposal.preview as never,
-          confirmToken: proposal.confirmToken,
-        })
-      } else {
-        res = { ok: false, error: 'Unsupported draft type.' }
-      }
-      if (res.ok) {
-        setResult({ reference: res.reference, href: res.href })
-        setState('done')
-      } else {
-        setError(tGeneratedValue(res.error))
+      try {
+        let res: CommitResult
+        if (proposal.kind === 'create_corrective_action') {
+          res = await commitCorrectiveAction({
+            preview: proposal.preview as never,
+            confirmToken: proposal.confirmToken,
+          })
+        } else if (proposal.kind === 'create_incident') {
+          res = await commitIncident({
+            preview: proposal.preview as never,
+            confirmToken: proposal.confirmToken,
+          })
+        } else {
+          res = { ok: false, error: 'Unsupported draft type.' }
+        }
+        if (res.ok) {
+          setResult({ reference: res.reference, href: res.href })
+          setState('done')
+        } else {
+          setError(tGeneratedValue(res.error))
+          setState('error')
+        }
+      } catch {
+        setError(tGeneratedValue('m_000ecdd0f0625c'))
         setState('error')
+      } finally {
+        busyRef.current = false
       }
     })
   }

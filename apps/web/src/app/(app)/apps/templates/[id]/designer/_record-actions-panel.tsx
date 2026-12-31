@@ -144,7 +144,6 @@ export function RecordActionsPanel({
   flows: FlowSummary[]
   onOpenFlows: () => void
 }) {
-  const router = useRouter()
   // Only manual-trigger flows are record buttons. Order by the trigger's `order`
   // then name, so the panel mirrors the record bar.
   const buttons = useMemo(() => {
@@ -163,7 +162,7 @@ export function RecordActionsPanel({
         <GeneratedText id="m_04c26741b8a61a" />
       </p>
 
-      <ButtonList templateId={templateId} buttons={buttons} />
+      <ButtonList templateId={templateId} buttons={buttons} onOpenFlows={onOpenFlows} />
 
       <AddButtonForm templateId={templateId} nextOrder={buttons.length} />
     </div>
@@ -173,12 +172,15 @@ export function RecordActionsPanel({
 function ButtonList({
   templateId,
   buttons,
+  onOpenFlows,
 }: {
   templateId: string
   buttons: { flow: FlowSummary; trigger: Extract<TriggerData, { trigger: 'manual' }> }[]
+  onOpenFlows: () => void
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
+  const router = useRouter()
   const [pending, start] = useTransition()
   const [busyId, setBusyId] = useState<string | null>(null)
 

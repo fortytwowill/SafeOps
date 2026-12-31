@@ -294,6 +294,7 @@ export function AssistantApp({
         }
       } catch (e) {
         if ((e as Error)?.name !== 'AbortError') {
+          if (!resolvedConversationId) setInput(text)
           setError(tGenerated('m_000ecdd0f0625c'))
         }
       } finally {
@@ -471,13 +472,17 @@ export function AssistantApp({
       }))
     )
       return
-    await deleteAssistantConversation(id)
-    setOwnPage((page) => ({
-      ...page,
-      items: page.items.filter((item) => item.id !== id),
-    }))
-    if (id === currentId) router.push('/assistant')
-    else startTransition(() => router.refresh())
+    try {
+      await deleteAssistantConversation(id)
+      setOwnPage((page) => ({
+        ...page,
+        items: page.items.filter((item) => item.id !== id),
+      }))
+      if (id === currentId) router.push('/assistant')
+      else startTransition(() => router.refresh())
+    } catch {
+      toast.error(tGenerated('m_000ecdd0f0625c'))
+    }
   }
 
   const sidebar = (

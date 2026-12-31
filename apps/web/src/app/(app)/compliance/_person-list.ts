@@ -56,7 +56,9 @@ export function filterAndSortPersonRows(
           ? 2
           : status === 'in_progress'
             ? 3
-            : 4
+            : status === 'booked'
+              ? 3.5
+              : 4
   const mult = options.dir === 'asc' ? 1 : -1
   return filtered.sort((a, b) => {
     const comparison =
