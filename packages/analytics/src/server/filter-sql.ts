@@ -43,7 +43,7 @@ function compileRule(
         const value = columnRef(entity, rule.column)
         return value ? sql.raw(value) : null
       })()
-  if (!reference) return null
+  if (!reference) throw new Error(`Unknown filter field "${rule.column}" on ${entity.key}`)
   const value = rule.value
   if (
     entityColumn(entity, rule.column)?.filterValueMode === 'csv-set' &&

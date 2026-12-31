@@ -53,6 +53,25 @@ describe('analytics relationship discovery', () => {
       expect(keys).not.toContain(key)
   })
 
+  it('excludes PIN, scan-token, and token-hash columns from discovered data', () => {
+    const sensitive = new Set([
+      'kiosk_pin',
+      'station_pin',
+      'qr_token',
+      'bulk_qr_token',
+      'verify_token',
+      'verify_token_hash',
+      'badge_token',
+      'badge_token_hash',
+      'key_hash',
+    ])
+    for (const entity of discoverEntities())
+      expect(
+        entity.columns.filter((column) => sensitive.has(column.key)),
+        entity.key,
+      ).toEqual([])
+  })
+
   it('keeps private person details and imported source rows out of the catalogue', () => {
     const people = discoverEntityMap().people!
     const keys = people.columns.map((column) => column.key)

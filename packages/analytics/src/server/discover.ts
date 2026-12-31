@@ -21,7 +21,18 @@ import {
 } from '../semantic'
 
 /** Columns never worth exposing in the builder. */
-const HIDDEN_COLUMNS = new Set(['tenant_id'])
+const HIDDEN_COLUMNS = new Set([
+  'tenant_id',
+  'kiosk_pin',
+  'station_pin',
+  'qr_token',
+  'bulk_qr_token',
+  'verify_token',
+  'verify_token_hash',
+  'badge_token',
+  'badge_token_hash',
+  'key_hash',
+])
 
 /** SECURITY BOUNDARY: only tables registered for RLS are queryable. They are
  *  tenant-isolated by FORCE ROW LEVEL SECURITY, so a tenant session can only ever
