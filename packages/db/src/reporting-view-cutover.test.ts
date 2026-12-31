@@ -26,6 +26,21 @@ describe('reporting view cutover', () => {
     expect(fleet).not.toContain('t.category                           AS type_category')
   })
 
+  it('derives vehicle-log distances only from the fields allowed by entry_mode', () => {
+    const entries = REPORT_VIEWS_SQL.find((statement) =>
+      statement.includes('CREATE OR REPLACE VIEW report_vehicle_log_entries'),
+    )
+    const kmDrivenAt = entries?.indexOf('WHEN tl.km_driven IS NOT NULL THEN tl.km_driven') ?? -1
+    const destinationAt = entries?.indexOf("WHEN tl.entry_mode = 'destination'") ?? -1
+    const odometerAt = entries?.indexOf("WHEN tl.entry_mode = 'odometer'") ?? -1
+    expect(kmDrivenAt).toBeGreaterThan(-1)
+    expect(destinationAt).toBeGreaterThan(kmDrivenAt)
+    expect(odometerAt).toBeGreaterThan(destinationAt)
+    expect(entries).toContain(
+      "WHEN tl.entry_mode = 'odometer'\n         AND tl.start_odometer IS NOT NULL AND tl.end_odometer IS NOT NULL",
+    )
+  })
+
   it('exposes assigned training and legacy-parity runtime filter fields', () => {
     const training = REPORT_VIEWS_SQL.find((statement) =>
       statement.includes('CREATE OR REPLACE VIEW report_training_matrix'),
