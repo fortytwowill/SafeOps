@@ -42,7 +42,7 @@ export function HeaderLanguagePicker({ enabledLocales, canChange }: Props) {
     <>
       <Select
         aria-label={label}
-        title={error ?? label}
+        title={error ?? undefined}
         aria-invalid={error !== null}
         value={locale}
         disabled={!canChange || pending}
