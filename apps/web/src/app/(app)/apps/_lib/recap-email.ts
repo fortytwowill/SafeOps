@@ -4,7 +4,7 @@
 // notification recipients (by category / module binding), falling back to
 // active tenant members.
 
-import { eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
 import { resolveNotificationAudienceEmails } from '@beaconhs/events'
 import { enqueueEmail } from '@beaconhs/jobs'
@@ -37,8 +37,12 @@ function label(field: FormField, locale: AppLocale): string {
 
 // Render a scalar field value to a short string. Pickers/media/signatures are
 // handled elsewhere (attendees list) or skipped to avoid leaking raw ids.
-function formatScalar(field: FormField, value: unknown): string | null {
+function formatScalar(field: FormField, value: unknown, locale: AppLocale): string | null {
   if (value == null || value === '') return null
+  const choice = (v: unknown) => {
+    const option = field.validation?.options?.find((o) => o.value === v)
+    return option ? localizeText(option.label, locale, option.value, locale) : String(v)
+  }
   switch (field.type) {
     case 'text':
     case 'long_text':
@@ -49,12 +53,13 @@ function formatScalar(field: FormField, value: unknown): string | null {
     case 'datetime':
     case 'time':
     case 'number':
+      return String(value)
     case 'radio':
     case 'select':
-      return String(value)
+      return choice(value)
     case 'multi_select':
     case 'checkbox_group':
-      return Array.isArray(value) ? value.join(', ') : String(value)
+      return Array.isArray(value) ? value.map(choice).join(', ') : choice(value)
     case 'yes_no_comment':
       return (value as { answer?: string })?.answer ?? null
     default:
@@ -106,7 +111,13 @@ export async function sendFormResponseRecapEmail(
       })
       .from(formResponseParticipants)
       .innerJoin(people, eq(people.id, formResponseParticipants.personId))
-      .where(eq(formResponseParticipants.responseId, responseId))
+      .where(
+        and(
+          eq(formResponseParticipants.responseId, responseId),
+          // The submitter row only feeds transcripts; it is not attendance.
+          sql`${formResponseParticipants.role} is distinct from 'submitter'`,
+        ),
+      )
 
     // Resolve a site name if a site_picker is present.
     const schema = row.schema as FormSchemaV1
@@ -153,7 +164,7 @@ export async function sendFormResponseRecapEmail(
   for (const section of schema.sections) {
     if (section.repeating) continue
     for (const field of section.fields) {
-      const v = formatScalar(field, row.response.data[field.id])
+      const v = formatScalar(field, row.response.data[field.id], locale)
       if (v) detailRows.push({ label: label(field, locale), value: v })
     }
   }
