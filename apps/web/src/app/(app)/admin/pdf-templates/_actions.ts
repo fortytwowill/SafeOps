@@ -346,7 +346,8 @@ export async function setModuleDefaultTemplate(input: {
 
   await recordAudit(ctx, {
     entityType: 'pdf_template',
-    entityId: input.templateId ?? input.moduleKey,
+    // The audit id is a uuid: a module key would fail the insert.
+    entityId: input.templateId ?? undefined,
     action: 'update',
     summary: input.templateId
       ? `Set default print template for ${input.moduleKey}`

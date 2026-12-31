@@ -1,6 +1,6 @@
 'use server'
 
-import { activePeopleWhere, db, withSuperAdmin, type Database } from '@beaconhs/db'
+import { db, withSuperAdmin, type Database } from '@beaconhs/db'
 
 // Server actions behind /admin/users — membership lifecycle (invite, status,
 // remove), role assignment + per-assignment data scope, per-user permission
@@ -14,7 +14,7 @@ import { activePeopleWhere, db, withSuperAdmin, type Database } from '@beaconhs/
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
-import { and, asc, eq, isNull, or } from 'drizzle-orm'
+import { and, eq, isNull, or } from 'drizzle-orm'
 import { getAuth, revokeInviteLinks, withAuthEmailContext } from '@beaconhs/auth'
 import { nextInviteGenerationDate } from '@beaconhs/auth/invites'
 import {
@@ -29,7 +29,6 @@ import {
   userPermissionOverrides,
   users,
 } from '@beaconhs/db/schema'
-import { primaryPersonTitleName } from '@beaconhs/db'
 import { assertCan, assertNotImpersonating, resolveMembershipAccess } from '@beaconhs/tenant'
 import {
   materializeIdentityAudienceObligations,
@@ -596,7 +595,7 @@ export async function removeAssignment(formData: FormData): Promise<void> {
   const membershipId = String(formData.get('membershipId') ?? '')
   const assignmentId = String(formData.get('assignmentId') ?? '')
   if (!membershipId || !assignmentId) return
-  const removed = await ctx.db(async (tx) => {
+  const result = await ctx.db(async (tx) => {
     const [membership] = await tx
       .select({ userId: tenantUsers.userId })
       .from(tenantUsers)
@@ -609,14 +608,18 @@ export async function removeAssignment(formData: FormData): Promise<void> {
       )
       .limit(1)
       .for('update')
-    if (!membership || !(await canActOnUser(ctx, tx, membership.userId))) return false
+    if (!membership) return { removed: false } as const
+    if (membership.userId === ctx.userId) return { error: OWN_ACCESS_ERROR } as const
+    if (!(await canActOnUser(ctx, tx, membership.userId))) {
+      return { error: SUPER_ADMIN_ERROR } as const
+    }
     const [assignment] = await tx
       .delete(roleAssignments)
       .where(
         and(eq(roleAssignments.id, assignmentId), eq(roleAssignments.tenantUserId, membershipId)),
       )
       .returning({ roleId: roleAssignments.roleId })
-    if (!assignment) return false
+    if (!assignment) return { removed: false } as const
     await materializeUserIdentityAudienceObligations(tx, ctx.tenantId, [membership.userId])
     await recordAuditInTransaction(tx, ctx, {
       entityType: 'tenant_user',
@@ -625,9 +628,10 @@ export async function removeAssignment(formData: FormData): Promise<void> {
       summary: 'Removed role assignment',
       metadata: { assignmentId, roleId: assignment.roleId },
     })
-    return true
+    return { removed: true } as const
   })
-  if (!removed) return
+  if (result.error) backToTab(membershipId, 'roles', { error: result.error })
+  if (!result.removed) return
   revalidatePath(detailPath(membershipId))
   revalidatePath('/admin/users')
 }
@@ -725,60 +729,6 @@ export async function clearPermissionOverride(formData: FormData): Promise<void>
 }
 
 // --- linked person (employee) record ------------------------------------
-
-type LinkablePerson = {
-  id: string
-  name: string
-  hint: string | null
-}
-
-/**
- * Data for the "Linked person record" control: the person currently linked to
- * this account in the active tenant (if any) plus the active, unlinked people
- * that can be chosen. People already linked to a DIFFERENT account are excluded
- * so the picker can never silently steal another user's link.
- */
-export async function loadPersonLinkData(
-  ctx: Ctx,
-  userId: string,
-): Promise<{ linked: LinkablePerson | null; options: LinkablePerson[] }> {
-  return ctx.db(async (tx) => {
-    const rows = await tx
-      .select({
-        id: people.id,
-        firstName: people.firstName,
-        lastName: people.lastName,
-        employeeNo: people.employeeNo,
-        jobTitle: primaryPersonTitleName(people.id, people.tenantId),
-        userId: people.userId,
-      })
-      .from(people)
-      .where(activePeopleWhere())
-      .orderBy(asc(people.lastName), asc(people.firstName))
-    const toItem = (r: (typeof rows)[number]): LinkablePerson => ({
-      id: r.id,
-      name: `${r.firstName} ${r.lastName}`.trim(),
-      hint: r.employeeNo ?? r.jobTitle ?? null,
-    })
-    const [linked] = await tx
-      .select({
-        id: people.id,
-        firstName: people.firstName,
-        lastName: people.lastName,
-        employeeNo: people.employeeNo,
-        jobTitle: primaryPersonTitleName(people.id, people.tenantId),
-        userId: people.userId,
-      })
-      .from(people)
-      .where(and(eq(people.userId, userId), isNull(people.deletedAt)))
-      .limit(1)
-    return {
-      linked: linked ? toItem(linked) : null,
-      // Unlinked people + (defensively) the one already ours.
-      options: rows.filter((r) => !r.userId || r.userId === userId).map(toItem),
-    }
-  })
-}
 
 /**
  * Link this account to an employee (`people`) record in the active tenant, or
