@@ -192,6 +192,6 @@ export function inspectionCriterionDisplayAnswer(input: {
 }
 
 /** Compliance excludes N/A and supplemental text/number questions. */
-export function inspectionCompliancePercent(passed: number, failed: number): number {
-  return passed + failed > 0 ? Math.round((passed / (passed + failed)) * 100) : 0
+export function inspectionCompliancePercent(passed: number, failed: number): number | null {
+  return passed + failed > 0 ? Math.round((passed / (passed + failed)) * 100) : null
 }

@@ -116,7 +116,7 @@ export default async function IncidentsPage({
       .from(incidents)
       .leftJoin(orgUnits, eq(orgUnits.id, incidents.siteOrgUnitId))
       .where(whereClause)
-      .orderBy(...orderBy)
+      .orderBy(...orderBy, asc(incidents.id))
       .limit(params.perPage)
       .offset((params.page - 1) * params.perPage)
 

@@ -108,12 +108,14 @@ export default async function InspectionTypeDetailPage({
             </Badge>
           }
           actions={
-            <form action={startInspection}>
-              <input type="hidden" name="typeId" value={id} />
-              <Button variant="outline" type="submit">
-                <ClipboardCheck size={14} /> <GeneratedText id="m_050ae31d3122aa" />
-              </Button>
-            </form>
+            type.isPublished ? (
+              <form action={startInspection}>
+                <input type="hidden" name="typeId" value={id} />
+                <Button variant="outline" type="submit">
+                  <ClipboardCheck size={14} /> <GeneratedText id="m_050ae31d3122aa" />
+                </Button>
+              </form>
+            ) : null
           }
         />
       }

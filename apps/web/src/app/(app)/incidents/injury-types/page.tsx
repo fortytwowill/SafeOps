@@ -24,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from '@beaconhs/ui'
+import { isUniqueViolation } from '@beaconhs/db'
 import { incidentInjuryTypeAssignments, incidentInjuryTypes } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { getRegulatoryTerminology } from '@beaconhs/tenant'
@@ -70,12 +71,19 @@ async function saveInjuryType(input: {
       return row ?? null
     })
     if (!before) return { ok: false, error: 'Injury type not found.' }
-    await ctx.db((tx) =>
-      tx
-        .update(incidentInjuryTypes)
-        .set({ name, description: input.description, oshaCode: input.oshaCode })
-        .where(eq(incidentInjuryTypes.id, input.id!)),
-    )
+    try {
+      await ctx.db((tx) =>
+        tx
+          .update(incidentInjuryTypes)
+          .set({ name, description: input.description, oshaCode: input.oshaCode })
+          .where(eq(incidentInjuryTypes.id, input.id!)),
+      )
+    } catch (e) {
+      if (isUniqueViolation(e, 'incident_injury_types_tenant_name_ux')) {
+        return { ok: false, error: 'An injury type with that name already exists.' }
+      }
+      throw e
+    }
     await recordAudit(ctx, {
       entityType: 'incident_injury_type',
       entityId: input.id,
@@ -85,18 +93,26 @@ async function saveInjuryType(input: {
       after: { name, description: input.description, oshaCode: input.oshaCode },
     })
   } else {
-    const [row] = await ctx.db((tx) =>
-      tx
-        .insert(incidentInjuryTypes)
-        .values({
-          tenantId: ctx.tenantId,
-          name,
-          description: input.description,
-          oshaCode: input.oshaCode,
-          createdByTenantUserId: ctx.membership?.id ?? null,
-        })
-        .returning(),
-    )
+    let row: typeof incidentInjuryTypes.$inferSelect | undefined
+    try {
+      ;[row] = await ctx.db((tx) =>
+        tx
+          .insert(incidentInjuryTypes)
+          .values({
+            tenantId: ctx.tenantId,
+            name,
+            description: input.description,
+            oshaCode: input.oshaCode,
+            createdByTenantUserId: ctx.membership?.id ?? null,
+          })
+          .returning(),
+      )
+    } catch (e) {
+      if (isUniqueViolation(e, 'incident_injury_types_tenant_name_ux')) {
+        return { ok: false, error: 'An injury type with that name already exists.' }
+      }
+      throw e
+    }
     if (row) {
       await recordAudit(ctx, {
         entityType: 'incident_injury_type',

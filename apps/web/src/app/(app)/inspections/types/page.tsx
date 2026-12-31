@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from '@beaconhs/ui'
+import { isUniqueViolation } from '@beaconhs/db'
 import { inspectionTypeCriteria, inspectionTypes } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { formatDate } from '@/lib/datetime'
@@ -53,24 +54,32 @@ async function createTypeAction(input: {
   assertCanManageModule(ctx, 'inspections')
   const name = input.name.trim()
   if (!name) return { ok: false, error: 'Name is required' }
-  const row = await ctx.db(async (tx) => {
-    const [r] = await tx
-      .insert(inspectionTypes)
-      .values({
-        tenantId: ctx.tenantId,
-        name,
-        description: input.description,
-        requiresForeman: input.requiresForeman,
-        requiresCustomerSignature: input.requiresCustomerSignature,
-        enableCorrectiveActions: input.enableCorrectiveActions,
-        allowCompliantNotes: input.allowCompliantNotes,
-        defaultCadence: input.defaultCadence,
-        isPublished: input.isPublished,
-        createdBy: ctx.userId,
-      })
-      .returning()
-    return r
-  })
+  let row: typeof inspectionTypes.$inferSelect | undefined
+  try {
+    row = await ctx.db(async (tx) => {
+      const [r] = await tx
+        .insert(inspectionTypes)
+        .values({
+          tenantId: ctx.tenantId,
+          name,
+          description: input.description,
+          requiresForeman: input.requiresForeman,
+          requiresCustomerSignature: input.requiresCustomerSignature,
+          enableCorrectiveActions: input.enableCorrectiveActions,
+          allowCompliantNotes: input.allowCompliantNotes,
+          defaultCadence: input.defaultCadence,
+          isPublished: input.isPublished,
+          createdBy: ctx.userId,
+        })
+        .returning()
+      return r
+    })
+  } catch (e) {
+    if (isUniqueViolation(e, 'inspection_types_tenant_name_ux')) {
+      return { ok: false, error: 'An inspection type with that name already exists.' }
+    }
+    throw e
+  }
   if (!row) return { ok: false, error: 'Failed to create inspection type' }
   await recordAudit(ctx, {
     entityType: 'inspection_type',
