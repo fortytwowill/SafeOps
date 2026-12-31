@@ -127,7 +127,7 @@ export async function setMyLanguage(value: string): Promise<Result> {
   }
   const membershipId = ctx.membership.id
 
-  const before = await withSuperAdmin(db, async (tx) => {
+  const before = await ctx.db(async (tx) => {
     const [membership] = await tx
       .select({ localeOverride: tenantUsers.localeOverride })
       .from(tenantUsers)

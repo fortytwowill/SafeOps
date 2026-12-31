@@ -18,14 +18,18 @@ vi.mock('@beaconhs/auth', async (original) => ({
 }))
 
 import { eq } from 'drizzle-orm'
-import { createClient } from '@beaconhs/db'
+import { createClient, withTenant } from '@beaconhs/db'
 import { tenants, tenantUsers, users } from '@beaconhs/db/schema'
 import { setMyLanguage, updateProfile } from './actions'
 
 const adminUrl = process.env.SUPERADMIN_DATABASE_URL
-if (!adminUrl || !['localhost', '127.0.0.1'].includes(new URL(adminUrl).hostname))
-  throw new Error('Account action tests require an isolated localhost database')
+const appUrl = process.env.DATABASE_URL
+for (const value of [adminUrl, appUrl]) {
+  if (!value || !['localhost', '127.0.0.1'].includes(new URL(value).hostname))
+    throw new Error('Account action tests require an isolated localhost database')
+}
 const admin = createClient({ url: adminUrl, max: 1 })
+const app = createClient({ url: appUrl, max: 4 })
 const userId = randomUUID()
 const tenantId = randomUUID()
 const membershipId = randomUUID()
@@ -44,6 +48,7 @@ afterAll(async () => {
   await admin.db.delete(tenants).where(eq(tenants.id, tenantId))
   await admin.db.delete(users).where(eq(users.id, userId))
   await admin.sql.end()
+  await app.sql.end()
 })
 
 const save = (name: string) => {
@@ -62,6 +67,7 @@ it('saves a header language only when it is enabled for a member', async () => {
       tenantId,
       membership: { id: membershipId },
       enabledLocales: ['en', 'fr'],
+      db: (run: never) => withTenant(app.db, tenantId, run),
       ...extra,
     }) as unknown as RequestContext
   const storedLocale = async () =>
