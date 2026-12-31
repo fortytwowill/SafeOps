@@ -100,7 +100,7 @@ function buildSelect(kind: DbKind, m: EntityMapping, cursor: unknown): string {
     throw new Error('Database mapping requires either a source table or a custom query.')
   const target = m.schema ? `${qid(kind, m.schema)}.${qid(kind, m.table)}` : qid(kind, m.table)
   let q = `SELECT * FROM ${target}`
-  if (m.where && m.where.trim()) q += ` WHERE ${m.where.trim()}`
+  if (m.where && m.where.trim()) q += ` WHERE (${m.where.trim()})`
   return withCursorPredicate(kind, q, m, cursor)
 }
 

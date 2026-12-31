@@ -33,6 +33,13 @@ describe('secret sealing', () => {
   it('returns null on malformed input rather than throwing', () => {
     expect(unsealSecret({ ciphertext: 'not-base64!!', nonce: 'nope' })).toBeNull()
   })
+  it('rejects a truncated authentication tag, including empty plaintext', () => {
+    const sealed = sealSecret('')
+    const raw = Buffer.from(sealed.ciphertext, 'base64')
+    expect(
+      unsealSecret({ ciphertext: raw.subarray(0, -1).toString('base64'), nonce: sealed.nonce }),
+    ).toBeNull()
+  })
 
   it('empty string round-trips', () => {
     expect(unsealSecret(sealSecret(''))).toBe('')

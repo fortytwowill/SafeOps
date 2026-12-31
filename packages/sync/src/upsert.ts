@@ -1622,7 +1622,12 @@ async function upsertOrgUnit(
     }
     const linkedFields = await fieldsFor(beforeRow)
     // A refused parent is retried on its own; rewriting the row would undo local edits.
-    if (link.rowHash === rowHash || link.rowHash.startsWith(`${REFUSED_PARENT}${rowHash}:`)) {
+    if (
+      (link.rowHash === rowHash &&
+        (linkedFields.parentId === beforeRow.parentId ||
+          linkedFields.parentId === link.canonicalId)) ||
+      link.rowHash.startsWith(`${REFUSED_PARENT}${rowHash}:`)
+    ) {
       await touchCrosswalk(tx, ctx, link.id)
       if (linkedFields.code) {
         ctx.lookups.orgUnitIdByCode.set(linkedFields.code.toLowerCase(), link.canonicalId)

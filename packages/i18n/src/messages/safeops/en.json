@@ -1801,7 +1801,9 @@
     "m_07478d351202c4": "Too many sign-in attempts. Wait a few minutes, or sign in with an email link.",
     "m_01b12527628534": "Cleared the customer signature because the inspection changed after signing",
     "m_0a3eba764e53dd": "Skipped: a newer event was already delivered.",
-    "m_07b348dbe40c6a": "The issue could not be filed."
+    "m_07b348dbe40c6a": "The issue could not be filed.",
+    "m_1ae196a7d7e2d3": "Revoked training records cannot be renewed.",
+    "m_068408c595ff69": "Revoked skill assignments cannot be renewed."
   },
   "Languages": {
     "fr": "French (Canada)",

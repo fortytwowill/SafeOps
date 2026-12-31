@@ -147,6 +147,12 @@ test('a refused move is applied by a later run that does not resend it', { skip 
     assert.deepEqual((await sync('B,B,R')).parents, { R: null, B: 'R', A: 'B' })
   })
 })
+test('a child synced before its parent gets linked on the next run', { skip }, async () => {
+  await withConnection(async ({ sync }) => {
+    assert.deepEqual((await sync('C,C,P\nP,P,')).parents, { C: null, P: null })
+    assert.deepEqual((await sync('C,C,P\nP,P,')).parents, { C: 'P', P: null })
+  })
+})
 
 for (const conflictPolicy of ['source_wins', 'manual_wins']) {
   test(
