@@ -826,7 +826,7 @@ export function FlowsCanvas({
     if (pending) return
     if (
       !(await confirmDialog({
-        message: 'Delete this flow? Its steps are removed too.',
+        message: tGeneratedValue('Delete this flow? Its steps are removed too.'),
         tone: 'danger',
       }))
     )
@@ -2475,7 +2475,7 @@ function ActionInspector({
                 disabled={readOnly}
                 onChange={(e) => set({ ...a, to: e.target.value })}
               >
-                <option value="">{'— pick a status —'}</option>
+                <option value="">{tGeneratedValue('— pick a status —')}</option>
                 {statusValues.map((status) => (
                   <option key={status} value={status}>
                     {status}

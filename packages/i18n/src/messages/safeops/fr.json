@@ -10899,7 +10899,19 @@
     "m_014bff57d9f454": "Un type de document avec cette clé existe déjà.",
     "m_1407483e9ce2aa": "Un type d'inspection avec ce nom existe déjà.",
     "m_0e7bffc96c654a": "Un type de blessure avec ce nom existe déjà.",
-    "m_16ad7cd9d9d14a": "La date de fin ne peut pas précéder la date de début."
+    "m_16ad7cd9d9d14a": "La date de fin ne peut pas précéder la date de début.",
+    "m_15305ec1d1f78e": "{value0} carte(s) de portefeuille préparée(s){value1}.",
+    "m_1d9f9f1c0cdfc0": "{value0} renouvelé(s){value1}.",
+    "m_04f2bfc6f79bd0": "{value0} révoqué(s){value1}.",
+    "m_1c4a0d20406d07": "{value0} ligne(s) exportée(s).",
+    "m_0c095eefaa566a": "{value0} affecté(s){value1}.",
+    "m_0edaceedac8913": "{value0} mis(es) à jour{value1}.",
+    "m_02152fe4ff3323": "{value0} transféré(s){value1}.",
+    "m_03844920ee3d93": ", {value0} ignoré(s)",
+    "m_1ca78c84eac608": "Changer le format en {value0} recrée la mise en page et remplace les éléments actuels.",
+    "m_04fc9d20aed685": "Changer le format",
+    "m_07ce06fbfd67f4": "Supprimer ce flux ? Ses étapes sont aussi supprimées.",
+    "m_186dd3d5ecdc36": "— choisir un statut —"
   },
   "Languages": {
     "fr": "Français (Canada)",

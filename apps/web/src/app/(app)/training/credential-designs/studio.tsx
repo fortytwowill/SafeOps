@@ -308,8 +308,8 @@ export function CredentialDesignStudio({
     const enteringWallet = format === 'wallet'
     if (leavingWallet !== enteringWallet) {
       const ok = await confirmDialog({
-        message: `Changing the format to ${formatLabel(format)} rebuilds the layout and replaces the current elements.`,
-        confirmLabel: 'Change format',
+        message: tGenerated('m_1ca78c84eac608', { value0: formatLabel(format) }),
+        confirmLabel: tGenerated('m_04fc9d20aed685'),
         tone: 'danger',
       })
       if (!ok) return

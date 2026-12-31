@@ -118,7 +118,12 @@ export function BulkEquipmentBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        toast.success(`Transferred ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(
+          tGenerated('m_02152fe4ff3323', {
+            value0: res.updated,
+            value1: res.skipped ? tGenerated('m_03844920ee3d93', { value0: res.skipped }) : '',
+          }),
+        )
         onClear()
         router.refresh()
       })
@@ -138,7 +143,12 @@ export function BulkEquipmentBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        toast.success(`Assigned ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(
+          tGenerated('m_0c095eefaa566a', {
+            value0: res.updated,
+            value1: res.skipped ? tGenerated('m_03844920ee3d93', { value0: res.skipped }) : '',
+          }),
+        )
         onClear()
         router.refresh()
       })
@@ -154,7 +164,12 @@ export function BulkEquipmentBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        toast.success(`Updated ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(
+          tGenerated('m_0edaceedac8913', {
+            value0: res.updated,
+            value1: res.skipped ? tGenerated('m_03844920ee3d93', { value0: res.skipped }) : '',
+          }),
+        )
         onClear()
         router.refresh()
       })

@@ -98,7 +98,10 @@ export function BulkTrainingRecordsBar({
           const rendered = Number(response.headers.get('X-Rendered-Records') ?? selectedIds.length)
           const skipped = Number(response.headers.get('X-Skipped-Records') ?? 0)
           toast.success(
-            `Prepared ${rendered} wallet card${rendered === 1 ? '' : 's'}${skipped ? `; skipped ${skipped}` : ''}.`,
+            tGenerated('m_15305ec1d1f78e', {
+              value0: rendered,
+              value1: skipped ? tGenerated('m_03844920ee3d93', { value0: skipped }) : '',
+            }),
           )
         } catch {
           setError(tGenerated('m_0102db1d731a26'))
@@ -121,7 +124,12 @@ export function BulkTrainingRecordsBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        toast.success(`Renewed ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(
+          tGenerated('m_1d9f9f1c0cdfc0', {
+            value0: res.updated,
+            value1: res.skipped ? tGenerated('m_03844920ee3d93', { value0: res.skipped }) : '',
+          }),
+        )
         onClear()
         router.refresh()
       })
@@ -145,7 +153,12 @@ export function BulkTrainingRecordsBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        toast.success(`Revoked ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(
+          tGenerated('m_04f2bfc6f79bd0', {
+            value0: res.updated,
+            value1: res.skipped ? tGenerated('m_03844920ee3d93', { value0: res.skipped }) : '',
+          }),
+        )
         onClear()
         router.refresh()
       })
@@ -167,7 +180,7 @@ export function BulkTrainingRecordsBar({
       a.click()
       a.remove()
       URL.revokeObjectURL(url)
-      toast.success(`Exported ${selectedIds.length} row(s).`)
+      toast.success(tGenerated('m_1c4a0d20406d07', { value0: selectedIds.length }))
     })
   }
 

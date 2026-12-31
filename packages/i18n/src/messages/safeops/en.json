@@ -1810,7 +1810,19 @@
     "m_014bff57d9f454": "A document type with that key already exists.",
     "m_1407483e9ce2aa": "An inspection type with that name already exists.",
     "m_0e7bffc96c654a": "An injury type with that name already exists.",
-    "m_16ad7cd9d9d14a": "End date cannot be before the start date."
+    "m_16ad7cd9d9d14a": "End date cannot be before the start date.",
+    "m_15305ec1d1f78e": "Prepared {value0} wallet card(s){value1}.",
+    "m_1d9f9f1c0cdfc0": "Renewed {value0}{value1}.",
+    "m_04f2bfc6f79bd0": "Revoked {value0}{value1}.",
+    "m_1c4a0d20406d07": "Exported {value0} row(s).",
+    "m_0c095eefaa566a": "Assigned {value0}{value1}.",
+    "m_0edaceedac8913": "Updated {value0}{value1}.",
+    "m_02152fe4ff3323": "Transferred {value0}{value1}.",
+    "m_03844920ee3d93": ", skipped {value0}",
+    "m_1ca78c84eac608": "Changing the format to {value0} rebuilds the layout and replaces the current elements.",
+    "m_04fc9d20aed685": "Change format",
+    "m_07ce06fbfd67f4": "Delete this flow? Its steps are removed too.",
+    "m_186dd3d5ecdc36": "— pick a status —"
   },
   "Languages": {
     "fr": "French (Canada)",

@@ -84,7 +84,12 @@ export function BulkPeopleBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        toast.success(`Assigned ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(
+          tGenerated('m_0c095eefaa566a', {
+            value0: res.updated,
+            value1: res.skipped ? tGenerated('m_03844920ee3d93', { value0: res.skipped }) : '',
+          }),
+        )
         onClear()
         router.refresh()
       })
@@ -104,7 +109,12 @@ export function BulkPeopleBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        toast.success(`Assigned ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(
+          tGenerated('m_0c095eefaa566a', {
+            value0: res.updated,
+            value1: res.skipped ? tGenerated('m_03844920ee3d93', { value0: res.skipped }) : '',
+          }),
+        )
         onClear()
         router.refresh()
       })
@@ -117,7 +127,12 @@ export function BulkPeopleBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        toast.success(`Updated ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(
+          tGenerated('m_0edaceedac8913', {
+            value0: res.updated,
+            value1: res.skipped ? tGenerated('m_03844920ee3d93', { value0: res.skipped }) : '',
+          }),
+        )
         onClear()
         router.refresh()
       })
@@ -139,7 +154,7 @@ export function BulkPeopleBar({
       a.click()
       a.remove()
       URL.revokeObjectURL(url)
-      toast.success(`Exported ${selectedIds.length} row(s).`)
+      toast.success(tGenerated('m_1c4a0d20406d07', { value0: selectedIds.length }))
     })
   }
 
