@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const calls = vi.hoisted(() => [] as string[])
-const session = vi.hoisted(() => ({ signOut: async () => {} }))
+const session = vi.hoisted(() => ({ signOut: async (): Promise<unknown> => undefined }))
 vi.mock('@beaconhs/auth/client', () => ({ signOut: () => session.signOut() }))
 vi.mock('./offline-drafts/engine', () => ({
   getDraftSyncEngine: () => ({ signOutFailed: () => void calls.push('keep drafts') }),
@@ -41,5 +41,12 @@ it('keeps drafts on the device again when the session could not be ended', async
   device()
   session.signOut = async () => Promise.reject(new Error('Failed to fetch'))
   await expect(signOutOfDevice()).rejects.toThrow('Failed to fetch')
+  expect(calls).toEqual(['keep drafts'])
+})
+
+it('treats a refused sign-out answer as a failure', async () => {
+  device()
+  session.signOut = async () => ({ error: { message: 'Forbidden' } })
+  await expect(signOutOfDevice()).rejects.toThrow('Forbidden')
   expect(calls).toEqual(['keep drafts'])
 })

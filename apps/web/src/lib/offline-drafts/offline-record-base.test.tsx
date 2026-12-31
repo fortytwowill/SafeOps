@@ -33,11 +33,11 @@ const Body = forwardRef<FieldApi>(function Body(_props, ref) {
 
 const RECORD_ID = '11111111-1111-4111-8111-111111111111'
 
-function Tree({ fieldRef }: { fieldRef: React.Ref<FieldApi> }) {
+function Tree({ fieldRef, shown = true }: { fieldRef: React.Ref<FieldApi>; shown?: boolean }) {
   return (
     <OfflineDraftsProvider tenantId="t1" userId="u1" actorUserId={null}>
       <OfflineRecordProvider module="journals" recordId={RECORD_ID} refreshOnSync={false}>
-        <Body ref={fieldRef} />
+        {shown ? <Body ref={fieldRef} /> : null}
       </OfflineRecordProvider>
     </OfflineDraftsProvider>
   )
@@ -113,5 +113,16 @@ describe('record field edits after a layout re-render', () => {
       value: '<p>Working at Sonoco today performing NDT</p>',
       base: '<p>Working at Sonoco</p>',
     })
+  })
+
+  it('commits typed input, with its base, when the field unmounts', async () => {
+    const field: { current: FieldApi | null } = { current: null }
+    await act(async () => root.render(<Tree fieldRef={field} />))
+    await vi.waitFor(() => expect(field.current).not.toBeNull())
+    await act(async () => field.current!.change('<p>Closed the section</p>'))
+
+    await act(async () => root.render(<Tree fieldRef={field} shown={false} />))
+    await vi.waitFor(() => expect(server).toBe('<p>Closed the section</p>'), { timeout: 5000 })
+    expect(requests).toEqual([{ value: '<p>Closed the section</p>', base: '' }])
   })
 })

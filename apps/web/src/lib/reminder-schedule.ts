@@ -94,8 +94,10 @@ export function isValidCron(expr: string): boolean {
     return p.split(',').every((tok) => {
       if (tok === '*') return true
       const step = /^(\*|\d+)\/(\d+)$/.exec(tok)
-      if (step) return Number(step[2]) > 0
-      const n = Number(tok)
+      if (step && Number(step[2]) <= 0) return false
+      const base = step ? step[1]! : tok
+      if (base === '*') return true
+      const n = Number(base)
       return Number.isInteger(n) && n >= lo && n <= hi
     })
   })

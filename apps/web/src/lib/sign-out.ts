@@ -19,7 +19,9 @@ export async function signOutOfDevice(): Promise<void> {
     console.warn('[pwa] push unsubscribe at sign-out failed:', error)
   }
   try {
-    await signOut()
+    // The auth client reports a refused request instead of throwing.
+    const result = await signOut()
+    if (result?.error) throw new Error(result.error.message ?? 'Sign out failed')
   } catch (error) {
     getDraftSyncEngine().signOutFailed()
     throw error

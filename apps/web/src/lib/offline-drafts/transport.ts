@@ -100,28 +100,31 @@ export function createFetchDraftTransport(): DraftTransport {
     async save(payload) {
       const controller = new AbortController()
       const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
-      let response: Response
+      // The timer covers reading the body too.
       try {
-        response = await fetch(ENDPOINTS[payload.target], {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(payload.body),
-          credentials: 'same-origin',
-          cache: 'no-store',
-          signal: controller.signal,
-        })
-      } catch {
-        return { kind: 'retry', error: OFFLINE_ERROR, offline: true }
+        let response: Response
+        try {
+          response = await fetch(ENDPOINTS[payload.target], {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(payload.body),
+            credentials: 'same-origin',
+            cache: 'no-store',
+            signal: controller.signal,
+          })
+        } catch {
+          return { kind: 'retry', error: OFFLINE_ERROR, offline: true }
+        }
+        let body: SuccessBody | FailureBody | null = null
+        try {
+          body = (await response.json()) as SuccessBody | FailureBody
+        } catch {
+          body = null
+        }
+        return classifyDraftSaveResponse(response.status, body)
       } finally {
         clearTimeout(timer)
       }
-      let body: SuccessBody | FailureBody | null = null
-      try {
-        body = (await response.json()) as SuccessBody | FailureBody
-      } catch {
-        body = null
-      }
-      return classifyDraftSaveResponse(response.status, body)
     },
     beacon(payload) {
       try {

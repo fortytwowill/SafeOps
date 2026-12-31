@@ -320,6 +320,16 @@ export function useRecordField<T>(fieldId: string, serverValue: T): RecordFieldH
     timerRef.current = setTimeout(() => commitRef.current(), DEVICE_WRITE_DEBOUNCE_MS)
   }, [])
 
+  // Unmounting (a section closing, navigation) must not drop typed input.
+  // Declared before `bind`: cleanups run in order, and the edit needs the binding's
+  // server value as its base.
+  useEffect(
+    () => () => {
+      if (uncommittedRef.current) commitRef.current()
+    },
+    [],
+  )
+
   useEffect(
     () =>
       bind(fieldId, {
@@ -341,14 +351,6 @@ export function useRecordField<T>(fieldId: string, serverValue: T): RecordFieldH
         },
       }),
     [bind, fieldId],
-  )
-
-  // Unmounting (a section closing, navigation) must not drop typed input.
-  useEffect(
-    () => () => {
-      if (uncommittedRef.current) commitRef.current()
-    },
-    [],
   )
 
   const serverKey = JSON.stringify(serverValue ?? null)

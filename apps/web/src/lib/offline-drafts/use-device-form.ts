@@ -55,9 +55,11 @@ export function useDeviceForm<T extends Record<string, unknown>>(options: {
   const writeNow = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current)
     timerRef.current = null
+    // Until the claim finishes there is no key: keep the answers for it.
+    if (!keyRef.current) return
     const values = pendingRef.current
     pendingRef.current = null
-    if (values && keyRef.current) getDraftSyncEngine().recordLocal(keyRef.current, values)
+    if (values) getDraftSyncEngine().recordLocal(keyRef.current, values)
   }, [])
 
   useEffect(() => {
