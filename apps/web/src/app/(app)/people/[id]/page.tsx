@@ -1138,7 +1138,10 @@ export default async function PersonDetailPage({
                   active === 'compliance' ? (
                     <ComplianceTab
                       trainingTotal={transcript.length}
-                      trainingValid={transcript.filter((t) => t.status === 'ok').length}
+                      trainingValid={
+                        transcript.filter((t) => t.status === 'ok' || t.status === 'no_expiry')
+                          .length
+                      }
                       trainingExpiring={expiringCount}
                       trainingExpired={expiredCount}
                       documentsAcked={canReadPrivate ? ackedDocs.length : undefined}
@@ -1372,6 +1375,7 @@ export default async function PersonDetailPage({
                             basePath={basePath}
                             currentParams={sp}
                             paramKey="skillStatus"
+                            pageParamKey="skillPage"
                             label={tGenerated('m_0b9da892d6faf0')}
                             options={[
                               { value: 'valid', label: 'Valid' },

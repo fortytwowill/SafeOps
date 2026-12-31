@@ -76,7 +76,7 @@ import { assertCan, can } from '@beaconhs/tenant'
 import { canManageModule } from '@/lib/module-admin/guard'
 import { attachmentUrl } from '@/lib/attachment-url'
 import { requireRequestContext } from '@/lib/auth'
-import { formatDate } from '@/lib/datetime'
+import { dateIsoInTimeZone, formatDate } from '@/lib/datetime'
 import { ppeItemScopeWhere } from '@/lib/ppe-visibility'
 import { LiveField, LiveRemoteSelect, LiveSelect } from '@/components/live-field'
 import { RemoteSelectField } from '@/components/remote-search-select'
@@ -366,7 +366,12 @@ async function addCertificate(
       await tx
         .update(ppeItems)
         .set({ lastAnnualInspectionOn: inspectedOn, nextAnnualInspectionDue: nextDueOn })
-        .where(eq(ppeItems.id, itemId))
+        .where(
+          and(
+            eq(ppeItems.id, itemId),
+            sql`(${ppeItems.lastAnnualInspectionOn} is null or ${ppeItems.lastAnnualInspectionOn} <= ${inspectedOn}::date)`,
+          ),
+        )
       if (!row) throw new Error('Certificate could not be recorded')
       await recordAuditInTransaction(tx, ctx, {
         entityType: 'ppe_annual_record',
@@ -491,6 +496,7 @@ export default async function PpeDetailPage({
   const sp = await searchParams
   const ctx = await requireRequestContext()
   const canManage = can(ctx, 'ppe.manage')
+  const canInspect = can(ctx, 'ppe.inspect')
   const canIssue = can(ctx, 'ppe.issue')
   const canInspect = can(ctx, 'ppe.inspect')
   const canChangeStatus = can(ctx, 'ppe.return') || canManage
@@ -865,7 +871,7 @@ export default async function PpeDetailPage({
   // Drawer state is URL-driven; preserve the active tab in the close URL so
   // that closing the drawer doesn't kick you back to Overview.
   const closeHref = `${basePath}?tab=${active}`
-  const todayIso = new Date().toISOString().slice(0, 10)
+  const todayIso = dateIsoInTimeZone(new Date(), ctx.timezone)
   return (
     <OfflineRecordProvider module="ppe-items" recordId={id} editable={canManage && !item.deletedAt}>
       <DetailPageLayout
@@ -1702,11 +1708,13 @@ export default async function PpeDetailPage({
                 <Section
                   title={tGenerated('m_1288fde4e2b904', { value0: countData.issues })}
                   actions={
-                    <Link href={`${basePath}?tab=issues&drawer=report-issue` as any}>
-                      <Button size="sm" variant="destructive">
-                        <AlertTriangle size={14} /> <GeneratedText id="m_06fa5670ff1458" />
-                      </Button>
-                    </Link>
+                    canInspect ? (
+                      <Link href={`${basePath}?tab=issues&drawer=report-issue` as any}>
+                        <Button size="sm" variant="destructive">
+                          <AlertTriangle size={14} /> <GeneratedText id="m_06fa5670ff1458" />
+                        </Button>
+                      </Link>
+                    ) : undefined
                   }
                 >
                   <TableToolbar className="mb-3">
@@ -1732,11 +1740,14 @@ export default async function PpeDetailPage({
                           title={tGenerated('m_032436c6bb24a0')}
                           description={tGenerated('m_07813ddb9b7268')}
                           action={
-                            <Link href={`${basePath}?tab=issues&drawer=report-issue` as any}>
-                              <Button size="sm" variant="outline">
-                                <AlertTriangle size={14} /> <GeneratedText id="m_06fa5670ff1458" />
-                              </Button>
-                            </Link>
+                            canInspect ? (
+                              <Link href={`${basePath}?tab=issues&drawer=report-issue` as any}>
+                                <Button size="sm" variant="outline">
+                                  <AlertTriangle size={14} />{' '}
+                                  <GeneratedText id="m_06fa5670ff1458" />
+                                </Button>
+                              </Link>
+                            ) : undefined
                           }
                         />
                       ) : (
@@ -1794,7 +1805,7 @@ export default async function PpeDetailPage({
                                     <div className="flex items-center gap-1.5">
                                       <GeneratedValue
                                         value={
-                                          r.status === 'open' ? (
+                                          r.status === 'open' && canManage ? (
                                             <form
                                               action={resolveIssue}
                                               className="flex items-center gap-1.5"
@@ -1993,7 +2004,7 @@ export default async function PpeDetailPage({
         />
 
         <UrlDrawer
-          open={drawerKey === 'report-issue'}
+          open={drawerKey === 'report-issue' && canInspect}
           closeHref={closeHref}
           title={tGenerated('m_06fa5670ff1458')}
           description={tGenerated('m_135cced6f154d0')}

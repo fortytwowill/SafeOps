@@ -216,7 +216,10 @@ export default async function TitleTasksPage({
                 eq(personTitleAssignments.titleId, id),
               ),
             )
-            .where(inArray(jobTitleTaskAcknowledgments.taskId, taskIds))
+            .innerJoin(people, eq(people.id, jobTitleTaskAcknowledgments.personId))
+            .where(
+              and(inArray(jobTitleTaskAcknowledgments.taskId, taskIds), isNull(people.deletedAt)),
+            )
             .groupBy(jobTitleTaskAcknowledgments.taskId)
         : []
     const personCompletion =

@@ -16,7 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from '@beaconhs/ui'
-import { jobTitleTasks, personTitleAssignments, personTitles } from '@beaconhs/db/schema'
+import { jobTitleTasks, people, personTitleAssignments, personTitles } from '@beaconhs/db/schema'
 import { requireModuleManage } from '@/lib/module-admin/guard'
 import { parseListParams } from '@/lib/list-params'
 import { ListPageLayout } from '@/components/page-layout'
@@ -56,6 +56,8 @@ export default async function TitlesPage({
         c: count().as('assigned_count'),
       })
       .from(personTitleAssignments)
+      .innerJoin(people, eq(people.id, personTitleAssignments.personId))
+      .where(isNull(people.deletedAt))
       .groupBy(personTitleAssignments.titleId)
       .as('assigned_count')
 
