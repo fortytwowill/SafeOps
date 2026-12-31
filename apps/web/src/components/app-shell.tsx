@@ -128,7 +128,7 @@ export function AppShell({
               <GlobalSearch />
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-1.5 text-sm sm:gap-3 md:ml-0">
-              <div className="hidden items-center gap-1.5 sm:flex">
+              <div className="hidden items-center gap-1.5 md:flex">
                 <ThemeToggle />
                 <HeaderLanguagePicker
                   enabledLocales={enabledLocales}

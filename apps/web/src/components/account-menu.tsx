@@ -77,12 +77,12 @@ export function AccountMenu({
           <span className="grid h-7 w-7 place-items-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-100">
             <GeneratedValue value={initials} />
           </span>
-          <span className="hidden max-w-[10rem] truncate sm:inline">
+          <span className="hidden max-w-[10rem] truncate lg:inline">
             <GeneratedValue value={label} />
           </span>
           <ChevronDown
             size={14}
-            className="hidden shrink-0 text-slate-400 sm:inline dark:text-slate-500"
+            className="hidden shrink-0 text-slate-400 lg:inline dark:text-slate-500"
           />
         </button>
       }
@@ -138,8 +138,8 @@ export function AccountMenu({
         </Link>
       </nav>
 
-      {/* Theme and language: the header shows both from the sm breakpoint up. */}
-      <div className="border-t border-slate-100 px-3 py-2.5 sm:hidden dark:border-slate-800">
+      {/* Theme and language: the header shows both from the md breakpoint up. */}
+      <div className="border-t border-slate-100 px-3 py-2.5 md:hidden dark:border-slate-800">
         <div className="mb-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
           <GeneratedValue value={t('theme')} />
         </div>
