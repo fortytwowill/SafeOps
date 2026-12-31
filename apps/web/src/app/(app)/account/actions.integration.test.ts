@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import type * as AuthModule from '@beaconhs/auth'
 import type { RequestContext } from '@beaconhs/tenant'
 
 const auth = vi.hoisted(() => ({ context: null as RequestContext | null, updateUser: vi.fn() }))
@@ -12,10 +13,10 @@ vi.mock('@/lib/audit', () => ({ recordAudit: vi.fn(), recordAuditInTransaction: 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
 vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }))
-vi.mock('@beaconhs/auth', async (original) => ({
-  ...(await original<typeof import('@beaconhs/auth')>()),
-  getAuth: () => ({ api: { updateUser: auth.updateUser } }),
-}))
+vi.mock('@beaconhs/auth', async (original) => {
+  const actual = (await original()) as typeof AuthModule
+  return { ...actual, getAuth: () => ({ api: { updateUser: auth.updateUser } }) }
+})
 
 import { eq } from 'drizzle-orm'
 import { createClient, withTenant } from '@beaconhs/db'
