@@ -3,8 +3,8 @@
 // table or column to the schema and it shows up in the builder on the next reload.
 //
 // Server-only (imports the drizzle schema + drizzle-orm runtime). Memoized for the
-// process. The curated overlay only adds nice labels/categories on top of what's
-// discovered — it never gates what's available.
+// process. The curated overlay decorates discovered columns and may add trusted
+// expression-backed fields from the report registry.
 
 import { getTableColumns, getTableName, is } from 'drizzle-orm'
 import { PgTable, getTableConfig } from 'drizzle-orm/pg-core'
@@ -380,10 +380,17 @@ function discoverSchemaEntities(): AnalyticsEntity[] {
 
     const curated = curatedByTable.get(table)
     const curatedColumns = new Map(curated?.columns.map((column) => [column.key, column]) ?? [])
-    const mergedColumns = columns.map((column) => {
-      const authored = curatedColumns.get(column.key)
-      return authored ? { ...column, ...authored } : column
-    })
+    const discoveredColumnKeys = new Set(columns.map((column) => column.key))
+    const mergedColumns = [
+      ...columns.map((column) => {
+        const authored = curatedColumns.get(column.key)
+        return authored ? { ...column, ...authored } : column
+      }),
+      ...(curated?.columns.filter(
+        (column) =>
+          column.expression && !hide.has(column.key) && !discoveredColumnKeys.has(column.key),
+      ) ?? []),
+    ]
     const curatedCategory = curated
       ? curated.category.charAt(0).toUpperCase() + curated.category.slice(1)
       : null
