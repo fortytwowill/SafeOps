@@ -374,6 +374,29 @@ export async function bulkRenewTrainingRecords(args: {
       .where(and(inArray(trainingRecords.id, ids), isNull(trainingRecords.deletedAt)))
       .orderBy(asc(trainingRecords.id))
       .for('update')
+    const personIds = [
+      ...new Set(records.flatMap((record) => (record.personId ? [record.personId] : []))),
+    ]
+    const activePeople = personIds.length
+      ? await tx
+          .select({ id: people.id })
+          .from(people)
+          .where(and(inArray(people.id, personIds), activePeopleWhere()))
+      : []
+    const activePersonIds = new Set(activePeople.map((person) => person.id))
+    const renewalDedupKeys = records.map((record) => `training-record-renew:${record.id}`)
+    const previousRenewals = renewalDedupKeys.length
+      ? await tx
+          .select({ dedupKey: auditLog.dedupKey })
+          .from(auditLog)
+          .where(
+            and(
+              eq(auditLog.tenantId, ctx.tenantId),
+              inArray(auditLog.dedupKey, renewalDedupKeys),
+            ),
+          )
+      : []
+    const previouslyRenewed = new Set(previousRenewals.map((row) => row.dedupKey))
     const courseIds = [
       ...new Set(records.flatMap((record) => (record.courseId ? [record.courseId] : []))),
     ]
@@ -390,7 +413,14 @@ export async function bulkRenewTrainingRecords(args: {
       : []
     const coursesById = new Map(courses.map((course) => [course.id, course]))
     const eligible = records.flatMap((record) => {
-      if (!record.personId || !record.courseId) return []
+      if (
+        !record.personId ||
+        !activePersonIds.has(record.personId) ||
+        !record.courseId ||
+        previouslyRenewed.has(`training-record-renew:${record.id}`)
+      ) {
+        return []
+      }
       const course = coursesById.get(record.courseId)
       return course ? [{ record, course }] : []
     })
@@ -442,6 +472,7 @@ export async function bulkRenewTrainingRecords(args: {
         action: 'create',
         summary: 'Bulk action: created as renewal',
         metadata: { batchId, renewedFromRecordId: renewal.sourceId },
+        dedupKey: `training-record-renew:${renewal.sourceId}`,
       })
     }
     await recordAuditInTransaction(tx, ctx, {

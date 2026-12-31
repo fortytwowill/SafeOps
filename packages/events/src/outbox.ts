@@ -130,7 +130,7 @@ export async function recordDomainEvent(
     !existing ||
     existing.eventType !== input.eventType ||
     existing.subjectId !== input.subjectId ||
-    !isDeepStrictEqual(existing.payload, input.payload)
+    !isDeepStrictEqual(existing.payload, JSON.parse(JSON.stringify(input.payload)))
   ) {
     throw new Error('Domain event deduplication key conflicts with another event')
   }

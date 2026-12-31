@@ -1803,7 +1803,8 @@
     "m_0a3eba764e53dd": "Skipped: a newer event was already delivered.",
     "m_07b348dbe40c6a": "The issue could not be filed.",
     "m_1ae196a7d7e2d3": "Revoked training records cannot be renewed.",
-    "m_068408c595ff69": "Revoked skill assignments cannot be renewed."
+    "m_068408c595ff69": "Revoked skill assignments cannot be renewed.",
+    "m_0405b14a4b41fa": "A passed quiz cannot be restarted."
   },
   "Languages": {
     "fr": "French (Canada)",

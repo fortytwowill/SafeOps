@@ -593,6 +593,14 @@ export async function startLessonQuiz(
         throw new Error('Lesson progress does not belong to this learner.')
       }
       if (existing?.status === 'completed') throw new Error('Lesson is already complete.')
+      if (existing?.assessmentId) {
+        const [previousAttempt] = await tx
+          .select({ passed: trainingAssessments.passed })
+          .from(trainingAssessments)
+          .where(eq(trainingAssessments.id, existing.assessmentId))
+          .limit(1)
+        if (previousAttempt?.passed) throw new Error('A passed quiz cannot be restarted.')
+      }
 
       // Shared creation path (also used by the proctor "New assessment" flow).
       // Soft-deleted types are rejected; the catalogue `active` flag is not
