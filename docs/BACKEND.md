@@ -159,6 +159,14 @@ purpose. It needs `MIGRATION_DATABASE_URL`, `DATABASE_URL`,
 `SUPERADMIN_DATABASE_URL` and `AUTH_DATABASE_URL`; each uses its own role.
 Seed data is in `packages/db/src/seed.ts` and `packages/db/src/seed/*`.
 
+Migrations run as the schema owner, which is `NOBYPASSRLS`, and tenant tables
+use `FORCE ROW LEVEL SECURITY`. So an `UPDATE`, `DELETE` or `INSERT … SELECT`
+over a tenant table sees no rows and succeeds without doing anything. A
+migration that backfills data must lift row security for those tables in the
+same transaction and force it again. Several older migrations do not: they are
+harmless on an empty database, but an install upgraded with data keeps the old
+values.
+
 ## Queues and the scheduler
 
 `packages/jobs/src/queues/` defines the eight queue names. The producer helpers
