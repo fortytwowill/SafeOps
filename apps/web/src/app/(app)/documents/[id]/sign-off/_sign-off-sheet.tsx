@@ -139,9 +139,16 @@ export function SignOffSheet({
     const prev = roster
     setRoster((r) => r.filter((x) => x.ackId !== ackId))
     startTransition(async () => {
-      const res = await removeSignOffSigner({ documentId, ackId })
-      if (!res.ok) {
-        toast.error(tGeneratedValue(res.error))
+      try {
+        const res = await removeSignOffSigner({ documentId, ackId })
+        if (!res.ok) {
+          toast.error(tGeneratedValue(res.error))
+          setRoster(prev)
+        }
+      } catch (err) {
+        toast.error(
+          tGeneratedValue(err instanceof Error ? err.message : tGenerated('m_005c6a6988f649')),
+        )
         setRoster(prev)
       }
     })

@@ -12,7 +12,7 @@ import {
 // route but slides in instead of navigating away — the item is locked to
 // this detail page so the equipment select disappears.
 
-import { useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { useOnlineAction } from '@/lib/offline-drafts/use-online-action'
 import { Loader2, Wrench } from 'lucide-react'
@@ -54,6 +54,16 @@ export function NewWorkOrderDrawer({
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const runOnline = useOnlineAction()
+
+  useEffect(() => {
+    if (!open) return
+    setSummary('')
+    setDescription('')
+    setPriority('med')
+    setAssignedTo('')
+    setReportedBy('')
+    setError(null)
+  }, [open, itemId])
 
   function submit() {
     setError(tGeneratedValue(null))

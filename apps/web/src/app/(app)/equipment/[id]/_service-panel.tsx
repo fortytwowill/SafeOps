@@ -22,7 +22,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { SearchInput } from '@/components/search-input'
 import { Pagination } from '@/components/pagination'
 import { FilterChips } from '@/components/filter-bar'
-import { mergeHref, pickString } from '@/lib/list-params'
+import { isUuid, mergeHref, pickString } from '@/lib/list-params'
 import { ServiceDrawers, ServiceCounters } from './_service-drawers'
 import { formatInterval } from '@/lib/equipment/intervals'
 export async function ServicePanel({
@@ -69,7 +69,7 @@ export async function ServicePanel({
     ])
     const editId = pickString(sp.serviceId)
     const [editing] =
-      editId && /^[0-9a-f-]{36}$/i.test(editId)
+      editId && isUuid(editId)
         ? await tx
             .select()
             .from(equipmentServicePlans)

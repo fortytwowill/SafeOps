@@ -103,14 +103,15 @@ export async function reorderBookItemsAction(
       .where(
         and(eq(documentBookItems.tenantId, ctx.tenantId), eq(documentBookItems.bookId, bookId)),
       )
-    const requested = new Set(orderedItemIds)
-    if (
-      current.length !== orderedItemIds.length ||
-      current.some((item) => !requested.has(item.id))
-    ) {
+    const currentIds = new Set(current.map((item) => item.id))
+    // A remove may land while a debounced reorder is in flight. Ignore ids
+    // that are already gone and reorder the rest; a concurrent add still
+    // invalidates the stale order.
+    const requested = orderedItemIds.filter((itemId) => currentIds.has(itemId))
+    if (requested.length === 0 || current.length !== requested.length) {
       throw new Error('The book contents changed. Refresh the page before reordering.')
     }
-    for (let i = 0; i < orderedItemIds.length; i++) {
+    for (let i = 0; i < requested.length; i++) {
       await tx
         .update(documentBookItems)
         .set({ position: i })
@@ -118,7 +119,7 @@ export async function reorderBookItemsAction(
           and(
             eq(documentBookItems.tenantId, ctx.tenantId),
             eq(documentBookItems.bookId, bookId),
-            eq(documentBookItems.id, orderedItemIds[i]!),
+            eq(documentBookItems.id, requested[i]!),
           ),
         )
     }
@@ -127,7 +128,7 @@ export async function reorderBookItemsAction(
       entityId: bookId,
       action: 'update',
       summary: 'Reordered book contents',
-      after: { orderedItemIds },
+      after: { orderedItemIds: requested },
     })
   })
   revalidatePath(`/documents/books/${bookId}`)

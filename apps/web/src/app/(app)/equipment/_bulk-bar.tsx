@@ -21,6 +21,7 @@ import {
 } from './_actions'
 import { generateBulkQrSheet } from './_qr-actions'
 import { FloatingSelectionBar } from '@/components/floating-selection-bar'
+import { toast } from '@/lib/toast'
 
 const STATUS_LABELS: Record<EquipmentStatus, string> = {
   in_service: 'In service',
@@ -117,7 +118,7 @@ export function BulkEquipmentBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        setInfo(`Transferred ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(`Transferred ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
         onClear()
         router.refresh()
       })
@@ -137,7 +138,7 @@ export function BulkEquipmentBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        setInfo(`Assigned ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(`Assigned ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
         onClear()
         router.refresh()
       })
@@ -153,7 +154,7 @@ export function BulkEquipmentBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        setInfo(`Updated ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(`Updated ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
         onClear()
         router.refresh()
       })

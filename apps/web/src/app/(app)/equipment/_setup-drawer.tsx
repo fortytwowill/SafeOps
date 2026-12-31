@@ -157,9 +157,9 @@ function EquipmentSetupForm({
   function validateCurrent() {
     const error =
       step === 1
-        ? detailStep === 0
-          ? equipmentSetupStepError(value, 1)
-          : null
+        ? equipmentSetupStepError(value, 1, {
+            skipIdentifyingDetails: detailStep < detailCount - 1,
+          })
         : equipmentSetupStepError(value, step)
     if (error) return error
     if (step === 1 && detailStep > 0 && detailStep <= detailGroups.length) {

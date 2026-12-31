@@ -207,7 +207,12 @@ export function BookBuilder({
     }
     setItems((rows) => rows.filter((row) => row.itemId !== entry.itemId))
     run(async () => {
-      await removeBookItemAction(bookId, entry.itemId)
+      try {
+        await removeBookItemAction(bookId, entry.itemId)
+      } catch (error) {
+        setItems(entries)
+        throw error
+      }
       router.refresh()
     }, tGenerated('m_10514ea7e3722c'))
   }
@@ -218,10 +223,20 @@ export function BookBuilder({
     setItems((rows) =>
       rows.map((row) => (row.itemId === entry.itemId ? { ...row, title: trimmed } : row)),
     )
-    run(
-      () => renameBookHeadingAction(bookId, entry.itemId, trimmed),
-      tGenerated('m_134c8c0662edbf'),
-    )
+    run(async () => {
+      try {
+        await renameBookHeadingAction(bookId, entry.itemId, trimmed)
+      } catch (error) {
+        setItems((rows) =>
+          rows.map((row) =>
+            row.itemId === entry.itemId && row.title === trimmed
+              ? { ...row, title: entry.title }
+              : row,
+          ),
+        )
+        throw error
+      }
+    }, tGenerated('m_134c8c0662edbf'))
   }
 
   function togglePublished() {
