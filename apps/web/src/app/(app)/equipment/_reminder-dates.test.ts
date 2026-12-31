@@ -13,7 +13,9 @@ const tx = {
   select: () => ({
     from: () => ({
       where: () => ({
-        limit: async () => [{ id, dueOn, repeatIntervalValue: 1, repeatIntervalUnit: 'day' }],
+        limit: () => ({
+          for: async () => [{ id, dueOn, repeatIntervalValue: 1, repeatIntervalUnit: 'day' }],
+        }),
       }),
     }),
   }),

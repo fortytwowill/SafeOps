@@ -3,7 +3,8 @@ import { MAX_QUICK_ACTIONS } from './_quick-actions-shared'
 
 // An href is safe to persist when it's an internal path or an http(s) URL —
 // never a `javascript:`/`data:` scheme.
-const safeHref = (href: string) => href.startsWith('/') || /^https?:\/\//i.test(href)
+// "//host" and "/\host" leave the site, so they are not internal paths.
+const safeHref = (href: string) => /^\/(?![/\\])/.test(href) || /^https?:\/\//i.test(href)
 
 const QuickActionSchema = z.object({
   id: z.string().min(1).max(64),
