@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, lte, or } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 
 const INITIAL_RETRY_MS = 15_000
@@ -45,7 +45,13 @@ export function durablePublicationClaimPredicate(
   return and(
     eq(columns.status, 'queued'),
     or(
-      and(isNull(columns.leaseId), isNull(columns.claimedAt), lte(columns.availableAt, now)),
+      and(
+        isNull(columns.leaseId),
+        isNull(columns.claimedAt),
+        // Compare on the database clock: publishAvailableAt comes from DB now(),
+        // and JS clocks can skew or truncate microseconds.
+        sql`${columns.availableAt} <= now()`,
+      ),
       and(isNotNull(columns.leaseId), lte(columns.claimedAt, staleBefore)),
     ),
   )
