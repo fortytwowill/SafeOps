@@ -119,7 +119,6 @@ export async function processReportRun(job: Job<ReportRunJobData>): Promise<void
     const recipientEmails = normalizeReportRecipientEmails(snapshot.recipientEmails)
     assertReportRecipientLimit(recipientUserIds, recipientEmails)
     assertBoundedReportFilters(snapshot.filters)
-    const intlTag = INTL_LOCALE[ctx.tenant.defaultLanguage as AppLocale]
     const runAs = await withTenant(db, tenantId, (tx) =>
       resolveRunAsContext(
         tx,
@@ -131,7 +130,7 @@ export async function processReportRun(job: Job<ReportRunJobData>): Promise<void
     const { locale } = runAs
     const tr = createSystemTranslator(locale)
     const rangeLabel = tr('As of {value0} UTC', {
-      value0: new Intl.DateTimeFormat(intlTag, {
+      value0: new Intl.DateTimeFormat(INTL_LOCALE[locale], {
         dateStyle: 'medium',
         timeStyle: 'short',
         timeZone: 'UTC',

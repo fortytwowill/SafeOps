@@ -46,6 +46,7 @@ import {
   newAttachmentKey,
   newTenantObjectKey,
   putObject,
+  assertTenantLogoObjectKey,
 } from '@beaconhs/storage'
 import {
   renderDocumentMasterPdf,
@@ -89,7 +90,10 @@ const LOGO_CONTENT_TYPES: Record<string, string> = {
  * Best-effort on purpose: a missing or unreadable logo must not fail a
  * 240-page manual, so the cover simply renders without it.
  */
-async function loadBrandingLogoDataUrl(logoUrl: string | null | undefined): Promise<string | null> {
+async function loadBrandingLogoDataUrl(
+  tenantId: string,
+  logoUrl: string | null | undefined,
+): Promise<string | null> {
   const raw = logoUrl?.trim()
   if (!raw) return null
   if (raw.startsWith('data:')) return raw
@@ -103,6 +107,7 @@ async function loadBrandingLogoDataUrl(logoUrl: string | null | undefined): Prom
     if (!url.pathname.startsWith(prefix)) return null
     const key = decodeURIComponent(url.pathname.slice(prefix.length))
     if (!key) return null
+    assertTenantLogoObjectKey({ tenantId, key })
 
     const metadata = await headObject({ key })
     if (!metadata || metadata.contentLength <= 0) return null
@@ -124,6 +129,7 @@ type BookRenderEntry =
   | { kind: 'chapter' | 'section'; title: string }
   | {
       kind: 'document'
+      itemId: string
       title: string
       key: string
       version: number
@@ -850,6 +856,7 @@ async function renderDocumentBook(
       return [
         {
           kind: 'document' as const,
+          itemId: item.itemId,
           title: header?.title ?? item.documentTitle,
           key: header?.key ?? item.documentKey,
           version: item.version,
@@ -880,7 +887,7 @@ async function renderDocumentBook(
 
   // Inline the tenant's branding logo once and reuse it across both the cover
   // template merge tokens and the safety-net generated cover.
-  const logoUrl = await loadBrandingLogoDataUrl(data.tenant.branding?.logoUrl)
+  const logoUrl = await loadBrandingLogoDataUrl(data.tenant.id, data.tenant.branding?.logoUrl)
   const accentColor = documentAccentColor(data.tenant.branding?.primaryColor)
   const issuedMonthYear = b.publishedAt
     ? new Intl.DateTimeFormat(intlTag, {
@@ -925,8 +932,8 @@ async function renderDocumentBook(
 
   // Stitch the fetched bytes back onto the full ordered list so dividers keep
   // their place between the documents they introduce.
-  const byKey = new Map(
-    fetched.map((f, i) => [f.entry.key, { bytes: f.bytes, pages: pageCounts[i]! }]),
+  const byItemId = new Map(
+    fetched.map((f, i) => [f.entry.itemId, { bytes: f.bytes, pages: pageCounts[i]! }]),
   )
 
   const pdf = await composeDocumentBook({
@@ -943,7 +950,7 @@ async function renderDocumentBook(
     designedCover,
     entries: data.entries.flatMap((e): ComposeBookNode[] => {
       if (e.kind !== 'document') return [{ kind: e.kind, title: e.title }]
-      const loaded = byKey.get(e.key)
+      const loaded = byItemId.get(e.itemId)
       if (!loaded) return []
       return [
         {

@@ -187,7 +187,12 @@ export function interpolate(
     if (triple || inner.length > EMAIL_RENDER_LIMITS.expressionChars) {
       out.append(original)
     } else if (/^[a-zA-Z0-9_-]+$/.test(inner)) {
-      const value = plainValue(countedValue(values[inner], budget))
+      const value = plainValue(
+        countedValue(
+          Object.prototype.hasOwnProperty.call(values, inner) ? values[inner] : '',
+          budget,
+        ),
+      )
       out.append(opts?.escapeHtml ? escapeHtml(value) : value)
     } else {
       out.append(original)
@@ -782,12 +787,8 @@ function readHtmlTag(html: string, start: number): HtmlTag | null {
     closing = true
     cursor += 1
   }
-  while (cursor < html.length) {
-    const code = html.charCodeAt(cursor)
-    if (code !== 9 && code !== 10 && code !== 12 && code !== 13 && code !== 32) break
-    cursor += 1
-  }
 
+  // HTML does not allow whitespace between `<` and the name, so `x < y` is text.
   const first = html.charCodeAt(cursor)
   const declaration = first === 33 || first === 63
   if (!declaration && !isAsciiLetter(first)) return null
