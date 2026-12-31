@@ -73,6 +73,7 @@ export function JournalRecordsTable({
   // Editable author-workspace flyout state.
   const [wsOpen, setWsOpen] = useState(false)
   const [wsLoading, setWsLoading] = useState(false)
+  const wsRequestRef = useRef(0)
   const [ws, setWs] = useState<{
     data: WorkspaceData
     entry: JournalEntryDetail
@@ -83,33 +84,53 @@ export function JournalRecordsTable({
     setReadId(id)
     setReadEntry(null)
     setReadLoading(true)
-    fetchEntry(id).then((e) => {
-      // Ignore a stale resolve if the user already opened another row.
-      if (idRef.current !== id) return
-      setReadEntry(e)
-      setReadLoading(false)
-    })
+    fetchEntry(id)
+      .then((e) => {
+        // Ignore a stale resolve if the user already opened another row.
+        if (idRef.current !== id) return
+        setReadEntry(e)
+        setReadLoading(false)
+      })
+      .catch(() => {
+        if (idRef.current !== id) return
+        setReadEntry(null)
+        setReadLoading(false)
+      })
   }
 
   function closeRead() {
+    idRef.current = null
     setReadId(null)
     setReadEntry(null)
+    setReadLoading(false)
   }
 
   function openWorkspace(id: string) {
+    idRef.current = null
+    setReadLoading(false)
     setReadId(null) // hand off from the read flyout
     setWsOpen(true)
     setWs(null)
     setWsLoading(true)
-    fetchAuthorWorkspace(id).then((r) => {
-      setWs(r)
-      setWsLoading(false)
-    })
+    const requestId = ++wsRequestRef.current
+    fetchAuthorWorkspace(id)
+      .then((r) => {
+        if (requestId !== wsRequestRef.current) return
+        setWs(r)
+        setWsLoading(false)
+      })
+      .catch(() => {
+        if (requestId !== wsRequestRef.current) return
+        setWs(null)
+        setWsLoading(false)
+      })
   }
 
   function closeWorkspace() {
+    wsRequestRef.current += 1
     setWsOpen(false)
     setWs(null)
+    setWsLoading(false)
   }
 
   return (

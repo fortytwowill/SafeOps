@@ -74,6 +74,21 @@ function authorRefFromEntry(entry: JournalEntryDetail): AuthorRef {
   }
 }
 
+function authorRefFromInput(raw: Record<string, unknown>): AuthorRef | null {
+  const value = raw.author
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const record = value as Record<string, unknown>
+  const personId = typeof record.personId === 'string' && record.personId ? record.personId : null
+  const tenantUserId =
+    typeof record.tenantUserId === 'string' && record.tenantUserId ? record.tenantUserId : null
+  if (!personId && !tenantUserId) return null
+  return {
+    personId,
+    tenantUserId,
+    name: typeof record.name === 'string' ? record.name : null,
+  }
+}
+
 // ---- create -----------------------------------------------------------------
 
 const NO_AUTHOR_IDENTITY =
@@ -717,9 +732,8 @@ export async function fetchAuthorWorkspaceData(input: unknown): Promise<Workspac
   const ctx = await requireRequestContext()
   if (!journalCanBrowseAll(ctx)) return null
   const raw = actionRecord(input)
-  const entry = await getEntry(ctx, typeof raw.entryId === 'string' ? raw.entryId : '')
-  if (!entry) return null
-  const author = authorRefFromEntry(entry)
+  const author = authorRefFromInput(raw)
+  if (!author) return null
   return getWorkspaceData(
     ctx,
     normalizeJournalGroupBy(raw.groupBy),
@@ -733,9 +747,8 @@ export async function fetchAuthorTree(input: unknown): Promise<TreePage> {
   const ctx = await requireRequestContext()
   if (!journalCanBrowseAll(ctx)) return { nodes: [], hasMore: false, nextCursor: null }
   const raw = actionRecord(input)
-  const entry = await getEntry(ctx, typeof raw.entryId === 'string' ? raw.entryId : '')
-  if (!entry) return { nodes: [], hasMore: false, nextCursor: null }
-  const author = authorRefFromEntry(entry)
+  const author = authorRefFromInput(raw)
+  if (!author) return { nodes: [], hasMore: false, nextCursor: null }
   return buildTree(
     ctx,
     normalizeJournalGroupBy(raw.groupBy),

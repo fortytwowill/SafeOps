@@ -12,6 +12,7 @@ import { createSystemTranslator, systemEnumLabel } from '@beaconhs/i18n/messages
 import { recordAudit } from '@/lib/audit'
 import { actingUserEmailIdentity } from '@/lib/email-sender'
 import { formatDateTime } from '@/lib/datetime'
+import { isInspectionOutcomeResponseType } from '@/lib/inspection-response-config'
 
 export async function sendInspectionEmail(
   ctx: RequestContext,
@@ -63,12 +64,18 @@ export async function sendInspectionEmail(
   })
 
   const t = createSystemTranslator(ctx.defaultLocale)
-  const answerFor = (criterion: (typeof data.criteria)[number]) =>
-    criterion.answer ??
-    criterion.choiceAnswer ??
-    criterion.textAnswer ??
-    criterion.numberAnswer ??
-    t('Not answered')
+  const answerFor = (criterion: (typeof data.criteria)[number]) => {
+    if (criterion.answer && isInspectionOutcomeResponseType(criterion.responseType)) {
+      const labels: Record<string, string> =
+        criterion.responseType === 'yes_no'
+          ? { pass: t('Yes'), fail: t('No'), n_a: t('N/A') }
+          : { pass: t('Pass'), fail: t('Fail'), n_a: t('N/A') }
+      return labels[criterion.answer] ?? criterion.answer
+    }
+    return (
+      criterion.choiceAnswer ?? criterion.textAnswer ?? criterion.numberAnswer ?? t('Not answered')
+    )
+  }
   const subject = `${options.subjectPrefix ? `${options.subjectPrefix} · ` : ''}${t('Inspection {value0} · {value1}', { value0: data.record.reference, value1: data.type.name })}`
   const message = options.messageOverride?.trim()
   const summaryLines = data.criteria.map(

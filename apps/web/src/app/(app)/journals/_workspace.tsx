@@ -11,7 +11,15 @@ import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 // to switch back to without signal. Opening another entry from the server or
 // starting a new one needs signal.
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState, useTransition } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Button, Drawer, Input, Skeleton } from '@beaconhs/ui'
 import { useLocale, useTimeZone } from 'next-intl'
@@ -28,7 +36,13 @@ import {
   fetchTree,
   fetchWorkspace,
 } from './_actions'
-import type { GroupBy, JournalEntryDetail, JournalFilters, WorkspaceData } from './_types'
+import type {
+  AuthorRef,
+  GroupBy,
+  JournalEntryDetail,
+  JournalFilters,
+  WorkspaceData,
+} from './_types'
 import { mergeTreePages } from './_tree-pages'
 import { useOnlineAction } from '@/lib/offline-drafts/use-online-action'
 import type { JournalFieldValues } from './_editor-pane'
@@ -108,6 +122,17 @@ export function JournalWorkspace({
   const autoOpened = useRef(false)
   const filtersKey = JSON.stringify(filters)
   const treeRequestId = useRef(0)
+  const authorRef = useMemo<AuthorRef | null>(
+    () =>
+      authorEntryId && initialEntry
+        ? {
+            personId: initialEntry.personId,
+            tenantUserId: initialEntry.createdByTenantUserId,
+            name: initialEntry.authorName,
+          }
+        : null,
+    [authorEntryId, initialEntry],
+  )
 
   const openInitialJournal = useEffectEvent(() => openDate())
   useEffect(() => {
@@ -128,14 +153,18 @@ export function JournalWorkspace({
 
   const reloadSidebar = useCallback(async () => {
     const requestId = ++treeRequestId.current
-    if (authorEntryId) {
-      const d = await fetchAuthorWorkspaceData({ entryId: authorEntryId, groupBy, filters })
-      if (d && requestId === treeRequestId.current) setData(d)
-      return
+    try {
+      if (authorRef) {
+        const d = await fetchAuthorWorkspaceData({ author: authorRef, groupBy, filters })
+        if (d && requestId === treeRequestId.current) setData(d)
+        return
+      }
+      const next = await fetchWorkspace({ groupBy, filters })
+      if (requestId === treeRequestId.current) setData(next)
+    } finally {
+      if (requestId === treeRequestId.current) setTreeLoading(false)
     }
-    const next = await fetchWorkspace({ groupBy, filters })
-    if (requestId === treeRequestId.current) setData(next)
-  }, [authorEntryId, groupBy, filters])
+  }, [authorRef, groupBy, filters])
 
   // Refetch the tree/sidebar whenever filters change. The explicit key guard
   // avoids a duplicate fetch when groupBy changes the reload callback; that
@@ -197,8 +226,8 @@ export function JournalWorkspace({
     setTreeLoading(true)
     const requestId = ++treeRequestId.current
     try {
-      const page = authorEntryId
-        ? await fetchAuthorTree({ entryId: authorEntryId, groupBy: g, filters })
+      const page = authorRef
+        ? await fetchAuthorTree({ author: authorRef, groupBy: g, filters })
         : await fetchTree({ groupBy: g, filters })
       if (requestId !== treeRequestId.current) return
       setData((d) => ({
@@ -217,9 +246,9 @@ export function JournalWorkspace({
     setTreeLoadingMore(true)
     const requestId = ++treeRequestId.current
     try {
-      const page = authorEntryId
+      const page = authorRef
         ? await fetchAuthorTree({
-            entryId: authorEntryId,
+            author: authorRef,
             groupBy,
             filters,
             cursor: data.treeNextCursor,
@@ -233,6 +262,7 @@ export function JournalWorkspace({
         treeNextCursor: page.nextCursor,
       }))
     } finally {
+      if (requestId === treeRequestId.current) setTreeLoading(false)
       setTreeLoadingMore(false)
     }
   }

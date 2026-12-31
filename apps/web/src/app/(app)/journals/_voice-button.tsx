@@ -6,12 +6,14 @@ import {
   useGeneratedValueTranslations,
 } from '@/i18n/generated'
 
-// Voice dictation via the browser SpeechRecognition API (no data leaves the
-// device). Renders nothing on unsupported browsers.
+// Voice dictation via the browser SpeechRecognition API. Depending on the
+// browser, speech recognition may send audio to a remote speech service; the
+// button labels say so. Renders nothing on unsupported browsers.
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Mic, Square } from 'lucide-react'
 import { cn } from '@beaconhs/ui'
+import { useIntlLocale } from '@/i18n/use-intl-locale'
 
 type SR = {
   continuous: boolean
@@ -52,6 +54,7 @@ export function VoiceButton({
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
+  const intlTag = useIntlLocale()
   const [listening, setListening] = useState(false)
   const supported = useSyncExternalStore(
     subscribe,
@@ -80,7 +83,7 @@ export function VoiceButton({
     const rec = new Ctor()
     rec.continuous = true
     rec.interimResults = false
-    rec.lang = 'en-US'
+    rec.lang = intlTag
     rec.onresult = (e) => {
       // Start at resultIndex — e.results is cumulative for the whole session, so
       // iterating from 0 would re-insert every earlier sentence on each event.
@@ -101,17 +104,17 @@ export function VoiceButton({
 
   if (!supported) return null
 
+  const label = `${tGeneratedValue(
+    listening ? tGenerated('m_08cfcd683eded3') : tGenerated('m_0903f1daa7e4e3'),
+  )} — ${tGeneratedValue(tGenerated('m_1aaf42cb00565d'))}`
+
   return (
     <button
       type="button"
       onClick={toggle}
       disabled={disabled}
-      title={tGeneratedValue(
-        listening ? tGenerated('m_08cfcd683eded3') : tGenerated('m_0903f1daa7e4e3'),
-      )}
-      aria-label={tGeneratedValue(
-        listening ? tGenerated('m_08cfcd683eded3') : tGenerated('m_0903f1daa7e4e3'),
-      )}
+      title={label}
+      aria-label={label}
       className={cn(
         'inline-flex h-8 w-8 items-center justify-center rounded-md border transition-colors',
         listening
