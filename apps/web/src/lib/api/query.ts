@@ -15,7 +15,7 @@ import { columnRef, entityColumnSql, type ReportColumnKind } from '@beaconhs/rep
 import { augmentBeaconReportEntityWithCustomFields } from '@beaconhs/reports/server'
 import type { ReportEntity } from '@beaconhs/reports/entities'
 import { ApiError } from './errors'
-import { parseOffset } from './pagination'
+import { parseLimit, parseOffset } from './pagination'
 import { recordIdColumn } from './records'
 import { documentReadFilter } from '../assistant/doc-access'
 
@@ -39,12 +39,6 @@ const SUFFIX_OPS: Record<string, ReportFilterOperator> = {
 type EntityPage = {
   data: Record<string, unknown>[]
   pagination: { limit: number; offset: number; total: number; hasMore: boolean }
-}
-
-function clampInt(raw: string | null, fallback: number, min: number, max: number): number {
-  const n = Number(raw)
-  if (!Number.isFinite(n)) return fallback
-  return Math.min(Math.max(Math.trunc(n), min), max)
 }
 
 /** Split a `column__op` param name into its column and operator. */
@@ -74,6 +68,10 @@ function buildFilters(entity: ReportEntity, params: URLSearchParams): ApiFilter[
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean)
+      // Dropping an empty `in` would return every row instead of none.
+      if (!list.length && parsed.op === 'in') {
+        throw ApiError.invalid(`Filter "${name}" needs at least one value`)
+      }
       if (list.length) filters.push({ column: parsed.column, op: parsed.op, value: list })
     } else if (parsed.op === 'is_null' || parsed.op === 'is_not_null') {
       filters.push({ column: parsed.column, op: parsed.op })
@@ -100,24 +98,10 @@ function resolveFields(entity: ReportEntity, params: URLSearchParams): string[] 
 const KIND_BY_KEY = (entity: ReportEntity): Map<string, ReportColumnKind> =>
   new Map(entity.columns.map((c) => [c.key, c.kind]))
 
-/** Physical tables carrying a `deleted_at` soft-delete column, derived from the
- *  Drizzle schema so the public API excludes archived rows exactly like the UI
- *  (which filters `isNull(deletedAt)` everywhere). */
-const SOFT_DELETE_TABLES: ReadonlySet<string> = (() => {
-  const names = new Set<string>()
-  for (const value of Object.values(dbSchema)) {
-    if (!is(value, PgTable)) continue
-    const table = value as PgTable
-    if ('deletedAt' in getTableColumns(table)) names.add(getTableName(table))
-  }
-  return names
-})()
-
-/** `deleted_at IS NULL` predicate for soft-deletable entities, else null. */
+/** `deleted_at IS NULL` for soft-deletable entities, else null. Follows the
+ *  entity definition, so the `report_*` views are covered as well as tables. */
 function notDeletedSql(entity: ReportEntity): SQL | null {
-  return SOFT_DELETE_TABLES.has(entity.table)
-    ? sql.raw(`"${entity.table}"."deleted_at" IS NULL`)
-    : null
+  return entity.softDelete ? sql.raw(`"${entity.table}"."deleted_at" IS NULL`) : null
 }
 
 /** Some entities read through a query that leaves out rows of deleted parents; it
@@ -153,7 +137,7 @@ export async function readEntityRows(
   // Append the tenant's custom-field columns so they're selectable, filterable
   // and sortable through the public API like any other column.
   const entity = await ctx.db((tx) => augmentBeaconReportEntityWithCustomFields(tx, baseEntity))
-  const limit = clampInt(params.get('limit'), DEFAULT_LIMIT, 1, MAX_LIMIT)
+  const limit = parseLimit(params, DEFAULT_LIMIT, MAX_LIMIT)
   const offset = parseOffset(params)
   const fields = resolveFields(entity, params)
   const filters = buildFilters(entity, params)
@@ -188,9 +172,13 @@ export async function readEntityRows(
   const selectList = sql.raw(
     [...idSelect, ...fields.map((c) => `${columnRef(entity, c)} AS "${c}"`)].join(', '),
   )
-  const orderSql = sortKey
-    ? sql.raw(`ORDER BY ${columnRef(entity, sortKey)} ${dir === 'asc' ? 'ASC' : 'DESC'}`)
-    : sql.raw('')
+  // Offset paging needs a unique last key, or tied rows repeat and go missing
+  // between pages. Soft-deletable views keep their source row's `id`.
+  const order = [
+    ...(sortKey ? [`${columnRef(entity, sortKey)} ${dir === 'asc' ? 'ASC' : 'DESC'}`] : []),
+    ...(idCol || entity.softDelete ? [`"${entity.table}"."id"`] : []),
+  ]
+  const orderSql = order.length ? sql.raw(`ORDER BY ${order.join(', ')}`) : sql.raw('')
 
   const dataQuery = sql.join(
     [

@@ -10,7 +10,7 @@ import { annotateDiagnosticContext } from '../diagnostic-context'
 import { createHash } from 'node:crypto'
 import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import { db, withSuperAdmin } from '@beaconhs/db'
-import { apiKeys, tenants } from '@beaconhs/db/schema'
+import { apiKeys, tenantNotificationPolicy, tenants } from '@beaconhs/db/schema'
 import { resolveLocalePreferences } from '@beaconhs/i18n'
 import { consumeRateLimit } from '@beaconhs/jobs/rate-limit'
 import { makeTenantContext, type RequestContext } from '@beaconhs/tenant'
@@ -50,9 +50,11 @@ export async function authenticateApiKey(req: Request): Promise<ApiAuth> {
         tenantStatus: tenants.status,
         defaultLanguage: tenants.defaultLanguage,
         enabledLanguages: tenants.enabledLanguages,
+        timezone: tenantNotificationPolicy.scanTimezone,
       })
       .from(apiKeys)
       .innerJoin(tenants, eq(tenants.id, apiKeys.tenantId))
+      .leftJoin(tenantNotificationPolicy, eq(tenantNotificationPolicy.tenantId, tenants.id))
       .where(eq(apiKeys.keyHash, keyHash))
       .limit(1)
     if (!match) return { error: 'missing' } as const
@@ -68,6 +70,7 @@ export async function authenticateApiKey(req: Request): Promise<ApiAuth> {
       key: match.key,
       defaultLanguage: match.defaultLanguage,
       enabledLanguages: match.enabledLanguages,
+      timezone: match.timezone,
     } as const
   })
 
@@ -124,9 +127,8 @@ export async function authenticateApiKey(req: Request): Promise<ApiAuth> {
     userId: row.createdBy ?? `api_key:${row.id}`,
     tenantId: row.tenantId,
     isSuperAdmin: false,
-    // No human user behind an API key — default to the platform timezone. It only
-    // affects server-rendered local-time display, which JSON API responses don't use.
-    timezone: 'America/Toronto',
+    // No human user behind an API key, so dates follow the workspace clock.
+    timezone: result.timezone ?? 'UTC',
     ...localePolicy,
     membership: null,
     // No human employee behind an API key — record visibility is full-tenant.
