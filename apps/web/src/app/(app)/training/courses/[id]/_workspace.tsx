@@ -466,10 +466,17 @@ export function CourseWorkspace({
       const current = new URL(window.location.href)
       void flushPendingSaves(true)
         .then(() => {
-          if (destination.href === current.href) {
+          const samePage =
+            destination.origin === current.origin &&
+            destination.pathname === current.pathname &&
+            destination.search === current.search
+          if (samePage) {
             orderSaveQueue.resume()
             lessonSaveController.current?.resume()
             setNavigationBusy(false)
+            if (destination.hash && destination.hash !== current.hash) {
+              window.location.hash = destination.hash
+            }
             return
           }
           if (destination.origin === window.location.origin) {
@@ -1044,6 +1051,7 @@ function DeliverySurface({
                   </p>
                   <div className="mt-4 flex items-center justify-center gap-2">
                     <form action={startTrainingRecord}>
+                      <input type="hidden" name="courseId" value={course.id} />
                       <Button type="submit" size="sm">
                         <Plus size={14} /> <GeneratedText id="m_07b755f7fda9a5" />
                       </Button>
@@ -1077,6 +1085,7 @@ function OverviewPanel({
 }) {
   const tGenerated = useGeneratedTranslations()
   const router = useRouter()
+  const tGeneratedValue = useGeneratedValueTranslations()
   const [pending, startTransition] = useTransition()
   const delivery = deliveryType
   const formatLabel = (format: string) =>
@@ -1085,9 +1094,17 @@ function OverviewPanel({
     <form
       action={(fd) =>
         startTransition(async () => {
-          await updateCourseSettings(course.id, fd)
-          router.refresh()
-          toast.success(tGenerated('m_02f44c0115ab7f'))
+          try {
+            await updateCourseSettings(course.id, fd)
+            router.refresh()
+            toast.success(tGenerated('m_02f44c0115ab7f'))
+          } catch (error) {
+            toast.error(
+              tGeneratedValue(
+                error instanceof Error ? error.message : tGenerated('m_0731204fbd1b17'),
+              ),
+            )
+          }
         })
       }
       className="space-y-3"
@@ -1451,6 +1468,7 @@ function ClassesPanel({
           <GeneratedValue value={total} />)
         </p>
         <form action={startClass}>
+          <input type="hidden" name="courseId" value={courseId} />
           <button
             type="submit"
             className="text-[11px] text-teal-700 hover:underline dark:text-teal-300"

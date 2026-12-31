@@ -63,15 +63,29 @@ function expiryForValidity(completedOn: string, validForMonths: number | null): 
 // No intermediate form, and nothing is pre-selected so a fresh draft never looks
 // like a pre-existing record. Mirrors how hazard assessments start. Lists/reports
 // hide drafts until both person + course are set.
-export async function startTrainingRecord(): Promise<void> {
+export async function startTrainingRecord(formData: FormData): Promise<void> {
   const ctx = await requireRequestContext()
   assertCan(ctx, 'training.record.create')
+  const rawCourseId = formData.get('courseId')
+  const courseId =
+    typeof rawCourseId === 'string' && rawCourseId.trim()
+      ? requireUuidInput(rawCourseId, 'Course')
+      : null
 
   const newId = await ctx.db(async (tx) => {
+    if (courseId) {
+      const [course] = await tx
+        .select({ id: trainingCourses.id })
+        .from(trainingCourses)
+        .where(and(eq(trainingCourses.id, courseId), isNull(trainingCourses.deletedAt)))
+        .limit(1)
+      if (!course) throw new Error('Course not found.')
+    }
     const [row] = await tx
       .insert(trainingRecords)
       .values({
         tenantId: ctx.tenantId,
+        courseId,
         source: 'external_upload',
         completedOn: dateIsoInTimeZone(new Date(), ctx.timezone),
         issuedByTenantUserId: ctx.membership?.id ?? null,

@@ -12,7 +12,7 @@ import {
 // owned by training. Targets whichever RichEditor is focused; `extra` hosts
 // kind-specific controls (slide ops, etc.).
 
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Editor } from '@tiptap/react'
 import {
   AlignCenter,
@@ -62,6 +62,19 @@ export function LessonRibbon({ editor, extra }: { editor: Editor | null; extra?:
   // .can()/.isActive() on one derefs nulled internals. Treat destroyed as none.
   const e = editor && !editor.isDestroyed ? editor : null
   const can = !!e
+  const [, setRevision] = useState(0)
+  useEffect(() => {
+    if (!e) return
+    const refresh = () => setRevision((value) => value + 1)
+    e.on('transaction', refresh)
+    e.on('selectionUpdate', refresh)
+    e.on('focus', refresh)
+    return () => {
+      e.off('transaction', refresh)
+      e.off('selectionUpdate', refresh)
+      e.off('focus', refresh)
+    }
+  }, [e])
   return (
     <div className="flex flex-wrap items-center gap-0.5 border-b border-slate-200 bg-white px-2 py-1 dark:border-slate-800 dark:bg-slate-900">
       <Btn

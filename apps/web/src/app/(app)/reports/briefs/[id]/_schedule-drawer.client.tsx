@@ -53,7 +53,9 @@ export function ScheduleDrawer({
   const tGenerated = useGeneratedTranslations()
   const router = useRouter()
   const [value, setValue] = useState(draft)
-  const [emailsText, setEmailsText] = useState(draft.emails.join('\n'))
+  const [emailsText, setEmailsText] = useState(
+    draft.split === 'department' ? '' : draft.emails.join('\n'),
+  )
   const [error, setError] = useState<string | null>(null)
   const [pending, start] = useTransition()
   const set = (patch: Partial<ScheduleDraft>) => setValue((current) => ({ ...current, ...patch }))
@@ -78,10 +80,13 @@ export function ScheduleDrawer({
         split: value.split,
         recipientUserIds: value.users.map((u) => u.value),
         recipientGroupIds: value.groups.map((g) => g.value),
-        recipientEmails: emailsText
-          .split(/[\s,;]+/)
-          .map((e) => e.trim())
-          .filter(Boolean),
+        recipientEmails:
+          value.split === 'department'
+            ? []
+            : emailsText
+                .split(/[\s,;]+/)
+                .map((e) => e.trim())
+                .filter(Boolean),
         emailSubject: value.emailSubject,
         active: value.active,
       })
@@ -308,7 +313,11 @@ export function ScheduleDrawer({
             type="checkbox"
             className="mt-0.5 h-4 w-4 rounded border-slate-300 text-teal-600"
             checked={value.split === 'department'}
-            onChange={(e) => set({ split: e.currentTarget.checked ? 'department' : 'none' })}
+            onChange={(e) => {
+              const split = e.currentTarget.checked ? 'department' : 'none'
+              if (split === 'department') setEmailsText('')
+              set({ split })
+            }}
           />
           <span>
             <span className="block font-medium text-slate-800 dark:text-slate-200">

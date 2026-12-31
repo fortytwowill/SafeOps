@@ -428,13 +428,13 @@ export async function reviewAssessmentAttempt(
         .where(and(eq(trainingAssessments.id, attemptId), isNull(trainingAssessments.deletedAt)))
         .for('update')
         .limit(1)
-      if (!attempt) throw new Error('Attempt not found')
+      if (!attempt) throw new AttemptSubmitError('Attempt not found')
       if (
         attempt.status !== 'in_progress' ||
         attempt.reviewStatus !== 'pending' ||
         !attempt.graded
       ) {
-        throw new Error('This assessment is not awaiting review')
+        throw new AttemptSubmitError('This assessment is not awaiting review')
       }
 
       const results = await tx
@@ -452,14 +452,17 @@ export async function reviewAssessmentAttempt(
           continue
         }
 
-        const awarded =
-          result.answer === null
-            ? 0
-            : parseManualReviewPoints(formData.get(`points_${result.id}`), maximum)
-        const reviewNotes =
-          result.answer === null
-            ? null
-            : parseManualReviewNotes(formData.get(`reviewNotes_${result.id}`))
+        let awarded = 0
+        let reviewNotes: string | null = null
+        if (result.answer !== null) {
+          try {
+            awarded = parseManualReviewPoints(formData.get(`points_${result.id}`), maximum)
+            reviewNotes = parseManualReviewNotes(formData.get(`reviewNotes_${result.id}`))
+          } catch (error) {
+            if (error instanceof Error) throw new AttemptSubmitError(error.message)
+            throw error
+          }
+        }
         pointsAwarded += awarded
         await tx
           .update(trainingAssessmentResults)
