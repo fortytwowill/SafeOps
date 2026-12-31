@@ -155,10 +155,9 @@ function readMapping(def: DestinationDef, formData: FormData): Record<string, un
       }
     case 'sheets':
       return {
-        values: formData
-          .getAll('val-expr')
-          .map((v) => coerceLiteral(String(v ?? '')))
-          .filter((v) => v !== ''),
+        // Keep every slot, including blanks: dropping empty cells shifts each
+        // later column left on the next save.
+        values: formData.getAll('val-expr').map((v) => coerceLiteral(String(v ?? ''))),
       }
     case 'email':
       return { body: String(formData.get('map-body') ?? '') }

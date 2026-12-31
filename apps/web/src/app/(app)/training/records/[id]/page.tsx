@@ -45,7 +45,7 @@ import {
 import { attachmentUrl } from '@/lib/attachment-url'
 import { can } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
-import { formatDate } from '@/lib/datetime'
+import { dateIsoInTimeZone, formatDate } from '@/lib/datetime'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
 import { RecordActivity } from '@/components/record-activity'
 import { CredentialOutputsCard } from '@/components/credential-outputs-card'
@@ -229,9 +229,13 @@ export default async function TrainingRecordPage({
   // not the mutate forms. The imported actions repeat this permission gate.
   const canRecord = can(ctx, 'training.record.create')
 
-  const today = new Date()
-  const exp = record.expiresOn ? new Date(record.expiresOn) : null
-  const daysLeft = exp ? Math.round((exp.getTime() - today.getTime()) / 86_400_000) : null
+  const todayIso = dateIsoInTimeZone(new Date(), ctx.timezone)
+  const daysLeft = record.expiresOn
+    ? Math.round(
+        (Date.parse(`${record.expiresOn}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) /
+          86_400_000,
+      )
+    : null
   const status: 'ok' | 'expiring' | 'expired' | 'no_expiry' =
     daysLeft === null ? 'no_expiry' : daysLeft < 0 ? 'expired' : daysLeft <= 30 ? 'expiring' : 'ok'
 

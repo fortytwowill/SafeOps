@@ -390,10 +390,7 @@ export async function bulkRenewTrainingRecords(args: {
           .select({ dedupKey: auditLog.dedupKey })
           .from(auditLog)
           .where(
-            and(
-              eq(auditLog.tenantId, ctx.tenantId),
-              inArray(auditLog.dedupKey, renewalDedupKeys),
-            ),
+            and(eq(auditLog.tenantId, ctx.tenantId), inArray(auditLog.dedupKey, renewalDedupKeys)),
           )
       : []
     const previouslyRenewed = new Set(previousRenewals.map((row) => row.dedupKey))

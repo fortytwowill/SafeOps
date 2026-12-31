@@ -328,7 +328,16 @@ export default async function AssessmentsPage({
                 employeeNo: people.employeeNo,
               })
               .from(people)
-              .where(activePeopleWhere())
+              .where(
+                and(
+                  activePeopleWhere(),
+                  isProctor || can(ctx, 'training.read.all')
+                    ? undefined
+                    : ctx.personId
+                      ? eq(people.id, ctx.personId)
+                      : sql`false`,
+                ),
+              )
               .orderBy(asc(people.lastName), asc(people.firstName)),
           ])
           return { types, peopleRows }
@@ -373,12 +382,21 @@ export default async function AssessmentsPage({
                   other active filter/sort through hidden inputs — applying a
                   date range must not clear them. */}
               <GeneratedValue
-                value={(['q', 'status', 'person', 'type', 'course', 'sort', 'dir'] as const).map(
-                  (key) => {
-                    const value = pickString(sp[key])
-                    return value ? <input key={key} type="hidden" name={key} value={value} /> : null
-                  },
-                )}
+                value={(
+                  [
+                    'q',
+                    'status',
+                    'person',
+                    'type',
+                    'course',
+                    'sort',
+                    'dir',
+                    'peopleStatus',
+                  ] as const
+                ).map((key) => {
+                  const value = pickString(sp[key])
+                  return value ? <input key={key} type="hidden" name={key} value={value} /> : null
+                })}
               />
               <label className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
                 <GeneratedText id="m_15041baf9dfe8b" />

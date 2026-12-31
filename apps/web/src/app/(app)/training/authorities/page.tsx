@@ -95,7 +95,13 @@ export default async function TrainingAuthoritiesPage({
         typeCount: sql<number>`count(${trainingSkillTypes.id})`.mapWith(Number),
       })
       .from(trainingSkillAuthorities)
-      .leftJoin(trainingSkillTypes, eq(trainingSkillTypes.authorityId, trainingSkillAuthorities.id))
+      .leftJoin(
+        trainingSkillTypes,
+        and(
+          eq(trainingSkillTypes.authorityId, trainingSkillAuthorities.id),
+          isNull(trainingSkillTypes.deletedAt),
+        ),
+      )
       .where(whereClause)
       .groupBy(trainingSkillAuthorities.id)
       .orderBy(...orderBy)

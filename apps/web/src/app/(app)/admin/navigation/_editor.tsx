@@ -119,7 +119,7 @@ function displayFor(item: EItem, templatesById: Map<string, TemplateLite>): Disp
     }
   }
   return {
-    label: item.label,
+    label: item.label || item.href,
     iconKey: item.iconKey ?? 'link',
     type: 'Link',
     sub: item.href,
@@ -554,7 +554,11 @@ function ItemRow({
                   <Input
                     value={item.label ?? ''}
                     placeholder={tGeneratedValue(display.label)}
-                    onChange={(e) => onPatch({ label: e.target.value || undefined })}
+                    onChange={(e) =>
+                      onPatch({
+                        label: e.target.value || (item.kind === 'link' ? '' : undefined),
+                      })
+                    }
                   />
                 </div>
                 <div className="space-y-1">

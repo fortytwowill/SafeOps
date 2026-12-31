@@ -52,7 +52,7 @@ import {
 import { type AppLocale } from '@beaconhs/i18n'
 import { attachmentUrl } from '@/lib/attachment-url'
 import { requireRequestContext } from '@/lib/auth'
-import { formatDate } from '@/lib/datetime'
+import { dateIsoInTimeZone, formatDate } from '@/lib/datetime'
 import { canManageModule } from '@/lib/module-admin/guard'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
 import { recentActivityForEntity } from '@/lib/audit'
@@ -207,9 +207,13 @@ export default async function SkillAssignmentPage({
     ? await getConfiguredDirectPrintProviders(ctx)
     : undefined
 
-  const today = new Date()
-  const exp = assignment.expiresOn ? new Date(assignment.expiresOn) : null
-  const daysLeft = exp ? Math.round((exp.getTime() - today.getTime()) / 86_400_000) : null
+  const todayIso = dateIsoInTimeZone(new Date(), ctx.timezone)
+  const daysLeft = assignment.expiresOn
+    ? Math.round(
+        (Date.parse(`${assignment.expiresOn}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) /
+          86_400_000,
+      )
+    : null
   const status: 'ok' | 'expiring' | 'expired' | 'no_expiry' =
     assignment.status === 'expired'
       ? 'expired'

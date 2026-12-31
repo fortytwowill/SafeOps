@@ -95,6 +95,7 @@ export type SpawnPrefill = {
   caSeverity: 'low' | 'medium' | 'high' | 'critical'
   incidentTitle: string
   incidentDescription: string
+  singleFailedFieldKey?: string | null
 }
 
 export function buildSpawnPrefill(args: {
@@ -137,6 +138,7 @@ export function buildSpawnPrefill(args: {
     caSeverity: severityFromScore(args.score),
     incidentTitle,
     incidentDescription,
+    singleFailedFieldKey: args.singleFailedFieldKey ?? null,
   }
 }
 
