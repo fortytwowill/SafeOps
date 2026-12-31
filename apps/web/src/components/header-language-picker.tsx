@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useId, useState, useTransition } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { LOCALE_OPTIONS } from '@beaconhs/i18n'
 import { cn, Select } from '@beaconhs/ui'
@@ -74,6 +74,7 @@ export function HeaderLanguagePicker({ enabledLocales, canChange }: Props) {
 // its own DOM, and the Select's phone sheet is portalled outside it.
 export function MenuLanguagePicker({ enabledLocales, canChange }: Props) {
   const { locale, label, options, pending, error, choose } = useMyLanguage(enabledLocales)
+  const errorId = useId()
   if (options.length < 2) return null
   return (
     <div className="mt-3">
@@ -83,6 +84,8 @@ export function MenuLanguagePicker({ enabledLocales, canChange }: Props) {
       <div
         role="group"
         aria-label={label}
+        aria-invalid={error !== null}
+        aria-describedby={error ? errorId : undefined}
         className="flex items-center gap-0.5 rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800/60"
       >
         <GeneratedValue
@@ -111,7 +114,7 @@ export function MenuLanguagePicker({ enabledLocales, canChange }: Props) {
       <GeneratedValue
         value={
           error ? (
-            <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
+            <p id={errorId} role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
               <GeneratedValue value={error} />
             </p>
           ) : null

@@ -14,9 +14,6 @@ pnpm-lock.yaml
 # (`generate`), never hand-edited, and not emitted in Prettier's JSON style.
 packages/db/drizzle/meta/
 
-# Local knowledge-graph cache (generated, untracked, not hand-edited).
-graphify-out/
-
 # Local-only/private migration material kept out of the public repo.
 .local/
 private/
