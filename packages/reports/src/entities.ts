@@ -59,7 +59,7 @@ export const REPORT_ENTITIES: ReportEntity[] = [
       { key: 'experience_person_name', label: 'Person assessed', kind: 'text' },
       {
         key: 'dart_eligible',
-        label: 'DART eligible',
+        label: 'DART',
         kind: 'boolean',
         hidden: true,
         expression: `(lost_time IS TRUE OR EXISTS (
