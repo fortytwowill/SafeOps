@@ -315,12 +315,9 @@ export function CredentialDesignStudio({
       if (!ok) return
     }
     const nextDoc = enteringWallet
-      ? createWalletDesignDocument({ ...activeOutput, format })
+      ? createWalletDesignDocument(activeOutput)
       : leavingWallet
-        ? resizeCertificateDocument(
-            createCertificateDesignDocument({ ...activeOutput, format }),
-            format,
-          )
+        ? resizeCertificateDocument(createCertificateDesignDocument(activeOutput), format)
         : resizeCertificateDocument(activeDocument, format)
     updateActive({ format, document: nextDoc })
     setActiveArtboardId(nextDoc.artboards[0]?.id ?? null)

@@ -84,7 +84,7 @@ export function BulkPeopleBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        setInfo(`Assigned ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(`Assigned ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
         onClear()
         router.refresh()
       })
@@ -104,7 +104,7 @@ export function BulkPeopleBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        setInfo(`Assigned ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(`Assigned ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
         onClear()
         router.refresh()
       })
