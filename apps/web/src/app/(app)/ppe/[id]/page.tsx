@@ -498,7 +498,6 @@ export default async function PpeDetailPage({
   const canManage = can(ctx, 'ppe.manage')
   const canInspect = can(ctx, 'ppe.inspect')
   const canIssue = can(ctx, 'ppe.issue')
-  const canInspect = can(ctx, 'ppe.inspect')
   const canChangeStatus = can(ctx, 'ppe.return') || canManage
   // Clearing failed gear is deliberately narrower than ppe.inspect — crews
   // still run pre-use checks, but only H&S/admin may declare it safe again.

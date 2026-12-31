@@ -71,15 +71,13 @@ export function MonitorPanel({
     start(async () => {
       let geo: { lat: number; lng: number } | undefined
       if (requireGeo && typeof navigator !== 'undefined' && navigator.geolocation) {
-        const { promise, resolve } = Promise.withResolvers<
-          { lat: number; lng: number } | undefined
-        >()
-        navigator.geolocation.getCurrentPosition(
-          (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
-          () => resolve(undefined), // proceed without geo if the worker denies permission
-          { enableHighAccuracy: true, timeout: 8000 },
-        )
-        geo = await promise
+        geo = await new Promise<{ lat: number; lng: number } | undefined>((resolve) => {
+          navigator.geolocation.getCurrentPosition(
+            (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+            () => resolve(undefined), // proceed without geo if the worker denies permission
+            { enableHighAccuracy: true, timeout: 8000 },
+          )
+        })
       }
       const res = await recordSessionCheckin({
         responseId,

@@ -164,7 +164,7 @@ export default async function WorkOrdersPage({
     const to = openedToRaw ? parseDatetimeLocal(openedToRaw, ctx.timezone) : null
     if (to) {
       // Inclusive To date: bound strictly below the start of the next local day.
-      const day = /^(\d{4})-(\d{2})-(\d{2})/.exec(openedToRaw)
+      const day = openedToRaw ? /^(\d{4})-(\d{2})-(\d{2})/.exec(openedToRaw) : null
       const nextDay = day
         ? parseDatetimeLocal(
             new Date(Date.UTC(+day[1]!, +day[2]! - 1, +day[3]! + 1)).toISOString().slice(0, 10),

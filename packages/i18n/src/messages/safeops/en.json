@@ -1805,7 +1805,10 @@
     "m_1ae196a7d7e2d3": "Revoked training records cannot be renewed.",
     "m_068408c595ff69": "Revoked skill assignments cannot be renewed.",
     "m_0405b14a4b41fa": "A passed quiz cannot be restarted.",
-    "m_014bff57d9f454": "A document type with that key already exists."
+    "m_014bff57d9f454": "A document type with that key already exists.",
+    "m_1407483e9ce2aa": "An inspection type with that name already exists.",
+    "m_0e7bffc96c654a": "An injury type with that name already exists.",
+    "m_16ad7cd9d9d14a": "End date cannot be before the start date."
   },
   "Languages": {
     "fr": "French (Canada)",

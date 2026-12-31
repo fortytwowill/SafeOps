@@ -10894,7 +10894,10 @@
     "m_1ae196a7d7e2d3": "Los registros de capacitación revocados no se pueden renovar.",
     "m_068408c595ff69": "Las asignaciones de habilidades revocadas no se pueden renovar.",
     "m_0405b14a4b41fa": "No se puede reiniciar un cuestionario aprobado.",
-    "m_014bff57d9f454": "Ya existe un tipo de documento con esa clave."
+    "m_014bff57d9f454": "Ya existe un tipo de documento con esa clave.",
+    "m_1407483e9ce2aa": "Ya existe un tipo de inspección con ese nombre.",
+    "m_0e7bffc96c654a": "Ya existe un tipo de lesión con ese nombre.",
+    "m_16ad7cd9d9d14a": "La fecha de fin no puede ser anterior a la fecha de inicio."
   },
   "Languages": {
     "fr": "Francés (Canadá)",

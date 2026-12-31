@@ -10894,7 +10894,10 @@
     "m_1ae196a7d7e2d3": "Les dossiers de formation révoqués ne peuvent pas être renouvelés.",
     "m_068408c595ff69": "Les attributions de compétence révoquées ne peuvent pas être renouvelées.",
     "m_0405b14a4b41fa": "Un questionnaire réussi ne peut pas être recommencé.",
-    "m_014bff57d9f454": "Un type de document avec cette clé existe déjà."
+    "m_014bff57d9f454": "Un type de document avec cette clé existe déjà.",
+    "m_1407483e9ce2aa": "Un type d'inspection avec ce nom existe déjà.",
+    "m_0e7bffc96c654a": "Un type de blessure avec ce nom existe déjà.",
+    "m_16ad7cd9d9d14a": "La date de fin ne peut pas précéder la date de début."
   },
   "Languages": {
     "fr": "Français (Canada)",
