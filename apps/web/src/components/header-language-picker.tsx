@@ -39,22 +39,34 @@ export function HeaderLanguagePicker({ enabledLocales, canChange }: Props) {
   const { locale, label, options, pending, error, choose } = useMyLanguage(enabledLocales)
   if (options.length < 2) return null
   return (
-    <Select
-      aria-label={label}
-      aria-invalid={error !== null}
-      value={locale}
-      disabled={!canChange || pending}
-      onChange={(event) => choose(event.target.value)}
-      className="h-8 w-auto py-0 pl-2.5 text-sm"
-    >
+    <>
+      <Select
+        aria-label={label}
+        title={error ?? label}
+        aria-invalid={error !== null}
+        value={locale}
+        disabled={!canChange || pending}
+        onChange={(event) => choose(event.target.value)}
+        className="h-8 w-auto py-0 pl-2.5 text-sm"
+      >
+        <GeneratedValue
+          value={options.map((option) => (
+            <option key={option.value} value={option.value} lang={option.value}>
+              {option.nativeLabel}
+            </option>
+          ))}
+        />
+      </Select>
       <GeneratedValue
-        value={options.map((option) => (
-          <option key={option.value} value={option.value} lang={option.value}>
-            {option.nativeLabel}
-          </option>
-        ))}
+        value={
+          error ? (
+            <span role="alert" className="sr-only">
+              <GeneratedValue value={error} />
+            </span>
+          ) : null
+        }
       />
-    </Select>
+    </>
   )
 }
 
@@ -69,7 +81,7 @@ export function MenuLanguagePicker({ enabledLocales, canChange }: Props) {
         <GeneratedValue value={label} />
       </div>
       <div
-        role="radiogroup"
+        role="group"
         aria-label={label}
         className="flex items-center gap-0.5 rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800/60"
       >
@@ -78,8 +90,7 @@ export function MenuLanguagePicker({ enabledLocales, canChange }: Props) {
             <button
               key={option.value}
               type="button"
-              role="radio"
-              aria-checked={option.value === locale}
+              aria-pressed={option.value === locale}
               lang={option.value}
               disabled={!canChange || pending}
               onClick={() => {
