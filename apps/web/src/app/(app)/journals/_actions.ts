@@ -116,6 +116,10 @@ export async function unlockEntry(id: string): Promise<ActionOk | ActionErr> {
       before: { status: 'submitted' },
       after: { status: 'draft' },
     })
+    await materializeEvidenceTargetObligations(tx, ctx.tenantId, {
+      sourceModule: 'journal',
+      targetRef: {},
+    })
     return true
   })
   if (!changed) return { ok: false, error: 'Submitted journal not found or already unlocked.' }
