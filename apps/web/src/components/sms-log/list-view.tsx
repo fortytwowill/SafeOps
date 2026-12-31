@@ -26,7 +26,7 @@ import {
 import { smsLog, tenants } from '@beaconhs/db/schema'
 import { db, withSuperAdmin, type Database } from '@beaconhs/db'
 import { requireRequestContext } from '@/lib/auth'
-import { formatDateTime } from '@/lib/datetime'
+import { formatDateTime, parseDatetimeLocal } from '@/lib/datetime'
 import { parseListParams, pickString } from '@/lib/list-params'
 import { SearchInput } from '@/components/search-input'
 import { Pagination } from '@/components/pagination'
@@ -116,19 +116,17 @@ export async function SmsLogListView({
     if (recipientFilter) {
       filters.push(ilike(smsLog.recipient, `%${recipientFilter}%`))
     }
-    // Ignore malformed date params — new Date('garbage') doesn't throw, it
-    // returns an Invalid Date that blows up during query serialization.
+    // Whole days in the tenant's timezone; a malformed date is ignored.
     if (fromDate) {
-      const start = new Date(fromDate)
-      if (!Number.isNaN(start.getTime())) filters.push(gte(smsLog.createdAt, start))
+      const start = parseDatetimeLocal(`${fromDate}T00:00:00`, ctx.timezone)
+      if (start) filters.push(gte(smsLog.createdAt, start))
     }
     if (toDate) {
-      const end = new Date(toDate)
-      if (!Number.isNaN(end.getTime())) {
-        end.setHours(23, 59, 59, 999)
-        filters.push(lte(smsLog.createdAt, end))
-      }
+      const end = parseDatetimeLocal(`${toDate}T23:59:59.999`, ctx.timezone)
+      if (end) filters.push(lte(smsLog.createdAt, end))
     }
+    // Category facets count the rows the other filters leave, so picking one category keeps the rest visible.
+    const facetFilters = [...filters]
     const whereClause = filters.length > 0 ? and(...filters) : undefined
 
     const data = await tx
@@ -166,7 +164,7 @@ export async function SmsLogListView({
         n: sql<number>`count(*)::int`,
       })
       .from(smsLog)
-      .where(and(...filters, sql`${smsLog.categoryKey} IS NOT NULL`))
+      .where(and(...facetFilters, sql`${smsLog.categoryKey} IS NOT NULL`))
       .groupBy(smsLog.categoryKey)
       .orderBy(sql`count(*) desc`)
       .limit(10)

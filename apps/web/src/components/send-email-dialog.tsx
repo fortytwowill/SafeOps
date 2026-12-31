@@ -89,17 +89,21 @@ function SendEmailDialogSession({
   function addGroup(groupId: string) {
     if (!groupId) return
     startGroup(async () => {
-      const emails = await resolvePersonGroupEmails(groupId)
-      setRecipients((cur) => {
-        const have = new Set(
-          cur
-            .split(/[,;\s]+/)
-            .map((s) => s.trim())
-            .filter(Boolean),
-        )
-        for (const e of emails) have.add(e)
-        return Array.from(have).join(', ')
-      })
+      try {
+        const emails = await resolvePersonGroupEmails(groupId)
+        setRecipients((cur) => {
+          const have = new Set(
+            cur
+              .split(/[,;\s]+/)
+              .map((s) => s.trim())
+              .filter(Boolean),
+          )
+          for (const e of emails) have.add(e)
+          return Array.from(have).join(', ')
+        })
+      } catch {
+        setError(tGenerated('m_000ecdd0f0625c'))
+      }
     })
   }
 
@@ -251,7 +255,7 @@ function SendEmailDialogSession({
             >
               <GeneratedText id="m_112e2e8ecda428" />
             </button>
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" disabled={isPending || submitted}>
               <GeneratedValue
                 value={
                   isPending ? (

@@ -587,7 +587,7 @@ export function PhotoGallery({
                 onClick={(event) => event.stopPropagation()}
               >
                 <div
-                  className="relative max-h-full max-w-full"
+                  className="relative max-h-full w-fit max-w-full"
                   style={{
                     aspectRatio:
                       lightbox.width && lightbox.height

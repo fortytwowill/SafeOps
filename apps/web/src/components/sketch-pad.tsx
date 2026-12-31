@@ -201,11 +201,46 @@ export function buildDraftElements(primitives: SketchDraftElement[]): Record<str
   return out
 }
 
+type SceneRecord = Record<string, unknown>
+
+function linkedList(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : []
+}
+
 function freshSymbolElements(symbol: SketchSymbol, insertCount: number): unknown[] {
   const offset = SYMBOL_INSERT_OFFSET_STEP * ((insertCount % 6) + 1)
-  return symbol.elements.map((element) => {
-    const record = { ...(element as Record<string, unknown>) }
-    record.id = crypto.randomUUID()
+  const source = symbol.elements as SceneRecord[]
+  // A copy gets its own element and group ids, and references to anything outside the
+  // symbol are dropped, so the pasted copy never stays attached to the library original.
+  const elementIds = new Map<unknown, string>(
+    source.map((element) => [element.id, crypto.randomUUID()] as const),
+  )
+  const groupIds = new Map<unknown, string>()
+  for (const element of source) {
+    for (const group of linkedList(element.groupIds)) {
+      if (!groupIds.has(group)) groupIds.set(group, crypto.randomUUID())
+    }
+  }
+  const elementRef = (id: unknown) => elementIds.get(id) ?? null
+  const link = (target: unknown, key: 'id' | 'elementId') => {
+    if (!target || typeof target !== 'object') return null
+    const elementId = elementRef((target as SceneRecord)[key])
+    return elementId ? { ...target, [key]: elementId } : null
+  }
+  return source.map((element) => {
+    const record: SceneRecord = { ...element }
+    record.id = elementRef(element.id)
+    record.groupIds = linkedList(element.groupIds).flatMap((group) => {
+      const id = groupIds.get(group)
+      return id ? [id] : []
+    })
+    record.containerId = elementRef(element.containerId)
+    record.boundElements = linkedList(element.boundElements).flatMap((bound) => {
+      const next = link(bound, 'id')
+      return next ? [next] : []
+    })
+    record.startBinding = link(element.startBinding, 'elementId')
+    record.endBinding = link(element.endBinding, 'elementId')
     // Re-mint collab/version fields Excalidraw treats as identity so the
     // pasted copy never collides with the library original or a sibling copy.
     record.seed = Math.floor(Math.random() * 2 ** 31)
@@ -242,20 +277,25 @@ export function SketchPad({
   const filesRef = useRef<ChangeArgs[2]>({})
   const hydratedRef = useRef(false)
   const suppressDirtyRef = useRef(false)
+  // Counts every scene change so a save can tell whether edits landed while it ran.
+  const editRevisionRef = useRef(0)
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const insertCountRef = useRef(0)
 
-  function insertElements(fresh: unknown[]) {
+  async function insertElements(fresh: unknown[]) {
     const api = apiRef.current
     if (!api) return
+    // Raw elements (AI drafts, symbol copies) need Excalidraw's restore pass before updateScene.
+    const { restoreElements } = await import('@excalidraw/excalidraw')
+    const restored = restoreElements(fresh as never, null)
     const live = elementsRef.current.filter((element) => !element.isDeleted)
     insertCountRef.current += 1
     suppressDirtyRef.current = true
     try {
       api.updateScene({
-        elements: [...live, ...(fresh as never[])],
+        elements: [...live, ...restored],
       })
     } finally {
       suppressDirtyRef.current = false
@@ -265,7 +305,7 @@ export function SketchPad({
   }
 
   function insertSymbol(symbol: SketchSymbol) {
-    insertElements(freshSymbolElements(symbol, insertCountRef.current))
+    void insertElements(freshSymbolElements(symbol, insertCountRef.current))
   }
 
   const [draftOpen, setDraftOpen] = useState(false)
@@ -284,7 +324,7 @@ export function SketchPad({
         setError(result.error)
         return
       }
-      insertElements(buildDraftElements(result.elements))
+      await insertElements(buildDraftElements(result.elements))
       setDraftOpen(false)
       setDraftDescription('')
     } catch (cause) {
@@ -303,6 +343,7 @@ export function SketchPad({
         hydratedRef.current = true
         return
       }
+      editRevisionRef.current += 1
       if (!suppressDirtyRef.current) setDirty(true)
     },
     [],
@@ -311,6 +352,7 @@ export function SketchPad({
   async function saveDrawing() {
     const appState = appStateRef.current
     if (!appState) return
+    const revision = editRevisionRef.current
     setSaving(true)
     setError(null)
     try {
@@ -333,7 +375,7 @@ export function SketchPad({
         })
         await onSave(await blobToDataUrl(blob), scene)
       }
-      setDirty(false)
+      if (editRevisionRef.current === revision) setDirty(false)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : tGenerated('m_1b498b9d98d273'))
     } finally {

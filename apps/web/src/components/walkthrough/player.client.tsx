@@ -41,6 +41,16 @@ function rectOf(el: Element): Rect {
   return { top: r.top, left: r.left, width: r.width, height: r.height }
 }
 
+/** The route a step belongs to: `usePathname` has no query string, so a step path must not keep one. */
+function routeOf(path: string): string {
+  return new URL(path, 'http://localhost').pathname
+}
+
+/** A hidden copy (display: none) still matches the selector; it has no layout boxes. */
+function isRendered(el: Element): boolean {
+  return el.getClientRects().length > 0
+}
+
 export function WalkthroughPlayer({
   walkthrough,
   onFinish,
@@ -57,11 +67,7 @@ export function WalkthroughPlayer({
   const finishedRef = useRef(false)
   const step = walkthrough.steps[index]
   const total = walkthrough.steps.length
-  const initialTargetState = !step?.target
-    ? 'none'
-    : step.path && pathname !== step.path
-      ? 'looking'
-      : 'looking'
+  const initialTargetState = step?.target ? 'looking' : 'none'
   const [targetSnapshot, setTargetSnapshot] = useState<TargetSnapshot>({
     step,
     pathname,
@@ -87,15 +93,15 @@ export function WalkthroughPlayer({
 
   // Navigate to the step's route when we're not already there.
   useEffect(() => {
-    if (!step) return
-    if (step.path && pathname !== step.path) router.push(step.path as never)
+    if (!step?.path) return
+    if (pathname !== routeOf(step.path)) router.push(step.path as never)
   }, [step, pathname, router])
 
   // Locate + track the step target. Re-runs on step and route changes.
   useEffect(() => {
     if (!step) return
     if (!step.target) return
-    if (step.path && pathname !== step.path) {
+    if (step.path && pathname !== routeOf(step.path)) {
       // Still navigating; keep looking without starting the miss timer yet.
       return
     }
@@ -105,15 +111,17 @@ export function WalkthroughPlayer({
 
     const track = () => {
       if (cancelled) return
-      if (el && document.contains(el)) {
+      if (el && document.contains(el) && isRendered(el)) {
         setTargetSnapshot({ step, pathname, rect: rectOf(el), state: 'found' })
         return
       }
       el = document.querySelector(step.target!)
-      if (el) {
+      if (el && isRendered(el)) {
         el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' as never })
         setTargetSnapshot({ step, pathname, rect: rectOf(el), state: 'found' })
-      } else if (Date.now() - started > TARGET_WAIT_MS) {
+        return
+      }
+      if (Date.now() - started > TARGET_WAIT_MS) {
         setTargetSnapshot({ step, pathname, rect: null, state: 'missing' })
         return // stop polling
       }

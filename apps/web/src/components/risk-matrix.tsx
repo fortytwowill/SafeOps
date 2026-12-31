@@ -463,10 +463,10 @@ export function RiskMatrixField({
 
   return (
     <fieldset className="space-y-1.5" disabled={disabled}>
-      <div className="flex items-center justify-between gap-2">
-        <legend className="text-xs font-medium tracking-wide text-slate-500 uppercase dark:text-slate-400">
-          <GeneratedValue value={label} />
-        </legend>
+      <legend className="text-xs font-medium tracking-wide text-slate-500 uppercase dark:text-slate-400">
+        <GeneratedValue value={label} />
+      </legend>
+      <div className="flex justify-end">
         <RiskScoreBadge likelihood={likelihood} severity={severity} />
       </div>
       <input type="hidden" name={likelihoodName} value={likelihood ?? ''} />
