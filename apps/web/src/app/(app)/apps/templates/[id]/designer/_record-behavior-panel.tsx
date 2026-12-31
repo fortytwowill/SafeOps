@@ -120,8 +120,12 @@ export function RecordBehaviorPanel({
           lockRoles: Array.from(lockRoles),
           unlockRoles: Array.from(unlockRoles),
         },
+        // Omit review unless stored or changed: an explicit false hides the workflow
+        // on the record page even when approval steps exist.
         tabs: {
-          review: tabReview,
+          ...(initial?.tabs?.review !== undefined || tabReview !== reviewDefault
+            ? { review: tabReview }
+            : {}),
           comments: tabComments,
           audit: tabAudit,
         },

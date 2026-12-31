@@ -51,7 +51,15 @@ export function KioskClient({ tenantId, tenantName }: { tenantId: string; tenant
     }
   }
 
-  function localizedError(message: string): string {
+  function localizedError(failure: {
+    error: string
+    code?: 'rate-limited' | 'unavailable'
+    retryAfterSeconds?: number
+  }): string {
+    if (failure.code === 'rate-limited')
+      return t('pinRateLimited', { seconds: failure.retryAfterSeconds ?? 60 })
+    if (failure.code === 'unavailable') return t('pinUnavailable')
+    const message = failure.error
     if (message === 'Workspace unavailable') return t('workspaceUnavailable')
     if (message === 'Kiosk PIN not configured for this tenant') return t('pinNotConfigured')
     if (message === 'Invalid PIN') return t('invalidPin')
@@ -101,7 +109,7 @@ export function KioskClient({ tenantId, tenantName }: { tenantId: string; tenant
       try {
         const result = await unlockKiosk({ tenantId, pin })
         if (!result.ok) {
-          setError(tGeneratedValue(localizedError(result.error)))
+          setError(tGeneratedValue(localizedError(result)))
           return
         }
         setStage({ kind: 'pick', pin })
@@ -133,7 +141,7 @@ export function KioskClient({ tenantId, tenantName }: { tenantId: string; tenant
           pin,
         })
         if (!result.ok) {
-          setError(tGeneratedValue(localizedError(result.error)))
+          setError(tGeneratedValue(localizedError(result)))
           if (result.error === 'Invalid PIN' || result.error.includes('PIN')) {
             setStage({ kind: 'pin' })
             setPinInput('')

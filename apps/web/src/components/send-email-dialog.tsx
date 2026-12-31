@@ -18,6 +18,8 @@ import {
 // stitches into the email body / subject prefix as it sees fit.
 
 import { useRouter } from 'next/navigation'
+import { closeDialogHref } from '@/lib/send-dialog-href'
+import { mergeRecipientAddresses } from '@/lib/recipient-addresses'
 import { useEffect, useState, useTransition } from 'react'
 import { Mail, X } from 'lucide-react'
 import { Button, Input, Label, SearchSelect, Textarea } from '@beaconhs/ui'
@@ -91,18 +93,9 @@ function SendEmailDialogSession({
     startGroup(async () => {
       try {
         const emails = await resolvePersonGroupEmails(groupId)
-        setRecipients((cur) => {
-          const have = new Set(
-            cur
-              .split(/[,;\s]+/)
-              .map((s) => s.trim())
-              .filter(Boolean),
-          )
-          for (const e of emails) have.add(e)
-          return Array.from(have).join(', ')
-        })
+        setRecipients((cur) => mergeRecipientAddresses(cur, emails))
       } catch {
-        setError(tGenerated('m_000ecdd0f0625c'))
+        setError(tGenerated('m_0e4046d16e27e8'))
       }
     })
   }
@@ -128,7 +121,11 @@ function SendEmailDialogSession({
           </div>
           <button
             type="button"
-            onClick={() => router.replace(window.location.pathname as any)}
+            onClick={() =>
+              router.replace(
+                closeDialogHref(window.location.pathname, window.location.search) as any,
+              )
+            }
             className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             aria-label={tGenerated('m_19ab80ae228d44')}
           >
@@ -143,7 +140,13 @@ function SendEmailDialogSession({
               try {
                 await sendAction(fd)
                 setSubmitted(true)
-                setTimeout(() => router.replace(window.location.pathname as any), 800)
+                setTimeout(
+                  () =>
+                    router.replace(
+                      closeDialogHref(window.location.pathname, window.location.search) as any,
+                    ),
+                  800,
+                )
               } catch (sendError) {
                 console.error('[send-email-dialog] delivery failed', sendError)
                 setError(tGenerated('m_17980fffe9226d'))
@@ -250,7 +253,11 @@ function SendEmailDialogSession({
             />
             <button
               type="button"
-              onClick={() => router.replace(window.location.pathname as any)}
+              onClick={() =>
+                router.replace(
+                  closeDialogHref(window.location.pathname, window.location.search) as any,
+                )
+              }
               className="rounded-md border border-slate-200 px-3 py-1.5 text-sm hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/60"
             >
               <GeneratedText id="m_112e2e8ecda428" />

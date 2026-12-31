@@ -8,6 +8,8 @@ vi.mock('../_service-actions', () => ({
   saveServicePlan: vi.fn(),
   saveEquipmentMeter: vi.fn(),
 }))
+vi.mock('@/components/search-input', () => ({ SearchInput: () => null }))
+vi.mock('@/components/pagination', () => ({ Pagination: () => null }))
 vi.mock('@/lib/offline-drafts/use-online-action', () => ({
   useOnlineAction: () => async (_action: string, run: () => Promise<void>) => run(),
 }))
@@ -20,7 +22,8 @@ vi.mock('@beaconhs/ui', async (original) => ({
   UrlDrawer: ({ open, children }: { open: boolean; children: ReactNode }) =>
     open ? children : null,
 }))
-import { ServiceDrawers } from './_service-drawers'
+import { ServiceCounters, ServiceDrawers } from './_service-drawers'
+import { saveEquipmentMeter } from '../_service-actions'
 let root: Root
 let container: HTMLDivElement
 beforeEach(() => {
@@ -32,6 +35,39 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+})
+it('refuses to save a counter whose reading was cleared', async () => {
+  vi.mocked(saveEquipmentMeter).mockResolvedValue({ ok: true })
+  await act(async () =>
+    root.render(
+      <ServiceCounters
+        itemId="item"
+        today="2026-10-22"
+        meters={[]}
+        readings={{}}
+        currentParams={{}}
+      />,
+    ),
+  )
+  const add = [...container.querySelectorAll('button')].find(
+    (b) => b.textContent === 'Add counter',
+  )!
+  await act(async () => add.click())
+  const inputs = [...document.querySelectorAll<HTMLInputElement>('form input')]
+  const set = async (input: HTMLInputElement, value: string) => {
+    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!
+    setter.call(input, value)
+    await act(async () => input.dispatchEvent(new Event('input', { bubbles: true })))
+  }
+  await set(inputs[0]!, 'Loads')
+  await set(inputs[1]!, 'count')
+  await act(async () =>
+    document
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
+  )
+  expect(saveEquipmentMeter).not.toHaveBeenCalled()
+  expect(document.body.textContent).toContain('Enter a valid number')
 })
 it('offers optional engine hours on a calendar-only completion', async () => {
   await act(async () =>

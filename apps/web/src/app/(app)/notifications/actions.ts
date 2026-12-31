@@ -27,6 +27,7 @@ import {
   people,
 } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
+import { authorTenantUserId } from '@beaconhs/tenant/journal-scope'
 
 const PAGE_SIZE = 30
 
@@ -268,7 +269,7 @@ async function resolveTodoIdentity(
       ),
     )
     .limit(1)
-  return { personId: me?.id ?? null, membershipId: ctx.membership?.id ?? null }
+  return { personId: me?.id ?? null, membershipId: authorTenantUserId(ctx) }
 }
 
 /**

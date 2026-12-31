@@ -133,7 +133,9 @@ it('claims the other schedules when one has no next run within ten years', async
   await scanReportSchedules(now)
   expect(await outcome(endless)).toEqual({ active: false, nextRunAt: null, runs: 1 })
   expect(await outcome(healthy)).toMatchObject({ active: true, runs: 1 })
-  expect(state.jobs).toHaveLength(2)
+  expect(
+    state.jobs.filter(({ data }) => tenantIds.some((id) => id === data.tenantId)),
+  ).toHaveLength(2)
 })
 
 it('undoes and postpones only the schedule whose claim fails', async () => {

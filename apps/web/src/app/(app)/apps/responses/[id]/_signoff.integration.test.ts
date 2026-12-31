@@ -32,6 +32,14 @@ vi.mock('@/lib/signature-storage', () => ({
     }),
 }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+vi.mock('@/lib/effective-roles', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('@/lib/effective-roles')>()
+  return {
+    ...mod,
+    getEffectiveRoleKeys: async (ctx: RequestContext, tx?: never) =>
+      ctx.membership?.id === 'super-admin' ? new Set<string>() : mod.getEffectiveRoleKeys(ctx, tx),
+  }
+})
 
 import { and, eq } from 'drizzle-orm'
 import { createClient, withTenant } from '@beaconhs/db'
@@ -494,4 +502,57 @@ it('records the person of the account that signs, whatever the request says', as
     .from(formResponseSteps)
     .where(eq(formResponseSteps.responseId, responseId))
   expect(step).toMatchObject({ signedByPersonId: own!.id, signedByTenantUserId: user.member })
+})
+
+it('attributes super-admin workflow writes to no tenant user', async () => {
+  await setLocking({ enabled: true, trigger: 'on_signoff' })
+  const own = auth.context!
+  auth.context = {
+    ...own,
+    membership: { id: 'super-admin', displayName: 'Super Admin' },
+    isSuperAdmin: true,
+    permissions: new Set(['*']),
+  } as RequestContext
+  try {
+    expect(
+      await signWorkflowStep({
+        responseId,
+        stepKey: 'approve',
+        signatureDataUrl: 'data:image/png;base64,AA==',
+      }),
+    ).toEqual({ ok: true })
+    const [signed] = await admin.db
+      .select()
+      .from(formResponseSteps)
+      .where(eq(formResponseSteps.responseId, responseId))
+    expect(signed?.signedByTenantUserId).toBeNull()
+    expect(await advance()).toMatchObject({ ok: true, closed: true })
+    const closed = await response()
+    expect(closed).toMatchObject({ locked: true, lockedByTenantUserId: null })
+    expect(closed.workflowState).toMatchObject({ lastActionByTenantUserId: null })
+  } finally {
+    auth.context = own
+  }
+})
+
+it('records super-admin workflow rejections without a tenant user', async () => {
+  const own = auth.context!
+  auth.context = {
+    ...own,
+    membership: { id: 'super-admin', displayName: 'Super Admin' },
+    isSuperAdmin: true,
+    permissions: new Set(['*']),
+  } as RequestContext
+  try {
+    expect(
+      await rejectWorkflowStep({ responseId, currentStepKey: 'approve', reason: 'not ready' }),
+    ).toMatchObject({ ok: true })
+    const [step] = await admin.db
+      .select()
+      .from(formResponseSteps)
+      .where(eq(formResponseSteps.responseId, responseId))
+    expect(step?.rejectedByTenantUserId).toBeNull()
+  } finally {
+    auth.context = own
+  }
 })

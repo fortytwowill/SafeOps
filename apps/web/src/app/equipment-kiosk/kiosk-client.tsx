@@ -36,6 +36,32 @@ export function EquipmentKioskClient(props: { tenantId: string; tenantName: stri
     document.documentElement.lang = locale
   }, [locale])
 
+  const localizedError = useCallback(
+    (failure: {
+      error: string
+      code?: 'rate-limited' | 'unavailable'
+      retryAfterSeconds?: number
+    }): string => {
+      if (failure.code === 'rate-limited')
+        return t('pinRateLimited', { seconds: failure.retryAfterSeconds ?? 60 })
+      if (failure.code === 'unavailable') return t('pinUnavailable')
+      switch (failure.error) {
+        case 'PIN required':
+          return t('enterPinError')
+        case 'Invalid PIN':
+          return t('invalidPin')
+        case 'Invalid kiosk request':
+          return t('invalidRequest')
+        case 'Workspace unavailable':
+          return t('workspaceUnavailable')
+        case 'Kiosk is not enabled for this tenant':
+          return t('kioskNotEnabled')
+        default:
+          return failure.error
+      }
+    },
+    [t],
+  )
   const loadPicker = useCallback(
     async (kind: 'holder' | 'location', input: Parameters<RemoteSearchLoader>[0]) => {
       if (!pin) throw new Error('PIN required')
@@ -51,11 +77,11 @@ export function EquipmentKioskClient(props: { tenantId: string; tenantName: stri
           setPin(null)
           setConfig(null)
         }
-        throw new Error(result.error)
+        throw new Error(localizedError(result))
       }
       return { options: result.options, hasMore: result.hasMore }
     },
-    [pin, tenantId],
+    [pin, tenantId, localizedError],
   )
   const loadHolderOptions = useCallback<RemoteSearchLoader>(
     (input) => loadPicker('holder', input),
@@ -78,7 +104,7 @@ export function EquipmentKioskClient(props: { tenantId: string; tenantName: stri
       try {
         const res = await unlockEquipmentKiosk({ tenantId, pin: candidate })
         if (!res.ok) {
-          setError(tGeneratedValue(res.error))
+          setError(tGeneratedValue(localizedError(res)))
           setConfig(null)
           return
         }

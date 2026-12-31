@@ -11,8 +11,8 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 import { eq } from 'drizzle-orm'
 import { createClient, withTenant } from '@beaconhs/db'
 import { correctiveActions, incidents, tenants, tenantUsers, users } from '@beaconhs/db/schema'
-import { signProposal, type CaPreview } from '@/lib/assistant/proposals'
-import { commitCorrectiveAction } from './_commit-actions'
+import { signProposal, type CaPreview, type IncidentPreview } from '@/lib/assistant/proposals'
+import { commitCorrectiveAction, commitIncident } from './_commit-actions'
 
 const url = process.env.DATABASE_URL
 const adminUrl = process.env.SUPERADMIN_DATABASE_URL
@@ -90,4 +90,104 @@ it('links a drafted action only to an incident the member can still read', async
     .from(correctiveActions)
     .where(eq(correctiveActions.tenantId, tenantId))
   expect(created).toHaveLength(1)
+})
+
+it('applies each proposal once, including concurrent retries', async () => {
+  const ctx = signIn('incidents.create')
+  const ca: CaPreview = {
+    title: `Concurrent guard ${randomUUID()}`,
+    description: null,
+    severity: 'medium',
+    source: 'observation',
+    sourceEntityType: null,
+    sourceEntityId: null,
+    siteOrgUnitId: null,
+    dueOn: null,
+  } as CaPreview
+  const caToken = signProposal('create_corrective_action', ca, ctx)
+  const [firstCa, secondCa] = await Promise.all([
+    commitCorrectiveAction({ preview: ca, confirmToken: caToken }),
+    commitCorrectiveAction({ preview: ca, confirmToken: caToken }),
+  ])
+  if (!firstCa.ok || !secondCa.ok) throw new Error('Concurrent corrective-action proposal failed')
+  expect(firstCa.id).toBe(secondCa.id)
+  expect(
+    await admin.db.select().from(correctiveActions).where(eq(correctiveActions.title, ca.title)),
+  ).toHaveLength(1)
+
+  const incident: IncidentPreview = {
+    title: `Concurrent incident ${randomUUID()}`,
+    description: null,
+    type: 'near_miss',
+    severity: 'no_injury',
+    occurredAt: new Date().toISOString(),
+    location: null,
+  }
+  const incidentToken = signProposal('create_incident', incident, ctx)
+  const [firstIncident, secondIncident] = await Promise.all([
+    commitIncident({ preview: incident, confirmToken: incidentToken }),
+    commitIncident({ preview: incident, confirmToken: incidentToken }),
+  ])
+  if (!firstIncident.ok || !secondIncident.ok)
+    throw new Error('Concurrent incident proposal failed')
+  expect(firstIncident.id).toBe(secondIncident.id)
+  expect(
+    await admin.db.select().from(incidents).where(eq(incidents.title, incident.title)),
+  ).toHaveLength(1)
+})
+
+it('stores super-admin assistant writes without the synthetic membership id', async () => {
+  auth.context = {
+    tenantId,
+    userId,
+    membership: { id: 'super-admin', displayName: 'Super Admin' },
+    personId: null,
+    isSuperAdmin: true,
+    permissions: new Set(['ca.create', 'incidents.create']),
+    scopes: [{ type: 'tenant' }],
+    timezone: 'UTC',
+    locale: 'en',
+    db: (run: never) => withTenant(app.db, tenantId, run),
+  } as unknown as RequestContext
+  const ca: CaPreview = {
+    title: 'Super-admin guard gap',
+    description: null,
+    severity: 'medium',
+    source: 'observation',
+    sourceEntityType: null,
+    sourceEntityId: null,
+    siteOrgUnitId: null,
+    dueOn: null,
+  } as CaPreview
+  expect(
+    await commitCorrectiveAction({
+      preview: ca,
+      confirmToken: signProposal('create_corrective_action', ca, auth.context),
+    }),
+  ).toMatchObject({ ok: true })
+  const [createdCa] = await admin.db
+    .select()
+    .from(correctiveActions)
+    .where(eq(correctiveActions.title, ca.title))
+  expect(createdCa).toMatchObject({ assignedByTenantUserId: null, ownerTenantUserId: null })
+
+  const incident: IncidentPreview = {
+    title: 'Super-admin incident',
+    description: null,
+    type: 'near_miss',
+    severity: 'no_injury',
+    occurredAt: new Date().toISOString(),
+    location: null,
+  }
+  expect(
+    await commitIncident({
+      preview: incident,
+      confirmToken: signProposal('create_incident', incident, auth.context),
+    }),
+  ).toMatchObject({ ok: true })
+  const [createdIncident] = await admin.db
+    .select()
+    .from(incidents)
+    .where(eq(incidents.title, incident.title))
+  expect(createdIncident?.reportedByTenantUserId).toBeNull()
 })

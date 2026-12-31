@@ -500,4 +500,19 @@ describe('fitTablesToMeasure', () => {
     const xml = table([4000, 4000])
     expect(fitTablesToMeasure(xml, 'letter')).toBe(xml)
   })
+
+  it('uses the landscape width of the section a table sits in', () => {
+    const landscape = '<w:sectPr><w:pgSz w:w="15840" w:h="12240" w:orient="landscape"/></w:sectPr>'
+    const out = fitTablesToMeasure(`${table([6000, 8000])}${landscape}`, 'letter')
+    expect(columnsOf(out)).toEqual([6000, 8000])
+  })
+
+  it('does not fold a nested table grid into the outer table scaling', () => {
+    const nested = table([5000, 5000])
+    const xml =
+      `<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="12000"/></w:tblGrid>` +
+      `<w:tr><w:tc>${nested}</w:tc></w:tr></w:tbl>`
+    const out = fitTablesToMeasure(xml, 'letter')
+    expect(columnsOf(out)).toEqual([10800, 5000, 5000])
+  })
 })

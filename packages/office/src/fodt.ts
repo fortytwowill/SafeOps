@@ -141,33 +141,67 @@ function whitespacePseudo(raw: string): string | undefined {
   }
 }
 
-function tokenize(fodt: string): Token[] {
+function tagName(raw: string): string | null {
+  if (raw[1] === '!' || raw[1] === '?') return null
+  const start = raw[1] === '/' ? 2 : 1
+  let end = start
+  while (end < raw.length && !/[\s/>]/.test(raw[end]!)) end += 1
+  return end > start ? raw.slice(start, end) : null
+}
+
+function tokenize(fodt: string): { tokens: Token[]; blocks: number[][] } {
   const tokens: Token[] = []
+  const blocks: number[][] = []
+  let block: number[] | null = null
+  let blockDepth = 0
   let offset = 0
+  const push = (token: Token) => {
+    if (block) block.push(tokens.length)
+    tokens.push(token)
+  }
   while (offset < fodt.length) {
     const tagStart = fodt.indexOf('<', offset)
     if (tagStart === -1) {
       const part = fodt.slice(offset)
-      if (part) tokens.push({ kind: 'text', raw: part, text: decodeEntities(part) })
+      if (part) push({ kind: 'text', raw: part, text: decodeEntities(part) })
       break
     }
     if (tagStart > offset) {
       const part = fodt.slice(offset, tagStart)
-      tokens.push({ kind: 'text', raw: part, text: decodeEntities(part) })
+      push({ kind: 'text', raw: part, text: decodeEntities(part) })
     }
     const tagEnd = findMarkupEnd(fodt, tagStart)
     const part = fodt.slice(tagStart, tagEnd + 1)
+    const name = tagName(part)
+    if (name === 'text:p' || name === 'text:h') {
+      if (part[1] === '/') {
+        if (blockDepth > 0 && --blockDepth === 0) block = null
+      } else if (!isSelfClosingTag(part)) {
+        if (blockDepth++ === 0) {
+          block = []
+          blocks.push(block)
+        }
+      }
+    }
     const pseudo = whitespacePseudo(part)
-    tokens.push(
-      pseudo === undefined ? { kind: 'tag', raw: part } : { kind: 'tag', raw: part, pseudo },
-    )
+    push(pseudo === undefined ? { kind: 'tag', raw: part } : { kind: 'tag', raw: part, pseudo })
     offset = tagEnd + 1
   }
-  return tokens
+  return { tokens, blocks }
 }
 
 function tokenText(token: Token): string {
   return token.kind === 'text' ? token.text : (token.pseudo ?? '')
+}
+
+function encodeSegment(token: Token, text: string): string {
+  if (token.kind === 'text') return encodeEntities(text)
+  if (!text) return ''
+  if (text === token.pseudo) return token.raw
+  if (/^ +$/.test(text)) {
+    return text.length === 1 ? '<text:s/>' : `<text:s text:c="${text.length}"/>`
+  }
+  return encodeEntities(text).replace(/\t/g, '<text:tab/>').replace(/\n/g, '<text:line-break/>')
 }
 
 /**
@@ -179,7 +213,7 @@ export function replaceTextInFodt(
   fodt: string,
   edits: FodtEdit[],
 ): { fodt: string; results: FodtEditResult[] } {
-  const tokens = tokenize(fodt)
+  let current = fodt
   const results: FodtEditResult[] = []
   let inserted = 0
 
@@ -189,52 +223,61 @@ export function replaceTextInFodt(
       continue
     }
 
-    const stream = tokens.map(tokenText).join('')
-    const matches: number[] = []
-    for (
-      let at = stream.indexOf(edit.find);
-      at !== -1;
-      at = stream.indexOf(edit.find, at + edit.find.length)
-    ) {
-      matches.push(at)
-      inserted += edit.replace.length
-      if (inserted > MAX_INSERTED_CHARS) {
-        throw new Error('These edits insert too much text. Use a longer, unique find string.')
-      }
-    }
-
-    // Walk the tokens and the matches together; both are in stream order.
-    let next = 0
-    let end = 0
-    for (let i = 0; i < tokens.length && next < matches.length; i++) {
-      const text = tokenText(tokens[i]!)
-      if (!text) continue
-      const start = end
-      end += text.length
-      let edited = ''
-      let updatedText = ''
-      let kept = start
-      while (next < matches.length && matches[next]! < end) {
-        const at = matches[next]!
-        const matchEnd = at + edit.find.length
-        // The replacement goes into the first token the match covers.
-        if (at >= start) {
-          const prefix = stream.slice(kept, at)
-          edited += encodeEntities(prefix) + encodeText(edit.replace)
-          updatedText += prefix + edit.replace
+    const { tokens, blocks } = tokenize(current)
+    let count = 0
+    for (const block of blocks) {
+      const stream = block.map((index) => tokenText(tokens[index]!)).join('')
+      if (!stream) continue
+      const matches: number[] = []
+      for (
+        let at = stream.indexOf(edit.find);
+        at !== -1;
+        at = stream.indexOf(edit.find, at + edit.find.length)
+      ) {
+        matches.push(at)
+        inserted += edit.replace.length
+        if (inserted > MAX_INSERTED_CHARS) {
+          throw new Error('These edits insert too much text. Use a longer, unique find string.')
         }
-        kept = Math.min(matchEnd, end)
-        if (matchEnd > end) break
-        next += 1
       }
-      if (kept === start) continue
-      const remainder = stream.slice(kept, end)
-      edited += encodeEntities(remainder)
-      updatedText += remainder
-      tokens[i] = { kind: 'text', raw: edited, text: updatedText }
+      if (matches.length === 0) continue
+      count += matches.length
+
+      // Walk the block's tokens and the matches together; both are in stream order.
+      let next = 0
+      let end = 0
+      for (const index of block) {
+        const token = tokens[index]!
+        const text = tokenText(token)
+        if (!text) continue
+        const start = end
+        end += text.length
+        let edited = ''
+        let updatedText = ''
+        let kept = start
+        while (next < matches.length && matches[next]! < end) {
+          const at = matches[next]!
+          const matchEnd = at + edit.find.length
+          // The replacement goes into the first token the match covers.
+          if (at >= start) {
+            const prefix = stream.slice(kept, at)
+            edited += encodeSegment(token, prefix) + encodeText(edit.replace)
+            updatedText += prefix + edit.replace
+          }
+          kept = Math.min(matchEnd, end)
+          if (matchEnd > end) break
+          next += 1
+        }
+        if (kept === start) continue
+        const remainder = stream.slice(kept, end)
+        edited += encodeSegment(token, remainder)
+        updatedText += remainder
+        tokens[index] = { kind: 'text', raw: edited, text: updatedText }
+      }
     }
-    results.push({ find: edit.find, count: matches.length })
+    results.push({ find: edit.find, count })
+    current = tokens.map((t) => t.raw).join('')
   }
 
-  return { fodt: tokens.map((t) => t.raw).join(''), results }
+  return { fodt: current, results }
 }

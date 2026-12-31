@@ -136,6 +136,14 @@ export function AssistantApp({
   const tGenerated = useGeneratedTranslations()
   const intlTag = useIntlLocale()
   const router = useRouter()
+  // The route keys this component by chat id, so leaving a chat unmounts it while a reply may still stream.
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages)
   const [olderCursor, setOlderCursor] = useState(initialOlderCursor)
   const [loadingOlder, setLoadingOlder] = useState(false)
@@ -302,6 +310,8 @@ export function AssistantApp({
           setMessages((prev) =>
             prev.filter((message) => message.id !== `u-${stamp}` && message.id !== `a-${stamp}`),
           )
+          // Give the text back so a failed send does not lose what the user typed.
+          setInput((current) => current || text)
         } else if (resolvedConversationId) {
           if (ac.signal.aborted) {
             await new Promise((resolve) => window.setTimeout(resolve, 150))
@@ -330,6 +340,8 @@ export function AssistantApp({
         }
         setStreaming(false)
         if (abortRef.current === ac) abortRef.current = null
+        // Navigate only while this view is still on screen; otherwise it would pull the user back.
+        if (!mountedRef.current) return
         if (resolvedConversationId && !conversationId) {
           router.replace(`/assistant/${resolvedConversationId}`, { scroll: false })
         } else {

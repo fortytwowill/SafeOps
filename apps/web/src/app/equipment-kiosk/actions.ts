@@ -153,10 +153,15 @@ export async function searchEquipmentKioskPicker(
   }
 }
 
-export async function unlockEquipmentKiosk(input: {
-  tenantId: string
-  pin: string
-}): Promise<{ ok: true; config: EquipmentKioskConfig } | { ok: false; error: string }> {
+export async function unlockEquipmentKiosk(input: { tenantId: string; pin: string }): Promise<
+  | { ok: true; config: EquipmentKioskConfig }
+  | {
+      ok: false
+      error: string
+      code?: 'rate-limited' | 'unavailable'
+      retryAfterSeconds?: number
+    }
+> {
   if (
     !input ||
     typeof input !== 'object' ||
@@ -168,7 +173,7 @@ export async function unlockEquipmentKiosk(input: {
   const pin = normalizeKioskPin(input.pin)
   if (!input.tenantId || !pin) return { ok: false, error: 'PIN required' }
   const pinLimit = await guardPublicPinRateLimit('equipment-kiosk', input.tenantId)
-  if (!pinLimit.ok) return { ok: false, error: pinLimit.error }
+  if (!pinLimit.ok) return pinLimit
   return db.transaction(async (txRaw) => {
     const tx = txRaw as unknown as Database
     const loaded = await loadSettings(tx, input.tenantId)

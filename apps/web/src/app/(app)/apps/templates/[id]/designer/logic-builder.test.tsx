@@ -3,7 +3,14 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { NextIntlClientProvider } from 'next-intl'
 import { JSDOM } from 'jsdom'
 import messages from '../../../../../../../../../packages/i18n/src/messages/en.json'
-import { LogicBuilder } from './logic-builder'
+import { LogicBuilder, coerceClauseValue } from './logic-builder'
+
+describe('is-one-of value coercion', () => {
+  it('stores only the non-blank items a user typed, ignoring stray commas and spaces', () => {
+    expect(coerceClauseValue('in', 'alpha, beta,')).toEqual(['alpha', 'beta'])
+    expect(coerceClauseValue('notIn', ' a ,, b ')).toEqual(['a', 'b'])
+  })
+})
 
 describe('shared condition editor', () => {
   it('keeps the configured condition visible while disabling every edit control for a read-only flow', () => {

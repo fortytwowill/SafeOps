@@ -9,6 +9,7 @@ import {
   type ReportRunResult,
 } from '@beaconhs/reports'
 import { runBeaconReport } from '@beaconhs/reports/server'
+import { safeDbErrorMessage } from '@beaconhs/db'
 import { requireRequestContext } from '@/lib/auth'
 import { loadAuthorizedReportCatalogInTransaction } from '@/lib/report-catalog'
 import { loadDefinitionById } from '../_definitions'
@@ -60,6 +61,12 @@ export async function runReportWithControls(
     })
     return { ok: true, result }
   } catch (cause) {
-    return { ok: false, error: cause instanceof Error ? cause.message : String(cause) }
+    return {
+      ok: false,
+      error: safeDbErrorMessage(
+        cause,
+        'The report could not be run. Check the report settings and try again.',
+      ),
+    }
   }
 }

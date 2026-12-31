@@ -206,6 +206,7 @@ function imagePixelSize(bytes: Buffer): { width: number; height: number } | null
 const DRAWING = /<w:drawing>(?:(?!<w:drawing>)[\s\S])*?<\/w:drawing>/g
 const EXTENT = /<wp:extent\b[^<>]*>/
 const SHAPE_EXTENT = /<a:ext\b[^<>]*>/g
+const SRC_RECT = /<(?:[A-Za-z0-9]+:)?srcRect\b[^<>]*>/
 // Letter page inside default margins; pictures larger than this are scaled down.
 const MAX_CX = 5_943_600
 const MAX_CY = 8_229_600
@@ -222,6 +223,18 @@ function embeddedMediaPath(drawing: string, targets: ReadonlyMap<string, string>
     if (id) return targets.get(id)
   }
   return undefined
+}
+
+function sourceCrop(drawing: string): { width: number; height: number } {
+  const tag = SRC_RECT.exec(drawing)?.[0]
+  if (!tag) return { width: 1, height: 1 }
+  const fraction = (name: string) => {
+    const value = Number(attr(tag, name) ?? 0)
+    return Number.isFinite(value) ? value / 100_000 : 0
+  }
+  const width = 1 - fraction('l') - fraction('r')
+  const height = 1 - fraction('t') - fraction('b')
+  return width > 0 && height > 0 ? { width, height } : { width: 1, height: 1 }
 }
 
 async function fitPictureExtents(
@@ -245,7 +258,8 @@ async function fitPictureExtents(
     if (!size || size.width <= 0 || size.height <= 0 || !(cx > 0) || Number.isNaN(cy)) {
       return drawing
     }
-    const ratio = size.height / size.width
+    const crop = sourceCrop(drawing)
+    const ratio = (size.height / size.width) * (crop.height / crop.width)
     if (Math.abs(cy / cx - ratio) / ratio <= 0.02) return drawing
     cx = Math.min(cx, MAX_CX)
     cy = Math.round(cx * ratio)

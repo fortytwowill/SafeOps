@@ -27,6 +27,7 @@ import {
   ppeTypes,
 } from '@beaconhs/db/schema'
 import { assertCan, can, ForbiddenError } from '@beaconhs/tenant'
+import { authorTenantUserId } from '@beaconhs/tenant/journal-scope'
 import { recordModuleFlowEvent } from '@beaconhs/events'
 import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { requireRequestContext } from '@/lib/auth'
@@ -241,7 +242,7 @@ async function recordPpeInspection(
         nextDueOn,
         notes,
         siteOrgUnitId,
-        inspectedByTenantUserId: ctx.membership?.id,
+        inspectedByTenantUserId: authorTenantUserId(ctx),
         inspectorNameSnapshot: ctx.membership?.displayName ?? null,
         supervisorPersonId,
       })

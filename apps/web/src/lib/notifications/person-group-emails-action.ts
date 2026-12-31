@@ -36,6 +36,21 @@ export async function listPersonGroups(): Promise<{ value: string; label: string
 
 export async function resolvePersonGroupEmails(groupId: string): Promise<string[]> {
   const ctx = await requireRequestContext()
-  if (!canEmailRecords(ctx) || !isUuid(groupId)) return []
-  return ctx.db((tx) => resolveGroupEmails(tx, ctx.tenantId, [groupId]))
+  // Unauthorized and unknown groups fail alike: neither may look like an empty group.
+  if (!canEmailRecords(ctx) || !isUuid(groupId)) throw new Error('Person group not found')
+  return ctx.db(async (tx) => {
+    const [group] = await tx
+      .select({ id: personGroups.id })
+      .from(personGroups)
+      .where(
+        and(
+          eq(personGroups.tenantId, ctx.tenantId),
+          eq(personGroups.id, groupId),
+          isNull(personGroups.deletedAt),
+        ),
+      )
+      .limit(1)
+    if (!group) throw new Error('Person group not found')
+    return resolveGroupEmails(tx, ctx.tenantId, [groupId])
+  })
 }

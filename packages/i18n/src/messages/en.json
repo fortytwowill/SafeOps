@@ -267,11 +267,19 @@
     "workspaceUnavailable": "Workspace unavailable",
     "pinNotConfigured": "The kiosk PIN is not configured for this workspace.",
     "invalidPin": "Invalid PIN",
-    "invalidRequest": "Invalid kiosk request"
+    "invalidRequest": "Invalid kiosk request",
+    "pinRateLimited": "Too many PIN attempts. Try again in {seconds} seconds.",
+    "pinUnavailable": "The kiosk is temporarily unavailable. Try again in a minute."
   },
   "EquipmentKiosk": {
     "pinPrompt": "Equipment kiosk · enter PIN to unlock",
     "enterPinError": "Enter the kiosk PIN to continue",
+    "pinRateLimited": "Too many PIN attempts. Try again in {seconds} seconds.",
+    "pinUnavailable": "The kiosk is temporarily unavailable. Try again in a minute.",
+    "invalidPin": "Invalid PIN",
+    "invalidRequest": "Invalid kiosk request",
+    "workspaceUnavailable": "Workspace unavailable",
+    "kioskNotEnabled": "The kiosk is not enabled for this workspace.",
     "checking": "Checking…",
     "unlock": "Unlock kiosk"
   },

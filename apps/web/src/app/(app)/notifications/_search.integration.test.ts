@@ -10,7 +10,8 @@ vi.mock('server-only', () => ({}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/auth', () => ({ requireRequestContext: async () => mocks.ctx }))
 vi.mock('@/lib/audit', () => ({ recordAudit: vi.fn(), recordAuditInTransaction: vi.fn() }))
-import { fetchInboxPage } from './actions'
+vi.mock('@/i18n/generated.server', () => ({ getEnumLabels: async () => (value: string) => value }))
+import { fetchInboxPage, fetchInboxTodos } from './actions'
 
 for (const url of [process.env.DATABASE_URL, process.env.SUPERADMIN_DATABASE_URL]) {
   if (!url || !['localhost', '127.0.0.1'].includes(new URL(url).hostname))
@@ -90,4 +91,14 @@ it('keeps rows separated by microseconds across inbox pages', async () => {
   const newest = first.items.find((item) => item.id === newerId)!
   const next = await fetchInboxPage({ cursor: { occurredAt: newest.cursorAt, id: newest.id } })
   expect(next.items.map((item) => item.id)).toContain(olderId)
+})
+
+it('does not query corrective actions with the synthetic super-admin membership id', async () => {
+  const ctx = mocks.ctx as RequestContext
+  ctx.membership = { id: 'super-admin', displayName: 'Super Admin' } as RequestContext['membership']
+  try {
+    await expect(fetchInboxTodos()).resolves.toEqual([])
+  } finally {
+    ctx.membership = null
+  }
 })

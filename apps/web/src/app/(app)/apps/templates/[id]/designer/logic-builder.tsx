@@ -34,10 +34,13 @@ type SimpleRule = {
 // evaluator does `rule.value.includes(v)`; a raw string would silently give
 // substring semantics and fail schema validation on publish). The editor keeps
 // the comma-separated affordance but stores the split array.
-function coerceClauseValue(op: SimpleRule['op'], raw: unknown): unknown {
+export function coerceClauseValue(op: SimpleRule['op'], raw: unknown): unknown {
   if (op === 'in' || op === 'notIn') {
     const text = Array.isArray(raw) ? raw.map((v) => String(v)).join(', ') : String(raw ?? '')
-    return text.split(',').map((s) => s.trim())
+    return text
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s !== '')
   }
   return Array.isArray(raw) ? raw.map((v) => String(v)).join(', ') : (raw ?? '')
 }

@@ -77,6 +77,7 @@ import { canManageModule } from '@/lib/module-admin/guard'
 import { attachmentUrl } from '@/lib/attachment-url'
 import { requireRequestContext } from '@/lib/auth'
 import { dateIsoInTimeZone, formatDate } from '@/lib/datetime'
+import { isFutureIssueDate } from '../_issue-date'
 import { ppeItemScopeWhere } from '@/lib/ppe-visibility'
 import { LiveField, LiveRemoteSelect, LiveSelect } from '@/components/live-field'
 import { RemoteSelectField } from '@/components/remote-search-select'
@@ -214,7 +215,7 @@ async function setStatus(formData: FormData) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(issuedOnRaw)) throw new Error('Issue date is invalid')
     const parsed = new Date(`${issuedOnRaw}T12:00:00Z`)
     if (Number.isNaN(parsed.getTime())) throw new Error('Issue date is invalid')
-    if (parsed.getTime() > Date.now() + 24 * 60 * 60 * 1000) {
+    if (isFutureIssueDate(issuedOnRaw, ctx.timezone)) {
       throw new Error('Issue date cannot be in the future')
     }
     occurredAt = parsed

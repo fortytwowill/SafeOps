@@ -24,6 +24,7 @@ import {
 } from '@beaconhs/db/schema'
 import { assertOwnAttestation } from '@/lib/attestation'
 import { requireRequestContext } from '@/lib/auth'
+import { authorTenantUserId } from '@beaconhs/tenant/journal-scope'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import {
   assertLessonCourse,
@@ -153,7 +154,7 @@ export async function enrollInCourse(courseId: string, personIdArg?: string) {
           .set({
             status: 'in_progress',
             source,
-            assignedByTenantUserId: assigning ? (ctx.membership?.id ?? null) : null,
+            assignedByTenantUserId: assigning ? authorTenantUserId(ctx) : null,
             progressPercent: 0,
             currentLessonId: null,
             startedAt: new Date(),
@@ -193,7 +194,7 @@ export async function enrollInCourse(courseId: string, personIdArg?: string) {
         personId,
         status: 'in_progress',
         source,
-        assignedByTenantUserId: assigning ? (ctx.membership?.id ?? null) : null,
+        assignedByTenantUserId: assigning ? authorTenantUserId(ctx) : null,
         dueOn: requirement?.dueOn ?? null,
         startedAt: new Date(),
       })

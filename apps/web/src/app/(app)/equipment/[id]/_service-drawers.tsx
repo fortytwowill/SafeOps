@@ -377,10 +377,15 @@ export function ServiceCounters({
             if (!pending) setOpen(null)
           }}
           onSave={(m) => {
+            if (m.value == null) {
+              setError('Enter a valid number')
+              return
+            }
+            const value = m.value
             start(async () => {
               await online('finish', async () => {
                 try {
-                  const result = await saveEquipmentMeter({ ...m, itemId, value: m.value ?? 0 })
+                  const result = await saveEquipmentMeter({ ...m, itemId, value })
                   if (result.ok) {
                     setOpen(null)
                     router.refresh()

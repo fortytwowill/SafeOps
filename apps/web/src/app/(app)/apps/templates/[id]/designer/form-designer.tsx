@@ -103,6 +103,7 @@ import {
 import {
   FIELD_TYPES,
   entityKindForPicker,
+  isScoringField,
   storesResponseValue,
   type CanvasLayout,
   type DataBinding,
@@ -374,6 +375,18 @@ export function FormDesigner({
   const [surface, setSurface] = useState<'build' | 'flows'>(initialSurface)
   const [designerTab, setDesignerTab] = useState<string>(() => initialSchema.tabs?.[0]?.id ?? '')
   const [showAiAssistant, setShowAiAssistant] = useState(false)
+  // Reload or close would silently drop unpublished schema edits; warn while any exist.
+  const [savedSchemaJson] = useState(() => JSON.stringify(initialSchema))
+  const hasUnpublishedEdits = useMemo(
+    () => JSON.stringify(schema) !== savedSchemaJson,
+    [schema, savedSchemaJson],
+  )
+  useEffect(() => {
+    if (!hasUnpublishedEdits) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [hasUnpublishedEdits])
   // The element type currently being dragged from the left palette — read by the
   // canvas on drop. (HTML5 dataTransfer is also set, for the browser's drag UX.)
   const dragElementRef = useRef<FieldType | null>(null)
@@ -897,15 +910,7 @@ export function FormDesigner({
                     roles={roles}
                     reviewDefault={
                       schema.sections.some((section) =>
-                        section.fields.some((field) =>
-                          [
-                            'pass_fail_na',
-                            'rating',
-                            'yes_no_comment',
-                            'traffic_light',
-                            'matrix',
-                          ].includes(field.type),
-                        ),
+                        section.fields.some((field) => isScoringField(field.type)),
                       ) || (schema.workflow?.steps ?? []).some((step) => step.signatureRequired)
                     }
                   />
@@ -960,10 +965,14 @@ export function FormDesigner({
                             setDropSectionId(null)
                           }}
                           onAdd={(t) => {
-                            const targetSection =
+                            const selectedId =
                               selection.kind === 'section' || selection.kind === 'field'
                                 ? selection.sectionId
-                                : visibleSections[visibleSections.length - 1]?.id
+                                : undefined
+                            // A selection left on another tab must not receive the field.
+                            const targetSection = visibleSections.some((s) => s.id === selectedId)
+                              ? selectedId
+                              : visibleSections[visibleSections.length - 1]?.id
                             if (targetSection) addField(targetSection, t)
                           }}
                         />
@@ -2167,7 +2176,7 @@ function FieldBasicTab({
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
-                checked={field.required ?? field.validation?.required ?? false}
+                checked={Boolean(field.required || field.validation?.required)}
                 onChange={(e) => {
                   const validation = { ...(field.validation ?? {}) }
                   delete validation.required
@@ -3286,7 +3295,7 @@ function FieldValidationTab({
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
-          checked={field.required ?? v.required ?? false}
+          checked={Boolean(field.required || v.required)}
           onChange={(e) => {
             const validation = { ...v }
             delete validation.required

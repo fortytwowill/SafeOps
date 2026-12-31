@@ -10,6 +10,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { attachments, trainingLessonProgress, trainingLessons } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { assertNotImpersonating } from '@beaconhs/tenant'
+import { authorTenantUserId } from '@beaconhs/tenant/journal-scope'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAuditInTransaction } from '@/lib/audit'
 import { withStoredSignatureAttachment } from '@/lib/signature-storage'
@@ -103,7 +104,7 @@ export async function evaluatePractical(args: {
 
         const now = new Date()
         const evaluatorFields = {
-          evaluatedByTenantUserId: ctx.membership?.id ?? null,
+          evaluatedByTenantUserId: authorTenantUserId(ctx),
           evaluationNotes: notes,
           evaluationSignatureAttachmentId: signatureAttachmentId,
           criteriaResults,

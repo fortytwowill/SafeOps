@@ -201,6 +201,7 @@ export async function processEmail(job: Job<EmailJobData>): Promise<void> {
   // 2. Actually send via the resolved database-managed transport. On
   // failure we update the row + rethrow so BullMQ can retry; on success we
   // update with the provider message id.
+  let result: { id: string }
   try {
     const payload = {
       to: job.data.to,
@@ -213,26 +214,8 @@ export async function processEmail(job: Job<EmailJobData>): Promise<void> {
     }
     // A job carrying several recipients was enqueued as a deliberate shared
     // message; the fan-out path still produces one address per job.
-    const result = await sendVia(requireEmailTransport(delivery), payload, {
+    result = await sendVia(requireEmailTransport(delivery), payload, {
       allowMultipleRecipients: Array.isArray(job.data.to) && job.data.to.length > 1,
-    })
-
-    if (logId) {
-      await withSuperAdmin(db, (tx) =>
-        tx
-          .update(emailLog)
-          .set({
-            status: 'sent',
-            providerMessageId: result.id,
-            sentAt: new Date(),
-          })
-          .where(eqLogId(logId)),
-      )
-    }
-    await updateRunDelivery(runDelivery, {
-      status: 'sent',
-      error: null,
-      sentAt: new Date(),
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
@@ -253,6 +236,34 @@ export async function processEmail(job: Job<EmailJobData>): Promise<void> {
       error: message,
     })
     throw err
+  }
+
+  // The provider accepted the message. Recording that success must not throw
+  // back into BullMQ, or a retry would send the same email twice.
+  try {
+    if (logId) {
+      await withSuperAdmin(db, (tx) =>
+        tx
+          .update(emailLog)
+          .set({
+            status: 'sent',
+            providerMessageId: result.id,
+            sentAt: new Date(),
+          })
+          .where(eqLogId(logId)),
+      )
+    }
+  } catch (err) {
+    console.error('[email] failed to record a sent email', err)
+  }
+  try {
+    await updateRunDelivery(runDelivery, {
+      status: 'sent',
+      error: null,
+      sentAt: new Date(),
+    })
+  } catch (err) {
+    console.error('[email] failed to record a sent email delivery', err)
   }
 }
 

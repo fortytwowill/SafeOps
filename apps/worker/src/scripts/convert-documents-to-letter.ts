@@ -51,10 +51,11 @@ const TARGET_BODY_PT = 12.5
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
 type Candidate = {
-  versionId: string
+  versionId: string | null
   documentId: string
   tenantId: string
-  version: number
+  version: number | null
+  attachmentId: string
   docKey: string
   docTitle: string
   docxKey: string
@@ -64,10 +65,13 @@ type Candidate = {
 /** The PDF side of a version, joined separately from its DOCX master. */
 const renderedPdf = alias(attachments, 'rendered_pdf')
 
-/** Render a master and report the body size it actually produces. */
-async function measureRender(docx: Buffer): Promise<{ bodyPt: number | null }> {
+/** Render a master and report the body size and start indent it actually produces. */
+async function measureRender(
+  docx: Buffer,
+): Promise<{ bodyPt: number | null; bodyLeftPt: number | null }> {
   const pdf = await sofficeConvert(docx, 'document.docx', 'pdf')
-  return { bodyPt: (await measureRenderedType(pdf)).bodyTypePt }
+  const measured = await measureRenderedType(pdf)
+  return { bodyPt: measured.bodyTypePt, bodyLeftPt: measured.bodyLeftPt }
 }
 
 /** Where a document's body text should start, in points from the sheet edge. */
@@ -133,13 +137,14 @@ async function main() {
   const limit = parseLimit(process.argv)
   const shard = parseShard(process.argv)
 
-  const candidates = await withSuperAdmin(db, (tx) =>
+  const versionRows = await withSuperAdmin(db, (tx) =>
     tx
       .select({
         versionId: documentVersions.id,
         documentId: documentVersions.documentId,
         tenantId: documentVersions.tenantId,
         version: documentVersions.version,
+        attachmentId: documentVersions.docxAttachmentId,
         docKey: documents.key,
         docTitle: documents.title,
         docxKey: attachments.r2Key,
@@ -151,10 +156,42 @@ async function main() {
       .innerJoin(documents, eq(documents.id, documentVersions.documentId))
       .where(isNotNull(documentVersions.docxAttachmentId)),
   )
-
-  const mine = (candidates as Candidate[]).filter(
-    (_, position) => position % shard.total === shard.index,
+  const versionAttachmentIds = new Set(versionRows.map((row) => row.attachmentId))
+  // The working master is a separate attachment from published snapshots and
+  // is what the editor opens, so normalising only versions would leave it A4.
+  const masterRows = await withSuperAdmin(db, (tx) =>
+    tx
+      .select({
+        attachmentId: documents.sourceAttachmentId,
+        documentId: documents.id,
+        tenantId: documents.tenantId,
+        docKey: documents.key,
+        docTitle: documents.title,
+        docxKey: attachments.r2Key,
+      })
+      .from(documents)
+      .innerJoin(attachments, eq(attachments.id, documents.sourceAttachmentId))
+      .where(isNotNull(documents.sourceAttachmentId)),
   )
+  const candidates: Candidate[] = [
+    ...versionRows.map((row) => ({
+      ...row,
+      versionId: row.versionId,
+      attachmentId: row.attachmentId!,
+      version: row.version,
+    })),
+    ...masterRows
+      .filter((row) => !versionAttachmentIds.has(row.attachmentId!))
+      .map((row) => ({
+        ...row,
+        attachmentId: row.attachmentId!,
+        versionId: null,
+        version: null,
+        pdfKey: null,
+      })),
+  ]
+
+  const mine = candidates.filter((_, position) => position % shard.total === shard.index)
   const label = shard.total > 1 ? ` [shard ${shard.index + 1}/${shard.total}]` : ''
   console.log(
     `${mine.length} of ${candidates.length} version(s) in scope${label}; at most ${limit}`,
@@ -170,21 +207,32 @@ async function main() {
       remaining++
       continue
     }
-    const label = `${row.docKey || row.docTitle} v${row.version}`
+    const label = row.versionId
+      ? `${row.docKey || row.docTitle} v${row.version}`
+      : `${row.docKey || row.docTitle} (working master)`
     try {
       const docx = await getObject({ key: row.docxKey })
       const structureDone = await isNormalizedDocx(docx, TARGET)
-      const rendered = row.pdfKey
-        ? await measureRenderedType(await getObject({ key: row.pdfKey }))
-        : null
-      const indentReduce = indentReduceTwips(rendered?.bodyLeftPt ?? null)
+      let measured: { bodyPt: number | null; bodyLeftPt: number | null } | null = null
+      const measureOnce = async () => {
+        measured ??= await measureRender(docx)
+        return measured
+      }
+      let bodyLeftPt: number | null = null
+      if (row.pdfKey) {
+        const rendered = await measureRenderedType(await getObject({ key: row.pdfKey }))
+        bodyLeftPt = rendered.bodyLeftPt
+      } else if (!row.versionId) {
+        bodyLeftPt = (await measureOnce()).bodyLeftPt
+      }
+      const indentReduce = indentReduceTwips(bodyLeftPt)
       // Asking "does it still measure wide?" never settles on its own: two
       // masters render their body 114pt and 62pt in while every indent they
       // declare is already zero, so the reduction has nothing left to take and
       // the next run asks again. What settles it is whether normalising would
       // change the bytes.
       const repaired =
-        structureDone && row.pdfKey !== null
+        structureDone && (row.versionId === null || row.pdfKey !== null)
           ? await normalizeDocxTypography(docx, TARGET, {
               sizeFactor: 1,
               indentReduceTwips: indentReduce,
@@ -208,7 +256,7 @@ async function main() {
       let bodyPtBefore: number | null = null
       let sizeFactor = 1
       if (!structureDone) {
-        bodyPtBefore = (await measureRender(docx)).bodyPt
+        bodyPtBefore = (await measureOnce()).bodyPt
         if (bodyPtBefore) sizeFactor = TARGET_BODY_PT / bodyPtBefore
       }
       const master =
@@ -222,8 +270,12 @@ async function main() {
           .replace(/[^\w.\- ]+/g, '')
           .trim()
           .slice(0, 180) || 'document'
-      const docxName = `${base}-v${row.version}.docx`
+      const docxName = row.versionId ? `${base}-v${row.version}.docx` : `${base}.docx`
       const changedMaster = master !== docx
+      if (!row.versionId && !changedMaster) {
+        alreadyCorrect++
+        continue
+      }
       const docxObjectKey = changedMaster
         ? newAttachmentKey({ tenantId: row.tenantId, kind: 'document', filename: docxName })
         : null
@@ -247,29 +299,46 @@ async function main() {
           if (!docxAtt) throw new Error('Failed to store the converted master')
           docxAttachmentId = docxAtt.id
         }
-        await tx
-          .update(documentVersions)
-          .set({
-            ...(docxAttachmentId ? { docxAttachmentId } : {}),
-            renderStatus: 'pending',
-            renderError: null,
-          })
-          .where(
-            and(
-              eq(documentVersions.id, row.versionId),
-              eq(documentVersions.tenantId, row.tenantId),
-            ),
-          )
+        if (row.versionId) {
+          await tx
+            .update(documentVersions)
+            .set({
+              ...(docxAttachmentId ? { docxAttachmentId } : {}),
+              renderStatus: 'pending',
+              renderError: null,
+            })
+            .where(
+              and(
+                eq(documentVersions.id, row.versionId),
+                eq(documentVersions.tenantId, row.tenantId),
+              ),
+            )
+        }
+        if (docxAttachmentId) {
+          await tx
+            .update(documents)
+            .set({ sourceAttachmentId: docxAttachmentId })
+            .where(
+              and(
+                eq(documents.id, row.documentId),
+                eq(documents.tenantId, row.tenantId),
+                eq(documents.sourceAttachmentId, row.attachmentId),
+              ),
+            )
+        }
         await audit(tx, {
           tenantId: row.tenantId,
           entityType: 'document',
           entityId: row.documentId,
           action: 'update',
-          summary: changedMaster
-            ? `Normalised version ${row.version} to the house page and typography`
-            : `Prepared version ${row.version} for PDF rendering`,
+          summary: row.versionId
+            ? changedMaster
+              ? `Normalised version ${row.version} to the house page and typography`
+              : `Prepared version ${row.version} for PDF rendering`
+            : 'Normalised the working master to the house page and typography',
           metadata: {
             versionId: row.versionId,
+            attachmentId: docxAttachmentId,
             bodyPtBefore,
             bodyPtTarget: TARGET_BODY_PT,
             indentReduceTwips: indentReduce,
@@ -278,11 +347,13 @@ async function main() {
       })
 
       // The canonical worker creates every derived body layout and the published PDF.
-      await renderDocumentVersion({
-        tenantId: row.tenantId,
-        documentId: row.documentId,
-        versionId: row.versionId,
-      })
+      if (row.versionId) {
+        await renderDocumentVersion({
+          tenantId: row.tenantId,
+          documentId: row.documentId,
+          versionId: row.versionId,
+        })
+      }
       converted++
       if (converted % 25 === 0) console.log(`  converted ${converted}…`)
     } catch (error) {

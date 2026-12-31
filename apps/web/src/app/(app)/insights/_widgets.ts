@@ -507,7 +507,8 @@ export const BUILTIN_QUERIES: Record<
     },
   },
   // DART = lost-time/restricted incidents ÷ hours worked × 200000 (OSHA), trailing
-  // year. Same view-free cross-source shape as TRIR; numerator = lost_time incidents.
+  // year. Same view-free cross-source shape as TRIR; numerator = lost_time or
+  // modified_duty incidents.
   'chart-dart': {
     vizType: 'scalar',
     vizSettings: { valueField: 'dart', decimals: 2 },
@@ -643,6 +644,11 @@ export const BUILTIN_QUERIES: Record<
             rules: [
               { field: 'closed_at', op: 'is_null' },
               { field: 'due_on', op: 'before_now' },
+              {
+                field: 'status',
+                op: 'in',
+                value: ['open', 'in_progress', 'pending_verification'],
+              },
             ],
           },
           aggregations: [{ fn: 'count', alias: 'count' }],
@@ -884,7 +890,17 @@ export const BUILTIN_QUERIES: Record<
       stages: [
         {
           source: 'corrective_actions',
-          filter: { combinator: 'and', rules: [{ field: 'closed_at', op: 'is_null' }] },
+          filter: {
+            combinator: 'and',
+            rules: [
+              { field: 'closed_at', op: 'is_null' },
+              {
+                field: 'status',
+                op: 'in',
+                value: ['open', 'in_progress', 'pending_verification'],
+              },
+            ],
+          },
           breakouts: [
             {
               alias: 'bucket',

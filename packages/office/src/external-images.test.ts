@@ -192,6 +192,35 @@ describe('repairLinkedEmbeddedImages', () => {
     const again = await repairLinkedEmbeddedImages(result.bytes)
     expect(again.repaired).toBe(0)
   })
+
+  it('keeps the cropped picture proportions when srcRect crops the image', async () => {
+    // 400x200 PNG cropped to its left half: the visible image is square.
+    const png = Buffer.alloc(24)
+    png.writeUInt32BE(0x89504e47, 0)
+    png.writeUInt32BE(400, 16)
+    png.writeUInt32BE(200, 20)
+    const zip = new JSZip()
+    zip.file(
+      'word/document.xml',
+      '<w:document><w:body><w:p><w:r><w:drawing><wp:inline><wp:extent cx="3810000" cy="360045"/><a:graphic><pic:pic><pic:blipFill><a:blip r:link="rId2"/><a:srcRect r="50000"/></pic:blipFill><pic:spPr><a:xfrm><a:ext cx="3810000" cy="360045"/></a:xfrm></pic:spPr></pic:pic></a:graphic></wp:inline></w:drawing></w:r></w:p></w:body></w:document>',
+    )
+    zip.file(
+      'word/_rels/document.xml.rels',
+      `<Relationships><Relationship Id="rId2" Type="${IMAGE_TYPE}" Target="media/embedded-image-1.png"/></Relationships>`,
+    )
+    zip.file('word/media/embedded-image-1.png', png)
+    const result = await repairLinkedEmbeddedImages(await zip.generateAsync({ type: 'nodebuffer' }))
+    expect(result.repaired).toBe(1)
+    const body = await (
+      await JSZip.loadAsync(result.bytes)
+    )
+      .file('word/document.xml')!
+      .async('string')
+    expect(body).toContain('<wp:extent cx="3810000" cy="3810000"/>')
+    expect(body).toContain('<a:ext cx="3810000" cy="3810000"/>')
+    const again = await repairLinkedEmbeddedImages(result.bytes)
+    expect(again.repaired).toBe(0)
+  })
 })
 
 describe('hostile packages', () => {

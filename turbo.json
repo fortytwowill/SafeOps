@@ -48,6 +48,7 @@
     "test": {
       "dependsOn": ["^build"],
       "env": [
+        "ATTACHMENT_CAPABILITY_SECRET",
         "BEACON_TELEMETRY_DB_TEST",
         "SUPERADMIN_DATABASE_URL",
         "MIGRATION_DATABASE_URL",
