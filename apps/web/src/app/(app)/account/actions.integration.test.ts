@@ -19,22 +19,29 @@ vi.mock('@beaconhs/auth', async (original) => ({
 
 import { eq } from 'drizzle-orm'
 import { createClient } from '@beaconhs/db'
-import { users } from '@beaconhs/db/schema'
-import { updateProfile } from './actions'
+import { tenants, tenantUsers, users } from '@beaconhs/db/schema'
+import { setMyLanguage, updateProfile } from './actions'
 
 const adminUrl = process.env.SUPERADMIN_DATABASE_URL
 if (!adminUrl || !['localhost', '127.0.0.1'].includes(new URL(adminUrl).hostname))
   throw new Error('Account action tests require an isolated localhost database')
 const admin = createClient({ url: adminUrl, max: 1 })
 const userId = randomUUID()
+const tenantId = randomUUID()
+const membershipId = randomUUID()
 
 beforeAll(async () => {
   await admin.db.insert(users).values({ id: userId, name: 'Before', email: `${userId}@e.test` })
+  await admin.db
+    .insert(tenants)
+    .values({ id: tenantId, slug: tenantId, name: 'Language test', enabledLanguages: ['en', 'fr'] })
+  await admin.db.insert(tenantUsers).values({ id: membershipId, tenantId, userId })
 })
 beforeEach(() => {
   auth.context = { userId, membership: null, enabledLocales: ['en'] } as unknown as RequestContext
 })
 afterAll(async () => {
+  await admin.db.delete(tenants).where(eq(tenants.id, tenantId))
   await admin.db.delete(users).where(eq(users.id, userId))
   await admin.sql.end()
 })
@@ -47,6 +54,32 @@ const save = (name: string) => {
 }
 const storedName = async () =>
   (await admin.db.select().from(users).where(eq(users.id, userId)))[0]!.name
+
+it('saves a header language only when it is enabled for a member', async () => {
+  const member = (extra: object = {}) =>
+    ({
+      userId,
+      tenantId,
+      membership: { id: membershipId },
+      enabledLocales: ['en', 'fr'],
+      ...extra,
+    }) as unknown as RequestContext
+  const storedLocale = async () =>
+    (await admin.db.select().from(tenantUsers).where(eq(tenantUsers.id, membershipId)))[0]!
+      .localeOverride
+
+  auth.context = member()
+  expect(await setMyLanguage('es')).toEqual({ error: 'invalidLanguage' })
+  auth.context = member({ membership: null })
+  expect(await setMyLanguage('fr')).toEqual({ error: 'invalidLanguage' })
+  auth.context = member({ impersonation: {} })
+  await expect(setMyLanguage('fr')).rejects.toThrow('impersonating')
+  expect(await storedLocale()).toBeNull()
+
+  auth.context = member()
+  expect(await setMyLanguage('fr')).toEqual({ ok: true })
+  expect(await storedLocale()).toBe('fr')
+})
 
 it('stores a profile name of at most 200 characters', async () => {
   expect(await save('N'.repeat(201))).toEqual({ error: 'Name must be 200 characters or fewer.' })
