@@ -497,8 +497,7 @@ export async function loadDashboardMetrics(
           WHEN ${truckLogEntries.entryMode} = 'destination'
             AND (${truckLogEntries.businessKm} IS NOT NULL OR ${truckLogEntries.personalKm} IS NOT NULL)
             THEN COALESCE(${truckLogEntries.businessKm}, 0) + COALESCE(${truckLogEntries.personalKm}, 0)
-          WHEN ${truckLogEntries.entryMode} = 'odometer'
-            AND ${truckLogEntries.startOdometer} IS NOT NULL AND ${truckLogEntries.endOdometer} IS NOT NULL
+          WHEN ${truckLogEntries.startOdometer} IS NOT NULL AND ${truckLogEntries.endOdometer} IS NOT NULL
             THEN GREATEST(${truckLogEntries.endOdometer} - ${truckLogEntries.startOdometer}, 0)
           ELSE 0
         END), 0)::int`,
