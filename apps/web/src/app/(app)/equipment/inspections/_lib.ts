@@ -6,7 +6,9 @@ import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
 import type { Database } from '@beaconhs/db'
 import type { RequestContext } from '@beaconhs/tenant'
-import { recordModuleFlowEvent } from '@beaconhs/events'
+import { moduleFlowCommand, recordDomainEvent, recordModuleFlowEvent } from '@beaconhs/events'
+import { materializeEvidenceTargetObligations } from '@beaconhs/compliance'
+import { correctiveActionCreatedEvent } from '@beaconhs/integrations'
 import {
   correctiveActions,
   attachments,
@@ -515,7 +517,7 @@ export async function finaliseEquipmentInspection(
             ownerTenantUserId: ctx.membership?.id ?? null,
             assignedOn: record.occurredAt.toISOString().slice(0, 10),
           })
-          .returning({ id: correctiveActions.id, reference: correctiveActions.reference })
+          .returning()
         if (!ca) throw new Error('Corrective action could not be created for rental findings')
         await recordAuditInTransaction(tx, ctx, {
           entityType: 'corrective_action',
@@ -523,6 +525,35 @@ export async function finaliseEquipmentInspection(
           action: 'create',
           summary: `Opened ${ca.reference} from failed rental inspection ${record.reference}`,
           after: { inspectionRecordId: record.id, failedCriteria: fails.length },
+        })
+        // The same event and obligations as every other new corrective action.
+        await recordDomainEvent(tx, {
+          tenantId: ctx.tenantId,
+          eventType: 'corrective_action.created',
+          subjectId: ca.id,
+          dedupKey: `corrective_action.created:${ca.id}`,
+          payload: {
+            notification: { kind: 'corrective_action_assigned', caId: ca.id },
+            integration: correctiveActionCreatedEvent(ctx.tenantId, {
+              id: ca.id,
+              reference: ca.reference,
+              title: ca.title,
+              status: ca.status,
+              severity: ca.severity,
+              source: ca.source,
+              dueOn: ca.dueOn,
+              assignedOn: ca.assignedOn,
+            }),
+            web: moduleFlowCommand(ctx, {
+              subjectId: ca.id,
+              moduleKey: 'corrective-actions',
+              event: 'on_create',
+            }),
+          },
+        })
+        await materializeEvidenceTargetObligations(tx, ctx.tenantId, {
+          sourceModule: 'corrective_action',
+          targetRef: {},
         })
       }
     }

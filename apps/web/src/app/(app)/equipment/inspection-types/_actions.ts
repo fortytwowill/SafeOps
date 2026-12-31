@@ -207,7 +207,12 @@ export async function renameTypeGroup(input: { typeId: string; id: string; label
     tx
       .update(equipmentInspectionGroups)
       .set({ label: input.label.trim() || 'Section' })
-      .where(eq(equipmentInspectionGroups.id, input.id)),
+      .where(
+        and(
+          eq(equipmentInspectionGroups.id, input.id),
+          eq(equipmentInspectionGroups.inspectionTypeId, input.typeId),
+        ),
+      ),
   )
   revalidateType(input.typeId)
 }
@@ -219,8 +224,20 @@ export async function deleteTypeGroup(input: { typeId: string; id: string }) {
     await tx
       .update(equipmentInspectionCriteria)
       .set({ groupId: null })
-      .where(eq(equipmentInspectionCriteria.groupId, input.id))
-    await tx.delete(equipmentInspectionGroups).where(eq(equipmentInspectionGroups.id, input.id))
+      .where(
+        and(
+          eq(equipmentInspectionCriteria.groupId, input.id),
+          eq(equipmentInspectionCriteria.inspectionTypeId, input.typeId),
+        ),
+      )
+    await tx
+      .delete(equipmentInspectionGroups)
+      .where(
+        and(
+          eq(equipmentInspectionGroups.id, input.id),
+          eq(equipmentInspectionGroups.inspectionTypeId, input.typeId),
+        ),
+      )
   })
   await recordAudit(ctx, {
     entityType: 'equipment_inspection_type',
@@ -239,7 +256,12 @@ export async function reorderTypeGroups(input: { typeId: string; ids: string[] }
       await tx
         .update(equipmentInspectionGroups)
         .set({ sequence: i })
-        .where(eq(equipmentInspectionGroups.id, input.ids[i]!))
+        .where(
+          and(
+            eq(equipmentInspectionGroups.id, input.ids[i]!),
+            eq(equipmentInspectionGroups.inspectionTypeId, input.typeId),
+          ),
+        )
     }
   })
   revalidateType(input.typeId)
@@ -325,7 +347,12 @@ export async function updateTypeCriterion(
       const [cur] = await tx
         .select({ groupId: equipmentInspectionCriteria.groupId })
         .from(equipmentInspectionCriteria)
-        .where(eq(equipmentInspectionCriteria.id, input.id))
+        .where(
+          and(
+            eq(equipmentInspectionCriteria.id, input.id),
+            eq(equipmentInspectionCriteria.inspectionTypeId, input.typeId),
+          ),
+        )
         .limit(1)
       if (cur && (cur.groupId ?? null) !== (input.groupId ?? null)) {
         const [maxRow] = await tx
@@ -351,7 +378,12 @@ export async function updateTypeCriterion(
       await tx
         .update(equipmentInspectionCriteria)
         .set(patch)
-        .where(eq(equipmentInspectionCriteria.id, input.id))
+        .where(
+          and(
+            eq(equipmentInspectionCriteria.id, input.id),
+            eq(equipmentInspectionCriteria.inspectionTypeId, input.typeId),
+          ),
+        )
     }
   })
   revalidateType(input.typeId)
@@ -360,7 +392,14 @@ export async function updateTypeCriterion(
 export async function deleteTypeCriterion(input: { typeId: string; id: string }) {
   const ctx = await manageCtx()
   await ctx.db((tx) =>
-    tx.delete(equipmentInspectionCriteria).where(eq(equipmentInspectionCriteria.id, input.id)),
+    tx
+      .delete(equipmentInspectionCriteria)
+      .where(
+        and(
+          eq(equipmentInspectionCriteria.id, input.id),
+          eq(equipmentInspectionCriteria.inspectionTypeId, input.typeId),
+        ),
+      ),
   )
   await recordAudit(ctx, {
     entityType: 'equipment_inspection_type',
@@ -383,7 +422,12 @@ export async function reorderTypeCriteria(input: {
       await tx
         .update(equipmentInspectionCriteria)
         .set({ sequence: i, groupId: input.groupId })
-        .where(eq(equipmentInspectionCriteria.id, input.ids[i]!))
+        .where(
+          and(
+            eq(equipmentInspectionCriteria.id, input.ids[i]!),
+            eq(equipmentInspectionCriteria.inspectionTypeId, input.typeId),
+          ),
+        )
     }
   })
   revalidateType(input.typeId)
