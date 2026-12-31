@@ -38,7 +38,7 @@ import { INTL_LOCALE } from '@beaconhs/i18n'
 import { requireRequestContext } from '@/lib/auth'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { isUuid, mergeHref, parseListParams, pickString } from '@/lib/list-params'
-import { formatDate } from '@/lib/datetime'
+import { formatDate, parseDatetimeLocal } from '@/lib/datetime'
 import { SearchInput } from '@/components/search-input'
 import { SortableTh } from '@/components/sortable-th'
 import { Pagination } from '@/components/pagination'
@@ -159,18 +159,19 @@ export default async function WorkOrdersPage({
     if (priorityFilter) filters.push(eq(equipmentWorkOrders.priority, priorityFilter as any))
     if (assigneeFilter) filters.push(eq(equipmentWorkOrders.assignedToTenantUserId, assigneeFilter))
     if (typeFilter) filters.push(eq(equipmentItems.typeId, typeFilter))
-    if (openedFromRaw) {
-      const from = new Date(openedFromRaw)
-      if (!Number.isNaN(from.getTime())) filters.push(gte(equipmentWorkOrders.openedAt, from))
-    }
-    if (openedToRaw) {
-      // Inclusive To date: bound strictly below the start of the next day so
-      // work orders opened any time on the selected day are included.
-      const to = new Date(openedToRaw)
-      if (!Number.isNaN(to.getTime())) {
-        const nextDay = new Date(to.getTime() + 86_400_000)
-        filters.push(lt(equipmentWorkOrders.openedAt, nextDay))
-      }
+    const from = openedFromRaw ? parseDatetimeLocal(openedFromRaw, ctx.timezone) : null
+    if (from) filters.push(gte(equipmentWorkOrders.openedAt, from))
+    const to = openedToRaw ? parseDatetimeLocal(openedToRaw, ctx.timezone) : null
+    if (to) {
+      // Inclusive To date: bound strictly below the start of the next local day.
+      const day = /^(\d{4})-(\d{2})-(\d{2})/.exec(openedToRaw)
+      const nextDay = day
+        ? parseDatetimeLocal(
+            new Date(Date.UTC(+day[1]!, +day[2]! - 1, +day[3]! + 1)).toISOString().slice(0, 10),
+            ctx.timezone,
+          )
+        : null
+      if (nextDay) filters.push(lt(equipmentWorkOrders.openedAt, nextDay))
     }
     if (ageBucketFilter === 'open7') {
       filters.push(isNull(equipmentWorkOrders.closedAt))
@@ -306,7 +307,18 @@ export default async function WorkOrdersPage({
                   the whole query string. */}
               <GeneratedValue
                 value={(
-                  ['q', 'status', 'priority', 'assignee', 'type', 'age', 'sort', 'dir'] as const
+                  [
+                    'q',
+                    'status',
+                    'priority',
+                    'assignee',
+                    'type',
+                    'age',
+                    'sort',
+                    'dir',
+                    'deleted',
+                    'perPage',
+                  ] as const
                 ).map((key) => {
                   const value = pickString(sp[key])
                   return value ? <input key={key} type="hidden" name={key} value={value} /> : null

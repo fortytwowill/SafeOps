@@ -359,7 +359,7 @@ export default async function TruckLogDetailPage({
                                     <input
                                       type="checkbox"
                                       name="startOdometerCarried"
-                                      defaultChecked={entry.startOdometerCarried}
+                                      defaultChecked={false}
                                     />
                                     <GeneratedValue value="Use previous ending reading" />
                                   </label>

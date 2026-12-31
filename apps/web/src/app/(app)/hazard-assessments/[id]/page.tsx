@@ -616,9 +616,11 @@ export default async function HazidAssessmentDetailPage({
     const done = status === 'submitted' || status === 'non_compliant' || status === 'closed'
     const started = Boolean(linked)
     const canOperate = canAccessTemplate(ctx, template, effectiveRoleKeys, 'operate')
-    const canEdit = linked
-      ? !done && canOperate && canEditResponsePayload(ctx, linked.response)
-      : canOperate && can(ctx, 'forms.response.create')
+    const canEdit =
+      !a.locked &&
+      (linked
+        ? !done && canOperate && canEditResponsePayload(ctx, linked.response)
+        : canOperate && can(ctx, 'forms.response.create'))
     const captureConfig = (
       template.recordConfig as {
         externalCapture?: { enabled?: boolean; referenceLabel?: string; requirePhoto?: boolean }

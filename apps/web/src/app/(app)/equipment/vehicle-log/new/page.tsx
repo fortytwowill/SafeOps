@@ -11,6 +11,8 @@ import { PageContainer } from '@/components/page-layout'
 import { RemoteSelectField } from '@/components/remote-search-select'
 import { upsertVehicleLogEntry } from '../_service'
 import { normalizeVehicleLogEntryInput } from '../_entry-input'
+import { truckLogEntries } from '@beaconhs/db/schema'
+import { and, eq } from 'drizzle-orm'
 
 export async function generateMetadata() {
   const tGenerated = await getGeneratedTranslations()
@@ -32,6 +34,22 @@ async function createEntry(formData: FormData) {
     siteOrgUnitId: formData.get('siteOrgUnitId'),
     notes: formData.get('notes'),
   })
+  const duplicate = await ctx.db(async (tx) => {
+    const [existing] = await tx
+      .select({ id: truckLogEntries.id })
+      .from(truckLogEntries)
+      .where(
+        and(
+          eq(truckLogEntries.equipmentItemId, input.equipmentItemId),
+          eq(truckLogEntries.driverPersonId, input.driverPersonId),
+          eq(truckLogEntries.entryDate, input.entryDate),
+        ),
+      )
+      .limit(1)
+    return Boolean(existing)
+  })
+  if (duplicate)
+    redirect(`/equipment/vehicle-log/new?error=duplicate&month=${input.entryDate.slice(0, 7)}`)
   await upsertVehicleLogEntry(ctx, input)
   const monthParam = input.entryDate.slice(0, 7)
   redirect(`/equipment/vehicle-log?month=${monthParam}`)
@@ -69,6 +87,11 @@ export default async function NewTruckLogEntryPage({
         />
         <Card>
           <CardContent className="pt-6">
+            {pickString(sp.error) === 'duplicate' ? (
+              <p role="alert" className="mb-4 text-sm text-red-600">
+                <GeneratedValue value="An entry for this vehicle, driver and date already exists. Edit that entry instead." />
+              </p>
+            ) : null}
             <form action={createEntry} className="space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label={tGenerated('m_1b0bc0895e7f8b')} required>
