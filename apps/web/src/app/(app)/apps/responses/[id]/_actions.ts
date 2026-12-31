@@ -649,6 +649,10 @@ export async function rejectWorkflowStep(args: {
   if (trimmed.length === 0) return { ok: false, error: 'A rejection reason is required' }
   if (trimmed.length > 4000) return { ok: false, error: 'Reason is too long (max 4000 chars)' }
 
+  // A rejection is a decision in the member's name, like a signature.
+  const blocked = attestationBlock(ctx)
+  if (blocked) return { ok: false, error: blocked }
+
   const { response, workflowSteps, stepsByKey } = await loadResponseWithWorkflow(ctx, responseId)
   const meta = stepsByKey.get(currentStepKey)
   if (!meta) return { ok: false, error: `Unknown step "${currentStepKey}"` }
@@ -722,7 +726,9 @@ export async function rejectWorkflowStep(args: {
       // Submitted evidence stays evaluator-eligible in review. Earlier
       // draft workflow states return to in-progress and remain ineligible.
       const newStatus =
-        before.status === 'submitted' ? ('in_review' as const) : ('in_progress' as const)
+        before.status === 'in_progress' || before.status === 'draft'
+          ? ('in_progress' as const)
+          : ('in_review' as const)
       const [updated] = await tx
         .update(formResponses)
         .set({

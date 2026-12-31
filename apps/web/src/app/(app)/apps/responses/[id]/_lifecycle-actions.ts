@@ -16,7 +16,6 @@ import {
   formResponses,
   formTemplateVersions,
   formTemplates,
-  people,
   type FormResponseDraftData,
 } from '@beaconhs/db/schema'
 import { normalizeFormResponseData, validateResponse } from '@beaconhs/forms-core'
@@ -32,7 +31,10 @@ import { isUuid } from '@/lib/list-params'
 import { computeFormScore } from '@/app/(app)/apps/_lib/score-router'
 import { canAccessTemplate } from '@/app/(app)/apps/_lib/access'
 import { getEffectiveRoleKeys } from '@/lib/effective-roles'
-import { repopulateParticipants } from '@/app/(app)/apps/_lib/participants'
+import {
+  repopulateParticipants,
+  responseSubmitterPersonId,
+} from '@/app/(app)/apps/_lib/participants'
 import { clearResponseSignoff } from '@/app/(app)/apps/_lib/response-signoff'
 import { responsePayload } from '@/app/(app)/apps/_lib/response-payload'
 import { materializeFormResponseEvidenceChange } from '@/lib/forms/form-response-evidence'
@@ -261,12 +263,10 @@ export async function finalizeResponse(formData: FormData) {
   const finalStatus =
     verdict.status === 'non_compliant' ? ('non_compliant' as const) : ('submitted' as const)
 
-  const [submitterPerson] = await ctx.db((tx) =>
-    tx
-      .select({ id: people.id })
-      .from(people)
-      .where(and(eq(people.tenantId, ctx.tenantId), eq(people.userId, ctx.userId)))
-      .limit(1),
+  // The person who submitted, who is not always the person finalising.
+  const submittedBy = rec.submittedBy ?? ctx.membership?.id ?? null
+  const submitterPersonId = await ctx.db((tx) =>
+    responseSubmitterPersonId(tx, ctx.tenantId, submittedBy),
   )
 
   const submittedAt = rec.submittedAt ?? new Date()
@@ -277,7 +277,7 @@ export async function finalizeResponse(formData: FormData) {
       .update(formResponses)
       .set({
         status: finalStatus,
-        submittedBy: rec.submittedBy ?? ctx.membership?.id ?? null,
+        submittedBy,
         submittedAt,
         data,
         draftData: null,
@@ -303,7 +303,7 @@ export async function finalizeResponse(formData: FormData) {
       schema: rec.schema,
       data,
       submittedAt,
-      submitterPersonId: submitterPerson?.id ?? null,
+      submitterPersonId,
     })
     await recordDomainEvent(tx, {
       tenantId: ctx.tenantId,
