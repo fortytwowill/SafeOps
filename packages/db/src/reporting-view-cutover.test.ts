@@ -26,7 +26,7 @@ describe('reporting view cutover', () => {
     expect(fleet).not.toContain('t.category                           AS type_category')
   })
 
-  it('derives vehicle-log distances only from the fields allowed by entry_mode', () => {
+  it('derives vehicle-log distances from mode-specific fields while preserving legacy odometer fallback', () => {
     const entries = REPORT_VIEWS_SQL.find((statement) =>
       statement.includes('CREATE OR REPLACE VIEW report_vehicle_log_entries'),
     )
@@ -38,6 +38,13 @@ describe('reporting view cutover', () => {
     expect(destinationAt).toBeGreaterThan(kmDrivenAt)
     expect(odometerAt).toBeGreaterThan(destinationAt)
     expect(entries).not.toContain("WHEN tl.entry_mode = 'odometer'")
+    expect(entries).toContain(
+      `WHEN tl.entry_mode = 'destination'
+         AND (tl.business_km IS NOT NULL OR tl.personal_km IS NOT NULL)
+         THEN COALESCE(tl.business_km, 0) + COALESCE(tl.personal_km, 0)
+       WHEN tl.start_odometer IS NOT NULL AND tl.end_odometer IS NOT NULL
+         THEN GREATEST(tl.end_odometer - tl.start_odometer, 0)`,
+    )
   })
 
   it('exposes assigned training and legacy-parity runtime filter fields', () => {
