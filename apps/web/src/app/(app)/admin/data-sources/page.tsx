@@ -43,6 +43,7 @@ import {
 } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
 import { ListPageLayout } from '@/components/page-layout'
+import { ConfirmButton } from '@/components/confirm-button'
 import { FilterChips } from '@/components/filter-bar'
 import { Pagination } from '@/components/pagination'
 import { SearchInput } from '@/components/search-input'
@@ -457,13 +458,16 @@ export default async function DataSourcesPage({
                                 <form action={deleteDataSource} className="inline">
                                   <input type="hidden" name="id" value={s.id} />
                                   <input type="hidden" name="redirect" value="list" />
-                                  <button
+                                  <ConfirmButton
                                     type="submit"
+                                    tone="danger"
+                                    variant="ghost"
                                     className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-500/10 dark:hover:text-red-400"
                                     title={tGenerated('m_0371f0ff181098')}
+                                    message={tGenerated('m_0371f0ff181098')}
                                   >
                                     <Trash2 size={14} />
-                                  </button>
+                                  </ConfirmButton>
                                 </form>
                               </div>
                             </TableCell>

@@ -222,15 +222,18 @@ export async function generateBrief(input: GenerateBriefInput): Promise<Generate
 
   if (collected.records.length === 0) {
     const what = collected.evidence.sources.map((s) => s.label.toLowerCase()).join(', ')
+    const notice = collected.unavailable.length
+      ? `Could not read ${collected.unavailable.join(', ')}. No report was generated.`
+      : `No ${what} for ${input.window.label}${input.scope.departmentName ? ` in ${input.scope.departmentName}` : ''}.`
     return {
       result: emptyResult(
         spec,
-        `No ${what} for ${input.window.label}${input.scope.departmentName ? ` in ${input.scope.departmentName}` : ''}.`,
-        'Nothing to report',
+        notice,
+        collected.unavailable.length ? 'Sources unavailable' : 'Nothing to report',
       ),
       evidence: collected.evidence,
       aiMeta: { ...baseMeta, skippedReason: 'empty' },
-      skipped: spec.emptyPolicy === 'skip',
+      skipped: spec.emptyPolicy === 'skip' && collected.unavailable.length === 0,
       unavailable: collected.unavailable,
     }
   }

@@ -32,6 +32,7 @@ import { DetailGrid } from '@/components/detail-grid'
 import { Section } from '@/components/section'
 import { TabNav, pickActiveTab } from '@/components/tab-nav'
 import { DetailPageLayout } from '@/components/page-layout'
+import { ConfirmButton } from '@/components/confirm-button'
 import { DownloadLink } from '@/components/download-link'
 import { isUuid } from '@/lib/list-params'
 import { ActionItemsPicker, DocumentMultiPicker } from './_components/document-multi-picker'
@@ -183,9 +184,14 @@ export default async function ManagementReviewDetailPage({
                 <>
                   <form action={deleteManagementReviewAndRedirect} className="inline">
                     <input type="hidden" name="id" value={id} />
-                    <Button type="submit" variant="outline">
+                    <ConfirmButton
+                      type="submit"
+                      tone="danger"
+                      variant="outline"
+                      message={tGenerated('m_11773f3c3f7558')}
+                    >
                       <Trash2 size={14} /> <GeneratedText id="m_11773f3c3f7558" />
-                    </Button>
+                    </ConfirmButton>
                   </form>
                 </>
               }

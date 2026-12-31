@@ -2,6 +2,29 @@ import { describe, expect, it } from 'vitest'
 import { compileCustomReport, customReportResult } from '@braedonsaunders/appkit-reports'
 import { BEACON_REPORT_CATALOG } from './entities'
 import { skillAdditionalColumnKey, skillAdditionalReportColumns } from './skill-additional-columns'
+import { loadBeaconCustomReportColumns } from './custom-fields'
+
+describe('tenant equipment custom fields', () => {
+  it('loads active equipment fields for both equipment report tables', async () => {
+    const tx = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            orderBy: () => ({
+              for: async () => [
+                { key: 'inspection_note', label: 'Inspection note', fieldType: 'text' },
+              ],
+            }),
+          }),
+        }),
+      }),
+    } as never
+    const columns = await loadBeaconCustomReportColumns(tx, 'report_equipment_items')
+    expect(columns.map((column) => column.label)).toContain('Inspection note')
+    expect(columns[0]!.expression).toContain('"report_equipment_items"."metadata"')
+    expect(await loadBeaconCustomReportColumns(tx, 'report_equipment_fleet')).toEqual([])
+  })
+})
 
 describe('tenant skill additional report fields', () => {
   it('supports grouping and filtering any discovered field using its own values', () => {

@@ -480,14 +480,16 @@ export function lintWorkerTriggerCompatibility(graph: AutomationGraph): string[]
         } else if (
           action.action === 'send_email' &&
           ((action.mode ?? 'inline') !== 'inline' ||
+            (action.channel != null && action.channel !== 'email') ||
             action.attachPdf ||
             action.templateId ||
             action.pdfTemplateId ||
+            action.spreadsheetAttachments?.length ||
             action.sourceHtml ||
             action.compiledHtml)
         ) {
           errors.push(
-            `Trigger ${trigger.id}: "${triggerName}" can only send inline worker emails without PDF attachments.`,
+            `Trigger ${trigger.id}: "${triggerName}" can only send inline email-channel messages without attachments.`,
           )
         }
       }

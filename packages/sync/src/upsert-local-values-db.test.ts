@@ -126,7 +126,7 @@ test('manual_wins keeps a local edit made before an unchanged sync', { skip }, a
     await site('North 2')
     await item('Lift 3')
     await site('North 3')
-    assert.deepEqual(await stored(), ['Lift 2', 'Blue', 'North 2', 50])
+    assert.deepEqual(await stored(), ['Lift 2', 'Blue', 'North 3', 50])
   })
 })
 

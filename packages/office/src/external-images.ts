@@ -38,7 +38,20 @@ const CONTENT_TYPE_BY_EXT: Record<string, string> = Object.fromEntries(
 )
 
 function attr(tag: string, name: string): string | null {
-  return new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1] ?? null
+  const value = new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1]
+  if (value === undefined) return null
+  return value.replace(
+    /&(?:#x([0-9a-f]+)|#(\d+)|(quot|apos|gt|lt|amp));/gi,
+    (entity, hex, decimal, named) => {
+      if (hex !== undefined || decimal !== undefined) {
+        const codePoint = hex !== undefined ? Number.parseInt(hex, 16) : Number(decimal)
+        return codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : entity
+      }
+      return ({ quot: '"', apos: "'", gt: '>', lt: '<', amp: '&' } as const)[
+        named.toLowerCase() as 'quot' | 'apos' | 'gt' | 'lt' | 'amp'
+      ]
+    },
+  )
 }
 
 function isExternalImageRelationship(tag: string): { id: string; url: string } | null {

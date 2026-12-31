@@ -370,6 +370,7 @@ export async function renderPdfOnDemand(
   data: OnDemandPdfJobData,
   opts: { timeoutMs?: number } = {},
 ): Promise<RenderedPdfArtifact> {
+  assertPdfJobData(data)
   if (data.artifactTarget || data.email) {
     throw new Error('On-demand PDF jobs must use transient artifact delivery.')
   }

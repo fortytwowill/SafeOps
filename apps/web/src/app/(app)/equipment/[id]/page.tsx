@@ -2049,13 +2049,16 @@ export default async function EquipmentDetailPage({
                                                           name="attachmentId"
                                                           value={a.id}
                                                         />
-                                                        <button
+                                                        <ConfirmButton
                                                           type="submit"
+                                                          tone="danger"
+                                                          variant="ghost"
                                                           title={tGenerated('m_02038865a602d6')}
+                                                          message={tGenerated('m_1daffe3e5eee41')}
                                                           className="text-slate-400 hover:text-red-600 dark:hover:text-red-400"
                                                         >
                                                           <Trash2 size={14} />
-                                                        </button>
+                                                        </ConfirmButton>
                                                       </form>
                                                     )
                                                   }

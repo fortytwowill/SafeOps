@@ -120,6 +120,7 @@ async function claimDueSchedules(tx: Database, now: Date): Promise<ClaimedRun[]>
         occurrence,
         schedule.timezone,
         previous?.windowEnd ?? null,
+        schedule.cadence,
       )
       const base = {
         tenantId: schedule.tenantId,

@@ -134,6 +134,43 @@ describe('lintWorkerTriggerCompatibility', () => {
     )
   })
 
+  it('rejects spreadsheet attachments for worker email triggers', () => {
+    expect(
+      lintWorkerTriggerCompatibility(
+        graphWith({
+          kind: 'action',
+          action: {
+            action: 'send_email',
+            to: [{ type: 'role', role: 'safety_manager' }],
+            spreadsheetAttachments: [{ templateAttachmentId: 'template-1' }],
+          },
+        }),
+      ),
+    ).toContain(
+      'Trigger trigger: "scheduled" can only send inline email-channel messages without attachments.',
+    )
+  })
+
+  it.each(['sms', 'in_app'] as const)(
+    'rejects the %s channel for scheduled send_email actions',
+    (channel) => {
+      expect(
+        lintWorkerTriggerCompatibility(
+          graphWith({
+            kind: 'action',
+            action: {
+              action: 'send_email',
+              to: [{ type: 'role', role: 'safety_manager' }],
+              channel,
+            },
+          }),
+        ),
+      ).toContain(
+        'Trigger trigger: "scheduled" can only send inline email-channel messages without attachments.',
+      )
+    },
+  )
+
   it('rejects template/pdf email modes for worker triggers', () => {
     expect(
       lintWorkerTriggerCompatibility(
@@ -148,7 +185,7 @@ describe('lintWorkerTriggerCompatibility', () => {
         }),
       ),
     ).toContain(
-      'Trigger trigger: "scheduled" can only send inline worker emails without PDF attachments.',
+      'Trigger trigger: "scheduled" can only send inline email-channel messages without attachments.',
     )
   })
 })

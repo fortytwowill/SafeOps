@@ -8,6 +8,13 @@ import {
   type DomainWebCommand,
 } from '@beaconhs/db/schema'
 
+export function domainEventPayloadsEqual(
+  existing: DomainEventPayload,
+  incoming: DomainEventPayload,
+): boolean {
+  return isDeepStrictEqual(existing, JSON.parse(JSON.stringify(incoming)))
+}
+
 export type RecordDomainEventInput = {
   tenantId: string
   eventType: string
@@ -130,7 +137,7 @@ export async function recordDomainEvent(
     !existing ||
     existing.eventType !== input.eventType ||
     existing.subjectId !== input.subjectId ||
-    !isDeepStrictEqual(existing.payload, JSON.parse(JSON.stringify(input.payload)))
+    !domainEventPayloadsEqual(existing.payload, input.payload)
   ) {
     throw new Error('Domain event deduplication key conflicts with another event')
   }

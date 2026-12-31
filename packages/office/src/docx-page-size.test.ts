@@ -114,6 +114,13 @@ describe('setDocxPageSize', () => {
     const docx = await makeDocx(LETTER)
     expect(await setDocxPageSize(docx, 'letter')).toBe(docx)
   })
+  it('rewrites every section when a later section has a different page size', async () => {
+    const docx = await makeDocx(`${LETTER}<w:sectPr>${A4}</w:sectPr>`)
+    const out = await setDocxPageSize(docx, 'letter')
+    const xml = await (await JSZip.loadAsync(out)).file('word/document.xml')!.async('string')
+    expect([...xml.matchAll(/<w:pgSz\b[^<>]*\/>/g)]).toHaveLength(2)
+    expect(xml.match(/w:w="12240"/g)).toHaveLength(2)
+  })
 
   it('refuses anything that is not a Word document', async () => {
     const zip = new JSZip()
@@ -170,6 +177,22 @@ describe('defaultRunSize', () => {
     expect(
       defaultRunSize(
         '<w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="24"/></w:rPr></w:rPrDefault></w:docDefaults>',
+      ),
+    ).toBe(24)
+  })
+
+  it('prefers the default paragraph style when both style and document defaults set a size', () => {
+    expect(
+      defaultRunSize(
+        '<w:styles><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="20"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1"><w:rPr><w:sz w:val="24"/></w:rPr></w:style></w:styles>',
+      ),
+    ).toBe(24)
+  })
+
+  it('uses the default paragraph style when document defaults omit run size', () => {
+    expect(
+      defaultRunSize(
+        '<w:styles><w:style w:type="paragraph" w:default="1"><w:rPr><w:sz w:val="24"/></w:rPr></w:style></w:styles>',
       ),
     ).toBe(24)
   })

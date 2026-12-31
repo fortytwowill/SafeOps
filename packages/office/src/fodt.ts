@@ -41,6 +41,13 @@ export function encodeEntities(s: string): string {
     .replace(/"/g, '&quot;')
 }
 
+function encodeText(s: string): string {
+  return encodeEntities(s)
+    .replace(/ {2,}/g, (spaces) => ` ${'<text:s/>'.repeat(spaces.length - 1)}`)
+    .replace(/\t/g, '<text:tab/>')
+    .replace(/\n/g, '<text:line-break/>')
+}
+
 function findMarkupEnd(xml: string, start: number): number {
   const terminated = (marker: string, from: number) => {
     const end = xml.indexOf(marker, from)
@@ -205,19 +212,26 @@ export function replaceTextInFodt(
       const start = end
       end += text.length
       let edited = ''
+      let updatedText = ''
       let kept = start
       while (next < matches.length && matches[next]! < end) {
         const at = matches[next]!
         const matchEnd = at + edit.find.length
         // The replacement goes into the first token the match covers.
-        if (at >= start) edited += stream.slice(kept, at) + edit.replace
+        if (at >= start) {
+          const prefix = stream.slice(kept, at)
+          edited += encodeEntities(prefix) + encodeText(edit.replace)
+          updatedText += prefix + edit.replace
+        }
         kept = Math.min(matchEnd, end)
         if (matchEnd > end) break
         next += 1
       }
       if (kept === start) continue
-      edited += stream.slice(kept, end)
-      tokens[i] = { kind: 'text', raw: encodeEntities(edited), text: edited }
+      const remainder = stream.slice(kept, end)
+      edited += encodeEntities(remainder)
+      updatedText += remainder
+      tokens[i] = { kind: 'text', raw: edited, text: updatedText }
     }
     results.push({ find: edit.find, count: matches.length })
   }

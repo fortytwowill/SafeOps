@@ -68,6 +68,29 @@ describe('replaceTextInFodt', () => {
     expect(out).not.toContain('<text:tab/>')
     expect(out).not.toContain('<text:line-break/>')
   })
+  it('preserves source whitespace while encoding replacement spaces structurally', () => {
+    const fodt = wrap('<text:p>left\\t  middle right</text:p>')
+    const { fodt: out } = replaceTextInFodt(fodt, [{ find: 'middle', replace: 'new  text' }])
+    expect(out).toContain('left\\t  new <text:s/>text right')
+  })
+
+  it('does not convert untouched source tabs or line breaks into FODT elements', () => {
+    const sourceWhitespace = String.fromCharCode(9, 10)
+    const fodt = wrap(`<text:p>before${sourceWhitespace}find after</text:p>`)
+    const { fodt: out } = replaceTextInFodt(fodt, [{ find: 'find', replace: 'new  text' }])
+    expect(out).toContain(`before${sourceWhitespace}new <text:s/>text after`)
+    expect(out).not.toContain('<text:tab/>')
+    expect(out).not.toContain('<text:line-break/>')
+  })
+
+  it('serializes replacement tabs and line breaks as FODT whitespace elements', () => {
+    const fodt = wrap('<text:p>START END</text:p>')
+    const { fodt: out } = replaceTextInFodt(fodt, [
+      { find: 'START END', replace: 'START\tEND\nNEXT' },
+    ])
+    expect(out).toContain('START<text:tab/>END<text:line-break/>NEXT')
+    expect(out).not.toContain('START\tEND\nNEXT')
+  })
 
   it('decodes entities in the source and re-encodes the replacement', () => {
     const fodt = wrap('<text:p>Safety &amp; Health rules</text:p>')

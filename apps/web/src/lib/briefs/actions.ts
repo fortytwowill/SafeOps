@@ -571,7 +571,13 @@ export async function runBriefScheduleNow(input: {
       const { schedule, brief } = row
       if (brief.status !== 'active')
         throw new BriefValidationError('Restore the brief before running it.')
-      const window = resolveBriefWindow(schedule.window, now, schedule.timezone, schedule.lastRunAt)
+      const window = resolveBriefWindow(
+        schedule.window,
+        now,
+        schedule.timezone,
+        schedule.lastRunAt,
+        schedule.cadence,
+      )
       const delivery: BriefRunDelivery = {
         userIds: schedule.recipientUserIds,
         groupIds: schedule.recipientGroupIds,

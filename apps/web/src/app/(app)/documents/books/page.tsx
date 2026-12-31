@@ -109,10 +109,13 @@ export default async function DocumentBooksPage({
             .select({ bookId: documentBookItems.bookId, c: count() })
             .from(documentBookItems)
             .where(
-              sql`${documentBookItems.bookId} IN (${sql.join(
-                data.map((r) => sql`${r.book.id}::uuid`),
-                sql`, `,
-              )})`,
+              and(
+                eq(documentBookItems.kind, 'document'),
+                sql`${documentBookItems.bookId} IN (${sql.join(
+                  data.map((r) => sql`${r.book.id}::uuid`),
+                  sql`, `,
+                )})`,
+              ),
             )
             .groupBy(documentBookItems.bookId)
     return {

@@ -95,7 +95,12 @@ export async function setDocxPageSize(docx: Buffer, size: DocxPageSize): Promise
   const { zip, read } = await openDocx(docx)
   const documentXml = await read('word/document.xml')
   if (documentXml === null) throw new Error('Not a Word document: word/document.xml is missing')
-  if (readDocxPageSize(documentXml) === size) return docx
+  const sectionSizes = [...documentXml.matchAll(/<w:pgSz\b[^<>]*\/>/g)].map((match) =>
+    readDocxPageSize(match[0]),
+  )
+  if (sectionSizes.length > 0 && sectionSizes.every((sectionSize) => sectionSize === size)) {
+    return docx
+  }
 
   const rewritten = clampMarginsInDocumentXml(setPageSizeInDocumentXml(documentXml, size), size)
   zip.file('word/document.xml', rewritten)
@@ -139,6 +144,12 @@ const WORD_DEFAULT_HALF_POINTS = 20
 /** The size a run inherits when it declares none, from `w:docDefaults`. */
 export function defaultRunSize(stylesXml: string | null): number {
   if (!stylesXml) return WORD_DEFAULT_HALF_POINTS
+  const defaultParagraph = xmlElements(stylesXml, 'w:style').find(
+    (style) => /\bw:type="paragraph"/.test(style) && /\bw:default="1"/.test(style),
+  )
+  const paragraphRun = xmlElements(defaultParagraph ?? '', 'w:rPr')[0]
+  const paragraphSize = Number(/<w:sz w:val="(\d+)"/.exec(paragraphRun ?? '')?.[1] ?? NaN)
+  if (Number.isFinite(paragraphSize) && paragraphSize > 0) return paragraphSize
   const defaults = xmlElements(stylesXml, 'w:docDefaults')[0]
   const size = Number(/<w:sz w:val="(\d+)"/.exec(defaults ?? '')?.[1] ?? NaN)
   return Number.isFinite(size) && size > 0 ? size : WORD_DEFAULT_HALF_POINTS

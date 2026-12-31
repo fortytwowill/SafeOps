@@ -41,6 +41,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { requireModuleManage, assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAudit } from '@/lib/audit'
 import { ListPageLayout } from '@/components/page-layout'
+import { ConfirmButton } from '@/components/confirm-button'
 import { FilterChips } from '@/components/filter-bar'
 import { Pagination } from '@/components/pagination'
 import { SearchInput } from '@/components/search-input'
@@ -398,14 +399,16 @@ export default async function DocumentTypesPage({
                                 <TableCell>
                                   <form action={deleteType} className="inline">
                                     <input type="hidden" name="id" value={t.id} />
-                                    <Button
+                                    <ConfirmButton
                                       type="submit"
+                                      tone="danger"
                                       variant="ghost"
                                       size="sm"
                                       aria-label={tGenerated('m_12fda1066d2e96')}
+                                      message={tGenerated('m_12fda1066d2e96')}
                                     >
                                       <Trash2 size={14} className="text-red-500" />
-                                    </Button>
+                                    </ConfirmButton>
                                   </form>
                                 </TableCell>
                               </TableRow>

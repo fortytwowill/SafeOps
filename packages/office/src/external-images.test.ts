@@ -33,6 +33,28 @@ describe('findExternalImages', () => {
     const refs = await findExternalImages(await makeDocx())
     expect(refs).toEqual([{ relsPath: 'word/_rels/document.xml.rels', id: 'rId7', url: AZURE }])
   })
+  it('leaves invalid numeric and nested numeric entities undecoded', async () => {
+    const zip = await JSZip.loadAsync(await makeDocx())
+    const rels = await zip.file('word/_rels/document.xml.rels')!.async('string')
+    zip.file(
+      'word/_rels/document.xml.rels',
+      rels.replace(AZURE, 'https://legacy.example/a?x=&amp;#99999999;&amp;#38;amp;'),
+    )
+    const refs = await findExternalImages(await zip.generateAsync({ type: 'nodebuffer' }))
+    expect(refs[0]?.url).toBe('https://legacy.example/a?x=&#99999999;&#38;amp;')
+  })
+
+  it('decodes numeric and nested XML entities in relationship URLs', async () => {
+    const zip = await JSZip.loadAsync(await makeDocx())
+    const rels = await zip.file('word/_rels/document.xml.rels')!.async('string')
+    zip.file(
+      'word/_rels/document.xml.rels',
+      rels.replace(AZURE, 'https://legacy.example/a?x=1&amp;y=&#x32;&#50;'),
+    )
+    const docx = await zip.generateAsync({ type: 'nodebuffer' })
+    const refs = await findExternalImages(docx)
+    expect(refs[0]?.url).toBe('https://legacy.example/a?x=1&y=22')
+  })
 })
 
 describe('embedExternalImages', () => {

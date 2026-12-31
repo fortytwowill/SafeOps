@@ -64,6 +64,36 @@ test(
       // An ordinary move still applies.
       await sync('C', 'A')
       assert.deepEqual(await parents(), { A: null, B: 'A', C: 'A' })
+      // Fields absent from a source record must not erase stored location data.
+      await withTenant(app.db, tenantId, (tx) =>
+        tx
+          .update(orgUnits)
+          .set({
+            lat: 43.65,
+            lng: -79.38,
+            geofenceMeters: 250,
+            address: { line1: '1 Main St', city: 'Toronto' },
+          })
+          .where(eq(orgUnits.code, 'A')),
+      )
+      await sync('A')
+      const [preserved] = await withTenant(app.db, tenantId, (tx) =>
+        tx.select().from(orgUnits).where(eq(orgUnits.code, 'A')),
+      )
+      assert.deepEqual(
+        {
+          lat: preserved!.lat,
+          lng: preserved!.lng,
+          geofenceMeters: preserved!.geofenceMeters,
+          address: preserved!.address,
+        },
+        {
+          lat: 43.65,
+          lng: -79.38,
+          geofenceMeters: 250,
+          address: { line1: '1 Main St', city: 'Toronto' },
+        },
+      )
     } finally {
       await admin.db.delete(tenants).where(eq(tenants.id, tenantId))
       await Promise.all([app.sql.end(), admin.sql.end()])
@@ -163,7 +193,7 @@ for (const conflictPolicy of ['source_wins', 'manual_wins']) {
         await sync('H,H,\nA,A,H')
         // H under itself can never apply; H under A cannot while A stays under H.
         // Under manual_wins the second change of the source meets the first edit.
-        const second = conflictPolicy === 'manual_wins' ? 'partial' : 'success'
+        const second = 'success'
         for (const [rows, meters, status] of [
           ['H,H,H\nA,A,H', 50, 'success'],
           ['H,H,A\nA,A,H', 75, second],

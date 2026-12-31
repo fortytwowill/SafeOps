@@ -202,9 +202,25 @@ export const journalsSource: BriefSourceDefinition<JournalParams> = {
           gte(journalEntries.createdAt, priorStart),
           lt(journalEntries.createdAt, window.start),
           journalScopeWhere(ctx, ctx.personId),
+          params.definitions.length > 0
+            ? inArray(journalEntries.definition, params.definitions)
+            : undefined,
+          params.siteIds.length > 0
+            ? inArray(journalEntries.siteOrgUnitId, params.siteIds)
+            : undefined,
           scope.departmentId ? eq(people.departmentId, scope.departmentId) : undefined,
           params.departmentIds.length > 0
             ? inArray(people.departmentId, params.departmentIds)
+            : undefined,
+          params.authorPersonIds.length + params.authorEmployeeNos.length > 0
+            ? or(
+                ...(params.authorPersonIds.length > 0
+                  ? [inArray(people.id, params.authorPersonIds)]
+                  : []),
+                ...(params.authorEmployeeNos.length > 0
+                  ? [inArray(people.employeeNo, params.authorEmployeeNos)]
+                  : []),
+              )
             : undefined,
         ),
       )

@@ -81,9 +81,11 @@ export async function assertXlsxLoadable(bytes: Buffer): Promise<void> {
         case 'dataValidation':
           for (const ref of (attribute.sqref ?? '').split(/\s+/)) chargeRange(rangeCells(ref))
           return
-        case 'col':
+        case 'col': {
           // ExcelJS builds an object for every column up to `max`.
-          return chargeRange(Number.parseInt(attribute.max ?? '', 10) || 0)
+          const max = Number.parseInt(attribute.max ?? '', 10)
+          return chargeRange(Number.isFinite(max) ? Math.max(0, max) : 0)
+        }
         case 'row':
           if (Number.parseInt(attribute.r ?? '', 10) > MAX_ROWS) throw new Error(TOO_LARGE)
       }

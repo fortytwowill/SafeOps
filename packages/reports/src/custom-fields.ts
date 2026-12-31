@@ -77,6 +77,7 @@ async function loadEnumOptionsByColumn(
 
 const TABLE_TO_KIND: Record<string, 'equipment' | 'ppe' | 'person' | 'location'> = {
   equipment_items: 'equipment',
+  report_equipment_items: 'equipment',
   ppe_items: 'ppe',
   report_ppe_items: 'ppe',
   people: 'person',
