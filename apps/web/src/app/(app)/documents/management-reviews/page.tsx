@@ -100,8 +100,8 @@ export default async function ManagementReviewsPage({
           documentsReviewedCount: sql<number>`(
             select count(*)::int
             from ${documentManagementReviewDocuments}
-            where ${documentManagementReviewDocuments.tenantId} = ${documentManagementReviews.tenantId}
-              and ${documentManagementReviewDocuments.managementReviewId} = ${documentManagementReviews.id}
+            where ${documentManagementReviewDocuments.tenantId} = ${documentManagementReviews}."tenant_id"
+              and ${documentManagementReviewDocuments.managementReviewId} = ${documentManagementReviews}."id"
           )`,
         })
         .from(documentManagementReviews)
