@@ -23,11 +23,12 @@ export function feedbackToolPartsFromResult(result: {
       for (const item of step.content) {
         if (!item || typeof item !== 'object') continue
         const type = typeof item.type === 'string' ? item.type : ''
-        if (type !== 'tool-result' && !type.startsWith('tool-')) continue
+        // A call without a result is not an outcome.
+        if (!type.startsWith('tool-') || type === 'tool-call') continue
         parts.push({
           type,
           toolName: item.toolName,
-          state: 'output-available',
+          state: type === 'tool-error' ? 'output-error' : 'output-available',
           output: item.output,
         })
       }

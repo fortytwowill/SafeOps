@@ -110,6 +110,16 @@ describe('atomic corrective action resolution', () => {
     expect((await resolveCorrectiveActionInTx(db.tx, ctx, 'action-a', {})).ok).toBe(false)
     expect(db.updates).toHaveLength(1)
   })
+  it('keeps new notes on an action already awaiting verification, without re-announcing it', async () => {
+    const d = database({ status: 'pending_verification', verificationRequired: true })
+    await resolveCorrectiveActionInTx(d.tx, ctx, d.ca.id, {
+      notes: 'Second look',
+      allowPendingVerification: true,
+    })
+    expect(d.steps).toHaveLength(1)
+    expect(mocks.event).not.toHaveBeenCalled()
+  })
+
   it('requires verification instead of manufacturing a sign-off', async () => {
     const db = database({ verificationRequired: true })
     expect((await resolveCorrectiveActionInTx(db.tx, ctx, 'action-a', {})).ok).toBe(false)

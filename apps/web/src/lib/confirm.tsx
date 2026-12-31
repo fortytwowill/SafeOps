@@ -81,8 +81,8 @@ export function ConfirmRoot() {
   React.useEffect(() => {
     if (!req) return
     function onKey(e: KeyboardEvent) {
+      // Enter belongs to the focused button (the confirm button takes focus).
       if (e.key === 'Escape') settle(false)
-      if (e.key === 'Enter') settle(true)
     }
     document.addEventListener('keydown', onKey)
     const prev = document.body.style.overflow

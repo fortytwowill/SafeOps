@@ -31,4 +31,18 @@ describe('feedbackToolPartsFromResult', () => {
       help: [],
     })
   })
+
+  it('does not report a tool call or a tool error as an output', () => {
+    const parts = feedbackToolPartsFromResult({
+      steps: [
+        {
+          content: [
+            { type: 'tool-call', toolName: 'submit_issue' },
+            { type: 'tool-error', toolName: 'submit_issue' },
+          ],
+        },
+      ],
+    })
+    expect(parts.map((part) => part.state)).toEqual(['output-error'])
+  })
 })

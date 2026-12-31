@@ -151,3 +151,14 @@ it('does not hand a schedule to a member someone is impersonating', async () => 
   ).toMatchObject({ ok: false, error: expect.stringMatching(/blocked while impersonating/) })
   expect(await runAs(scheduleId)).toBe(otherMemberId)
 })
+
+it('does not resume a schedule on an archived brief', async () => {
+  as('briefs.manage')
+  const { scheduleId } = await ownersSchedule()
+  await setBriefScheduleActive({ id: scheduleId, active: false })
+  await admin.db.update(briefs).set({ status: 'archived' }).where(eq(briefs.tenantId, tenantId))
+  expect(await setBriefScheduleActive({ id: scheduleId, active: true })).toEqual({
+    ok: false,
+    error: 'Restore the brief before scheduling it.',
+  })
+})

@@ -82,7 +82,9 @@ export async function resolveCorrectiveActionInTx(
     return { ok: false, error: 'Verification is required before closing this action.' }
   }
   const status = pending ? 'pending_verification' : 'closed'
-  if (ca.status === status) return { ok: true }
+  // Already in the target status: still keep any new notes or cost.
+  const unchanged = ca.status === status
+  if (unchanged && !options.notes?.trim() && options.costImpact === undefined) return { ok: true }
   const now = new Date()
   const patch = {
     status,
@@ -109,33 +111,35 @@ export async function resolveCorrectiveActionInTx(
       entityOrder: order?.n ?? 1,
     })
   }
-  await recordDomainEvent(tx, {
-    tenantId: ctx.tenantId,
-    eventType: pending ? 'corrective_action.pending_verification' : 'corrective_action.closed',
-    subjectId: caId,
-    dedupKey: `corrective_action.${status}:${caId}:${now.toISOString()}`,
-    payload: {
-      ...(!pending
-        ? {
-            notification: { kind: 'corrective_action_completed' as const, caId },
-            integration: correctiveActionClosedEvent(ctx.tenantId, {
-              id: caId,
-              reference: ca.reference,
-              title: ca.title,
-              status,
-              severity: ca.severity,
-              closedAt: now,
-            }),
-          }
-        : {}),
-      web: moduleFlowCommand(ctx, {
-        subjectId: caId,
-        moduleKey: 'corrective-actions',
-        event: 'status_change',
-        toStatus: status,
-      }),
-    },
-  })
+  if (!unchanged) {
+    await recordDomainEvent(tx, {
+      tenantId: ctx.tenantId,
+      eventType: pending ? 'corrective_action.pending_verification' : 'corrective_action.closed',
+      subjectId: caId,
+      dedupKey: `corrective_action.${status}:${caId}:${now.toISOString()}`,
+      payload: {
+        ...(!pending
+          ? {
+              notification: { kind: 'corrective_action_completed' as const, caId },
+              integration: correctiveActionClosedEvent(ctx.tenantId, {
+                id: caId,
+                reference: ca.reference,
+                title: ca.title,
+                status,
+                severity: ca.severity,
+                closedAt: now,
+              }),
+            }
+          : {}),
+        web: moduleFlowCommand(ctx, {
+          subjectId: caId,
+          moduleKey: 'corrective-actions',
+          event: 'status_change',
+          toStatus: status,
+        }),
+      },
+    })
+  }
   await recordAuditInTransaction(tx, ctx, {
     entityType: 'corrective_action',
     entityId: caId,
