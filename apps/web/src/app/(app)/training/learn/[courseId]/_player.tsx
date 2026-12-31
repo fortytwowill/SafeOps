@@ -282,12 +282,11 @@ export function CoursePlayer({
                       <GeneratedValue
                         value={
                           issuesRecord ? (
-                            <GeneratedText
-                              id="m_003ccddc696440"
-                              values={{
-                                value0: certificateRecordId ? ' and a certificate issued' : '',
-                              }}
-                            />
+                            certificateRecordId ? (
+                              <GeneratedText id="m_09fc2642752a8e" />
+                            ) : (
+                              <GeneratedText id="m_003ccddc696440" values={{ value0: '' }} />
+                            )
                           ) : (
                             <GeneratedText id="m_072634cb24ed16" />
                           )

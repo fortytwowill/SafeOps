@@ -75,15 +75,20 @@ export function EquipmentKioskClient(props: { tenantId: string; tenantName: stri
       return
     }
     start(async () => {
-      const res = await unlockEquipmentKiosk({ tenantId, pin: candidate })
-      if (!res.ok) {
-        setError(tGeneratedValue(res.error))
+      try {
+        const res = await unlockEquipmentKiosk({ tenantId, pin: candidate })
+        if (!res.ok) {
+          setError(tGeneratedValue(res.error))
+          setConfig(null)
+          return
+        }
+        setConfig(res.config)
+        setPin(candidate)
+        setPinInput('')
+      } catch {
+        setError(tGenerated('m_000ecdd0f0625c'))
         setConfig(null)
-        return
       }
-      setConfig(res.config)
-      setPin(candidate)
-      setPinInput('')
     })
   }
 

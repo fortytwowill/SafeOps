@@ -61,7 +61,7 @@ import {
 } from '@/lib/offline-drafts/offline-record'
 import { deleteSkillType } from '../_actions'
 import { ConfirmButton } from '@/components/confirm-button'
-import { enabledCredentialOutputs } from '@/lib/credential-designs'
+import { normalizeCredentialOutputs } from '@/lib/credential-designs'
 import { activePeopleWhere } from '@beaconhs/db'
 import { FilterChips } from '@/components/filter-bar'
 import { Pagination } from '@/components/pagination'
@@ -231,7 +231,7 @@ export default async function SkillTypeDetailPage({
       .where(eq(tenants.id, ctx.tenantId))
       .limit(1)
     return {
-      outputs: enabledCredentialOutputs(tenant?.settings),
+      outputs: normalizeCredentialOutputs(tenant?.settings),
       ...row,
       holders,
       holderCount: Number(holderSummary?.total ?? 0),

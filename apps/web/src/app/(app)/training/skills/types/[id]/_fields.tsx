@@ -80,7 +80,7 @@ function CredentialOutputsField({
           <input
             type="checkbox"
             checked={ids.includes(output.id)}
-            disabled={f.paused}
+            disabled={f.paused || (!output.enabled && !ids.includes(output.id))}
             className="h-4 w-4 accent-teal-600"
             onChange={(event) =>
               f.commit(
