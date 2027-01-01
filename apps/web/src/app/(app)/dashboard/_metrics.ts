@@ -554,6 +554,7 @@ export async function loadDashboardMetrics(
       .where(
         and(
           isNull(incidents.deletedAt),
+          eq(incidents.isDraft, false),
           gte(incidents.occurredAt, twentyFourMonthsAgo),
           inArray(incidents.severity, ['medical_aid', 'lost_time', 'fatality']),
         ),
@@ -569,6 +570,7 @@ export async function loadDashboardMetrics(
       .where(
         and(
           isNull(incidents.deletedAt),
+          eq(incidents.isDraft, false),
           gte(incidents.occurredAt, twentyFourMonthsAgo),
           sql`(${incidents.severity} IN ('medical_aid', 'lost_time', 'fatality') AND (${incidents.lostTime} IS TRUE OR ${incidents.modifiedDuty} IS TRUE OR EXISTS (
             SELECT 1 FROM incident_lost_time_events lte

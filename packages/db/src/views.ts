@@ -266,7 +266,7 @@ export const REPORT_VIEWS_SQL: string[] = [
           WHERE lte.tenant_id = incidents.tenant_id AND lte.incident_id = incidents.id
             AND lte.status IN ('off_work', 'restricted_duty')
         ))) AS dart_count
-     FROM incidents WHERE deleted_at IS NULL
+     FROM incidents WHERE deleted_at IS NULL AND is_draft IS FALSE
      GROUP BY 1, 2
    ),
    hrs AS (

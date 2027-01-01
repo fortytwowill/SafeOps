@@ -507,8 +507,9 @@ export const BUILTIN_QUERIES: Record<
     },
   },
   // DART = lost-time/restricted incidents ÷ hours worked × 200000 (OSHA), trailing
-  // year. Same view-free cross-source shape as TRIR; numerator = incidents with
-  // lost_time, modified duty, or an off-work/restricted-duty timeline event.
+  // year. Same view-free cross-source shape as TRIR. Numerator = non-draft recordable
+  // incidents (medical_aid, lost_time, fatality) with lost_time, modified duty, or an
+  // off-work/restricted-duty timeline event; DART is a subset of recordable.
   'chart-dart': {
     vizType: 'scalar',
     vizSettings: { valueField: 'dart', decimals: 2 },
