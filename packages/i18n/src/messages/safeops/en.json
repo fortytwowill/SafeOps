@@ -1871,7 +1871,9 @@
     "chooseName": "Choose your name",
     "yourName": "Your name",
     "searchNameHelp": "Type your name, employee number, or job title…",
-    "chooseCrew": "Choose a crew"
+    "chooseCrew": "Choose a crew",
+    "pinRateLimited": "Too many PIN attempts. Try again in {seconds} seconds.",
+    "pinUnavailable": "The kiosk is temporarily unavailable. Try again in a minute."
   },
   "Account": {
     "languageHelp": "Your selection applies only in this tenant. Choose the tenant default to inherit future changes.",
@@ -1884,7 +1886,13 @@
     "accountNotFound": "Your account could not be found."
   },
   "EquipmentKiosk": {
-    "enterPinError": "Enter the kiosk PIN to continue"
+    "enterPinError": "Enter the kiosk PIN to continue",
+    "pinRateLimited": "Too many PIN attempts. Try again in {seconds} seconds.",
+    "pinUnavailable": "The kiosk is temporarily unavailable. Try again in a minute.",
+    "invalidPin": "Invalid PIN",
+    "invalidRequest": "Invalid kiosk request",
+    "workspaceUnavailable": "Workspace unavailable",
+    "kioskNotEnabled": "The kiosk is not enabled for this workspace."
   },
   "StatusLabels": {
     "a4": "a4",

@@ -165,3 +165,76 @@ describe('read-only form review', () => {
     },
   )
 })
+
+describe('number stepper', () => {
+  const numberSchema: FormSchemaV1 = {
+    schemaVersion: 1,
+    title: { en: 'Quantities' },
+    tabs: [{ id: 'one', title: { en: 'Only tab' } }],
+    sections: [
+      {
+        id: 'only',
+        step: 'start',
+        tabId: 'one',
+        title: { en: 'Only section' },
+        fields: [
+          {
+            id: 'qty',
+            type: 'number',
+            label: { en: 'Quantity' },
+            config: { min: 0, step: 1 },
+          },
+        ],
+      },
+    ],
+    workflow: {
+      steps: [{ key: 'start', title: { en: 'Start' }, assignee: { type: 'role', role: 'worker' } }],
+    },
+  }
+  const setInput = (input: HTMLInputElement, value: string) => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    setter.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  async function renderNumberForm(initialValues: Record<string, unknown>) {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    dispose = async () => {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+    await act(async () =>
+      root.render(
+        <FormRenderer
+          templateId="template"
+          templateName="Quantities"
+          version={1}
+          schema={numberSchema}
+          people={[]}
+          entitiesByField={{}}
+          currentUser={{ personId: null, name: null }}
+          initialValues={initialValues}
+        />,
+      ),
+    )
+    const input = container.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!
+    return { input, row: input.closest('.flex.items-stretch')! }
+  }
+
+  it('keeps a decimal typed one key at a time', async () => {
+    const { input } = await renderNumberForm({})
+    for (const key of ['1', '.', '0', '5']) {
+      await act(async () => setInput(input, input.value + key))
+    }
+    expect(input.value).toBe('1.05')
+  })
+
+  it('shows 0 after stepping an empty field down to its minimum', async () => {
+    const { input, row } = await renderNumberForm({})
+    const minus = row.querySelectorAll('button')[0]!
+    await act(async () => minus.click())
+    expect(input.value).toBe('0')
+  })
+})
