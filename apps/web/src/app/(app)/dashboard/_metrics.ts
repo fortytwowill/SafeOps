@@ -517,7 +517,8 @@ export async function loadDashboardMetrics(
         personalKm: sql<number>`COALESCE(SUM(${truckLogEntries.personalKm}), 0)::int`,
         totalKm: sql<number>`COALESCE(SUM(CASE
           WHEN ${truckLogEntries.kmDriven} IS NOT NULL THEN ${truckLogEntries.kmDriven}
-          WHEN ${truckLogEntries.businessKm} IS NOT NULL OR ${truckLogEntries.personalKm} IS NOT NULL
+          WHEN ${truckLogEntries.entryMode} = 'destination'
+            AND (${truckLogEntries.businessKm} IS NOT NULL OR ${truckLogEntries.personalKm} IS NOT NULL)
             THEN COALESCE(${truckLogEntries.businessKm}, 0) + COALESCE(${truckLogEntries.personalKm}, 0)
           WHEN ${truckLogEntries.startOdometer} IS NOT NULL AND ${truckLogEntries.endOdometer} IS NOT NULL
             THEN GREATEST(${truckLogEntries.endOdometer} - ${truckLogEntries.startOdometer}, 0)
@@ -569,7 +570,11 @@ export async function loadDashboardMetrics(
         and(
           isNull(incidents.deletedAt),
           gte(incidents.occurredAt, twentyFourMonthsAgo),
-          eq(incidents.lostTime, true),
+          sql`(${incidents.lostTime} IS TRUE OR EXISTS (
+            SELECT 1 FROM incident_lost_time_events lte
+            WHERE lte.tenant_id = ${incidents.tenantId} AND lte.incident_id = ${incidents.id}
+              AND lte.status IN ('off_work', 'restricted_duty')
+          ))`,
         ),
       )
       .groupBy(sql`to_char(${incidents.occurredAt}, 'YYYY-MM')`)

@@ -507,8 +507,8 @@ export const BUILTIN_QUERIES: Record<
     },
   },
   // DART = lost-time/restricted incidents ÷ hours worked × 200000 (OSHA), trailing
-  // year. Same view-free cross-source shape as TRIR; numerator = lost_time or
-  // modified_duty incidents.
+  // year. Same view-free cross-source shape as TRIR; numerator = incidents with
+  // lost_time or an off-work/restricted-duty timeline event.
   'chart-dart': {
     vizType: 'scalar',
     vizSettings: { valueField: 'dart', decimals: 2 },
@@ -531,11 +531,8 @@ export const BUILTIN_QUERIES: Record<
               fn: 'count',
               alias: 'd',
               filter: {
-                combinator: 'or',
-                rules: [
-                  { field: 'lost_time', op: 'is_true' },
-                  { field: 'modified_duty', op: 'is_true' },
-                ],
+                combinator: 'and',
+                rules: [{ field: 'dart_eligible', op: 'is_true' }],
               },
             },
             { kind: 'calc', alias: 'dart', numerator: 'd', denominator: 'hrs', multiplier: 200000 },

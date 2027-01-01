@@ -19,6 +19,8 @@ import { ImpersonationBanner } from './impersonation-banner'
 import { AppScrollReset } from './app-scroll-reset'
 import { DeploymentUpdateBanner } from './deployment-update-banner'
 import { BugReportFooter, BugReportMenuItem } from './bug-report'
+import { ThemeToggle } from './theme-toggle'
+import { HeaderLanguagePicker } from './header-language-picker'
 
 type Ctx = {
   isSuperAdmin: boolean
@@ -40,6 +42,8 @@ export function AppShell({
   canUseAssistant = false,
   canUseFeedback = false,
   canReportBug = false,
+  canChangeLanguage = false,
+  enabledLocales = [],
   appVersion = 'dev',
   locale = 'en',
   children,
@@ -67,6 +71,10 @@ export function AppShell({
   canUseFeedback?: boolean
   /** Whether to show Report a bug (feedback.use, BUG_REPORT_EMAIL set, platform email on). */
   canReportBug?: boolean
+  /** Whether the header language picker is editable (a tenant membership, not impersonating). */
+  canChangeLanguage?: boolean
+  /** The tenant's enabled languages, offered by the header picker and the phone account menu. */
+  enabledLocales?: readonly string[]
   appVersion?: string
   locale?: string
   children: React.ReactNode
@@ -120,6 +128,13 @@ export function AppShell({
               <GlobalSearch />
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-1.5 text-sm sm:gap-3 md:ml-0">
+              <div className="hidden items-center gap-1.5 md:flex">
+                <ThemeToggle />
+                <HeaderLanguagePicker
+                  enabledLocales={enabledLocales}
+                  canChange={canChangeLanguage}
+                />
+              </div>
               <GeneratedValue value={canUseAssistant ? <AssistantLauncher /> : null} />
               <GeneratedValue
                 value={
@@ -134,6 +149,8 @@ export function AppShell({
                 name={account.name}
                 email={account.email}
                 isSuperAdmin={ctx.isSuperAdmin}
+                enabledLocales={enabledLocales}
+                canChangeLanguage={canChangeLanguage}
               />
             </div>
           </header>

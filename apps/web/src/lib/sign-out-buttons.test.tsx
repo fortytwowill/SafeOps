@@ -9,7 +9,8 @@ vi.mock('@beaconhs/auth/client', () => ({ signOut: async () => void calls.push('
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: (to: string) => void calls.push(to) }),
 }))
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }))
+vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key, useLocale: () => 'en' }))
+vi.mock('@/app/(app)/account/actions', () => ({ setMyLanguage: vi.fn() }))
 vi.mock('@/i18n/generated', () => ({
   GeneratedText: ({ id }: { id: string }) => id,
   GeneratedValue: ({ value }: { value: ReactNode }) => value,

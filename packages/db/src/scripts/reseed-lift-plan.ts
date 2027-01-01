@@ -56,24 +56,26 @@ async function main() {
       }
 
       const nextVersion = (latest?.version ?? 0) + 1
-      await db.insert(s.formTemplateVersions).values({
-        tenantId: t.id,
-        templateId: tmpl.id,
-        version: nextVersion,
-        schema: LIFT_PLAN_TEMPLATE_SCHEMA,
-        publishedAt: new Date(),
-        publishedBy: null,
-        changelog: 'Recreate exact legacy Lift Plan form',
-      })
-      await db
-        .update(s.formTemplates)
-        .set({
-          name: LIFT_PLAN_TEMPLATE_NAME,
-          category: LIFT_PLAN_TEMPLATE_CATEGORY,
-          moduleBinding: LIFT_PLAN_TEMPLATE_MODULE_BINDING,
-          status: 'published',
+      await db.transaction(async (tx) => {
+        await tx.insert(s.formTemplateVersions).values({
+          tenantId: t.id,
+          templateId: tmpl.id,
+          version: nextVersion,
+          schema: LIFT_PLAN_TEMPLATE_SCHEMA,
+          publishedAt: new Date(),
+          publishedBy: null,
+          changelog: 'Recreate exact legacy Lift Plan form',
         })
-        .where(eq(s.formTemplates.id, tmpl.id))
+        await tx
+          .update(s.formTemplates)
+          .set({
+            name: LIFT_PLAN_TEMPLATE_NAME,
+            category: LIFT_PLAN_TEMPLATE_CATEGORY,
+            moduleBinding: LIFT_PLAN_TEMPLATE_MODULE_BINDING,
+            status: 'published',
+          })
+          .where(eq(s.formTemplates.id, tmpl.id))
+      })
       out.push({ tenantId: t.id, action: 'bumped', version: nextVersion })
     }
     console.log(JSON.stringify({ tenants: tenants.length, results: out }, null, 2))

@@ -31,7 +31,8 @@ function skillAdditionalFields(
 /** Distance of one `truck_log_entries tl` row, however it was entered. */
 const TRUCK_LOG_TOTAL_KM = `CASE
        WHEN tl.km_driven IS NOT NULL THEN tl.km_driven
-       WHEN tl.business_km IS NOT NULL OR tl.personal_km IS NOT NULL
+       WHEN tl.entry_mode = 'destination'
+         AND (tl.business_km IS NOT NULL OR tl.personal_km IS NOT NULL)
          THEN COALESCE(tl.business_km, 0) + COALESCE(tl.personal_km, 0)
        WHEN tl.start_odometer IS NOT NULL AND tl.end_odometer IS NOT NULL
          THEN GREATEST(tl.end_odometer - tl.start_odometer, 0)

@@ -1,7 +1,7 @@
 'use server'
 import { parseEquipmentAutosaveInput } from '@/lib/equipment/mutation-input'
 import { equipmentItems } from '@beaconhs/db/schema'
-import { pgError } from '@beaconhs/db'
+import { pgError, safeDbErrorMessage } from '@beaconhs/db'
 import { revalidatePath } from 'next/cache'
 import { and, eq, sql } from 'drizzle-orm'
 import { equipmentMeters, equipmentServicePlans } from '@beaconhs/db/schema'
@@ -38,9 +38,7 @@ export async function saveServicePlan(itemId: string, input: ServicePlanInput) {
       ok: false as const,
       error: pgError(error)
         ? 'Could not save maintenance. Check the selected values and try again.'
-        : error instanceof Error
-          ? error.message
-          : 'Could not save maintenance.',
+        : safeDbErrorMessage(error, 'Could not save maintenance.'),
     }
   }
 }
@@ -61,9 +59,7 @@ export async function recordServiceCompletion(input: Parameters<typeof completeS
       ok: false as const,
       error: pgError(error)
         ? 'Could not record maintenance. Check the selected values and try again.'
-        : error instanceof Error
-          ? error.message
-          : 'Could not record maintenance.',
+        : safeDbErrorMessage(error, 'Could not record maintenance.'),
     }
   }
 }
@@ -170,9 +166,7 @@ export async function saveEquipmentMeter(input: {
       ok: false as const,
       error: pgError(error)
         ? 'Could not save counter. Check the selected values and try again.'
-        : error instanceof Error
-          ? error.message
-          : 'Could not save counter.',
+        : safeDbErrorMessage(error, 'Could not save counter.'),
     }
   }
 }
