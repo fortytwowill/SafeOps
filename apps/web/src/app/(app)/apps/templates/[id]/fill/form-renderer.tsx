@@ -2684,7 +2684,9 @@ function NumberStepper({
   const step = c.step ?? 1
   const [text, setText] = useState(() => (value == null ? '' : String(value)))
   useEffect(() => {
-    setText((prev) => (Number(prev) === value ? prev : value == null ? '' : String(value)))
+    setText((prev) =>
+      prev !== '' && Number(prev) === value ? prev : value == null ? '' : String(value),
+    )
   }, [value])
   const num =
     typeof value === 'number'

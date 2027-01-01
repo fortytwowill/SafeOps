@@ -267,19 +267,11 @@
     "workspaceUnavailable": "Espace de travail indisponible",
     "pinNotConfigured": "Le NIP de la borne n’est pas configuré pour cet espace de travail.",
     "invalidPin": "NIP invalide",
-    "invalidRequest": "Demande de borne invalide",
-    "pinRateLimited": "Trop de tentatives de NIP. Réessayez dans {seconds} secondes.",
-    "pinUnavailable": "La borne est momentanément indisponible. Réessayez dans une minute."
+    "invalidRequest": "Demande de borne invalide"
   },
   "EquipmentKiosk": {
     "pinPrompt": "Borne d’équipement · entrez le NIP pour déverrouiller",
     "enterPinError": "Entrez le NIP de la borne pour continuer",
-    "pinRateLimited": "Trop de tentatives de NIP. Réessayez dans {seconds} secondes.",
-    "pinUnavailable": "La borne est temporairement indisponible. Réessayez dans une minute.",
-    "invalidPin": "NIP non valide",
-    "invalidRequest": "Demande de borne non valide",
-    "workspaceUnavailable": "Espace de travail indisponible",
-    "kioskNotEnabled": "La borne n’est pas activée pour cet espace de travail.",
     "checking": "Vérification…",
     "unlock": "Déverrouiller la borne"
   },

@@ -103,7 +103,8 @@ export async function scanEscalations(): Promise<EscalationScanResult> {
                   eq(notifications.type, 'compliance.escalation'),
                   sql`${notifications.data}->>'obligationId' = ${r.obligationId}`,
                   sql`${notifications.data}->>'subjectKey' = ${r.subjectKey}`,
-                  sql`${notifications.data}->>'dueOn' = ${r.dueOn}`,
+                  // Rows sent before dueOn was stored count as sent only if created on or after this due date (UTC).
+                  sql`(${notifications.data}->>'dueOn' = ${r.dueOn} OR (${notifications.data}->>'dueOn' IS NULL AND ${notifications.occurredAt} >= (CAST(${r.dueOn} AS timestamp) AT TIME ZONE 'UTC')))`,
                   sql`${notifications.data}->>'step' = ${String(step)}`,
                 ),
               )

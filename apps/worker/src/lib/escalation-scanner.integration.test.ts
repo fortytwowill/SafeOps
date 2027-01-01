@@ -103,6 +103,54 @@ afterAll(async () => {
   await Promise.all(state.pools.map((pool) => pool.end()))
 })
 
+it('suppresses a pre-dueOn escalation created after its due date, and releases it in the next cycle', async () => {
+  state.jobs.length = 0
+  const [legacy] = await withSuperAdmin(db, async (tx) =>
+    tx
+      .insert(notifications)
+      .values({
+        tenantId,
+        userId,
+        category: 'compliance',
+        type: 'compliance.escalation',
+        title: 'Escalation',
+        data: { obligationId, subjectKey: 'person', step: 0 },
+        occurredAt: new Date('2026-01-02T00:00:00Z'),
+      })
+      .returning({ id: notifications.id }),
+  )
+  await scanEscalations()
+  expect(state.jobs.filter((job) => job.data.tenantId === tenantId)).toHaveLength(9)
+
+  await withSuperAdmin(db, async (tx) => {
+    await tx
+      .update(complianceStatus)
+      .set({ dueOn: '2026-02-01' })
+      .where(
+        and(
+          eq(complianceStatus.tenantId, tenantId),
+          eq(complianceStatus.obligationId, obligationId),
+        ),
+      )
+  })
+  state.jobs.length = 0
+  await scanEscalations()
+  expect(state.jobs.filter((job) => job.data.tenantId === tenantId)).toHaveLength(10)
+  await withSuperAdmin(db, async (tx) => {
+    await tx.delete(notifications).where(eq(notifications.id, legacy!.id))
+    await tx
+      .update(complianceStatus)
+      .set({ dueOn: '2026-01-01' })
+      .where(
+        and(
+          eq(complianceStatus.tenantId, tenantId),
+          eq(complianceStatus.obligationId, obligationId),
+        ),
+      )
+  })
+  state.jobs.length = 0
+})
+
 it('follows at most ten steps of a stored ladder', async () => {
   await scanEscalations()
   expect(state.jobs.filter((job) => job.data.tenantId === tenantId)).toHaveLength(10)

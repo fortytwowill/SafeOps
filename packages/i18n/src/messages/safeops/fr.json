@@ -10960,7 +10960,9 @@
     "chooseName": "Choisissez votre nom",
     "yourName": "Votre nom",
     "searchNameHelp": "Entrez votre nom, votre numéro d’employé ou votre poste…",
-    "chooseCrew": "Choisissez une équipe"
+    "chooseCrew": "Choisissez une équipe",
+    "pinRateLimited": "Trop de tentatives de NIP. Réessayez dans {seconds} secondes.",
+    "pinUnavailable": "La borne est momentanément indisponible. Réessayez dans une minute."
   },
   "Account": {
     "languageHelp": "Votre choix s’applique uniquement à ce locataire. Choisissez la langue par défaut pour hériter des changements futurs.",
@@ -10973,7 +10975,13 @@
     "accountNotFound": "Votre compte est introuvable."
   },
   "EquipmentKiosk": {
-    "enterPinError": "Entrez le NIP de la borne pour continuer"
+    "enterPinError": "Entrez le NIP de la borne pour continuer",
+    "pinRateLimited": "Trop de tentatives de NIP. Réessayez dans {seconds} secondes.",
+    "pinUnavailable": "La borne est temporairement indisponible. Réessayez dans une minute.",
+    "invalidPin": "NIP non valide",
+    "invalidRequest": "Demande de borne non valide",
+    "workspaceUnavailable": "Espace de travail indisponible",
+    "kioskNotEnabled": "La borne n’est pas activée pour cet espace de travail."
   },
   "StatusLabels": {
     "a4": "A4",

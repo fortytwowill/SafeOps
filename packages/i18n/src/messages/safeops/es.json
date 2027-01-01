@@ -10955,7 +10955,9 @@
     "chooseName": "Elija su nombre",
     "yourName": "Su nombre",
     "searchNameHelp": "Escriba su nombre, número de empleado o puesto…",
-    "chooseCrew": "Elija una cuadrilla"
+    "chooseCrew": "Elija una cuadrilla",
+    "pinRateLimited": "Demasiados intentos de NIP. Intente de nuevo en {seconds} segundos.",
+    "pinUnavailable": "El quiosco no está disponible por ahora. Intente de nuevo en un minuto."
   },
   "Account": {
     "languageHelp": "Su selección solo se aplica a este inquilino. Elija el idioma predeterminado para heredar cambios futuros.",
@@ -10968,7 +10970,13 @@
     "accountNotFound": "No se pudo encontrar su cuenta."
   },
   "EquipmentKiosk": {
-    "enterPinError": "Ingrese el PIN del quiosco para continuar"
+    "enterPinError": "Ingrese el PIN del quiosco para continuar",
+    "pinRateLimited": "Demasiados intentos de PIN. Vuelve a intentarlo en {seconds} segundos.",
+    "pinUnavailable": "El quiosco no está disponible por ahora. Vuelve a intentarlo en un minuto.",
+    "invalidPin": "PIN no válido",
+    "invalidRequest": "Solicitud de quiosco no válida",
+    "workspaceUnavailable": "Espacio de trabajo no disponible",
+    "kioskNotEnabled": "El quiosco no está activado para este espacio de trabajo."
   },
   "ManageWorkspace": {
     "groups": {
