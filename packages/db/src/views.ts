@@ -260,12 +260,12 @@ export const REPORT_VIEWS_SQL: string[] = [
    inc AS (
      SELECT tenant_id, date_trunc('month', occurred_at)::date AS month,
        COUNT(*) FILTER (WHERE severity IN ('medical_aid', 'lost_time', 'fatality')) AS recordable_count,
-       -- DART: days away, modified duty, or restricted duty on the lost-time timeline.
-       COUNT(*) FILTER (WHERE lost_time IS TRUE OR modified_duty IS TRUE OR EXISTS (
-         SELECT 1 FROM incident_lost_time_events lte
-         WHERE lte.tenant_id = incidents.tenant_id AND lte.incident_id = incidents.id
-           AND lte.status IN ('off_work', 'restricted_duty')
-       )) AS dart_count
+        -- DART is a subset of recordable: recordable cases with days away, modified duty, or restricted duty.
+        COUNT(*) FILTER (WHERE severity IN ('medical_aid', 'lost_time', 'fatality') AND (lost_time IS TRUE OR modified_duty IS TRUE OR EXISTS (
+          SELECT 1 FROM incident_lost_time_events lte
+          WHERE lte.tenant_id = incidents.tenant_id AND lte.incident_id = incidents.id
+            AND lte.status IN ('off_work', 'restricted_duty')
+        ))) AS dart_count
      FROM incidents WHERE deleted_at IS NULL
      GROUP BY 1, 2
    ),

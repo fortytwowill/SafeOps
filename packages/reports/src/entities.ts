@@ -62,11 +62,11 @@ export const REPORT_ENTITIES: ReportEntity[] = [
         label: 'DART',
         kind: 'boolean',
         hidden: true,
-        expression: `(lost_time IS TRUE OR modified_duty IS TRUE OR EXISTS (
+        expression: `(severity IN ('medical_aid', 'lost_time', 'fatality') AND (lost_time IS TRUE OR modified_duty IS TRUE OR EXISTS (
           SELECT 1 FROM incident_lost_time_events lte
           WHERE lte.tenant_id = incidents.tenant_id AND lte.incident_id = incidents.id
             AND lte.status IN ('off_work', 'restricted_duty')
-        ))`,
+        )))`,
       },
     ],
     defaultSort: { column: 'occurred_at', direction: 'desc' },
