@@ -9,7 +9,7 @@ import { getGeneratedTranslations } from '@/i18n/generated.server'
 
 import Link from 'next/link'
 import { Plus, Trash2 } from 'lucide-react'
-import { asc, count, desc, ilike, sql } from 'drizzle-orm'
+import { asc, count, desc, eq, ilike, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import {
   Badge,
@@ -73,12 +73,14 @@ export async function NameTaxonomyList({
     const whereClause = params.q ? ilike(table.name, `%${params.q}%`) : undefined
     const [tot] = await tx.select({ c: count() }).from(table).where(whereClause)
 
-    const memberCount = sql<number>`(select count(*)::int from ${people} where ${assignmentColumn} = ${table.id} and ${people.deletedAt} is null)`
+    const memberCount = sql<number>`(count(${people.id}) filter (where ${people.deletedAt} is null))::int`
     const dirFn = params.dir === 'asc' ? asc : desc
     const list = await tx
       .select({ id: table.id, name: table.name, memberCount })
       .from(table)
+      .leftJoin(people, eq(assignmentColumn, table.id))
       .where(whereClause)
+      .groupBy(table.id, table.name)
       .orderBy(dirFn(params.sort === 'members' ? memberCount : table.name), asc(table.name))
       .limit(params.perPage)
       .offset((params.page - 1) * params.perPage)
