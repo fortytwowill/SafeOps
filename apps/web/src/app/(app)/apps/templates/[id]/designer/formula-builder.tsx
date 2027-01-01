@@ -138,7 +138,9 @@ function LiteralInput({
 }) {
   const [text, setText] = useState(() => String(value ?? ''))
   useEffect(() => {
-    setText((prev) => (Number(prev) === value || prev === value ? prev : String(value ?? '')))
+    setText((prev) =>
+      prev === value || (prev !== '' && Number(prev) === value) ? prev : String(value ?? ''),
+    )
   }, [value])
   return (
     <Input

@@ -146,3 +146,20 @@ it('escalates the same subject again in a later overdue cycle', async () => {
   expect(nextCycle).toHaveLength(10)
   expect(nextCycle[0]!.opts?.jobId).not.toBe(first[0]!.opts?.jobId)
 })
+
+it('does not re-send escalations recorded before dueOn was stored', async () => {
+  state.jobs.length = 0
+  await withSuperAdmin(db, async (tx) => {
+    await tx.insert(notifications).values({
+      tenantId,
+      userId,
+      category: 'compliance',
+      type: 'compliance.escalation',
+      title: 'Escalation',
+      data: { obligationId, subjectKey: 'person', step: 0 },
+    })
+  })
+  await scanEscalations()
+  const jobs = state.jobs.filter((job) => job.data.tenantId === tenantId)
+  expect(jobs).toHaveLength(9)
+})

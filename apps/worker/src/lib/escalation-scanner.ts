@@ -103,7 +103,8 @@ export async function scanEscalations(): Promise<EscalationScanResult> {
                   eq(notifications.type, 'compliance.escalation'),
                   sql`${notifications.data}->>'obligationId' = ${r.obligationId}`,
                   sql`${notifications.data}->>'subjectKey' = ${r.subjectKey}`,
-                  sql`${notifications.data}->>'dueOn' = ${r.dueOn}`,
+                  // shortcut: rows sent before dueOn was stored count as sent for this step, until the next cycle writes dueOn
+                  sql`(${notifications.data}->>'dueOn' = ${r.dueOn} OR ${notifications.data}->>'dueOn' IS NULL)`,
                   sql`${notifications.data}->>'step' = ${String(step)}`,
                 ),
               )
