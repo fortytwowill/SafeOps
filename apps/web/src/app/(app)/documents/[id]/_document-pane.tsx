@@ -58,6 +58,7 @@ export function DocumentPane({
   latestPublished,
   aiEnabled = false,
   pdfRevision,
+  onFullscreenChange,
 }: {
   documentId: string
   canManage: boolean
@@ -74,6 +75,7 @@ export function DocumentPane({
   } | null
   aiEnabled?: boolean
   pdfRevision: string
+  onFullscreenChange?: (fullscreen: boolean) => void
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
@@ -90,6 +92,9 @@ export function DocumentPane({
   const [editorEpoch, setEditorEpoch] = useState(0)
   const editorRef = useRef<CollaboraHandle | null>(null)
   const previousDefaultMode = useRef(defaultMode)
+  useEffect(() => {
+    onFullscreenChange?.(fullscreen)
+  }, [fullscreen, onFullscreenChange])
 
   // Sync the active pane when Publish / Unpublish flips the document's
   // lifecycle state while the portal stays mounted in the layout.

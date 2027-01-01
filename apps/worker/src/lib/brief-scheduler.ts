@@ -75,113 +75,130 @@ async function claimDueSchedules(tx: Database, now: Date): Promise<ClaimedRun[]>
 
   const claimed: ClaimedRun[] = []
   for (const { schedule, brief } of due) {
-    const occurrence = schedule.nextRunAt ?? occurrenceMinute(now)
-    const cadence = {
-      cadence: schedule.cadence,
-      repeatEvery: schedule.repeatEvery,
-      dayOfWeek: schedule.dayOfWeek,
-      dayOfMonth: schedule.dayOfMonth,
-      weekOfMonth: schedule.weekOfMonth,
-      hour: schedule.hour,
-      minute: schedule.minute,
-      timezone: schedule.timezone,
-      startsOn: schedule.startsOn,
-      endsOn: schedule.endsOn,
-      weekdaysOnly: schedule.weekdaysOnly,
-    }
-    // A worker outage never replays a backlog: the next occurrence is computed
-    // from now, so at most one catch-up run is written per schedule.
-    const next = nextBriefRunAt(cadence, now)
-    await tx
-      .update(briefSchedules)
-      .set({ nextRunAt: next, ...(next ? {} : { active: false }), updatedAt: now })
-      .where(eq(briefSchedules.id, schedule.id))
-    if (brief.status !== 'active') continue
+    try {
+      const runs = await tx.transaction(async (stx): Promise<ClaimedRun[]> => {
+        const occurrence = schedule.nextRunAt ?? occurrenceMinute(now)
+        const cadence = {
+          cadence: schedule.cadence,
+          repeatEvery: schedule.repeatEvery,
+          dayOfWeek: schedule.dayOfWeek,
+          dayOfMonth: schedule.dayOfMonth,
+          weekOfMonth: schedule.weekOfMonth,
+          hour: schedule.hour,
+          minute: schedule.minute,
+          timezone: schedule.timezone,
+          startsOn: schedule.startsOn,
+          endsOn: schedule.endsOn,
+          weekdaysOnly: schedule.weekdaysOnly,
+        }
+        // A worker outage never replays a backlog: the next occurrence is computed
+        // from now, so at most one catch-up run is written per schedule.
+        const next = nextBriefRunAt(cadence, now)
+        await stx
+          .update(briefSchedules)
+          .set({ nextRunAt: next, ...(next ? {} : { active: false }), updatedAt: now })
+          .where(eq(briefSchedules.id, schedule.id))
+        if (brief.status !== 'active') return []
 
-    // Same transaction as the schedule lock: run rows reference the locked
-    // schedule, so a second connection would block on that lock. Every read
-    // below names its tenant explicitly because this connection bypasses RLS.
-    const runs = await (async () => {
-      const [previous] = await tx
-        .select({ windowEnd: briefRuns.windowEnd })
-        .from(briefRuns)
-        .where(
-          and(
-            eq(briefRuns.tenantId, schedule.tenantId),
-            eq(briefRuns.scheduleId, schedule.id),
-            eq(briefRuns.status, 'succeeded'),
-            isNotNull(briefRuns.scheduledFor),
-          ),
-        )
-        .orderBy(desc(briefRuns.windowEnd))
-        .limit(1)
-      const window = resolveBriefWindow(
-        schedule.window,
-        occurrence,
-        schedule.timezone,
-        previous?.windowEnd ?? null,
-      )
-      const base = {
-        tenantId: schedule.tenantId,
-        briefId: brief.id,
-        scheduleId: schedule.id,
-        scheduledFor: occurrence,
-        trigger: 'scheduled' as const,
-        status: 'queued' as const,
-        briefName: brief.name,
-        specVersion: brief.specVersion,
-        specSnapshot: brief.spec,
-        windowStart: window.start,
-        windowEnd: window.end,
-        windowLabel: window.label,
-        timezone: window.timezone,
-        runAsTenantUserId: schedule.runAsTenantUserId,
-        runAsRoleId: schedule.runAsRoleId,
-      }
-      const delivery: BriefRunDelivery = {
-        userIds: schedule.recipientUserIds,
-        groupIds: schedule.recipientGroupIds,
-        emails: schedule.recipientEmails,
-        subject: schedule.emailSubject,
-      }
-      const values =
-        schedule.split === 'department'
-          ? [...byDepartment(await resolveBriefRecipients(tx, schedule.tenantId, delivery))].map(
-              ([departmentId, recipients]) => ({
-                ...base,
-                occurrenceKey: `${occurrence.toISOString()}|${departmentId}`,
-                departmentId,
-                delivery: deliveryFor(recipients, schedule.emailSubject),
-              }),
+        // Same transaction as the schedule lock: run rows reference the locked
+        // schedule, so a second connection would block on that lock. Every read
+        // below names its tenant explicitly because this connection bypasses RLS.
+        const runs = await (async () => {
+          const [previous] = await stx
+            .select({ windowEnd: briefRuns.windowEnd })
+            .from(briefRuns)
+            .where(
+              and(
+                eq(briefRuns.tenantId, schedule.tenantId),
+                eq(briefRuns.scheduleId, schedule.id),
+                eq(briefRuns.status, 'succeeded'),
+                isNotNull(briefRuns.scheduledFor),
+              ),
             )
-          : [{ ...base, occurrenceKey: occurrence.toISOString(), departmentId: null, delivery }]
-      if (values.length === 0) return []
-      const departmentIds = values.flatMap((v) => (v.departmentId ? [v.departmentId] : []))
-      const known = departmentIds.length
-        ? new Set(
-            (
-              await tx
-                .select({ id: departments.id })
-                .from(departments)
-                .where(
-                  and(
-                    eq(departments.tenantId, schedule.tenantId),
-                    inArray(departments.id, departmentIds),
-                  ),
-                )
-            ).map((d) => d.id),
+            .orderBy(desc(briefRuns.windowEnd))
+            .limit(1)
+          const window = resolveBriefWindow(
+            schedule.window,
+            occurrence,
+            schedule.timezone,
+            previous?.windowEnd ?? null,
+            schedule.cadence,
           )
-        : null
-      return tx
-        .insert(briefRuns)
-        .values(values.filter((v) => !v.departmentId || known?.has(v.departmentId)))
-        .onConflictDoNothing({
-          target: [briefRuns.scheduleId, briefRuns.occurrenceKey],
-          where: sql`${briefRuns.scheduleId} is not null`,
-        })
-        .returning({ id: briefRuns.id, tenantId: briefRuns.tenantId })
-    })()
-    claimed.push(...runs)
+          const base = {
+            tenantId: schedule.tenantId,
+            briefId: brief.id,
+            scheduleId: schedule.id,
+            scheduledFor: occurrence,
+            trigger: 'scheduled' as const,
+            status: 'queued' as const,
+            briefName: brief.name,
+            specVersion: brief.specVersion,
+            specSnapshot: brief.spec,
+            windowStart: window.start,
+            windowEnd: window.end,
+            windowLabel: window.label,
+            timezone: window.timezone,
+            runAsTenantUserId: schedule.runAsTenantUserId,
+            runAsRoleId: schedule.runAsRoleId,
+          }
+          const delivery: BriefRunDelivery = {
+            userIds: schedule.recipientUserIds,
+            groupIds: schedule.recipientGroupIds,
+            emails: schedule.recipientEmails,
+            subject: schedule.emailSubject,
+          }
+          const values =
+            schedule.split === 'department'
+              ? [
+                  ...byDepartment(
+                    await resolveBriefRecipients(
+                      stx as unknown as Database,
+                      schedule.tenantId,
+                      delivery,
+                    ),
+                  ),
+                ].map(([departmentId, recipients]) => ({
+                  ...base,
+                  occurrenceKey: `${occurrence.toISOString()}|${departmentId}`,
+                  departmentId,
+                  delivery: deliveryFor(recipients, schedule.emailSubject),
+                }))
+              : [{ ...base, occurrenceKey: occurrence.toISOString(), departmentId: null, delivery }]
+          if (values.length === 0) return [] as ClaimedRun[]
+          const departmentIds = values.flatMap((v) => (v.departmentId ? [v.departmentId] : []))
+          const known = departmentIds.length
+            ? new Set(
+                (
+                  await stx
+                    .select({ id: departments.id })
+                    .from(departments)
+                    .where(
+                      and(
+                        eq(departments.tenantId, schedule.tenantId),
+                        inArray(departments.id, departmentIds),
+                      ),
+                    )
+                ).map((d) => d.id),
+              )
+            : null
+          return stx
+            .insert(briefRuns)
+            .values(values.filter((v) => !v.departmentId || known?.has(v.departmentId)))
+            .onConflictDoNothing({
+              target: [briefRuns.scheduleId, briefRuns.occurrenceKey],
+              where: sql`${briefRuns.scheduleId} is not null`,
+            })
+            .returning({ id: briefRuns.id, tenantId: briefRuns.tenantId })
+        })()
+        return runs
+      })
+      claimed.push(...runs)
+    } catch (error) {
+      console.error(
+        `[briefs] could not claim schedule ${schedule.id}:`,
+        error instanceof Error ? error.message : error,
+      )
+    }
   }
   return claimed
 }

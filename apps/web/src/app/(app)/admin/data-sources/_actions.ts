@@ -27,10 +27,8 @@ export async function createDataSource(formData: FormData): Promise<void> {
 
   const base = slugify(String(formData.get('key') ?? '').trim() || name)
   const newId = await ctx.db(async (tx) => {
-    const existing = await tx
-      .select({ key: dataSources.key })
-      .from(dataSources)
-      .where(isNull(dataSources.deletedAt))
+    // All rows: the unique index covers soft-deleted sources too.
+    const existing = await tx.select({ key: dataSources.key }).from(dataSources)
     const taken = new Set(existing.map((r) => r.key))
     let key = base
     let n = 2

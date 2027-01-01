@@ -1041,6 +1041,25 @@ async function renderProject({
                 <GeneratedValue value={canManage ? <RecordSyncStatus /> : null} />
               </div>
             }
+            actions={
+              canManage ? (
+                unit.deletedAt ? (
+                  <form action={restoreLocation}>
+                    <input type="hidden" name="id" value={unit.id} />
+                    <Button type="submit" variant="outline" size="sm">
+                      <GeneratedText id="m_19500e41842c99" />
+                    </Button>
+                  </form>
+                ) : (
+                  <form action={archiveLocation}>
+                    <input type="hidden" name="id" value={unit.id} />
+                    <Button type="submit" variant="outline" size="sm">
+                      <GeneratedText id="m_019c0a64030688" />
+                    </Button>
+                  </form>
+                )
+              ) : undefined
+            }
           />
         }
         subtabs={
@@ -1291,6 +1310,25 @@ async function renderSite({
                 </Badge>
                 <GeneratedValue value={canManage ? <RecordSyncStatus /> : null} />
               </div>
+            }
+            actions={
+              canManage ? (
+                unit.deletedAt ? (
+                  <form action={restoreLocation}>
+                    <input type="hidden" name="id" value={unit.id} />
+                    <Button type="submit" variant="outline" size="sm">
+                      <GeneratedText id="m_19500e41842c99" />
+                    </Button>
+                  </form>
+                ) : (
+                  <form action={archiveLocation}>
+                    <input type="hidden" name="id" value={unit.id} />
+                    <Button type="submit" variant="outline" size="sm">
+                      <GeneratedText id="m_019c0a64030688" />
+                    </Button>
+                  </form>
+                )
+              ) : undefined
             }
           />
         }

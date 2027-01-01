@@ -176,11 +176,15 @@ export function SignaturePad({
 
   // Initial sizing + window resize listener.
   useLayoutEffect(() => {
-    void resizeCanvas()
+    void resizeCanvas().then(() => {
+      // Re-enabling remounts the canvas without changing `value`; repaint it
+      // even when its default backing size already matches the CSS dimensions.
+      if (!disabled && valueRef.current) void loadDataUrl(valueRef.current)
+    })
     const onResize = () => void resizeCanvas()
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
-  }, [resizeCanvas])
+  }, [disabled, loadDataUrl, resizeCanvas])
 
   // If `value` changes externally (e.g. parent reset), repaint.
   useEffect(() => {

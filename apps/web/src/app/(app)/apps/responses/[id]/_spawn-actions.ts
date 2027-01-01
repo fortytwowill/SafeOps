@@ -100,7 +100,11 @@ export async function createCorrectiveActionFromResponse(
   if (!(await canSpawnFromResponse(ctx, input.responseId))) {
     return { ok: false, error: 'Form response not found' }
   }
-  return spawnCorrectiveActionCore(ctx, { ...input, initiatedBy: 'user' })
+  return spawnCorrectiveActionCore(ctx, {
+    ...input,
+    flowExecutionKey: undefined,
+    initiatedBy: 'user',
+  })
 }
 
 // -- 2. Create incident from response --------------------------------------
@@ -131,5 +135,5 @@ export async function createIncidentFromResponse(
   if (!(await canSpawnFromResponse(ctx, input.responseId))) {
     return { ok: false, error: 'Form response not found' }
   }
-  return spawnIncidentCore(ctx, { ...input, initiatedBy: 'user' })
+  return spawnIncidentCore(ctx, { ...input, flowExecutionKey: undefined, initiatedBy: 'user' })
 }

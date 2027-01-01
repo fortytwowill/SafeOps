@@ -54,7 +54,11 @@ const SKILL_TYPE_CODECS: { [K in keyof SkillTypeRow]?: Codec<SkillTypeRow[K]> } 
 }
 
 /** Credential output ids as the page's checkbox list sends them. */
-function parseCredentialOutputIds(wire: unknown, enabledIds: ReadonlySet<string>): string[] {
+function parseCredentialOutputIds(
+  wire: unknown,
+  enabledIds: ReadonlySet<string>,
+  existingIds: ReadonlySet<string>,
+): string[] {
   if (
     !Array.isArray(wire) ||
     wire.some((value) => typeof value !== 'string') ||
@@ -63,7 +67,7 @@ function parseCredentialOutputIds(wire: unknown, enabledIds: ReadonlySet<string>
     throw new Error('Invalid credential outputs.')
   }
   const ids = wire as string[]
-  if (ids.some((value) => !enabledIds.has(value))) {
+  if (ids.some((value) => !enabledIds.has(value) && !existingIds.has(value))) {
     throw new Error('Choose enabled credential designs.')
   }
   return [...new Set(ids)]
@@ -113,7 +117,7 @@ function credentialOutputsOp(tx: Database, ctx: RequestContext, row: SkillTypeRo
           .filter((output) => output.enabled)
           .map((output) => output.id),
       )
-      return parseCredentialOutputIds(wire, enabled)
+      return parseCredentialOutputIds(wire, enabled, new Set(row.credentialOutputIds))
     },
     format: (value) => value,
     write: async (value) => {

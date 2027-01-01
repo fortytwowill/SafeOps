@@ -67,6 +67,7 @@ export function sealSecret(plain: string): SealedSecret {
 export function unsealSecret(sealed: SealedSecret): string | null {
   try {
     const raw = Buffer.from(sealed.ciphertext, 'base64')
+    if (raw.length < 16) return null
     const iv = Buffer.from(sealed.nonce, 'base64')
     const tag = raw.subarray(raw.length - 16)
     const enc = raw.subarray(0, raw.length - 16)

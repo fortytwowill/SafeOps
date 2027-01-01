@@ -31,12 +31,22 @@ type PublicPinRateLimitHandle = {
   tenant: string | null
 }
 
-function waitMessage(retryAfterMs: number) {
+/** Stable codes let the kiosk show translated copy; `error` stays English for logs and tests. */
+export type PublicPinLimitFailure =
+  | { ok: false; code: 'rate-limited'; retryAfterSeconds: number; error: string }
+  | { ok: false; code: 'unavailable'; error: string }
+
+function waitFailure(retryAfterMs: number): PublicPinLimitFailure {
   const seconds = Math.max(1, Math.ceil(retryAfterMs / 1_000))
   const minutes = Math.ceil(seconds / 60)
   const wait =
     seconds < 60 ? `${seconds} seconds` : `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
-  return `Too many PIN attempts. Try again in ${wait}.`
+  return {
+    ok: false,
+    code: 'rate-limited',
+    retryAfterSeconds: seconds,
+    error: `Too many PIN attempts. Try again in ${wait}.`,
+  }
 }
 
 function tenantAttemptsKey(scope: PublicPinScope, tenantId: string) {
@@ -53,7 +63,7 @@ function tenantAttemptsKey(scope: PublicPinScope, tenantId: string) {
 export async function guardPublicPinRateLimit(
   scope: PublicPinScope,
   tenantId: string,
-): Promise<{ ok: true; handle: PublicPinRateLimitHandle } | { ok: false; error: string }> {
+): Promise<{ ok: true; handle: PublicPinRateLimitHandle } | PublicPinLimitFailure> {
   // A uuid matches in Postgres in either letter case; Redis keys do not.
   const tenantKey = tenantId.toLowerCase()
   try {
@@ -66,17 +76,21 @@ export async function guardPublicPinRateLimit(
       client,
       known ? KNOWN_CLIENT_POLICY : { ...BACKOFF, freeAttempts: CLIENT_ATTEMPTS },
     )
-    if (!own.allowed) return { ok: false, error: waitMessage(own.retryAfterMs) }
+    if (!own.allowed) return waitFailure(own.retryAfterMs)
     if (known) return { ok: true, handle: { client, tenant: null } }
 
     const tenant = tenantAttemptsKey(scope, tenantId)
     const shared = await beginAttempt(tenant, { ...BACKOFF, freeAttempts: TENANT_ATTEMPTS })
     if (shared.allowed) return { ok: true, handle: { client, tenant } }
     await withdrawAttempt(client)
-    return { ok: false, error: waitMessage(shared.retryAfterMs) }
+    return waitFailure(shared.retryAfterMs)
   } catch (error) {
     console.error('Public PIN rate limit unavailable', error)
-    return { ok: false, error: 'Kiosk temporarily unavailable. Try again in a minute.' }
+    return {
+      ok: false,
+      code: 'unavailable',
+      error: 'Kiosk temporarily unavailable. Try again in a minute.',
+    }
   }
 }
 

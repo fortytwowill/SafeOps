@@ -32,6 +32,7 @@ import {
   people,
   tenantUsers,
   users,
+  type FormResponseDraftData,
 } from '@beaconhs/db/schema'
 import { presignGet } from '@beaconhs/storage'
 import type { RequestContext } from '@beaconhs/tenant'
@@ -369,7 +370,11 @@ export function createFormFlowAdapter(
         const patch: Record<string, unknown> = {}
         if (Object.keys(fieldPatch).length > 0) {
           const [cur] = await tx
-            .select({ data: formResponses.data, schema: formTemplateVersions.schema })
+            .select({
+              data: formResponses.data,
+              draftData: formResponses.draftData,
+              schema: formTemplateVersions.schema,
+            })
             .from(formResponses)
             .innerJoin(
               formTemplateVersions,
@@ -379,9 +384,12 @@ export function createFormFlowAdapter(
             .limit(1)
           if (cur) {
             patch.data = normalizeFormResponseData(cur.schema, {
-              ...(cur.data ?? {}),
+              ...responsePayload(cur.data ?? {}, cur.draftData as FormResponseDraftData | null),
               ...fieldPatch,
             })
+            // A writer of `data` clears the draft, or the draft hides the write.
+            patch.draftData = null
+            patch.draftUpdatedAt = null
           }
         }
         if (flagNonCompliant) patch.complianceStatus = 'non_compliant'
@@ -534,7 +542,8 @@ export function createFormFlowAdapter(
               flowExecutionKey: executionKey ? `${executionKey}:capa` : undefined,
               initiatedBy: 'flow',
             })
-            ran.push(res.ok ? 'analyze_photos→capa' : 'analyze_photos→capa (failed)')
+            if (res.ok) ran.push('analyze_photos→capa')
+            else failed.push('analyze_photos→capa (failed)')
           }
         }
         ran.push(`analyze_photos (${analysis.hazards.length}h/${badPpe.length}ppe)`)

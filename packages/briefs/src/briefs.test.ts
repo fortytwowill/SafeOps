@@ -58,6 +58,14 @@ describe('windows', () => {
     expect(resolveBriefWindow({ mode: 'since_last_run' }, now, TZ, null).firstDay).toBe(
       '2026-10-13',
     )
+    const monthly = resolveBriefWindow(
+      { mode: 'since_last_run' },
+      new Date('2026-11-01T13:00:00Z'),
+      TZ,
+      null,
+      'monthly',
+    )
+    expect([monthly.firstDay, monthly.lastDay]).toEqual(['2026-10-01', '2026-10-31'])
     expect(() => explicitBriefWindow('2026-10-10', '2026-10-01', TZ)).toThrow()
     expect(() => explicitBriefWindow('2026-01-01', '2026-12-31', TZ)).toThrow(/93 days/)
   })
@@ -257,6 +265,37 @@ describe('generateBrief', () => {
     const skipped = await generateBrief({ ...base, spec: { ...spec, emptyPolicy: 'skip' } })
     expect(skipped.skipped).toBe(true)
     expect(calls).toHaveLength(0)
+  })
+
+  it('does not describe unreadable sources as empty', async () => {
+    const out = await generateBrief({
+      ctx,
+      briefName: 'Daily',
+      spec,
+      specVersion: 1,
+      window,
+      scope: { departmentId: null, departmentName: null },
+      ai,
+      previous: null,
+      collect: async () => ({ ...evidence(0), unavailable: ['Journal entries'] }),
+    })
+    expect(out.result.headline).toBe('Sources unavailable')
+    expect(out.result.notice).toContain('Could not read Journal entries')
+    expect(
+      (
+        await generateBrief({
+          ctx,
+          briefName: 'Daily',
+          spec: { ...spec, emptyPolicy: 'skip' },
+          specVersion: 1,
+          window,
+          scope: { departmentId: null, departmentName: null },
+          ai,
+          previous: null,
+          collect: async () => ({ ...evidence(0), unavailable: ['Journal entries'] }),
+        })
+      ).skipped,
+    ).toBe(false)
   })
 
   it('reports computed figures only when AI is unavailable', async () => {

@@ -5,7 +5,7 @@ import type { Database } from '@beaconhs/db'
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
 const state = vi.hoisted(() => ({
   pools: [] as Array<{ end: () => Promise<void> }>,
-  jobs: [] as { queue: string; data: { tenantId?: string } }[],
+  jobs: [] as { queue: string; data: { tenantId?: string }; opts?: { jobId?: string } }[],
 }))
 vi.mock('@beaconhs/db', async (load) => {
   const actual = await load<typeof import('@beaconhs/db')>()
@@ -27,17 +27,18 @@ vi.mock('bullmq', async (load) => ({
   ...(await load<typeof import('bullmq')>()),
   Queue: class {
     constructor(private queue: string) {}
-    async add(_name: string, data: { tenantId?: string }) {
-      state.jobs.push({ queue: this.queue, data })
+    async add(_name: string, data: { tenantId?: string }, opts?: { jobId?: string }) {
+      state.jobs.push({ queue: this.queue, data, opts })
     }
   },
 }))
 
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { db, withSuperAdmin } from '@beaconhs/db'
 import {
   complianceObligations,
   complianceStatus,
+  notifications,
   roleAssignments,
   roles,
   tenantNotificationSettings,
@@ -49,6 +50,7 @@ import { scanEscalations } from './escalation-scanner'
 
 const tenantId = randomUUID()
 const userId = randomUUID()
+let obligationId: string
 
 beforeAll(async () => {
   await withSuperAdmin(db, async (tx) => {
@@ -83,9 +85,10 @@ beforeAll(async () => {
         recurrence: { kind: 'frequency', frequency: 'week', quantity: 1 },
       })
       .returning()
+    obligationId = obligation!.id
     await tx.insert(complianceStatus).values({
       tenantId,
-      obligationId: obligation!.id,
+      obligationId,
       subjectKey: 'person',
       status: 'overdue',
       dueOn: '2026-01-01',
@@ -103,4 +106,43 @@ afterAll(async () => {
 it('follows at most ten steps of a stored ladder', async () => {
   await scanEscalations()
   expect(state.jobs.filter((job) => job.data.tenantId === tenantId)).toHaveLength(10)
+})
+
+it('escalates the same subject again in a later overdue cycle', async () => {
+  state.jobs.length = 0
+  await scanEscalations()
+  const first = state.jobs.filter((job) => job.data.tenantId === tenantId)
+  expect(first).toHaveLength(10)
+
+  await withSuperAdmin(db, async (tx) => {
+    await tx.insert(notifications).values({
+      tenantId,
+      userId,
+      category: 'compliance',
+      type: 'compliance.escalation',
+      title: 'Escalation',
+      data: { obligationId, subjectKey: 'person', dueOn: '2026-01-01', step: 0 },
+    })
+  })
+  state.jobs.length = 0
+  await scanEscalations()
+  const sameCycle = state.jobs.filter((job) => job.data.tenantId === tenantId)
+  expect(sameCycle).toHaveLength(9)
+
+  await withSuperAdmin(db, async (tx) => {
+    await tx
+      .update(complianceStatus)
+      .set({ dueOn: '2026-02-01' })
+      .where(
+        and(
+          eq(complianceStatus.tenantId, tenantId),
+          eq(complianceStatus.obligationId, obligationId),
+        ),
+      )
+  })
+  state.jobs.length = 0
+  await scanEscalations()
+  const nextCycle = state.jobs.filter((job) => job.data.tenantId === tenantId)
+  expect(nextCycle).toHaveLength(10)
+  expect(nextCycle[0]!.opts?.jobId).not.toBe(first[0]!.opts?.jobId)
 })

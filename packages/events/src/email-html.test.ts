@@ -16,6 +16,19 @@ describe('domain-event rollup email HTML', () => {
     expect(html).toContain('x=&quot; onmouseover=&quot;alert(1)')
   })
 
+  it('reports compliance entries omitted from the bounded digest', () => {
+    const html = complianceRollupEmailHtml({
+      body: 'Overdue',
+      entries: Array.from({ length: 27 }, (_, index) => ({
+        label: `Item ${index}`,
+        to: 'overdue',
+      })),
+      url: 'https://example.test/compliance',
+    })
+
+    expect(html).toContain('…and 2 more.')
+  })
+
   it('escapes equipment labels and keeps the digest bounded to 25 rows', () => {
     const entries = Array.from({ length: 27 }, (_, index) => ({
       itemName: index === 0 ? '<b>Truck</b>' : `Truck ${index}`,

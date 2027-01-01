@@ -186,15 +186,23 @@ function toCsv(result: Result): string {
 async function toWorkbook(result: Result, reportName: string): Promise<ExcelJS.Buffer> {
   const workbook = new ExcelJS.Workbook()
   workbook.creator = `${PRODUCT_NAME}`
+  const usedSheetNames = new Set<string>()
   for (const [index, group] of result.groups.entries()) {
-    const sheet = workbook.addWorksheet(sheetName(group.title || `Results ${index + 1}`))
+    const sheet = workbook.addWorksheet(
+      uniqueSheetName(group.title || `Results ${index + 1}`, usedSheetNames),
+    )
     sheet.addRow([reportName])
     sheet.addRow([group.title])
     sheet.addRow([])
     const header = sheet.addRow(group.columns.map((column) => column.label))
     header.font = { bold: true }
     for (const row of group.rows) {
-      sheet.addRow(group.columns.map((column) => display(row[column.key])))
+      sheet.addRow(
+        group.columns.map((column) => {
+          const value = row[column.key]
+          return typeof value === 'number' ? value : display(value)
+        }),
+      )
     }
     sheet.views = [{ state: 'frozen', ySplit: 4 }]
     sheet.columns.forEach((column, columnIndex) => {
@@ -218,11 +226,14 @@ function display(value: unknown): string {
   return String(value)
 }
 
-function sheetName(value: string): string {
-  return (
-    value
-      .replace(/[\\/?*[\]:]/g, ' ')
-      .trim()
-      .slice(0, 31) || 'Results'
-  )
+function uniqueSheetName(value: string, used: Set<string>): string {
+  const base = value.replace(/[\\\\/?*[\]:]/g, ' ').trim() || 'Results'
+  let suffix = ''
+  let candidate = base.slice(0, 31)
+  for (let index = 2; used.has(candidate.toLowerCase()); index += 1) {
+    suffix = ` (${index})`
+    candidate = `${base.slice(0, 31 - suffix.length)}${suffix}`
+  }
+  used.add(candidate.toLowerCase())
+  return candidate
 }

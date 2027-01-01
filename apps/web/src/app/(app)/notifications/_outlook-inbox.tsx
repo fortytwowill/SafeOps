@@ -39,6 +39,7 @@ import {
 } from 'lucide-react'
 import { Badge, Button, Drawer, cn } from '@beaconhs/ui'
 import { categoryMeta } from './_categories'
+import { canLoadScrollPage } from './_inbox-scroll-gate'
 import {
   deleteNotification,
   fetchInboxFolders,
@@ -759,8 +760,14 @@ export function OutlookInbox({
   // server already provided that page).
   const reqRef = useRef(0)
   const firstRun = useRef(true)
+  // requestedFilterRef: filter of the latest load. listFilterRef: filter the rendered items belong to.
+  // Scroll pages run only when both match, so a new filter never pairs old items with its cursor.
+  const requestedFilterRef = useRef(JSON.stringify({ kind: 'all' }))
+  const listFilterRef = useRef(requestedFilterRef.current)
   const load = useCallback(async (f: InboxFilter) => {
     const my = ++reqRef.current
+    const key = JSON.stringify(f)
+    requestedFilterRef.current = key
     setLoading(true)
     try {
       if (f.kind === 'todos') {
@@ -769,11 +776,13 @@ export function OutlookInbox({
         setTodos(t)
         setItems([])
         setHasMore(false)
+        listFilterRef.current = key
       } else {
         const page = await fetchInboxPage({ filter: f })
         if (my !== reqRef.current) return
         setItems(page.items)
         setHasMore(page.hasMore)
+        listFilterRef.current = key
       }
     } finally {
       if (my === reqRef.current) setLoading(false)
@@ -806,14 +815,23 @@ export function OutlookInbox({
     const io = new IntersectionObserver(
       async (entries) => {
         if (!entries[0]?.isIntersecting || loadingMoreRef.current) return
+        const key = JSON.stringify(filter)
+        if (!canLoadScrollPage(listFilterRef.current, requestedFilterRef.current, key)) return
         loadingMoreRef.current = true
+        const requestId = reqRef.current
         try {
           const last = items[items.length - 1]
           if (!last) return
           const page = await fetchInboxPage({
-            cursor: { occurredAt: last.occurredAt, id: last.id },
+            cursor: { occurredAt: last.cursorAt, id: last.id },
             filter,
           })
+          if (
+            requestId !== reqRef.current ||
+            !canLoadScrollPage(listFilterRef.current, requestedFilterRef.current, key)
+          ) {
+            return
+          }
           setItems((prev) => {
             const seen = new Set(prev.map((i) => i.id))
             return [...prev, ...page.items.filter((i) => !seen.has(i.id))]

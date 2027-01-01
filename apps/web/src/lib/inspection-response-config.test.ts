@@ -131,7 +131,7 @@ describe('inspection compliance percentage', () => {
   it('uses only pass/fail outcomes, independently of supplemental and N/A questions', () => {
     expect(inspectionCompliancePercent(22, 4)).toBe(85)
     expect(inspectionCompliancePercent(3, 0)).toBe(100)
-    expect(inspectionCompliancePercent(0, 0)).toBe(0)
+    expect(inspectionCompliancePercent(0, 0)).toBeNull()
   })
 })
 

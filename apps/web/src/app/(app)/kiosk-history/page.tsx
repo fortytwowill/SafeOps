@@ -74,8 +74,17 @@ export default async function KioskHistoryPage({
   // viewer's timezone and bucket days as local midnight-to-midnight, not UTC.
   const tz = ctx.timezone
   const requestedDay = pickString(sp.day)
-  const dayFilter =
-    requestedDay && /^\d{4}-\d{2}-\d{2}$/.test(requestedDay) ? requestedDay : todayISO(tz)
+  const parsedDay =
+    requestedDay && /^\d{4}-\d{2}-\d{2}$/.test(requestedDay)
+      ? new Date(`${requestedDay}T00:00:00Z`)
+      : null
+  const validDay =
+    parsedDay &&
+    !Number.isNaN(parsedDay.getTime()) &&
+    parsedDay.toISOString().startsWith(requestedDay!)
+      ? requestedDay
+      : null
+  const dayFilter = validDay ?? todayISO(tz)
   const dayStart = parseDatetimeLocal(dayFilter, tz) ?? new Date(`${dayFilter}T00:00:00Z`)
   const dayEnd =
     parseDatetimeLocal(nextDayIso(dayFilter), tz) ?? new Date(`${nextDayIso(dayFilter)}T00:00:00Z`)

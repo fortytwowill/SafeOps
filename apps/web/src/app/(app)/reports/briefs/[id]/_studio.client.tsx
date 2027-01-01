@@ -5,7 +5,7 @@
 // range on the right. A preview is a real run recorded in the brief's history;
 // nothing is emailed.
 
-import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowDown, ArrowUp, Check, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -82,7 +82,55 @@ export function BriefStudio({
   const [departmentId, setDepartmentId] = useState('')
   const [previewing, startPreview] = useTransition()
   const firstRender = useRef(true)
-  const saving = useRef<Promise<unknown> | null>(null)
+  const latest = useRef({ name, description, spec })
+  latest.current = { name, description, spec }
+  const timerRef = useRef<number | null>(null)
+  const dirtyRef = useRef(false)
+  const saveSeq = useRef(0)
+  const saving = useRef<Promise<{ ok: true } | { ok: false; error: string }> | null>(null)
+
+  const flushSave = useCallback((): Promise<{ ok: true } | { ok: false; error: string }> => {
+    if (!canManage) return Promise.resolve({ ok: true })
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+    if (!dirtyRef.current) return saving.current ?? Promise.resolve({ ok: true })
+    dirtyRef.current = false
+    const seq = ++saveSeq.current
+    const request = saveBrief({ id: brief.id, ...latest.current })
+      .then((result): { ok: true } | { ok: false; error: string } => {
+        if (result.ok) {
+          if (seq === saveSeq.current) {
+            setSaveState('saved')
+            setSaveError(null)
+          }
+          return { ok: true }
+        }
+        dirtyRef.current = true
+        if (seq === saveSeq.current) {
+          setSaveState('error')
+          setSaveError(result.error)
+        }
+        return { ok: false, error: result.error }
+      })
+      .catch((error: unknown): { ok: true } | { ok: false; error: string } => {
+        dirtyRef.current = true
+        const message = error instanceof Error ? error.message : tGenerated('m_0731204fbd1b17')
+        if (seq === saveSeq.current) {
+          setSaveState('error')
+          setSaveError(message)
+        }
+        return { ok: false, error: message }
+      })
+      .finally(() => {
+        if (seq === saveSeq.current) saving.current = null
+      })
+    saving.current = request
+    return request
+  }, [brief.id, canManage, tGenerated])
+  const flushSaveRef = useRef(flushSave)
+  flushSaveRef.current = flushSave
 
   // Autosave: persist ~0.8s after the last edit.
   useEffect(() => {
@@ -91,24 +139,39 @@ export function BriefStudio({
       return
     }
     if (!canManage) return
-    const timer = window.setTimeout(() => {
-      const request = saveBrief({ id: brief.id, name, description, spec }).then((result) => {
-        if (result.ok) {
-          setSaveState('saved')
-          setSaveError(null)
-        } else {
-          setSaveState('error')
-          setSaveError(result.error)
-        }
-      })
-      saving.current = request
+    dirtyRef.current = true
+    setSaveState('saving')
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current)
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null
+      void flushSave()
     }, 800)
-    return () => window.clearTimeout(timer)
-  }, [brief.id, canManage, name, description, spec])
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current)
+        timerRef.current = null
+      }
+    }
+  }, [brief.id, canManage, name, description, spec, flushSave])
+
+  // Leaving within the debounce should not drop the last edit.
+  useEffect(() => {
+    const flush = () => {
+      void flushSaveRef.current()
+    }
+    window.addEventListener('pagehide', flush)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      flush()
+    }
+  }, [])
 
   // Edits flag the pending save immediately; the effect above persists them.
   const edited = () => {
-    if (canManage) setSaveState('saving')
+    if (canManage) {
+      dirtyRef.current = true
+      setSaveState('saving')
+    }
   }
   const update = (patch: Partial<BriefSpec>) => {
     edited()
@@ -138,7 +201,11 @@ export function BriefStudio({
 
   function generatePreview() {
     startPreview(async () => {
-      if (saving.current) await saving.current
+      const saved = await flushSave()
+      if (!saved.ok) {
+        toast.error(tGeneratedValue(saved.error))
+        return
+      }
       const result = await previewBrief({
         id: brief.id,
         firstDay,

@@ -7,8 +7,8 @@
 
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
-import { and, count, eq } from 'drizzle-orm'
-import { normalizeCatalogDisplayName } from '@beaconhs/db'
+import { and, count, eq, isNotNull, isNull } from 'drizzle-orm'
+import { isUniqueViolation, normalizeCatalogDisplayName } from '@beaconhs/db'
 import { departments, equipmentItems, incidents, people } from '@beaconhs/db/schema'
 import { countComplianceAudienceTargetUses } from '@beaconhs/compliance'
 import { requireRequestContext } from '@/lib/auth'
@@ -20,8 +20,7 @@ const BASE = '/people/departments'
 
 /** True when the error is the tenant-scoped unique-name violation. */
 function isDuplicateNameError(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err)
-  return /departments_tenant_(?:normalized_)?name_ux/.test(msg)
+  return isUniqueViolation(err, 'departments_tenant_normalized_name_ux')
 }
 
 export async function saveDepartment(input: {
@@ -118,7 +117,13 @@ export async function deleteDepartment(formData: FormData): Promise<void> {
     const [u] = await tx
       .select({ c: count() })
       .from(people)
-      .where(and(eq(people.tenantId, ctx.tenantId), eq(people.departmentId, id)))
+      .where(
+        and(
+          eq(people.tenantId, ctx.tenantId),
+          eq(people.departmentId, id),
+          isNull(people.deletedAt),
+        ),
+      )
     const usage = Number(u?.c ?? 0)
     if (usage > 0) return { state: 'assigned' as const, row, usage }
 
@@ -141,6 +146,16 @@ export async function deleteDepartment(formData: FormData): Promise<void> {
     })
     if (requirements > 0) return { state: 'required' as const, row, requirements }
 
+    await tx
+      .update(people)
+      .set({ departmentId: null })
+      .where(
+        and(
+          eq(people.tenantId, ctx.tenantId),
+          eq(people.departmentId, id),
+          isNotNull(people.deletedAt),
+        ),
+      )
     const [deleted] = await tx
       .delete(departments)
       .where(and(eq(departments.tenantId, ctx.tenantId), eq(departments.id, id)))

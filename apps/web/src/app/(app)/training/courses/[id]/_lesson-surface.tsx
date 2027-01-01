@@ -416,10 +416,13 @@ export function LessonSurface({
                       const nextKind = e.currentTarget.value as LessonKind
                       const patch: Partial<(typeof metaRef)['current']> = { kind: nextKind }
                       setKind(nextKind)
-                      if (nextKind === 'quiz') {
+                      if (nextKind === 'practical') {
+                        setRule('evaluator')
+                        patch.rule = 'evaluator'
+                      } else if (nextKind === 'quiz') {
                         setRule('pass')
                         patch.rule = 'pass'
-                      } else if (rule === 'pass') {
+                      } else if (rule === 'pass' || rule === 'evaluator') {
                         setRule('view')
                         patch.rule = 'view'
                       }

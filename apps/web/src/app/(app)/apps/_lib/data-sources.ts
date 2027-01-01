@@ -561,8 +561,8 @@ export async function aggregateDataSource(args: {
             .select({ key: keyExpression, value: valueExpression })
             .from(dataSourceRows)
             .where(where)
-            .groupBy(keyExpression)
-            .orderBy(desc(valueExpression), asc(keyExpression))
+            .groupBy(sql`1`)
+            .orderBy(sql`2 desc`, sql`1`)
             .limit(groupLimit),
           tx.select({ total: count() }).from(dataSourceRows).where(where),
         ])
@@ -603,8 +603,10 @@ export async function aggregateDataSource(args: {
           .select({ key: keyExpression, value: valueExpression })
           .from(formResponses)
           .where(where)
-          .groupBy(keyExpression)
-          .orderBy(desc(valueExpression), asc(keyExpression))
+          // By position: repeating the expression renumbers its parameters, and
+          // Postgres then no longer matches it to the selected column.
+          .groupBy(sql`1`)
+          .orderBy(sql`2 desc`, sql`1`)
           .limit(groupLimit),
         tx.select({ total: count() }).from(formResponses).where(where),
       ])

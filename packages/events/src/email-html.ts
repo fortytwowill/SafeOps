@@ -29,7 +29,8 @@ export function complianceRollupEmailHtml(input: {
         }</li>`,
     )
     .join('')
-  return `<p>${escapeHtml(input.body)}</p><ul>${list}</ul><p><a href="${escapeHtml(input.url)}">View obligation</a></p>`
+  const more = input.entries.length > 25 ? `<p>…and ${input.entries.length - 25} more.</p>` : ''
+  return `<p>${escapeHtml(input.body)}</p><ul>${list}</ul>${more}<p><a href="${escapeHtml(input.url)}">View obligation</a></p>`
 }
 
 /** Build the equipment digest from escaped data values and trusted markup only. */

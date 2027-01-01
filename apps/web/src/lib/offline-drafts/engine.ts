@@ -461,6 +461,11 @@ export class DraftSyncEngine {
     if (!entry) return { ok: true }
     entry.attempts = 0
     entry.nextAttemptAt = 0
+    return this.sendPending(key)
+  }
+
+  /** flush() without resetting the retry backoff. */
+  private async sendPending(key: string): Promise<FlushOutcome> {
     let outcome: FlushOutcome = { ok: true }
     // Edits made while a save is in flight (or more patches than one request
     // carries) need further rounds.
@@ -680,12 +685,13 @@ export class DraftSyncEngine {
         ? { ok: true }
         : { ok: false, offline: false, error: entry.lastError }
     }
-    const request = this.request(entry)
-    if (!request) return { ok: true }
-    if (!this.online) {
+    // Before request(): it records the values as sent, and offline nothing is.
+    if (!this.online && pendingCount(entry.work) > 0) {
       entry.lastAttemptOffline = true
       return { ok: false, offline: true, error: OFFLINE_ERROR }
     }
+    const request = this.request(entry)
+    if (!request) return { ok: true }
     if (entry.timer) {
       clearTimeout(entry.timer)
       entry.timer = null
@@ -789,18 +795,20 @@ export class DraftSyncEngine {
       inMemoryKeys.add(entry.meta.key)
       if (entry.work.kind === 'local') continue // Never synced; submitted by its form.
       if (pendingCount(entry.work) === 0 || entry.blocked || entry.closed) continue
-      if (opts.force || entry.nextAttemptAt <= now) work.push(this.flush(entry.meta.key))
+      // flush() resets the backoff, so only a forced drain uses it.
+      if (opts.force) work.push(this.flush(entry.meta.key))
+      else if (entry.nextAttemptAt <= now) work.push(this.sendPending(entry.meta.key))
     }
     for (const record of await this.listStored(scope)) {
       if (inMemoryKeys.has(record.key) || record.work.kind === 'local') continue
       if (record.blocked || pendingCount(record.work) === 0) continue
       if (!opts.force && !isSyncDue(record, now)) continue
-      work.push(this.drainRecord(record.key))
+      work.push(this.drainRecord(record.key, opts.force))
     }
     await Promise.allSettled(work)
   }
 
-  private async drainRecord(key: string): Promise<void> {
+  private async drainRecord(key: string, force?: boolean): Promise<void> {
     const lock = await this.acquireLock(key, 0)
     if (!lock) return // A form in another tab owns it.
     try {
@@ -808,8 +816,14 @@ export class DraftSyncEngine {
       if (!fresh || fresh.blocked || pendingCount(fresh.work) === 0) return
       if (this.entries.get(key)?.owned) return
       this.adoptRecord(fresh, { persist: true, owned: false })
-      await this.flush(key)
+      await (force ? this.flush(key) : this.sendPending(key))
     } finally {
+      // Without the lock another tab may own the copy: no more retries from here.
+      const entry = this.entries.get(key)
+      if (entry && !entry.owned && entry.timer) {
+        clearTimeout(entry.timer)
+        entry.timer = null
+      }
       lock.release()
     }
   }

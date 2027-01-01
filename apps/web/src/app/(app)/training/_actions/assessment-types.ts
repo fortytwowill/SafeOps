@@ -357,7 +357,6 @@ export async function reorderAssessmentQuestions(typeId: string, questionIds: st
       action: 'update',
       summary: 'Reordered assessment questions',
       after: { questionIds },
-      dedupKey: `training.assessment-type-order:${typeId}:${questionIds.join(':')}`,
     })
   })
   revalidatePath(`/training/assessments/types/${typeId}`)

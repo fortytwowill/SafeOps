@@ -153,6 +153,7 @@ function SpawnCAPADrawer({
         description: description.trim() || null,
         severity,
         dueOn: dueOn || null,
+        failedFieldKey: prefill.singleFailedFieldKey ?? null,
       })
       if (res.ok) {
         toast.success(tGenerated('m_1f96b34169f66c', { value0: res.reference }))

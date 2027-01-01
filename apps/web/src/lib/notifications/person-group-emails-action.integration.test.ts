@@ -54,7 +54,7 @@ afterAll(async () => {
 it('gives the addresses of a People group only to someone who can email a record', async () => {
   as('documents.read', 'forms.response.create')
   expect(await listPersonGroups()).toEqual([])
-  expect(await resolvePersonGroupEmails(groupId)).toEqual([])
+  await expect(resolvePersonGroupEmails(groupId)).rejects.toThrow('Person group not found')
   for (const permission of [
     'documents.manage',
     'inspections.update',
@@ -65,5 +65,6 @@ it('gives the addresses of a People group only to someone who can email a record
     expect(await listPersonGroups()).toEqual([{ value: groupId, label: 'First aid' }])
     expect(await resolvePersonGroupEmails(groupId)).toEqual(['a.b@example.test'])
   }
-  expect(await resolvePersonGroupEmails('not-a-group')).toEqual([])
+  await expect(resolvePersonGroupEmails('not-a-group')).rejects.toThrow('Person group not found')
+  await expect(resolvePersonGroupEmails(randomUUID())).rejects.toThrow('Person group not found')
 })

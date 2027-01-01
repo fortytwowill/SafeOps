@@ -13,10 +13,9 @@ import {
   incidentRootCauseWhys,
   incidents,
 } from '@beaconhs/db/schema'
-import { moduleFlowCommand, recordDomainEvent } from '@beaconhs/events'
-import { incidentStatusChangedEvent } from '@beaconhs/integrations'
 import type { RequestContext } from '@beaconhs/tenant'
 import { recordAuditInTransaction } from '@/lib/audit'
+import { recordIncidentStatusChanged } from '@/lib/incident-status-event'
 
 type ChildTable =
   | typeof incidentContributingFactors
@@ -132,7 +131,6 @@ export async function changeIncidentStatus(
   status: (typeof incidents.$inferSelect)['status'],
 ): Promise<boolean> {
   const closing = status === 'closed'
-  const eventKey = randomUUID()
   return ctx.db(async (tx) => {
     const [row] = await tx
       .select({
@@ -156,35 +154,7 @@ export async function changeIncidentStatus(
         locked: closing,
       })
       .where(eq(incidents.id, id))
-    await recordDomainEvent(tx, {
-      tenantId: ctx.tenantId,
-      eventType: 'incident.status_changed',
-      subjectId: id,
-      dedupKey: `incident.status_changed:${id}:${eventKey}`,
-      payload: {
-        notification: {
-          kind: 'incident_status_changed',
-          incidentId: id,
-          fromStatus: row.status,
-          toStatus: status,
-        },
-        integration: incidentStatusChangedEvent(ctx.tenantId, {
-          id,
-          reference: row.reference,
-          title: row.title,
-          type: row.type,
-          severity: row.severity,
-          fromStatus: row.status,
-          toStatus: status,
-        }),
-        web: moduleFlowCommand(ctx, {
-          subjectId: id,
-          moduleKey: 'incidents',
-          event: 'status_change',
-          toStatus: status,
-        }),
-      },
-    })
+    await recordIncidentStatusChanged(tx, ctx, id, row, status)
     await recordAuditInTransaction(tx, ctx, {
       entityType: 'incident',
       entityId: id,

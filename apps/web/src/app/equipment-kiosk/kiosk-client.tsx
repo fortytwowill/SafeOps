@@ -11,6 +11,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { ScanLine } from 'lucide-react'
 import { StationClient } from '@/app/(app)/equipment/station/_station-client'
 import type { RemoteSearchLoader } from '@/components/remote-search-select'
+import { isKioskAuthError } from '@/lib/equipment/kiosk-auth'
 import {
   performKioskScan,
   searchEquipmentKioskPicker,
@@ -35,6 +36,32 @@ export function EquipmentKioskClient(props: { tenantId: string; tenantName: stri
     document.documentElement.lang = locale
   }, [locale])
 
+  const localizedError = useCallback(
+    (failure: {
+      error: string
+      code?: 'rate-limited' | 'unavailable'
+      retryAfterSeconds?: number
+    }): string => {
+      if (failure.code === 'rate-limited')
+        return t('pinRateLimited', { seconds: failure.retryAfterSeconds ?? 60 })
+      if (failure.code === 'unavailable') return t('pinUnavailable')
+      switch (failure.error) {
+        case 'PIN required':
+          return t('enterPinError')
+        case 'Invalid PIN':
+          return t('invalidPin')
+        case 'Invalid kiosk request':
+          return t('invalidRequest')
+        case 'Workspace unavailable':
+          return t('workspaceUnavailable')
+        case 'Kiosk is not enabled for this tenant':
+          return t('kioskNotEnabled')
+        default:
+          return failure.error
+      }
+    },
+    [t],
+  )
   const loadPicker = useCallback(
     async (kind: 'holder' | 'location', input: Parameters<RemoteSearchLoader>[0]) => {
       if (!pin) throw new Error('PIN required')
@@ -46,15 +73,15 @@ export function EquipmentKioskClient(props: { tenantId: string; tenantName: stri
         selected: input.selected,
       })
       if (!result.ok) {
-        if (/pin/i.test(result.error)) {
+        if (isKioskAuthError(result.error)) {
           setPin(null)
           setConfig(null)
         }
-        throw new Error(result.error)
+        throw new Error(localizedError(result))
       }
       return { options: result.options, hasMore: result.hasMore }
     },
-    [pin, tenantId],
+    [pin, tenantId, localizedError],
   )
   const loadHolderOptions = useCallback<RemoteSearchLoader>(
     (input) => loadPicker('holder', input),
@@ -74,15 +101,20 @@ export function EquipmentKioskClient(props: { tenantId: string; tenantName: stri
       return
     }
     start(async () => {
-      const res = await unlockEquipmentKiosk({ tenantId, pin: candidate })
-      if (!res.ok) {
-        setError(tGeneratedValue(res.error))
+      try {
+        const res = await unlockEquipmentKiosk({ tenantId, pin: candidate })
+        if (!res.ok) {
+          setError(tGeneratedValue(localizedError(res)))
+          setConfig(null)
+          return
+        }
+        setConfig(res.config)
+        setPin(candidate)
+        setPinInput('')
+      } catch {
+        setError(tGenerated('m_000ecdd0f0625c'))
         setConfig(null)
-        return
       }
-      setConfig(res.config)
-      setPin(candidate)
-      setPinInput('')
     })
   }
 
@@ -154,7 +186,7 @@ export function EquipmentKioskClient(props: { tenantId: string; tenantName: stri
           // A revoked/rotated PIN detected during search re-locks the kiosk,
           // matching how scans handle auth failures. Other errors (e.g. rate
           // limiting) resolve to no matches rather than a dead search box.
-          if (/pin/i.test(r.error)) {
+          if (isKioskAuthError(r.error)) {
             setPin(null)
             setConfig(null)
           }

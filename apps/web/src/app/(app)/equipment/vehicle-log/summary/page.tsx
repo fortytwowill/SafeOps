@@ -348,7 +348,7 @@ export default async function TruckLogSummaryPage({
                                 <TableCell key={i} className="text-center align-top">
                                   <Link
                                     href={
-                                      `/equipment/vehicle-log?month=${year}-${pad2(i + 1)}` as any
+                                      `/equipment/vehicle-log?${new URLSearchParams({ ...(pickString(sp.vehicle) ? { vehicle: pickString(sp.vehicle)! } : {}), ...(pickString(sp.driver) ? { driver: pickString(sp.driver)! } : {}), ...(pickString(sp.mode) ? { mode: pickString(sp.mode)! } : {}), month: `${year}-${pad2(i + 1)}` }).toString()}` as any
                                     }
                                     className="block rounded bg-slate-50 px-1.5 py-1 text-[11px] hover:bg-teal-50 dark:bg-slate-800"
                                   >

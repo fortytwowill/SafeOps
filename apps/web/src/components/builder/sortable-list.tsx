@@ -182,6 +182,38 @@ function RowIconButton({
 // Debounce a callback so drag-reorders persist once the order settles rather
 // than on every intermediate frame. Used by builders to call their reorder
 // server action after the last onReorder of a drag.
+/** Debounce per key: a save for one key never cancels a pending save for another. */
+export function useKeyedDebouncedCallback<K, A extends unknown[]>(
+  fn: (key: K, ...args: A) => void,
+  delay = 400,
+): (key: K, ...args: A) => void {
+  const timers = React.useRef(new Map<K, ReturnType<typeof setTimeout>>())
+  const fnRef = React.useRef(fn)
+  React.useEffect(() => {
+    fnRef.current = fn
+  }, [fn])
+  React.useEffect(() => {
+    const pending = timers.current
+    return () => {
+      for (const timer of pending.values()) clearTimeout(timer)
+      pending.clear()
+    }
+  }, [])
+  return React.useCallback(
+    (key: K, ...args: A) => {
+      clearTimeout(timers.current.get(key))
+      timers.current.set(
+        key,
+        setTimeout(() => {
+          timers.current.delete(key)
+          fnRef.current(key, ...args)
+        }, delay),
+      )
+    },
+    [delay],
+  )
+}
+
 export function useDebouncedCallback<A extends unknown[]>(
   fn: (...args: A) => void,
   delay = 400,

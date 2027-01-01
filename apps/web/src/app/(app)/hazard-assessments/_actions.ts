@@ -651,6 +651,15 @@ export async function captureExternalAssessmentApp(formData: FormData) {
       })
       .returning()
     if (!response) throw new Error('Could not complete external capture')
+    // No live response holds this slot, so a link left by a deleted one goes.
+    await tx
+      .delete(hazidAssessmentAppResponses)
+      .where(
+        and(
+          eq(hazidAssessmentAppResponses.assessmentId, assessmentId),
+          eq(hazidAssessmentAppResponses.typeAppId, typeAppId),
+        ),
+      )
     await tx.insert(hazidAssessmentAppResponses).values({
       tenantId: ctx.tenantId,
       assessmentId,

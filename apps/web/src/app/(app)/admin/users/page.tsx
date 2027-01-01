@@ -15,6 +15,7 @@ import {
   inArray,
   ne,
   or,
+  sql,
   type SQL,
 } from 'drizzle-orm'
 import {
@@ -127,7 +128,11 @@ export default async function AdminUsersPage({
           ? [dirFn(tenantUsers.status), asc(user.name)]
           : sort === 'joined'
             ? [dirFn(tenantUsers.joinedAt), asc(user.name)]
-            : [dirFn(tenantUsers.displayName), dirFn(user.name)]
+            : [
+                dirFn(
+                  sql<string>`coalesce(${tenantUsers.displayName}, case when ${tenantUsers.status} = 'invited' then ${user.email} else ${user.name} end)`,
+                ),
+              ]
     const baseCount = () =>
       tx.select({ c: count() }).from(tenantUsers).innerJoin(user, eq(user.id, tenantUsers.userId))
     const [totalRow, activeRow, countRows, memberRows] = await Promise.all([

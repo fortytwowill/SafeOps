@@ -25,6 +25,7 @@ import {
   validateOptionalPersistedText,
 } from '@/lib/persisted-text-policy'
 import { requireRequestContext } from '@/lib/auth'
+import { isFutureIssueDate } from './_issue-date'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAudit, recordAuditInTransaction } from '@/lib/audit'
 import { materializePpeTypeEvidence } from '@/lib/compliance-type-evidence'
@@ -384,7 +385,7 @@ export async function createAndIssuePpe(input: {
       return { ok: false, error: 'Issue date is invalid.' }
     }
     const parsed = new Date(`${input.issuedOn}T12:00:00Z`)
-    if (Number.isNaN(parsed.getTime()) || parsed.getTime() > Date.now() + 86_400_000) {
+    if (Number.isNaN(parsed.getTime()) || isFutureIssueDate(input.issuedOn, ctx.timezone)) {
       return { ok: false, error: 'Issue date cannot be in the future.' }
     }
     issuedAt = parsed

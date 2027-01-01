@@ -17,7 +17,7 @@ function allowedOrigin(
     if (!allowCredentials && (url.username || url.password)) return null
     if (url.protocol === 'https:') return url.origin
     const loopback =
-      url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '::1'
+      url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]'
     return allowLoopbackHttp && url.protocol === 'http:' && loopback ? url.origin : null
   } catch {
     return null

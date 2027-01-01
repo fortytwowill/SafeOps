@@ -20,6 +20,7 @@ import {
 } from '@beaconhs/ui'
 import { correctiveActions, orgUnits, tenantUsers, users as user } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
+import { dateIsoInTimeZone } from '@/lib/datetime'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
 import { ListPageLayout } from '@/components/page-layout'
 import { CorrectiveActionsSubNav } from '@/components/corrective-actions-sub-nav'
@@ -86,7 +87,7 @@ export default async function OverdueReport({
   const assignmentFilter =
     assignmentParam === 'assigned' || assignmentParam === 'unassigned' ? assignmentParam : undefined
   const ctx = await requireRequestContext()
-  const today = new Date().toISOString().slice(0, 10)
+  const today = dateIsoInTimeZone(new Date(), ctx.timezone)
 
   const rows = await ctx.db(async (tx) => {
     // Per-user record visibility — same predicate as the /corrective-actions

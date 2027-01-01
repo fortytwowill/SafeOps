@@ -2,6 +2,7 @@ import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/
 
 import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
 import {
   and,
   asc,
@@ -41,6 +42,7 @@ import { requireRequestContext } from '@/lib/auth'
 import { requireModuleManage, assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAudit } from '@/lib/audit'
 import { ListPageLayout } from '@/components/page-layout'
+import { ConfirmButton } from '@/components/confirm-button'
 import { FilterChips } from '@/components/filter-bar'
 import { Pagination } from '@/components/pagination'
 import { SearchInput } from '@/components/search-input'
@@ -79,6 +81,7 @@ async function createType(formData: FormData): Promise<void> {
       .onConflictDoNothing({ target: [documentTypes.tenantId, documentTypes.key] })
       .returning()
   })
+  if (!row) redirect(`${BASE}?error=duplicate`)
   if (row) {
     await recordAudit(ctx, {
       entityType: 'document_type',
@@ -236,6 +239,11 @@ export default async function DocumentTypesPage({
       }
     >
       <div className="space-y-5">
+        {pickString(sp.error) === 'duplicate' ? (
+          <p role="alert" className="text-sm text-red-600">
+            <GeneratedText id="m_014bff57d9f454" />
+          </p>
+        ) : null}
         <Card>
           <CardHeader>
             <CardTitle>
@@ -398,14 +406,16 @@ export default async function DocumentTypesPage({
                                 <TableCell>
                                   <form action={deleteType} className="inline">
                                     <input type="hidden" name="id" value={t.id} />
-                                    <Button
+                                    <ConfirmButton
                                       type="submit"
+                                      tone="danger"
                                       variant="ghost"
                                       size="sm"
                                       aria-label={tGenerated('m_12fda1066d2e96')}
+                                      message={tGenerated('m_12fda1066d2e96')}
                                     >
                                       <Trash2 size={14} className="text-red-500" />
-                                    </Button>
+                                    </ConfirmButton>
                                   </form>
                                 </TableCell>
                               </TableRow>

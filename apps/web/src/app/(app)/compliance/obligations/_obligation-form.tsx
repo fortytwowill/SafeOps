@@ -67,10 +67,17 @@ export type ObligationFormInitial = {
 
 function defaultRecurrence(kind: ObligationKind): RecurrenceValue {
   const f = KIND_META[kind].recurrence
+  const defaultKind = kind === 'document' ? 'one_time' : f.recurring ? 'frequency' : 'one_time'
   return {
-    kind: kind === 'document' ? 'one_time' : f.recurring ? 'frequency' : 'one_time',
+    kind: defaultKind,
     evidenceWindow:
-      kind === 'training' || kind === 'document' ? 'rolling' : f.calendar ? 'calendar' : undefined,
+      defaultKind !== 'frequency'
+        ? undefined
+        : kind === 'training' || kind === 'document'
+          ? 'rolling'
+          : f.calendar
+            ? 'calendar'
+            : undefined,
     frequency: 'week',
     quantity: 1,
     compliantPercentage: 100,

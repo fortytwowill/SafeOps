@@ -51,7 +51,11 @@ export function emptyEquipmentSetup(requestId: string): EquipmentSetupInput {
     reviewed: false,
   }
 }
-export function equipmentSetupStepError(value: EquipmentSetupInput, step: number): string | null {
+export function equipmentSetupStepError(
+  value: EquipmentSetupInput,
+  step: number,
+  options?: { skipIdentifyingDetails?: boolean },
+): string | null {
   if (step === 0 && !value.categoryId) return 'Choose an equipment category.'
   if (step === 1) {
     if (!value.typeId && !value.newTypeName.trim())
@@ -59,6 +63,7 @@ export function equipmentSetupStepError(value: EquipmentSetupInput, step: number
     if (!value.name.trim() || !value.assetTag.trim())
       return 'Enter the equipment name and asset tag.'
     if (
+      !options?.skipIdentifyingDetails &&
       !value.fields.serialNumber?.trim() &&
       !value.fields.vin?.trim() &&
       !value.fields.licensePlate?.trim() &&

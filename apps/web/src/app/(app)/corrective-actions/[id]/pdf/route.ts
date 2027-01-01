@@ -49,13 +49,18 @@ export async function GET(
     return Response.json({ error: 'Not found' }, { status: 404 })
   }
 
-  await recordAudit(ctx, {
-    entityType: 'corrective_action',
-    entityId: id,
-    action: 'export',
-    summary: 'Exported PDF',
-    metadata: { format: 'pdf' },
+  const response = await renderModulePdfResponse(ctx, {
+    moduleKey: 'corrective-actions',
+    recordId: id,
   })
-
-  return renderModulePdfResponse(ctx, { moduleKey: 'corrective-actions', recordId: id })
+  if (response.ok) {
+    await recordAudit(ctx, {
+      entityType: 'corrective_action',
+      entityId: id,
+      action: 'export',
+      summary: 'Exported PDF',
+      metadata: { format: 'pdf' },
+    })
+  }
+  return response
 }

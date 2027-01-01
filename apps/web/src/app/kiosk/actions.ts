@@ -36,7 +36,12 @@ type RecordKioskScanInput = {
   pin: string
 }
 
-type KioskAccessFailure = { ok: false; error: string }
+type KioskAccessFailure = {
+  ok: false
+  error: string
+  code?: 'rate-limited' | 'unavailable'
+  retryAfterSeconds?: number
+}
 
 async function withVerifiedKioskScope<T>(
   tenantId: string,
@@ -44,7 +49,7 @@ async function withVerifiedKioskScope<T>(
   operation: (tx: Database) => Promise<T>,
 ): Promise<{ ok: true; value: T } | KioskAccessFailure> {
   const pinLimit = await guardPublicPinRateLimit('people-kiosk', tenantId)
-  if (!pinLimit.ok) return { ok: false, error: pinLimit.error }
+  if (!pinLimit.ok) return pinLimit
   return db.transaction(async (tx) => {
     const scopedTx = tx as unknown as Database
     const tenant = await resolveActiveTenant(scopedTx, { id: tenantId })
@@ -59,9 +64,7 @@ async function withVerifiedKioskScope<T>(
   })
 }
 
-export async function unlockKiosk(
-  input: unknown,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function unlockKiosk(input: unknown): Promise<{ ok: true } | KioskAccessFailure> {
   let parsed: ReturnType<typeof parseKioskUnlockInput>
   try {
     parsed = parseKioskUnlockInput(input)

@@ -9,7 +9,7 @@ import { getGeneratedTranslations } from '@/i18n/generated.server'
 
 import Link from 'next/link'
 import { Plus, Trash2 } from 'lucide-react'
-import { asc, count, desc, ilike, isNull } from 'drizzle-orm'
+import { asc, count, desc, eq, ilike, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import {
   Badge,
@@ -73,24 +73,20 @@ export async function NameTaxonomyList({
     const whereClause = params.q ? ilike(table.name, `%${params.q}%`) : undefined
     const [tot] = await tx.select({ c: count() }).from(table).where(whereClause)
 
-    const usage = await tx
-      .select({ key: assignmentColumn, c: count() })
-      .from(people)
-      .where(isNull(people.deletedAt))
-      .groupBy(assignmentColumn)
-    const usageById = new Map(usage.map((u) => [u.key as string | null, Number(u.c)]))
-
+    const memberCount = sql<number>`(count(${people.id}) filter (where ${people.deletedAt} is null))::int`
     const dirFn = params.dir === 'asc' ? asc : desc
     const list = await tx
-      .select({ id: table.id, name: table.name })
+      .select({ id: table.id, name: table.name, memberCount })
       .from(table)
+      .leftJoin(people, eq(assignmentColumn, table.id))
       .where(whereClause)
-      .orderBy(dirFn(table.name))
+      .groupBy(table.id, table.name)
+      .orderBy(dirFn(params.sort === 'members' ? memberCount : table.name), asc(table.name))
       .limit(params.perPage)
       .offset((params.page - 1) * params.perPage)
 
     return {
-      rows: list.map((r) => ({ ...r, memberCount: usageById.get(r.id) ?? 0 })),
+      rows: list.map((r) => ({ ...r, memberCount: Number(r.memberCount) })),
       total: Number(tot?.c ?? 0),
     }
   })

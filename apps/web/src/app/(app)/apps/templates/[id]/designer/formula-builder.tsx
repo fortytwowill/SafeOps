@@ -17,7 +17,7 @@ import { GeneratedText } from '@/i18n/generated'
 // beneath the tree so the designer can sanity-check the formula against
 // example data without leaving the screen.
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { Button, Input, Label, Select } from '@beaconhs/ui'
 import {
@@ -128,6 +128,39 @@ const OPS: OpDef[] = [
     description: 'Read an attribute off the entity selected by a picker field',
   },
 ]
+
+function LiteralInput({
+  value,
+  onChange,
+}: {
+  value: unknown
+  onChange: (value: string | number) => void
+}) {
+  const [text, setText] = useState(() => String(value ?? ''))
+  useEffect(() => {
+    setText((prev) => (Number(prev) === value || prev === value ? prev : String(value ?? '')))
+  }, [value])
+  return (
+    <Input
+      className="h-7 text-xs"
+      value={text}
+      onChange={(e) => {
+        const raw = e.target.value
+        setText(raw)
+        const asNum = Number(raw)
+        // Keep "1." editable; convert once a complete number is typed.
+        onChange(raw !== '' && Number.isFinite(asNum) && !raw.endsWith('.') ? asNum : raw)
+      }}
+      onBlur={() => {
+        if (!/^-?\d+(?:\.\d*)?$/.test(text)) return
+        const asNum = Number(text)
+        if (!Number.isFinite(asNum)) return
+        setText(String(asNum))
+        onChange(asNum)
+      }}
+    />
+  )
+}
 
 export function FormulaBuilder({
   value,
@@ -435,14 +468,9 @@ function NodeBody({
   switch (value.kind) {
     case 'literal':
       return (
-        <Input
-          className="h-7 text-xs"
-          value={String(value.value)}
-          onChange={(e) => {
-            const raw = e.target.value
-            const asNum = Number(raw)
-            onChange({ kind: 'literal', value: raw !== '' && Number.isFinite(asNum) ? asNum : raw })
-          }}
+        <LiteralInput
+          value={value.value}
+          onChange={(next) => onChange({ kind: 'literal', value: next })}
         />
       )
 

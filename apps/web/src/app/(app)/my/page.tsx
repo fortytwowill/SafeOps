@@ -21,7 +21,7 @@ import {
   User,
   Wallet,
 } from 'lucide-react'
-import { and, count, eq, gte, isNull, lte } from 'drizzle-orm'
+import { and, count, eq, gte, isNull, lte, sql } from 'drizzle-orm'
 import { Badge, cn, PageHeader } from '@beaconhs/ui'
 import {
   hazidAssessments,
@@ -30,6 +30,8 @@ import {
   people,
   trainingRecords,
   trainingSkillAssignments,
+  trainingSkillTypes,
+  tenants,
 } from '@beaconhs/db/schema'
 import { INTL_LOCALE } from '@beaconhs/i18n'
 import { requireRequestContext } from '@/lib/auth'
@@ -43,6 +45,7 @@ import {
 import { personCompliance } from '../compliance/_hub'
 import { loadInProgressEntries } from '../dashboard/_metrics'
 import { WorkspaceNoIdentity } from './_no-identity'
+import { normalizeCredentialOutputs } from '@/lib/credential-designs'
 
 export async function generateMetadata() {
   const tGenerated = await getGeneratedTranslations()
@@ -156,7 +159,13 @@ export default async function MyLandingPage() {
       ? tx
           .select({ c: count() })
           .from(trainingRecords)
-          .where(and(eq(trainingRecords.personId, personId), isNull(trainingRecords.deletedAt)))
+          .where(
+            and(
+              eq(trainingRecords.personId, personId),
+              isNull(trainingRecords.deletedAt),
+              latestTrainingRecordOnly(),
+            ),
+          )
           .then((r) => Number(r[0]?.c ?? 0))
       : Promise.resolve(0)
 
@@ -194,11 +203,36 @@ export default async function MyLandingPage() {
 
     // ---- wallet credentials (training records + granted skills) ----------
     const skillsPromise: Promise<number> = personId
-      ? tx
-          .select({ c: count() })
-          .from(trainingSkillAssignments)
-          .where(eq(trainingSkillAssignments.personId, personId))
-          .then((r) => Number(r[0]?.c ?? 0))
+      ? (async () => {
+          const [tenant] = await tx
+            .select({ settings: tenants.settings })
+            .from(tenants)
+            .where(eq(tenants.id, ctx.tenantId!))
+            .limit(1)
+          const walletIds = normalizeCredentialOutputs(tenant?.settings)
+            .filter((output) => output.enabled && output.format === 'wallet')
+            .map((output) => output.id)
+          if (walletIds.length === 0) return 0
+          const [row] = await tx
+            .select({ c: count() })
+            .from(trainingSkillAssignments)
+            .innerJoin(
+              trainingSkillTypes,
+              eq(trainingSkillTypes.id, trainingSkillAssignments.skillTypeId),
+            )
+            .where(
+              and(
+                eq(trainingSkillAssignments.personId, personId),
+                isNull(trainingSkillAssignments.deletedAt),
+                eq(trainingSkillAssignments.status, 'complete'),
+                sql`exists (select 1 from jsonb_array_elements_text(${trainingSkillTypes.credentialOutputIds}) chosen(id) where chosen.id in (${sql.join(
+                  walletIds.map((id) => sql`${id}`),
+                  sql`, `,
+                )}))`,
+              ),
+            )
+          return Number(row?.c ?? 0)
+        })()
       : Promise.resolve(0)
 
     // ---- unfinished work across modules (same data as the dashboard) -----

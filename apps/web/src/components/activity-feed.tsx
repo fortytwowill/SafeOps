@@ -3,6 +3,7 @@ import { RawImage } from './raw-image'
 import { GeneratedValue } from '@/i18n/generated'
 import { Activity, Check, Pencil, Plus, Signature, Trash2 } from 'lucide-react'
 import { DEFAULT_LOCALE, INTL_LOCALE, type AppLocale } from '@beaconhs/i18n'
+import { systemEnumLabel } from '@beaconhs/i18n/messages'
 
 type ActivityEntry = {
   id: string
@@ -112,7 +113,13 @@ export function ActivityFeed({
                                             alt={copy.signature}
                                           />
                                         ) : (
-                                          displayValue(e.before[key], timeZone, intlTag)
+                                          displayValue(
+                                            e.before[key],
+                                            timeZone,
+                                            intlTag,
+                                            locale,
+                                            copy,
+                                          )
                                         )}
                                       </span>{' '}
                                       →{' '}
@@ -124,7 +131,7 @@ export function ActivityFeed({
                                       alt={copy.signature}
                                     />
                                   ) : (
-                                    displayValue(value, timeZone, intlTag)
+                                    displayValue(value, timeZone, intlTag, locale, copy)
                                   )}
                                 </dd>
                               </div>
@@ -174,36 +181,65 @@ function formatRel(d: Date | string, timeZone: string, intlTag: string): string 
 
 const COPY: Record<
   AppLocale,
-  { empty: string; by: string; showChanges: string; signature: string }
+  {
+    empty: string
+    by: string
+    showChanges: string
+    signature: string
+    notSet: string
+    yes: string
+    no: string
+    none: string
+  }
 > = {
   en: {
     empty: 'No activity recorded yet.',
     by: 'by',
     showChanges: 'show changes',
     signature: 'Signature',
+    notSet: 'Not set',
+    yes: 'Yes',
+    no: 'No',
+    none: 'None',
   },
   fr: {
     empty: 'Aucune activité enregistrée.',
     by: 'par',
     showChanges: 'afficher les modifications',
     signature: 'Signature',
+    notSet: 'Non défini',
+    yes: 'Oui',
+    no: 'Non',
+    none: 'Aucun',
   },
   es: {
     empty: 'Aún no hay actividad registrada.',
     by: 'por',
     showChanges: 'mostrar cambios',
     signature: 'Firma',
+    notSet: 'Sin definir',
+    yes: 'Sí',
+    no: 'No',
+    none: 'Ninguno',
   },
 }
 
-function displayValue(value: unknown, timeZone: string, intlTag: string): string {
-  if (value === null || value === undefined || value === '') return 'Not set'
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+function displayValue(
+  value: unknown,
+  timeZone: string,
+  intlTag: string,
+  locale: AppLocale,
+  copy: (typeof COPY)[AppLocale],
+): string {
+  if (value === null || value === undefined || value === '') return copy.notSet
+  if (typeof value === 'boolean') return value ? copy.yes : copy.no
   if (Array.isArray(value))
-    return value.length ? value.map((v) => displayValue(v, timeZone, intlTag)).join(', ') : 'None'
+    return value.length
+      ? value.map((v) => displayValue(v, timeZone, intlTag, locale, copy)).join(', ')
+      : copy.none
   if (typeof value === 'object')
     return Object.entries(value)
-      .map(([k, v]) => `${humanise(k)}: ${displayValue(v, timeZone, intlTag)}`)
+      .map(([k, v]) => `${humanise(k)}: ${displayValue(v, timeZone, intlTag, locale, copy)}`)
       .join(' · ')
   if (
     typeof value === 'string' &&
@@ -211,5 +247,5 @@ function displayValue(value: unknown, timeZone: string, intlTag: string): string
     !Number.isNaN(Date.parse(value))
   )
     return new Date(value).toLocaleString(intlTag, { timeZone })
-  return htmlToText(String(value)).replace(/_/g, ' ')
+  return systemEnumLabel(locale, htmlToText(String(value)))
 }

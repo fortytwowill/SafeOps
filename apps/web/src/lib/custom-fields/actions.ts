@@ -22,6 +22,7 @@ import {
   type CustomFieldType,
 } from '@beaconhs/forms-core'
 import { INTL_LOCALE } from '@beaconhs/i18n'
+import { isUniqueViolation } from '@beaconhs/db'
 import {
   customFieldDefinitions,
   equipmentItems,
@@ -642,7 +643,7 @@ export async function saveCustomFieldDefAction(input: SaveCustomFieldInput): Pro
       return { ok: false, error: 'Field type cannot be changed after creation.' }
     if (msg.startsWith('CUSTOM_FIELD_IN_USE:'))
       return { ok: false, error: msg.slice('CUSTOM_FIELD_IN_USE:'.length) }
-    if (/unique|duplicate/i.test(msg))
+    if (isUniqueViolation(err))
       return { ok: false, error: 'A field with a matching key already exists for this entity.' }
     return { ok: false, error: 'Failed to save the field.' }
   }

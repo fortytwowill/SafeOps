@@ -1326,12 +1326,12 @@ export default async function InspectionRecordDetailPage({
                     className={`text-2xl font-semibold ${
                       failCount === 0
                         ? 'text-emerald-600'
-                        : compliantPct >= 60
+                        : (compliantPct ?? 0) >= 60
                           ? 'text-amber-600'
                           : 'text-red-600'
                     }`}
                   >
-                    <GeneratedValue value={compliantPct} />%
+                    <GeneratedValue value={compliantPct ?? '—'} />%
                   </span>
                   <span className="text-xs text-slate-400">
                     <GeneratedValue value={passCount} />/<GeneratedValue value={failCount} />/

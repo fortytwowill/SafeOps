@@ -125,6 +125,7 @@ export function resolveBriefWindow(
   now: Date,
   timeZone: string,
   previousWindowEnd: Date | null = null,
+  firstRunCadence?: 'daily' | 'weekly' | 'monthly',
 ): ResolvedBriefWindow {
   const today = localDate(now, timeZone)
   const yesterday = addDays(today, -1)
@@ -139,7 +140,13 @@ export function resolveBriefWindow(
     case 'last_n_days':
       return fromDays(addDays(today, -spec.days), yesterday, timeZone)
     case 'since_last_run': {
-      if (!previousWindowEnd) return fromDays(yesterday, yesterday, timeZone)
+      if (!previousWindowEnd) {
+        if (firstRunCadence !== 'monthly') return fromDays(yesterday, yesterday, timeZone)
+        const [year, month] = today.split('-').map(Number)
+        const firstOfMonth = `${year}-${String(month).padStart(2, '0')}-01`
+        const previousMonthEnd = addDays(firstOfMonth, -1)
+        return fromDays(`${previousMonthEnd.slice(0, 7)}-01`, previousMonthEnd, timeZone)
+      }
       const first = localDate(previousWindowEnd, timeZone)
       return first > yesterday
         ? fromDays(yesterday, yesterday, timeZone)

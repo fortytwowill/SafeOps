@@ -9,6 +9,8 @@ import { revalidatePath } from 'next/cache'
 import { and, eq, isNull } from 'drizzle-orm'
 import { attachments, trainingLessonProgress, trainingLessons } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
+import { assertNotImpersonating } from '@beaconhs/tenant'
+import { authorTenantUserId } from '@beaconhs/tenant/journal-scope'
 import { assertCanManageModule } from '@/lib/module-admin/guard'
 import { recordAuditInTransaction } from '@/lib/audit'
 import { withStoredSignatureAttachment } from '@/lib/signature-storage'
@@ -42,6 +44,7 @@ export async function evaluatePractical(args: {
   signatureDataUrl: string | null
 }): Promise<{ ok: true; courseCompleted: boolean } | { ok: false; error: string }> {
   const ctx = await requireRequestContext()
+  assertNotImpersonating(ctx, 'training practical sign-off')
   assertCanManageModule(ctx, 'training')
   if (!ctx.tenantId) return { ok: false, error: 'No active tenant' }
   const tenantId = ctx.tenantId
@@ -101,7 +104,7 @@ export async function evaluatePractical(args: {
 
         const now = new Date()
         const evaluatorFields = {
-          evaluatedByTenantUserId: ctx.membership?.id ?? null,
+          evaluatedByTenantUserId: authorTenantUserId(ctx),
           evaluationNotes: notes,
           evaluationSignatureAttachmentId: signatureAttachmentId,
           criteriaResults,

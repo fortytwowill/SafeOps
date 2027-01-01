@@ -336,7 +336,10 @@ export const BUILTIN_QUERIES: Record<
           source: 'incidents',
           filter: {
             combinator: 'and',
-            rules: [{ field: 'occurred_at', op: 'between_days_ago', value: 30 }],
+            rules: [
+              { field: 'occurred_at', op: 'between_days_ago', value: 30 },
+              { field: 'is_draft', op: 'is_false' },
+            ],
           },
           aggregations: [{ fn: 'count', alias: 'count' }],
         },
@@ -352,7 +355,16 @@ export const BUILTIN_QUERIES: Record<
       stages: [
         {
           source: 'corrective_actions',
-          filter: { combinator: 'and', rules: [{ field: 'status', op: 'eq', value: 'open' }] },
+          filter: {
+            combinator: 'and',
+            rules: [
+              {
+                field: 'status',
+                op: 'in',
+                value: ['open', 'in_progress', 'pending_verification'],
+              },
+            ],
+          },
           aggregations: [{ fn: 'count', alias: 'count' }],
         },
       ],
@@ -378,6 +390,13 @@ export const BUILTIN_QUERIES: Record<
       stages: [
         {
           source: 'incidents',
+          filter: {
+            combinator: 'and',
+            rules: [
+              { field: 'occurred_at', op: 'between_days_ago', value: 365 },
+              { field: 'is_draft', op: 'is_false' },
+            ],
+          },
           breakouts: [{ field: 'severity', alias: 'severity' }],
           aggregations: [{ fn: 'count', alias: 'count' }],
         },
@@ -420,6 +439,10 @@ export const BUILTIN_QUERIES: Record<
       stages: [
         {
           source: 'journal_entries',
+          filter: {
+            combinator: 'and',
+            rules: [{ field: 'created_at', op: 'between_days_ago', value: 84 }],
+          },
           breakouts: [
             { field: 'created_at', alias: 'week', bin: { kind: 'temporal', unit: 'week' } },
           ],
@@ -444,7 +467,10 @@ export const BUILTIN_QUERIES: Record<
           source: 'incidents',
           filter: {
             combinator: 'and',
-            rules: [{ field: 'occurred_at', op: 'between_days_ago', value: 365 }],
+            rules: [
+              { field: 'occurred_at', op: 'between_days_ago', value: 365 },
+              { field: 'is_draft', op: 'is_false' },
+            ],
           },
           aggregations: [
             {
@@ -481,8 +507,9 @@ export const BUILTIN_QUERIES: Record<
     },
   },
   // DART = lost-time/restricted incidents ÷ hours worked × 200000 (OSHA), trailing
-  // year. Same view-free cross-source shape as TRIR; numerator = incidents with
-  // lost_time or an off-work/restricted-duty timeline event.
+  // year. Same view-free cross-source shape as TRIR. Numerator = non-draft recordable
+  // incidents (medical_aid, lost_time, fatality) with lost_time, modified duty, or an
+  // off-work/restricted-duty timeline event; DART is a subset of recordable.
   'chart-dart': {
     vizType: 'scalar',
     vizSettings: { valueField: 'dart', decimals: 2 },
@@ -495,7 +522,10 @@ export const BUILTIN_QUERIES: Record<
           source: 'incidents',
           filter: {
             combinator: 'and',
-            rules: [{ field: 'occurred_at', op: 'between_days_ago', value: 365 }],
+            rules: [
+              { field: 'occurred_at', op: 'between_days_ago', value: 365 },
+              { field: 'is_draft', op: 'is_false' },
+            ],
           },
           aggregations: [
             {
@@ -585,7 +615,10 @@ export const BUILTIN_QUERIES: Record<
           source: 'incidents',
           filter: {
             combinator: 'and',
-            rules: [{ field: 'occurred_at', op: 'between_days_ago', value: 90 }],
+            rules: [
+              { field: 'occurred_at', op: 'between_days_ago', value: 90 },
+              { field: 'is_draft', op: 'is_false' },
+            ],
           },
           breakouts: [{ field: 'site_org_unit_id.name', alias: 'site' }],
           aggregations: [{ fn: 'count', alias: 'count' }],
@@ -609,6 +642,11 @@ export const BUILTIN_QUERIES: Record<
             rules: [
               { field: 'closed_at', op: 'is_null' },
               { field: 'due_on', op: 'before_now' },
+              {
+                field: 'status',
+                op: 'in',
+                value: ['open', 'in_progress', 'pending_verification'],
+              },
             ],
           },
           aggregations: [{ fn: 'count', alias: 'count' }],
@@ -795,6 +833,7 @@ export const BUILTIN_QUERIES: Record<
       stages: [
         {
           source: 'incidents',
+          filter: { combinator: 'and', rules: [{ field: 'is_draft', op: 'is_false' }] },
           aggregations: [
             {
               kind: 'expr',
@@ -849,7 +888,17 @@ export const BUILTIN_QUERIES: Record<
       stages: [
         {
           source: 'corrective_actions',
-          filter: { combinator: 'and', rules: [{ field: 'closed_at', op: 'is_null' }] },
+          filter: {
+            combinator: 'and',
+            rules: [
+              { field: 'closed_at', op: 'is_null' },
+              {
+                field: 'status',
+                op: 'in',
+                value: ['open', 'in_progress', 'pending_verification'],
+              },
+            ],
+          },
           breakouts: [
             {
               alias: 'bucket',

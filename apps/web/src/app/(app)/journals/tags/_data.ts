@@ -271,26 +271,22 @@ export async function deleteTag(ctx: RequestContext, name: string): Promise<numb
   const tag = norm(name)
   if (!tag) return 0
   return ctx.db(async (tx) => {
-    const refreshed = await tx.execute<{ id: string }>(sql`
-      with removed as (
-        delete from ${journalEntryTags}
-        where ${journalEntryTags.tenantId} = ${ctx.tenantId}
-          and ${journalEntryTags.tag} = ${tag}
-        returning ${journalEntryTags.entryId} as entry_id
-      )
-      update ${journalEntries} entry
-      set tags_cache = coalesce((
-        select jsonb_agg(t.tag order by t.tag)
-        from ${journalEntryTags} t
-        where t.entry_id = entry.id
-      ), '[]'::jsonb)
-      where entry.tenant_id = ${ctx.tenantId}
-        and entry.id in (select entry_id from removed)
-      returning entry.id
-    `)
+    const removed = await tx
+      .delete(journalEntryTags)
+      .where(and(eq(journalEntryTags.tenantId, ctx.tenantId), eq(journalEntryTags.tag, tag)))
+      .returning({ entryId: journalEntryTags.entryId })
+    const entryIds = [...new Set(removed.map((row) => row.entryId))]
+    if (entryIds.length > 0) {
+      // A data-modifying CTE and the outer UPDATE would share one snapshot, so
+      // the cache rebuild must run as a second statement after the DELETE.
+      await tx
+        .update(journalEntries)
+        .set({ tagsCache: recomputedCache })
+        .where(and(eq(journalEntries.tenantId, ctx.tenantId), inArray(journalEntries.id, entryIds)))
+    }
     await tx
       .delete(journalTags)
       .where(and(eq(journalTags.tenantId, ctx.tenantId), eq(journalTags.name, tag)))
-    return (refreshed as unknown as Array<{ id: string }>).length
+    return entryIds.length
   })
 }

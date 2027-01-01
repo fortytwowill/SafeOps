@@ -181,3 +181,30 @@ it('limits the addresses one submitter types, per email and per hour', async () 
     'manager@example.com',
   ])
 })
+
+it('gives a record field that holds an account without a People record an in-app notice', async () => {
+  const officeId = randomUUID()
+  const officeMember = randomUUID()
+  await admin.db
+    .insert(users)
+    .values({ id: officeId, name: 'Olu', email: `${officeId}@example.com` })
+  await ctx.db((tx) =>
+    tx.insert(tenantUsers).values({ id: officeMember, tenantId, userId: officeId }),
+  )
+  values = { contacts: officeMember }
+  const action: ActionData = {
+    action: 'send_email',
+    channel: 'in_app',
+    subject: 'Incident',
+    bodyTemplate: 'Incident',
+    to: [{ type: 'field', field: 'contacts' }],
+  }
+  jobs.notify.mockClear()
+  await executeFlowPlan(ctx, createIncidentFlowAdapter(ctx, incidentId), {
+    flowId: randomUUID(),
+    values,
+    plan: { actions: [action], actionNodes: [{ nodeId: 'note', action }], gates: [] },
+  })
+  expect(jobs.notify.mock.calls[0]![0]).toMatchObject({ userIds: [officeId] })
+  await admin.db.delete(users).where(eq(users.id, officeId))
+})

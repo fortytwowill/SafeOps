@@ -307,7 +307,149 @@ describe('expression result types', () => {
   )
 })
 
+it('rejects filters that reference unknown fields instead of silently dropping them', () => {
+  const query: BhqlQuery = {
+    version: 'bhql/1',
+    display: 'table',
+    pivot: null,
+    stages: [
+      {
+        source: 'incidents',
+        filter: { combinator: 'and', rules: [{ field: 'missing_column', op: 'eq', value: 'x' }] },
+        aggregations: [{ fn: 'count', alias: 'incidents' }],
+      },
+    ],
+  }
+  const parsed = parseBhqlQuery(query, entityMap)
+  expect(() => compileBhql(parsed, { entityMap })).toThrow('Unknown filter field "missing_column"')
+})
+
+it('preserves inferred type for expression breakouts', () => {
+  const query: BhqlQuery = {
+    version: 'bhql/1',
+    display: 'table',
+    pivot: null,
+    stages: [
+      {
+        source: 'incidents',
+        breakouts: [{ alias: 'is_open', expr: { ex: 'lit', value: true } }],
+        aggregations: [{ fn: 'count', alias: 'incidents' }],
+      },
+    ],
+  }
+  const compiled = compileBhql(parseBhqlQuery(query, entityMap), { entityMap })
+  expect(compiled.columns.find((column) => column.key === 'is_open')?.dataType).toBe('boolean')
+})
+
+it('uses hashable null-safe keys for FULL OUTER JOIN grain equality', () => {
+  const query: BhqlQuery = {
+    version: 'bhql/1',
+    display: 'table',
+    pivot: null,
+    stages: [
+      {
+        source: 'incidents',
+        breakouts: [{ field: 'severity', alias: 'severity' }],
+        aggregations: [{ fn: 'count', alias: 'incidents' }],
+        joinedSources: [
+          {
+            source: 'incidents',
+            measures: [{ fn: 'count', alias: 'other_incidents' }],
+            on: [{ breakout: 'severity', field: 'severity' }],
+          },
+        ],
+      },
+    ],
+  }
+  const parsed = parseBhqlQuery(query, entityMap)
+  const compiled = dialect.sqlToQuery(compileBhql(parsed, { entityMap }).sql)
+  expect(compiled.sql).toContain('FULL OUTER JOIN')
+  expect(compiled.sql).toContain("THEN 'N' ELSE 'V' ||")
+  expect(compiled.sql).not.toContain('IS NOT DISTINCT FROM')
+})
+
+it('compiles report subqueries as sources, not physical table names', () => {
+  const query = compileBhql(
+    parseBhqlQuery(
+      {
+        version: 'bhql/1',
+        display: 'table',
+        pivot: null,
+        stages: [
+          {
+            source: 'monitored_sessions',
+            breakouts: [{ field: 'monitor_status', alias: 'status' }],
+            aggregations: [{ fn: 'count', alias: 'sessions' }],
+          },
+        ],
+      },
+      entityMap,
+    ),
+    { entityMap },
+  )
+  const sql = dialect.sqlToQuery(query.sql).sql
+  expect(sql).toContain('FROM (')
+  expect(sql).not.toContain('FROM "report_monitored_sessions"')
+})
+
 describe('spine sources', () => {
+  it('emits joins that reference a fact alias after that fact is introduced', () => {
+    const records = entityMap.training_records!
+    const entities = {
+      ...entityMap,
+      training_records: {
+        ...records,
+        relations: [
+          ...(records.relations ?? []),
+          { via: 'person_id', target: 'people', foreignColumn: 'id', label: 'Person' },
+        ],
+      },
+    }
+    const query: BhqlQuery = {
+      version: 'bhql/1',
+      display: 'table',
+      pivot: null,
+      stages: [
+        {
+          source: 'people',
+          spine: {
+            dimensions: [{ alias: 'p', source: 'people' }],
+            facts: [
+              {
+                alias: 'f1',
+                source: 'training_records',
+                on: [{ field: 'person_id', equals: 'p.id' }],
+              },
+              {
+                alias: 'f2',
+                source: 'training_records',
+                on: [{ field: 'person_id', equals: 'f1.person_id.first_name' }],
+              },
+            ],
+          },
+          breakouts: [
+            { alias: 'name', field: 'f2.id' },
+            { alias: 'person_first_name', field: 'f1.person_id.first_name' },
+          ],
+          filter: {
+            combinator: 'and',
+            rules: [{ field: 'f1.person_id.first_name', op: 'eq', value: 'Ava' }],
+          },
+          aggregations: [{ fn: 'count', alias: 'records' }],
+        },
+      ],
+    }
+    const parsed = parseBhqlQuery(query, entities)
+    const sql = dialect.sqlToQuery(compileBhql(parsed, { entityMap: entities }).sql).sql
+    expect(sql.indexOf(') "f1" ON true')).toBeLessThan(
+      sql.indexOf('LEFT JOIN "people" "n_f1__person_id"'),
+    )
+    expect(sql).toContain('"n_f1__person_id"."first_name" =')
+    expect(sql.indexOf('LEFT JOIN "people" "n_f1__person_id"')).toBeLessThan(
+      sql.indexOf(') "f2" ON true'),
+    )
+  })
+
   it('keeps a Builder app source inside that app, as a dimension and as a fact', () => {
     const app = scopedFormAppEntity('11111111-1111-4111-8111-111111111111')!
     const other = scopedFormAppEntity('22222222-2222-4222-8222-222222222222')!

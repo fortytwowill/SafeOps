@@ -540,7 +540,7 @@ function RateTile({
               delta === null ? (
                 <GeneratedText id="m_078102f1e736d0" />
               ) : (
-                `${delta > 0 ? '+' : ''}${formatFn(Math.abs(delta))}`
+                `${delta > 0 ? '+' : delta < 0 ? '-' : ''}${formatFn(Math.abs(delta))}`
               )
             }
           />
@@ -2195,7 +2195,7 @@ function caAging(
   }
   const daysLeft = <GeneratedText id="m_13911b0824c79a" values={{ value0: days }} />
   if (days <= 7) {
-    return { badgeVariant: 'success', label: daysLeft, dotColor: 'bg-emerald-500' }
+    return { badgeVariant: 'warning', label: daysLeft, dotColor: 'bg-amber-500' }
   }
   if (days <= 30) {
     return { badgeVariant: 'warning', label: daysLeft, dotColor: 'bg-amber-500' }

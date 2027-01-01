@@ -21,6 +21,7 @@ import {
 } from './_actions'
 import { generateBulkQrSheet } from './_qr-actions'
 import { FloatingSelectionBar } from '@/components/floating-selection-bar'
+import { toast } from '@/lib/toast'
 
 const STATUS_LABELS: Record<EquipmentStatus, string> = {
   in_service: 'In service',
@@ -117,7 +118,12 @@ export function BulkEquipmentBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        setInfo(`Transferred ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(
+          tGenerated('m_02152fe4ff3323', {
+            value0: res.updated,
+            value1: res.skipped ? tGenerated('m_03844920ee3d93', { value0: res.skipped }) : '',
+          }),
+        )
         onClear()
         router.refresh()
       })
@@ -137,7 +143,12 @@ export function BulkEquipmentBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        setInfo(`Assigned ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(
+          tGenerated('m_0c095eefaa566a', {
+            value0: res.updated,
+            value1: res.skipped ? tGenerated('m_03844920ee3d93', { value0: res.skipped }) : '',
+          }),
+        )
         onClear()
         router.refresh()
       })
@@ -153,7 +164,12 @@ export function BulkEquipmentBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        setInfo(`Updated ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(
+          tGenerated('m_0edaceedac8913', {
+            value0: res.updated,
+            value1: res.skipped ? tGenerated('m_03844920ee3d93', { value0: res.skipped }) : '',
+          }),
+        )
         onClear()
         router.refresh()
       })

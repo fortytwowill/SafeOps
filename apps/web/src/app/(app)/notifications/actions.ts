@@ -8,6 +8,7 @@ import {
   count,
   desc,
   eq,
+  getTableColumns,
   ilike,
   inArray,
   isNull,
@@ -26,6 +27,7 @@ import {
   people,
 } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
+import { authorTenantUserId } from '@beaconhs/tenant/journal-scope'
 
 const PAGE_SIZE = 30
 
@@ -37,6 +39,7 @@ export type InboxItem = {
   linkPath: string | null
   isCritical: boolean
   occurredAt: string
+  cursorAt: string
   read: boolean
 }
 
@@ -67,7 +70,7 @@ export type TodoItem = {
   linkPath: string
 }
 
-const toItem = (n: typeof notifications.$inferSelect): InboxItem => ({
+const toItem = (n: typeof notifications.$inferSelect & { cursorAt: string }): InboxItem => ({
   id: n.id,
   title: n.title,
   body: n.body,
@@ -75,6 +78,7 @@ const toItem = (n: typeof notifications.$inferSelect): InboxItem => ({
   linkPath: n.linkPath,
   isCritical: n.isCritical,
   occurredAt: new Date(n.occurredAt).toISOString(),
+  cursorAt: n.cursorAt,
   read: !!n.readAt,
 })
 
@@ -109,9 +113,9 @@ export async function fetchInboxPage(opts?: {
   if (cursor) {
     conds.push(
       or(
-        lt(notifications.occurredAt, new Date(cursor.occurredAt)),
+        sql`${notifications.occurredAt} < ${cursor.occurredAt}::timestamptz`,
         and(
-          eq(notifications.occurredAt, new Date(cursor.occurredAt)),
+          sql`${notifications.occurredAt} = ${cursor.occurredAt}::timestamptz`,
           lt(notifications.id, cursor.id),
         ),
       ) as SQL,
@@ -119,7 +123,10 @@ export async function fetchInboxPage(opts?: {
   }
   const rows = await ctx.db((tx) =>
     tx
-      .select()
+      .select({
+        ...getTableColumns(notifications),
+        cursorAt: sql<string>`to_char(${notifications.occurredAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+      })
       .from(notifications)
       .where(and(...conds))
       .orderBy(desc(notifications.occurredAt), desc(notifications.id))
@@ -262,7 +269,7 @@ async function resolveTodoIdentity(
       ),
     )
     .limit(1)
-  return { personId: me?.id ?? null, membershipId: ctx.membership?.id ?? null }
+  return { personId: me?.id ?? null, membershipId: authorTenantUserId(ctx) }
 }
 
 /**

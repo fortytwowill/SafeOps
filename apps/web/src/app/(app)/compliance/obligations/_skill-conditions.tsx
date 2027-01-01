@@ -61,7 +61,7 @@ export function SkillConditions({
             </option>
           </Select>
           <Input
-            value={row.values.join(', ')}
+            value={row.values.join(',')}
             onChange={(e) =>
               update(index, {
                 values: row.operator === 'equals' ? [e.target.value] : e.target.value.split(','),

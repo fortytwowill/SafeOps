@@ -143,11 +143,13 @@ export default async function ObligationDetailPage({
       ? 0
       : status === 'expiring'
         ? 1
-        : status === 'pending'
+        : status === 'booked'
           ? 2
-          : status === 'in_progress'
+          : status === 'pending'
             ? 3
-            : 4
+            : status === 'in_progress'
+              ? 4
+              : 5
   const mult = listParams.dir === 'asc' ? 1 : -1
   subjectRows.sort((a, b) => {
     const comparison =

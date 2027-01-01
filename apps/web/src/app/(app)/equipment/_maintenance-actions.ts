@@ -1,5 +1,6 @@
 'use server'
 
+import { complianceDate, resolveComplianceClock } from '@beaconhs/compliance'
 import { activePeopleWhere, type Database } from '@beaconhs/db'
 
 // Server actions for equipment maintenance scheduling: per-unit inspection
@@ -377,6 +378,8 @@ export async function completeEquipmentReminder(formData: FormData) {
         ),
       )
       .limit(1)
+      // A second click waits here, then finds the reminder already completed.
+      .for('update')
     if (!reminder) return null
     await tx
       .update(equipmentReminders)
@@ -469,6 +472,9 @@ export async function completeEquipmentSchedule(form: FormData) {
     5000,
   )
   const itemId = await ctx.db(async (tx) => {
+    const today = complianceDate(await resolveComplianceClock(tx, ctx.tenantId))
+    if (completedOn > today)
+      throw new Error('A completed maintenance date cannot be in the future.')
     const [schedule] = await tx
       .select()
       .from(equipmentInspectionSchedules)

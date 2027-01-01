@@ -337,6 +337,14 @@ describe('htmlToPlainText', () => {
   it('normalizes CRLF as one line break', () => {
     expect(htmlToPlainText('one\r\ntwo\n\n\nthree')).toBe('one\ntwo\n\nthree')
   })
+  it('preserves less-than text that is not valid tag syntax', () => {
+    expect(htmlToPlainText('x < y and < word')).toBe('x < y and < word')
+    expect(interpolate('{{x}}', { x: 'before < word after' })).toBe('before < word after')
+  })
+
+  it('does not resolve inherited merge-value keys', () => {
+    expect(interpolate('{{toString}} {{constructor}}', {})).toBe(' ')
+  })
 
   it('scans adversarial unclosed style input in linear time', () => {
     const input = `safe${'<style'.repeat(16_000)} hidden`

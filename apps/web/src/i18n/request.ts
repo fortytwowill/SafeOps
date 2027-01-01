@@ -10,7 +10,7 @@ type Messages = ReturnType<typeof getMessagesForLocale>
 function lookup(messages: unknown, path: string): string | undefined {
   let value: unknown = messages
   for (const part of path.split('.')) {
-    if (typeof value !== 'object' || value === null) return undefined
+    if (typeof value !== 'object' || value === null || !Object.hasOwn(value, part)) return undefined
     value = (value as Record<string, unknown>)[part]
   }
   return typeof value === 'string' ? value : undefined

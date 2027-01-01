@@ -555,8 +555,16 @@ function breakoutColumn(ctx: CompileCtx, b: BhqlBreakout): { select: SQL; column
         key: b.alias,
         label: humanizeAlias(b.alias),
         role: 'dimension',
-        semanticType: 'dimension',
-        dataType: 'string',
+        semanticType:
+          expressionType(ctx, b.expr) === 'number'
+            ? 'measure'
+            : expressionType(ctx, b.expr) === 'date' || expressionType(ctx, b.expr) === 'timestamp'
+              ? 'temporal'
+              : expressionType(ctx, b.expr) === 'boolean' ||
+                  expressionType(ctx, b.expr) === 'string'
+                ? 'category'
+                : 'dimension',
+        dataType: expressionType(ctx, b.expr) ?? 'string',
       },
     }
   }
@@ -807,7 +815,7 @@ function compileAggregatedSubquery(
   const parts: (SQL | null)[] = [
     sql.raw('SELECT'),
     sql.join(selects, sql.raw(', ')),
-    sql.raw(`FROM "${entity.table}"`),
+    sql.raw(`FROM ${entity.from ?? `"${entity.table}"`}`),
     ...joinClauses,
     ...ctx.unnests.map((u) => u.sql),
     whereSql,
@@ -942,7 +950,21 @@ function compileMultiSource(
     const onParts = grainCols.map((g) => {
       const prior = priorCarriers[g]!
       const left = prior.length > 1 ? fnCall('COALESCE', prior) : prior[0]!
-      return sql.join([left, sql.raw(` IS NOT DISTINCT FROM ${j.alias}."${g}"`)], sql.raw(''))
+      const nullSafeKey = (value: SQL) =>
+        sql.join(
+          [
+            sql.raw('(CASE WHEN '),
+            value,
+            sql.raw(" IS NULL THEN 'N' ELSE 'V' || ("),
+            value,
+            sql.raw(')::text END)'),
+          ],
+          sql.raw(''),
+        )
+      return sql.join(
+        [nullSafeKey(left), sql.raw(' = '), nullSafeKey(sql.raw(`${j.alias}."${g}"`))],
+        sql.raw(''),
+      )
     })
     from = sql.join(
       [
@@ -1130,26 +1152,53 @@ function compileSpine(
     return [
       sourceScope(aEntity, asked, col),
       source.filter ? compileRuleGroup(aEntity, source.filter, col) : null,
-    ].flatMap((cond) => (cond ? [sql.join([sql.raw('('), cond, sql.raw(')')], sql.raw(''))] : []))
+    ].flatMap((cond) => (cond ? [sql`(${cond})`] : []))
   }
 
   // WHERE — each dimension's filter resolves against its OWN entity/alias.
-  const whereConds = spine.dimensions.flatMap((d) => sourceConds(d, d.alias))
+  const whereConds = [
+    ...spine.dimensions.flatMap((d) => sourceConds(d, d.alias)),
+    ...(stage.filter ? [compileRuleGroup(base.aEntity, stage.filter, resolve)] : []),
+  ].filter((cond) => cond !== null)
   const whereSql = whereConds.length
     ? sql.join([sql.raw('WHERE '), sql.join(whereConds, sql.raw(' AND '))], sql.raw(''))
     : null
 
-  // FROM: dimension cross-product + latest-fact LATERAL joins.
   const dims = spine.dimensions
-  let from: SQL = sql.raw(`FROM "${sources.get(dims[0]!.alias)!.entity.table}" "${dims[0]!.alias}"`)
+  let from: SQL = sql.raw(
+    `FROM ${sources.get(dims[0]!.alias)!.entity.from ?? `"${sources.get(dims[0]!.alias)!.entity.table}"`} "${dims[0]!.alias}"`,
+  )
   for (let i = 1; i < dims.length; i++) {
     const d = dims[i]!
     from = sql.join(
-      [from, sql.raw(`CROSS JOIN "${sources.get(d.alias)!.entity.table}" "${d.alias}"`)],
+      [
+        from,
+        sql.raw(
+          `CROSS JOIN ${sources.get(d.alias)!.entity.from ?? `"${sources.get(d.alias)!.entity.table}"`} "${d.alias}"`,
+        ),
+      ],
       sql.raw(' '),
     )
   }
+  const emittedJoins = new Set<string>()
+  const availableAliases = new Set(dims.map((d) => d.alias))
+  const appendNewJoins = () => {
+    let added: boolean
+    do {
+      added = false
+      for (const [alias, join] of joins) {
+        if (emittedJoins.has(alias) || !availableAliases.has(join.leftAlias)) continue
+        from = sql.join([from, joinClause(join)], sql.raw(' '))
+        emittedJoins.add(alias)
+        availableAliases.add(alias)
+        added = true
+      }
+    } while (added)
+  }
+  appendNewJoins()
   for (const f of spine.facts ?? []) {
+    for (const condition of f.on) resolve(condition.equals)
+    appendNewJoins()
     const fEntity = sources.get(f.alias)!.entity
     const innerAlias = `${f.alias}_src`
     const onParts: SQL[] = f.on.map((o) => {
@@ -1170,7 +1219,9 @@ function compileSpine(
       orderLimit = sql.raw(`ORDER BY ${ob.join(', ')} LIMIT 1`)
     }
     const lateralParts: (SQL | null)[] = [
-      sql.raw(`SELECT "${innerAlias}".* FROM "${fEntity.table}" "${innerAlias}" WHERE`),
+      sql.raw(
+        `SELECT "${innerAlias}".* FROM ${fEntity.from ?? `"${fEntity.table}"`} "${innerAlias}" WHERE`,
+      ),
       sql.join(innerConds, sql.raw(' AND ')),
       orderLimit,
     ]
@@ -1182,9 +1233,9 @@ function compileSpine(
       [from, sql.raw('LEFT JOIN LATERAL ('), lateral, sql.raw(`) "${f.alias}" ON true`)],
       sql.raw(' '),
     )
+    availableAliases.add(f.alias)
+    appendNewJoins()
   }
-  const joinClauses = [...joins.values()].map(joinClause)
-
   const isAggregate = allMeasures.length > 0 || breakouts.length > 0
   const groupBy =
     isAggregate && breakouts.length
@@ -1209,7 +1260,6 @@ function compileSpine(
     sql.raw('SELECT'),
     sql.join(selects, sql.raw(', ')),
     from,
-    ...joinClauses,
     ...ctx.unnests.map((u) => u.sql),
     whereSql,
     groupBy,
@@ -1356,7 +1406,7 @@ export function compileBhql(
   const parts: (SQL | null)[] = [
     sql.raw('SELECT'),
     sql.join(selects, sql.raw(', ')),
-    sql.raw(`FROM "${entity.table}"`),
+    sql.raw(`FROM ${entity.from ?? `"${entity.table}"`}`),
     ...joinClauses,
     ...ctx.unnests.map((u) => u.sql),
     whereSql,

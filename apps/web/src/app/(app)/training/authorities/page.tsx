@@ -3,7 +3,7 @@ import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/
 import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 import Link from 'next/link'
 import { Award } from 'lucide-react'
-import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, isNull, or, sql, type SQL } from 'drizzle-orm'
 import {
   Button,
   EmptyState,
@@ -95,7 +95,13 @@ export default async function TrainingAuthoritiesPage({
         typeCount: sql<number>`count(${trainingSkillTypes.id})`.mapWith(Number),
       })
       .from(trainingSkillAuthorities)
-      .leftJoin(trainingSkillTypes, eq(trainingSkillTypes.authorityId, trainingSkillAuthorities.id))
+      .leftJoin(
+        trainingSkillTypes,
+        and(
+          eq(trainingSkillTypes.authorityId, trainingSkillAuthorities.id),
+          isNull(trainingSkillTypes.deletedAt),
+        ),
+      )
       .where(whereClause)
       .groupBy(trainingSkillAuthorities.id)
       .orderBy(...orderBy)

@@ -1145,17 +1145,19 @@ export default async function EquipmentDetailPage({
                 </Link>
                 <GeneratedValue
                   value={
-                    item.isMissing ? (
-                      <Link href={`${basePath}?drawer=report-found` as Route}>
-                        <Search size={14} />
-                        <GeneratedText id="m_1b925bd65abff0" />
-                      </Link>
-                    ) : (
-                      <Link href={`${basePath}?drawer=report-missing` as Route}>
-                        <Search size={14} />
-                        <GeneratedText id="m_08cbe6945650bd" />
-                      </Link>
-                    )
+                    canManageEquipment ? (
+                      item.isMissing ? (
+                        <Link href={`${basePath}?drawer=report-found` as Route}>
+                          <Search size={14} />
+                          <GeneratedText id="m_1b925bd65abff0" />
+                        </Link>
+                      ) : (
+                        <Link href={`${basePath}?drawer=report-missing` as Route}>
+                          <Search size={14} />
+                          <GeneratedText id="m_08cbe6945650bd" />
+                        </Link>
+                      )
+                    ) : null
                   }
                 />
               </RecordActionMenu>
@@ -2047,13 +2049,16 @@ export default async function EquipmentDetailPage({
                                                           name="attachmentId"
                                                           value={a.id}
                                                         />
-                                                        <button
+                                                        <ConfirmButton
                                                           type="submit"
+                                                          tone="danger"
+                                                          variant="ghost"
                                                           title={tGenerated('m_02038865a602d6')}
+                                                          message={tGenerated('m_1daffe3e5eee41')}
                                                           className="text-slate-400 hover:text-red-600 dark:hover:text-red-400"
                                                         >
                                                           <Trash2 size={14} />
-                                                        </button>
+                                                        </ConfirmButton>
                                                       </form>
                                                     )
                                                   }
@@ -2157,7 +2162,7 @@ export default async function EquipmentDetailPage({
                                   />
                                   <GeneratedValue
                                     value={
-                                      schedules.length === 0 ? (
+                                      schedules.length === 0 && !item.preUseInspectionTypeId ? (
                                         <EmptyState
                                           icon={<CalendarClock size={24} />}
                                           title={tGeneratedValue(
@@ -3033,7 +3038,7 @@ export default async function EquipmentDetailPage({
         </UrlDrawer>
 
         <UrlDrawer
-          open={drawerKey === 'report-missing' && !item.isMissing}
+          open={drawerKey === 'report-missing' && canManageEquipment && !item.isMissing}
           closeHref={closeHref}
           title={tGenerated('m_08cbe6945650bd')}
           description={tGenerated('m_0baf65c8694ca8')}
@@ -3072,7 +3077,7 @@ export default async function EquipmentDetailPage({
         </UrlDrawer>
 
         <UrlDrawer
-          open={drawerKey === 'report-found' && item.isMissing}
+          open={drawerKey === 'report-found' && canManageEquipment && item.isMissing}
           closeHref={closeHref}
           title={tGenerated('m_1b925bd65abff0')}
           description={tGenerated('m_084d4979dc9492')}

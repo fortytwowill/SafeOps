@@ -460,6 +460,7 @@ export function VehicleLogWorkspaceClient({
   const [rowErrors, setRowErrors] = useReseededState<Record<string, string>>(scopeKey, {})
   const [actionResult, setActionResult] = useReseededState<string | null>(scopeKey, null)
   const savedTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
+  const saveSeqRef = useRef<Record<string, number>>({})
 
   function setDrafts(
     update:
@@ -569,9 +570,13 @@ export function VehicleLogWorkspaceClient({
     if (!canEdit) return
     const base = override ?? drafts[date]
     if (!base) return
-    const draft = withCarriedStart(base, workspace.mode, computed.rows[date]?.prevEnd ?? null)
+    const prevEnd = computed.rows[date]?.prevEnd ?? null
+    const draft = withCarriedStart(base, workspace.mode, prevEnd)
     if (!draft.id && !hasMeaningfulDraft(draft)) return
     if (serializeDraft(draft) === currentDraftSnapshot.saved[date]) return
+    const sentKey = serializeDraft(draft)
+    const seq = (saveSeqRef.current[date] ?? 0) + 1
+    saveSeqRef.current[date] = seq
     markRowState(date, 'saving')
     setRowErrors((s) => ({ ...s, [date]: '' }))
     const res = await saveAction({
@@ -588,12 +593,22 @@ export function VehicleLogWorkspaceClient({
       otherDestination: draft.otherDestination,
       notes: draft.notes,
     })
+    if (saveSeqRef.current[date] !== seq) return
     if (res.ok) {
       setDraftSnapshot((current) => {
         const base = current.workspace === workspace ? current : reconcileDrafts(current, workspace)
+        const live = base.drafts[date]
+        let nextDrafts = base.drafts
+        if (live) {
+          const changedAfterSend =
+            serializeDraft(withCarriedStart(live, workspace.mode, prevEnd)) !== sentKey
+          nextDrafts = changedAfterSend
+            ? { ...base.drafts, [date]: { ...live, id: res.entry.id } }
+            : { ...base.drafts, [date]: cloneDraft(res.entry, workspace.mode) }
+        }
         return {
           ...base,
-          drafts: { ...base.drafts, [date]: cloneDraft(res.entry, workspace.mode) },
+          drafts: nextDrafts,
           saved: { ...base.saved, [date]: serializeDraft(res.entry) },
         }
       })

@@ -457,6 +457,18 @@ export async function executeFlowPlan(
     return p?.userId ?? null
   }
 
+  // A record field may hold a person id or a tenant-user id, and an account
+  // does not need a People record.
+  const fieldUserId = async (id: string): Promise<string | null> => {
+    const identity = await personIdentity(id)
+    if (identity) return identity.userId
+    if (!isUuid(id)) return null
+    const [member] = await ctx.db((tx) =>
+      tx.select({ userId: tenantUsers.userId }).from(tenantUsers).where(eq(tenantUsers.id, id)),
+    )
+    return member?.userId ?? null
+  }
+
   // The user-id counterpart of resolveEmails, for SMS / in-app channels (which
   // address people by user, not email). literal/field targets are email-only
   // and have no user mapping, so they're skipped here.
@@ -473,10 +485,7 @@ export async function executeFlowPlan(
       } else if (t.type === 'person') {
         add(await personUserId(t.personId))
       } else if (t.type === 'field') {
-        for (const id of fieldIds(t.field)) {
-          const identity = await personIdentity(id)
-          if (identity) add(await personUserId(identity.personId))
-        }
+        for (const id of fieldIds(t.field)) add(await fieldUserId(id))
       } else if (t.type === 'person_group') {
         for (const u of await ctx.db((tx) => resolveGroupUserIds(tx, ctx.tenantId, [t.groupId])))
           add(u)
@@ -530,7 +539,19 @@ export async function executeFlowPlan(
     if (t.type === 'literal') return verifyTenantUser(t.userId)
     if (t.type === 'field') {
       const v = values[t.field]
-      return typeof v === 'string' && v ? verifyTenantUser(v) : null
+      if (typeof v !== 'string' || !v) return null
+      const direct = await verifyTenantUser(v)
+      if (direct) return direct
+      const userId = await fieldUserId(v)
+      if (!userId) return null
+      const [member] = await ctx.db((tx) =>
+        tx
+          .select({ id: tenantUsers.id })
+          .from(tenantUsers)
+          .where(and(eq(tenantUsers.userId, userId), activeMembership))
+          .limit(1),
+      )
+      return member?.id ?? null
     }
     return null
   }

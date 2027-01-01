@@ -8,7 +8,7 @@ import {
 } from '@/i18n/generated'
 import { useIntlLocale } from '@/i18n/use-intl-locale'
 
-import { useMemo, useState, useTransition, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react'
 import {
   ArrowLeft,
   BadgeCheck,
@@ -150,6 +150,10 @@ export function CredentialDesignStudio({
   const [tab, setTab] = useState<RailTab>('design')
   const [savedAt, setSavedAt] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  const editRevision = useRef(0)
+  useEffect(() => {
+    editRevision.current += 1
+  }, [outputs])
 
   const activeOutput = useMemo(
     () => outputs.find((output) => output.id === activeId) ?? null,
@@ -254,7 +258,7 @@ export function CredentialDesignStudio({
       document:
         format === 'wallet'
           ? createWalletDesignDocument(fallback)
-          : createCertificateDesignDocument(fallback),
+          : resizeCertificateDocument(createCertificateDesignDocument(fallback), format),
     })
     setOutputs((prev) => [...prev, output])
     openDesign(output.id)
@@ -297,20 +301,24 @@ export function CredentialDesignStudio({
     setActiveId(null) // back to the design list
   }
 
-  function replaceFormat(format: CredentialFormat) {
-    if (!activeOutput) return
-    const nextDoc =
-      format === 'wallet'
-        ? createWalletDesignDocument(activeOutput)
-        : createCertificateDesignDocument(activeOutput)
-    if (format === 'letter-portrait') {
-      nextDoc.artboards = nextDoc.artboards.map((artboard) => ({
-        ...artboard,
-        format: 'letter-portrait',
-        width: 8.5,
-        height: 11,
-      }))
+  async function replaceFormat(format: CredentialFormat) {
+    if (!activeOutput || !activeDocument) return
+    if (activeOutput.format === format) return
+    const leavingWallet = activeOutput.format === 'wallet'
+    const enteringWallet = format === 'wallet'
+    if (leavingWallet !== enteringWallet) {
+      const ok = await confirmDialog({
+        message: tGenerated('m_1ca78c84eac608', { value0: formatLabel(format) }),
+        confirmLabel: tGenerated('m_04fc9d20aed685'),
+        tone: 'danger',
+      })
+      if (!ok) return
     }
+    const nextDoc = enteringWallet
+      ? createWalletDesignDocument(activeOutput)
+      : leavingWallet
+        ? resizeCertificateDocument(createCertificateDesignDocument(activeOutput), format)
+        : resizeCertificateDocument(activeDocument, format)
     updateActive({ format, document: nextDoc })
     setActiveArtboardId(nextDoc.artboards[0]?.id ?? null)
     setSelectedElementId(null)
@@ -396,19 +404,22 @@ export function CredentialDesignStudio({
   function saveDraft() {
     startTransition(async () => {
       try {
+        const revisionAtStart = editRevision.current
         const result = await onSave(outputs.map((output) => ensureDocument(output)))
         if (!result.ok) {
           toast.error(tGeneratedValue(result.error))
           return
         }
         const saved = result.outputs
-        setOutputs(saved.map((output) => ensureDocument(output)))
-        // Stay where we are: keep the open design if it survived the save,
-        // otherwise return to the list.
-        setActiveId((current) =>
-          current ? (saved.find((output) => output.id === current)?.id ?? null) : null,
-        )
-        setSavedAt(new Date().toLocaleTimeString(intlTag, { hour: 'numeric', minute: '2-digit' }))
+        if (editRevision.current === revisionAtStart) {
+          setOutputs(saved.map((output) => ensureDocument(output)))
+          // Stay where we are: keep the open design if it survived the save,
+          // otherwise return to the list.
+          setActiveId((current) =>
+            current ? (saved.find((output) => output.id === current)?.id ?? null) : null,
+          )
+          setSavedAt(new Date().toLocaleTimeString(intlTag, { hour: 'numeric', minute: '2-digit' }))
+        }
       } catch (error) {
         console.error('[credential-designs] save request failed', error)
         toast.error(tGenerated('m_01e59cb935b111'))
@@ -867,7 +878,7 @@ function DesignSettingsPanel({
   onPatchOutput: (patch: Partial<CredentialOutput>) => void
   onDuplicate: () => void
   onRemove: () => void
-  onReplaceFormat: (format: CredentialFormat) => void
+  onReplaceFormat: (format: CredentialFormat) => void | Promise<void>
   onSelectArtboard: (id: string) => void
 }) {
   const tGenerated = useGeneratedTranslations()
@@ -951,7 +962,9 @@ function DesignSettingsPanel({
               <button
                 key={format.value}
                 type="button"
-                onClick={() => onReplaceFormat(format.value)}
+                onClick={() => {
+                  void onReplaceFormat(format.value)
+                }}
                 className={cn(
                   'flex h-14 flex-col items-center justify-center gap-1 rounded-md border text-xs font-medium',
                   activeOutput.format === format.value
@@ -968,6 +981,44 @@ function DesignSettingsPanel({
       </section>
     </div>
   )
+}
+
+function resizeCertificateDocument(
+  document: DesignDocument,
+  format: Exclude<CredentialFormat, 'wallet'>,
+): DesignDocument {
+  const width = format === 'letter-portrait' ? 8.5 : 11
+  const height = format === 'letter-portrait' ? 11 : 8.5
+  return {
+    ...document,
+    artboards: document.artboards.map((artboard) => {
+      const scale = Math.min(width / artboard.width, height / artboard.height)
+      const offsetX = (width - artboard.width * scale) / 2
+      const offsetY = (height - artboard.height * scale) / 2
+      return {
+        ...artboard,
+        format,
+        width,
+        height,
+        elements: artboard.elements.map((element) => {
+          const next = {
+            ...element,
+            x: offsetX + element.x * scale,
+            y: offsetY + element.y * scale,
+            width: element.width * scale,
+            height: element.height * scale,
+          }
+          if ('fontSize' in next && typeof next.fontSize === 'number') {
+            next.fontSize = next.fontSize * scale
+          }
+          if ('strokeWidth' in next && typeof next.strokeWidth === 'number') {
+            next.strokeWidth = next.strokeWidth * scale
+          }
+          return next as DesignElement
+        }),
+      }
+    }),
+  }
 }
 
 function ensureDocument(output: CredentialOutput): CredentialOutput {

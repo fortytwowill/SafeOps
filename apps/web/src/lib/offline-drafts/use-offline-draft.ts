@@ -393,7 +393,11 @@ export function useOfflineDraft(options: OfflineDraftOptions): OfflineDraftHandl
     }
 
     const work = engine.getWork(current.key)
-    if (work?.kind === 'snapshot' && work.cursor.ackedSequence === restoredAckRef.current) {
+    if (
+      work?.kind === 'snapshot' &&
+      work.cursor.ackedSequence === restoredAckRef.current &&
+      !engine.getState(current.key).syncing
+    ) {
       // The restored copy never reached the server: just forget it.
       engine.discardSnapshot(current.key, freshCursor(props.serverCursor.revision, true))
     } else {

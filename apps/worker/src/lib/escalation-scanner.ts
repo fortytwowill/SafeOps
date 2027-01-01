@@ -103,6 +103,7 @@ export async function scanEscalations(): Promise<EscalationScanResult> {
                   eq(notifications.type, 'compliance.escalation'),
                   sql`${notifications.data}->>'obligationId' = ${r.obligationId}`,
                   sql`${notifications.data}->>'subjectKey' = ${r.subjectKey}`,
+                  sql`${notifications.data}->>'dueOn' = ${r.dueOn}`,
                   sql`${notifications.data}->>'step' = ${String(step)}`,
                 ),
               )
@@ -145,7 +146,7 @@ export async function scanEscalations(): Promise<EscalationScanResult> {
             if (userIds.length === 0) continue
 
             const jobId = `compliance-escalation|${createHash('sha256')
-              .update(`${t.id}\0${r.obligationId}\0${r.subjectKey}\0${step}`)
+              .update(`${t.id}\0${r.obligationId}\0${r.subjectKey}\0${r.dueOn}\0${step}`)
               .digest('hex')}`
             await enqueueNotification(
               {
@@ -169,7 +170,13 @@ export async function scanEscalations(): Promise<EscalationScanResult> {
                   },
                 },
                 linkPath: `/compliance/obligations/${r.obligationId}`,
-                data: { obligationId: r.obligationId, subjectKey: r.subjectKey, step, daysOverdue },
+                data: {
+                  obligationId: r.obligationId,
+                  subjectKey: r.subjectKey,
+                  dueOn: r.dueOn,
+                  step,
+                  daysOverdue,
+                },
                 isCritical: daysOverdue >= 14,
               },
               { jobId },

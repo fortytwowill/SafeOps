@@ -10,6 +10,7 @@ import {
   type FeedbackContext,
   type FeedbackTurnResult,
   type IssuePublisher,
+  type PublishedIssue,
 } from '@braedonsaunders/appkit-feedback'
 import { AIDisabledError, getModel } from '@beaconhs/ai'
 import { consumeRateLimit } from '@beaconhs/jobs/rate-limit'
@@ -132,9 +133,14 @@ export async function POST(req: Request): Promise<Response> {
     labels: destination.labels,
     request: feedbackGithubRequest,
   })
-  const publisher: IssuePublisher = destination.searchDuplicates
-    ? github
-    : { create: (draft) => github.create(draft) }
+  // Remembered so a turn that fails after filing never files the report twice.
+  let filed: PublishedIssue | undefined
+  const publisher: IssuePublisher = {
+    searchOpen: destination.searchDuplicates ? github.searchOpen : undefined,
+    create: async (draft) => (filed = await github.create(draft)),
+  }
+  const fallback = async (): Promise<FeedbackTurnResult> =>
+    filed ? { kind: 'filed', issue: filed, stripped: [] } : runScripted(true)
 
   async function persist(result: FeedbackTurnResult): Promise<void> {
     try {
@@ -209,7 +215,7 @@ export async function POST(req: Request): Promise<Response> {
     let result = interpretFeedbackTurn(feedbackToolPartsFromResult(generated))
     if (result.kind === 'unavailable') {
       console.warn('[feedback/turn] model turn incomplete; filing without the model')
-      result = await runScripted(true)
+      result = await fallback()
     }
     await persist(result)
     return jsonResult({ ...result, sessionId: conversationId })
@@ -217,7 +223,7 @@ export async function POST(req: Request): Promise<Response> {
     if (!(error instanceof AIDisabledError)) {
       console.error('[feedback/turn] failed', error)
     }
-    const result = await runScripted(true)
+    const result = await fallback()
     await persist(result)
     return jsonResult({ ...result, sessionId: conversationId })
   }

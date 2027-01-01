@@ -63,6 +63,8 @@ async function saveHoursPeriod(input: {
   assertCanManageModule(ctx, 'incidents')
   if (!input.periodStart || !input.periodEnd)
     return { ok: false, error: 'Start and end dates are required.' }
+  if (input.periodEnd < input.periodStart)
+    return { ok: false, error: 'End date cannot be before the start date.' }
   if (!Number.isFinite(input.totalHours) || input.totalHours <= 0)
     return { ok: false, error: 'Total hours must be greater than zero.' }
   if (!Number.isFinite(input.employeeCount) || input.employeeCount <= 0)

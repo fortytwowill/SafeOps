@@ -20,7 +20,7 @@ import { can } from '@beaconhs/tenant'
 import { DownloadLink } from '@/components/download-link'
 import { requireRequestContext } from '@/lib/auth'
 import { moduleScopeWhere } from '@beaconhs/tenant/visibility'
-import { buildExportHref, parseListParams, pickString } from '@/lib/list-params'
+import { buildExportHref, isUuid, parseListParams, pickString } from '@/lib/list-params'
 import { SearchInput } from '@/components/search-input'
 import { Pagination } from '@/components/pagination'
 import { FilterChips } from '@/components/filter-bar'
@@ -84,6 +84,8 @@ export default async function CorrectiveActionsPage({
   const sevFilter = correctiveActionSeverity.enumValues.find(
     (value) => value === pickString(sp.severity),
   )
+  const ownerParam = pickString(sp.owner)
+  const ownerFilter = ownerParam && isUuid(ownerParam) ? ownerParam : undefined
   const drawerKey = pickString(sp.drawer)
   const presetSourceType = pickString(sp.sourceEntityType)
   const presetSourceId = pickString(sp.sourceEntityId)
@@ -110,6 +112,7 @@ export default async function CorrectiveActionsPage({
     const statusWhere = recordStatusWhere('corrective_actions', statusFilter)
     if (statusWhere) filters.push(statusWhere)
     if (sevFilter) filters.push(eq(correctiveActions.severity, sevFilter))
+    if (ownerFilter) filters.push(eq(correctiveActions.ownerTenantUserId, ownerFilter))
     const whereClause = and(...filters)
 
     const assignedByUser = alias(tenantUsers, 'ca_assigned_by')
@@ -157,7 +160,7 @@ export default async function CorrectiveActionsPage({
       .leftJoin(assignedByUser, eq(assignedByUser.id, correctiveActions.assignedByTenantUserId))
       .leftJoin(assignedByAccount, eq(assignedByAccount.id, assignedByUser.userId))
       .where(whereClause)
-      .orderBy(...orderBy)
+      .orderBy(...orderBy, asc(correctiveActions.id))
       .limit(params.perPage)
       .offset((params.page - 1) * params.perPage)
 

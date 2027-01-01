@@ -18,6 +18,7 @@ import {
 } from './_actions'
 import { FloatingSelectionBar } from '@/components/floating-selection-bar'
 import { confirmDialog } from '@/lib/confirm'
+import { toast } from '@/lib/toast'
 
 type BulkAction = 'print' | 'renew' | 'revoke' | 'export'
 
@@ -46,7 +47,6 @@ export function BulkTrainingRecordsBar({
   )
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [info, setInfo] = useState<string | null>(null)
 
   const actionOptions = useMemo<{ value: BulkAction; label: string }[]>(
     () => [
@@ -73,7 +73,6 @@ export function BulkTrainingRecordsBar({
 
   async function go() {
     setError(tGeneratedValue(null))
-    setInfo(null)
     if (action === 'print') {
       start(async () => {
         try {
@@ -98,8 +97,11 @@ export function BulkTrainingRecordsBar({
           URL.revokeObjectURL(url)
           const rendered = Number(response.headers.get('X-Rendered-Records') ?? selectedIds.length)
           const skipped = Number(response.headers.get('X-Skipped-Records') ?? 0)
-          setInfo(
-            `Prepared ${rendered} wallet card${rendered === 1 ? '' : 's'}${skipped ? `; skipped ${skipped}` : ''}.`,
+          toast.success(
+            tGenerated('m_15305ec1d1f78e', {
+              value0: rendered,
+              value1: skipped ? tGenerated('m_03844920ee3d93', { value0: skipped }) : '',
+            }),
           )
         } catch {
           setError(tGenerated('m_0102db1d731a26'))
@@ -122,7 +124,12 @@ export function BulkTrainingRecordsBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        setInfo(`Renewed ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(
+          tGenerated('m_1d9f9f1c0cdfc0', {
+            value0: res.updated,
+            value1: res.skipped ? tGenerated('m_03844920ee3d93', { value0: res.skipped }) : '',
+          }),
+        )
         onClear()
         router.refresh()
       })
@@ -146,7 +153,12 @@ export function BulkTrainingRecordsBar({
           setError(tGeneratedValue(res.error))
           return
         }
-        setInfo(`Revoked ${res.updated}${res.skipped ? `, skipped ${res.skipped}` : ''}.`)
+        toast.success(
+          tGenerated('m_04f2bfc6f79bd0', {
+            value0: res.updated,
+            value1: res.skipped ? tGenerated('m_03844920ee3d93', { value0: res.skipped }) : '',
+          }),
+        )
         onClear()
         router.refresh()
       })
@@ -168,7 +180,7 @@ export function BulkTrainingRecordsBar({
       a.click()
       a.remove()
       URL.revokeObjectURL(url)
-      setInfo(`Exported ${selectedIds.length} row(s).`)
+      toast.success(tGenerated('m_1c4a0d20406d07', { value0: selectedIds.length }))
     })
   }
 
@@ -232,15 +244,6 @@ export function BulkTrainingRecordsBar({
           error ? (
             <span className="text-xs text-red-600 dark:text-red-400">
               <GeneratedValue value={error} />
-            </span>
-          ) : null
-        }
-      />
-      <GeneratedValue
-        value={
-          info ? (
-            <span className="text-xs text-emerald-700 dark:text-emerald-400">
-              <GeneratedValue value={info} />
             </span>
           ) : null
         }

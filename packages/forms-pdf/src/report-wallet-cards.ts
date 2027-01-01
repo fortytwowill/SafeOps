@@ -9,6 +9,7 @@ import {
 import { can, type RequestContext } from '@beaconhs/tenant'
 import { issueTrainingCertificate } from './training-certificate-issuance'
 import { renderTrainingWalletCardBatchPdf } from './training-credentials'
+import { uniquePersonNameLookup } from './person-name-lookup'
 
 function canSeeTrainingRecord(ctx: RequestContext, personId: string): boolean {
   if (ctx.isSuperAdmin || can(ctx, 'training.read.all')) return true
@@ -91,9 +92,7 @@ export async function renderWalletCardsForReport(
   const personByEmployee = new Map(
     personRows.flatMap((row) => (row.employeeNo ? [[row.employeeNo, row.id] as const] : [])),
   )
-  const personByName = new Map(
-    personRows.map((row) => [`${row.lastName}, ${row.firstName}`.toLowerCase(), row.id]),
-  )
+  const personByName = uniquePersonNameLookup(personRows)
   const courseByCode = new Map(courseRows.map((row) => [row.code, row.id]))
   const courseByName = new Map(courseRows.map((row) => [row.name, row.id]))
 

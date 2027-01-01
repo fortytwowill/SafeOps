@@ -8,7 +8,7 @@ import {
 
 import { GeneratedText } from '@/i18n/generated'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   Alert,
@@ -60,9 +60,17 @@ export function CustomerSignatureCard({
   const [signerName, setSignerName] = useState<string>(currentSignerName ?? '')
   const [error, setError] = useState<string | null>(null)
 
+  useEffect(() => {
+    setSignature(currentSignature)
+  }, [currentSignature])
+
   function persist() {
     setError(tGeneratedValue(null))
     if (!signature) {
+      setError(tGenerated('m_1b76abb47cf690'))
+      return
+    }
+    if (!signature.startsWith('data:image/')) {
       setError(tGenerated('m_1b76abb47cf690'))
       return
     }
@@ -108,7 +116,7 @@ export function CustomerSignatureCard({
           <GeneratedText id="m_183a4f7e06a053" />
           <GeneratedValue
             value={
-              currentSignature ? (
+              signature ? (
                 <Badge variant="success">
                   <GeneratedText id="m_0f5ce595ab8f1d" />
                 </Badge>
@@ -142,13 +150,13 @@ export function CustomerSignatureCard({
               <>
                 <GeneratedValue
                   value={
-                    currentSignature ? (
+                    signature ? (
                       <div className="space-y-1">
                         <div className="text-xs tracking-wide text-slate-500 uppercase">
                           <GeneratedText id="m_161f0efeb9107d" />
                         </div>
                         <RawImage
-                          src={currentSignature}
+                          src={signature}
                           alt={tGenerated('m_183a4f7e06a053')}
                           optimizationReason="generated"
                           className="max-h-32 rounded border border-slate-200 bg-white"
@@ -225,7 +233,7 @@ export function CustomerSignatureCard({
                   </Button>
                   <GeneratedValue
                     value={
-                      currentSignature ? (
+                      signature ? (
                         <Button
                           type="button"
                           variant="outline"

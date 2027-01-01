@@ -5,10 +5,10 @@
 // tenant's configured template for the `equipment-inspections` module when one
 // is set, else the generic record summary.
 
-import { eq } from 'drizzle-orm'
-import { equipmentInspectionRecords } from '@beaconhs/db/schema'
+import { and, eq, isNull } from 'drizzle-orm'
+import { equipmentInspectionRecords, equipmentItems } from '@beaconhs/db/schema'
 import { requireRequestContext } from '@/lib/auth'
-import { canSeeRecord } from '@beaconhs/tenant/visibility'
+import { canSeeEquipmentInspection } from '../../_lib'
 import { recordAudit } from '@/lib/audit'
 import { renderModulePdfResponse } from '@/lib/module-pdf'
 import { isUuid } from '@/lib/list-params'
@@ -28,24 +28,18 @@ export async function GET(
   const ctx = await requireRequestContext()
   if (!ctx.tenantId) return Response.json({ error: 'No active tenant' }, { status: 400 })
 
-  // Scope on the equipment read tier, like the register the record is filled
-  // from: read.all → any check, read.site → the caller's sites, neither → only
-  // checks they carried out.
+  // The same rule as the record page, so inspectors keep their own checks.
   const visible = await ctx.db(async (tx) => {
     const [row] = await tx
-      .select({
-        siteId: equipmentInspectionRecords.siteOrgUnitId,
-        inspectorPersonId: equipmentInspectionRecords.inspectorPersonId,
-      })
+      .select({ record: equipmentInspectionRecords, item: equipmentItems })
       .from(equipmentInspectionRecords)
-      .where(eq(equipmentInspectionRecords.id, id))
+      .leftJoin(equipmentItems, eq(equipmentItems.id, equipmentInspectionRecords.equipmentItemId))
+      .where(
+        and(eq(equipmentInspectionRecords.id, id), isNull(equipmentInspectionRecords.deletedAt)),
+      )
       .limit(1)
     if (!row) return false
-    return canSeeRecord(ctx, tx, {
-      prefix: 'equipment',
-      siteId: row.siteId,
-      personId: row.inspectorPersonId,
-    })
+    return canSeeEquipmentInspection(ctx, tx, row.record, row.item)
   })
   if (!visible) return Response.json({ error: 'Not found' }, { status: 404 })
 

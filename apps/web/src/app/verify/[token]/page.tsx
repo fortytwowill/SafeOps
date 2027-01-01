@@ -130,7 +130,7 @@ async function resolveToken(token: string): Promise<Resolved | null> {
         revoked:
           skill.cert.revokedAt !== null ||
           skill.assignment.deletedAt !== null ||
-          skill.assignment.status !== 'complete',
+          (skill.assignment.status !== 'complete' && skill.assignment.status !== 'expired'),
       }
     }
 

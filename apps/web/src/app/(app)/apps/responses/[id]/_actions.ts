@@ -41,6 +41,7 @@ import {
 import { attestationBlock } from '@/lib/attestation'
 import { requireRequestContext } from '@/lib/auth'
 import { canSeeRecord } from '@beaconhs/tenant/visibility'
+import { authorTenantUserId } from '@beaconhs/tenant/journal-scope'
 import { recordAudit } from '@/lib/audit'
 import { withStoredSignatureAttachment } from '@/lib/signature-storage'
 import { canAccessResponseTemplate } from '@/app/(app)/apps/_lib/access'
@@ -268,7 +269,7 @@ async function rebuildWorkflowStateAfterResponseLock(
     steps,
     lastActionAt: nowIso(),
     lastAction: args.lastAction,
-    lastActionByTenantUserId: ctx.membership?.id ?? null,
+    lastActionByTenantUserId: authorTenantUserId(ctx),
     lastReason: args.lastReason ?? null,
   }
   const [updated] = await tx
@@ -419,7 +420,7 @@ export async function signWorkflowStep(args: {
           signedAt: new Date(),
           signatureAttachmentId: attachmentId,
           signedByPersonId: ctx.personId ?? null,
-          signedByTenantUserId: ctx.membership?.id ?? null,
+          signedByTenantUserId: authorTenantUserId(ctx),
           comment: args.comment ?? null,
           rejectionReason: null,
           rejectedAt: null,
@@ -566,7 +567,7 @@ export async function advanceWorkflowStep(args: {
           patch: {
             status: 'signed',
             signedAt: new Date(),
-            signedByTenantUserId: ctx.membership?.id ?? null,
+            signedByTenantUserId: authorTenantUserId(ctx),
           },
         })
       }
@@ -587,7 +588,7 @@ export async function advanceWorkflowStep(args: {
                   ? {
                       locked: true,
                       lockedAt: new Date(),
-                      lockedByTenantUserId: ctx.membership?.id ?? null,
+                      lockedByTenantUserId: authorTenantUserId(ctx),
                     }
                   : finalizeLock(ctx, recordConfig)),
               },
@@ -649,6 +650,10 @@ export async function rejectWorkflowStep(args: {
   if (trimmed.length === 0) return { ok: false, error: 'A rejection reason is required' }
   if (trimmed.length > 4000) return { ok: false, error: 'Reason is too long (max 4000 chars)' }
 
+  // A rejection is a decision in the member's name, like a signature.
+  const blocked = attestationBlock(ctx)
+  if (blocked) return { ok: false, error: blocked }
+
   const { response, workflowSteps, stepsByKey } = await loadResponseWithWorkflow(ctx, responseId)
   const meta = stepsByKey.get(currentStepKey)
   if (!meta) return { ok: false, error: `Unknown step "${currentStepKey}"` }
@@ -696,7 +701,7 @@ export async function rejectWorkflowStep(args: {
           status: 'rejected',
           rejectionReason: trimmed,
           rejectedAt: new Date(),
-          rejectedByTenantUserId: ctx.membership?.id ?? null,
+          rejectedByTenantUserId: authorTenantUserId(ctx),
           // Clear any prior signature so re-sign starts clean.
           signedAt: null,
           signatureAttachmentId: null,
@@ -722,7 +727,9 @@ export async function rejectWorkflowStep(args: {
       // Submitted evidence stays evaluator-eligible in review. Earlier
       // draft workflow states return to in-progress and remain ineligible.
       const newStatus =
-        before.status === 'submitted' ? ('in_review' as const) : ('in_progress' as const)
+        before.status === 'in_progress' || before.status === 'draft'
+          ? ('in_progress' as const)
+          : ('in_review' as const)
       const [updated] = await tx
         .update(formResponses)
         .set({

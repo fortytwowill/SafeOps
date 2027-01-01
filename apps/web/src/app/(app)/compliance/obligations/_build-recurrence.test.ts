@@ -5,6 +5,7 @@ import {
   validateFrequencyRecurrence,
 } from '@beaconhs/compliance'
 import type { ComplianceRecurrence } from '@beaconhs/db/schema'
+import { recurrenceValueFromStored } from '@/components/recurrence'
 import { buildRecurrence } from './_build-recurrence'
 import { KIND_META, OBLIGATION_KINDS } from './_meta'
 
@@ -51,6 +52,19 @@ describe('obligation recurrences built from the form', () => {
         expect(() => assertSavable(recurrence)).not.toThrow()
       }
     }
+  })
+
+  it('preserves edition active months and reminder days when reopening', () => {
+    const stored: ComplianceRecurrence = {
+      kind: 'event',
+      newEditionDueDays: 30,
+      remindBeforeDays: 14,
+      activeMonths: { from: 11, to: 3 },
+    }
+    const value = recurrenceValueFromStored(stored)
+    expect(value.activeMonths).toEqual({ from: 11, to: 3 })
+    expect(value.remindBeforeDays).toBe(14)
+    expect(buildRecurrence('document', value)).toEqual(stored)
   })
 
   it('stores an after-event rule as a one-time recurrence with only its own fields', () => {

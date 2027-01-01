@@ -375,7 +375,9 @@ function rewriteInspectedRow(
   }
   const contentHtml =
     typeof rewrittenContentHtml === 'string'
-      ? sanitizeTrainingHtml(rewrittenContentHtml)
+      ? rewrittenContentHtml === before.contentHtml
+        ? before.contentHtml
+        : sanitizeTrainingHtml(rewrittenContentHtml)
       : rewrittenContentHtml
   return {
     table: row.table,

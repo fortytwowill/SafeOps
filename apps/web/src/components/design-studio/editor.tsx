@@ -559,11 +559,12 @@ function fabricObject(
 }
 
 function objectPatch(object: any, k: number): Partial<DesignElement> {
+  // Geometry only: getScaledWidth/Height include stroke, so a move would grow the saved size.
   return {
     x: roundInches((object.left ?? 0) / k),
     y: roundInches((object.top ?? 0) / k),
-    width: roundInches(object.getScaledWidth() / k),
-    height: roundInches(object.getScaledHeight() / k),
+    width: roundInches((object.width * object.scaleX) / k),
+    height: roundInches((object.height * object.scaleY) / k),
     rotation: Math.round(object.angle ?? 0),
   }
 }

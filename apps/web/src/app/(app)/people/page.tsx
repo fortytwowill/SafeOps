@@ -66,7 +66,8 @@ export default async function PeoplePage({
     ? (rawStatus as StatusFilter)
     : 'active'
   const personTypeFilter = pickString(sp.personType)
-  const departmentFilter = pickString(sp.department) ?? null
+  const departmentRaw = pickString(sp.department)
+  const departmentFilter = departmentRaw && isUuid(departmentRaw) ? departmentRaw : null
   const locationRaw = pickString(sp.location)
   const locationFilter = locationRaw && isUuid(locationRaw) ? locationRaw : null
   const canExport = can(ctx, 'admin.data.export') && can(ctx, 'admin.users.manage')

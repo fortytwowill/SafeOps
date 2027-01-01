@@ -45,6 +45,7 @@ import { attachmentUrl } from '@/lib/attachment-url'
 import { assertCan, can } from '@beaconhs/tenant'
 import { requireRequestContext } from '@/lib/auth'
 import { formatDate } from '@/lib/datetime'
+import { resolveDocumentNextReviewOn } from '@/lib/document-review-date'
 import { activityPageForEntity, recordAuditInTransaction } from '@/lib/audit'
 import { assertUploadedDocumentPdf } from '@/lib/document-version-policy'
 import { canPublishDocument } from '@/lib/document-authoring-policy'
@@ -275,6 +276,12 @@ async function recordReviewAction(input: {
       await assertDocumentNotInPublishedBook(tx, ctx.tenantId, documentId)
       await assertComplianceTargetCanRetire(tx, ctx.tenantId, 'document', documentId)
     }
+    const nextReviewOn = resolveDocumentNextReviewOn(
+      nextReviewOnRaw,
+      document.reviewFrequencyMonths,
+      new Date(),
+      ctx.timezone,
+    )
     await tx.insert(documentReviews).values({
       tenantId: ctx.tenantId,
       documentId,
@@ -283,25 +290,10 @@ async function recordReviewAction(input: {
       status: 'completed',
       outcome,
       notes,
-      nextReviewOn: nextReviewOnRaw,
+      nextReviewOn,
     })
-    // Bump nextReviewOn on the document if supplied
-    if (nextReviewOnRaw) {
-      await tx
-        .update(documents)
-        .set({ nextReviewOn: nextReviewOnRaw })
-        .where(eq(documents.id, documentId))
-    } else {
-      // Auto-compute from reviewFrequencyMonths
-      if (document.reviewFrequencyMonths) {
-        const next = new Date()
-        next.setMonth(next.getMonth() + document.reviewFrequencyMonths)
-        const dateStr = dateIsoInTz(next, ctx.timezone)
-        await tx
-          .update(documents)
-          .set({ nextReviewOn: dateStr })
-          .where(eq(documents.id, documentId))
-      }
+    if (nextReviewOn) {
+      await tx.update(documents).set({ nextReviewOn }).where(eq(documents.id, documentId))
     }
     if (outcome === 'retired') {
       await tx
@@ -317,7 +309,7 @@ async function recordReviewAction(input: {
       after: {
         outcome,
         notes,
-        nextReviewOn: nextReviewOnRaw,
+        nextReviewOn,
         documentVersionId: reviewedVersion.id,
         documentVersion: reviewedVersion.version,
       },
@@ -1488,7 +1480,6 @@ export default async function DocumentDetailPage({
               documentId={id}
               openDrawer={pickString(sp.drawer) === 'record-review' ? 'record-review' : null}
               closeHref={`${basePath}${active === 'overview' ? '' : `?tab=${active}`}`}
-              defaultNextReviewOn={doc.nextReviewOn ?? null}
               recordReviewAction={recordReviewAction}
             />
           ) : null

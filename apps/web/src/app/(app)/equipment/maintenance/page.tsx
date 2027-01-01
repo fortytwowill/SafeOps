@@ -457,7 +457,7 @@ export default async function EquipmentMaintenancePage({
         e.assetTag.toLowerCase().includes(q) ||
         e.title.toLowerCase().includes(q),
     )
-    .sort((a, b) => (a.dueOn ?? '').localeCompare(b.dueOn ?? ''))
+    .sort((a, b) => (a.dueOn ?? '9999-12-31').localeCompare(b.dueOn ?? '9999-12-31'))
 
   const overdue = entries.filter((e) =>
     e.serviceStatus ? e.serviceStatus === 'overdue' : e.dueOn !== null && e.dueOn < today,

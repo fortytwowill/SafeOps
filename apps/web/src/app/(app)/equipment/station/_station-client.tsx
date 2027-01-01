@@ -44,6 +44,7 @@ import { Badge, Button, Drawer, Select } from '@beaconhs/ui'
 import { PendingEquipment, type PendingMovement } from './_pending-equipment'
 import { RemoteSearchSelect, type RemoteSearchLoader } from '@/components/remote-search-select'
 import type { PickerOption } from '@/lib/picker-options'
+import { isKioskAuthError } from '@/lib/equipment/kiosk-auth'
 import type {
   StationScanInput,
   StationScanResult,
@@ -232,7 +233,7 @@ export function StationClient(props: StationClientProps) {
 
   function receiveResult(result: StationScanResult): boolean {
     if (!result.ok) {
-      if (/pin/i.test(result.error) && onAuthError) onAuthError()
+      if (isKioskAuthError(result.error) && onAuthError) onAuthError()
       beep('error')
       showFlash({ tone: 'error', title: 'Not recognised', sub: result.error })
       setLog((l) =>
@@ -361,6 +362,8 @@ export function StationClient(props: StationClientProps) {
         pickPerson(found.people[0])
         return
       } else {
+        setScanValue('')
+        setTimeout(focusScan, 0)
         showFlash({
           tone: 'error',
           title: 'No exact match',
@@ -369,6 +372,8 @@ export function StationClient(props: StationClientProps) {
         return
       }
     } catch {
+      setScanValue('')
+      setTimeout(focusScan, 0)
       showFlash({
         tone: 'error',
         title: 'Search unavailable',
@@ -485,11 +490,23 @@ export function StationClient(props: StationClientProps) {
   }
 
   // Deep-link: /equipment/scan/<token> lands here with the code prefilled.
+  // Stage the scanned item for review; loading a link must never change custody.
   const didInitial = useRef(false)
   useEffect(() => {
     if (didInitial.current || !initialScanCode) return
     didInitial.current = true
-    void submitCode(initialScanCode)
+    void (async () => {
+      try {
+        const found = await onSearch(initialScanCode, 'code')
+        if (found.equipment[0]) addEquipment(found.equipment[0])
+      } catch {
+        showFlash({
+          tone: 'error',
+          title: 'Search unavailable',
+          sub: 'Try again. No equipment was changed.',
+        })
+      }
+    })()
   })
 
   // Typeahead: surface matching assets + people as the operator types. A scan

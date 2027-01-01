@@ -61,6 +61,7 @@ import type {
 import { emptyAutomationGraph, prepareFlowStarter, warnAutomationGraph } from '@beaconhs/forms-core'
 import { LogicBuilder } from '../designer/logic-builder'
 import { toast } from '@/lib/toast'
+import { confirmDialog } from '@/lib/confirm'
 import type { RecipientOptions } from '@/lib/flows/recipient-presentation'
 import { RecipientsEditor } from '@/components/flows/recipients-editor'
 import { FlowFieldReference } from '@/components/flows/flow-field-reference'
@@ -821,8 +822,15 @@ export function FlowsCanvas({
     })
   }
 
-  const removeFlow = (id: string) => {
+  const removeFlow = async (id: string) => {
     if (pending) return
+    if (
+      !(await confirmDialog({
+        message: tGeneratedValue('Delete this flow? Its steps are removed too.'),
+        tone: 'danger',
+      }))
+    )
+      return
     start(async () => {
       await saveQueue.pauseAndWait()
       try {
@@ -1819,6 +1827,7 @@ function NodeInspector({
       actionFields={actionFields}
       availableFields={availableFields}
       actions={profile.actions}
+      statusValues={profile.statusValues ?? []}
       emailTemplates={emailTemplates}
       pdfTemplates={pdfTemplates}
       targetApps={targetApps}
@@ -1835,6 +1844,7 @@ function ActionInspector({
   actionFields,
   availableFields,
   actions,
+  statusValues,
   emailTemplates,
   pdfTemplates,
   targetApps,
@@ -1847,6 +1857,7 @@ function ActionInspector({
   actionFields: ActionFieldOptions
   availableFields: { id: string; label: string }[]
   actions: ActionData['action'][]
+  statusValues: string[]
   emailTemplates: EmailTemplateOption[]
   pdfTemplates: PdfTemplateOption[]
   targetApps: TargetAppOption[]
@@ -2451,6 +2462,27 @@ function ActionInspector({
                 </Select>
               </Field>
             </>
+          ) : null
+        }
+      />
+
+      <GeneratedValue
+        value={
+          a.action === 'change_status' ? (
+            <Field label={tGenerated('m_0b9da892d6faf0')}>
+              <Select
+                value={a.to}
+                disabled={readOnly}
+                onChange={(e) => set({ ...a, to: e.target.value })}
+              >
+                <option value="">{tGeneratedValue('— pick a status —')}</option>
+                {statusValues.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </Select>
+            </Field>
           ) : null
         }
       />

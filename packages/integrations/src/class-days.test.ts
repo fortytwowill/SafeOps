@@ -77,6 +77,9 @@ test('deriveClassLengthDays never returns less than one', () => {
   )
 })
 
+test('invalid date inputs do not throw and fall back to one day', () => {
+  assert.equal(deriveClassLengthDays(new Date(Number.NaN), friEnd, TZ), 1)
+})
 test('resolveClassCredit defaults to 8 paid hours per day, not the clock span', () => {
   // 8.5 clock hours Fri (lunch included) must still credit the paid default.
   const credit = resolveClassCredit({

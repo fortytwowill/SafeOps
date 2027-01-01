@@ -1583,6 +1583,10 @@ async function upsertOrgUnit(
     parentId: string | null
     code: string | null
     level: OrgUnitFields['level']
+    lat: OrgUnitFields['lat']
+    lng: OrgUnitFields['lng']
+    geofenceMeters: OrgUnitFields['geofenceMeters']
+    address: OrgUnitFields['address']
   }): Promise<OrgUnitFields> => {
     const incoming = data.code ?? null
     const keep = existing?.code ?? null
@@ -1595,10 +1599,13 @@ async function upsertOrgUnit(
       name: data.name,
       code: incomingTaken ? keep : (incoming ?? keep),
       parentId: resolvedParent ?? existing?.parentId ?? null,
-      lat: data.lat ?? null,
-      lng: data.lng ?? null,
-      geofenceMeters: data.geofenceMeters ?? null,
-      address: data.address ?? null,
+      lat: data.lat === undefined ? (existing?.lat ?? null) : data.lat,
+      lng: data.lng === undefined ? (existing?.lng ?? null) : data.lng,
+      geofenceMeters:
+        data.geofenceMeters === undefined
+          ? (existing?.geofenceMeters ?? null)
+          : data.geofenceMeters,
+      address: data.address === undefined ? (existing?.address ?? null) : data.address,
     }
   }
   const fields = await fieldsFor()
@@ -1622,7 +1629,12 @@ async function upsertOrgUnit(
     }
     const linkedFields = await fieldsFor(beforeRow)
     // A refused parent is retried on its own; rewriting the row would undo local edits.
-    if (link.rowHash === rowHash || link.rowHash.startsWith(`${REFUSED_PARENT}${rowHash}:`)) {
+    if (
+      (link.rowHash === rowHash &&
+        (linkedFields.parentId === beforeRow.parentId ||
+          linkedFields.parentId === link.canonicalId)) ||
+      link.rowHash.startsWith(`${REFUSED_PARENT}${rowHash}:`)
+    ) {
       await touchCrosswalk(tx, ctx, link.id)
       if (linkedFields.code) {
         ctx.lookups.orgUnitIdByCode.set(linkedFields.code.toLowerCase(), link.canonicalId)

@@ -7,6 +7,7 @@
 // monthly email actions act on the sheet the user is looking at.
 // Mirrors the Builder record-action runner: same executor, no second system.
 
+import { pgError } from '@beaconhs/db'
 import { revalidatePath } from 'next/cache'
 import { and, eq } from 'drizzle-orm'
 import { evaluateLogicRule, planAutomation, type AutomationPlan } from '@beaconhs/forms-core'
@@ -134,6 +135,11 @@ export async function runVehicleLogAction(input: {
     revalidatePath('/equipment/vehicle-log')
     return { ok: true, ran: res.ran, failed: res.failed }
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Action failed' }
+    // A database error carries SQL and row data: keep it in the server log.
+    if (pgError(err)) console.error('[vehicle-log] action failed', err)
+    return {
+      ok: false,
+      error: !pgError(err) && err instanceof Error ? err.message : 'Action failed',
+    }
   }
 }

@@ -242,11 +242,13 @@ export async function EquipmentInspectionDrawer({
   const finalized = record.status === 'submitted' || record.status === 'closed'
   const editable = !record.deletedAt && canInspect && !record.locked && !finalized
 
-  // Counts for the summary line
-  const total = criteria.length
+  // Counts for the summary line. Completion gates only on required criteria;
+  // optional checklist items never block submit or mark the record incomplete.
+  const requiredCriteria = criteria.filter((c) => c.isRequired)
+  const total = requiredCriteria.length
   const failCount = criteria.filter((c) => c.answer === 'fail').length
   const passCount = criteria.filter((c) => c.answer === 'pass').length
-  const answered = criteria.filter(
+  const answered = requiredCriteria.filter(
     (c) =>
       c.answer != null ||
       (c.textValue ?? '') !== '' ||
@@ -275,7 +277,7 @@ export async function EquipmentInspectionDrawer({
       : record.result === 'fail'
         ? 'fail'
         : 'incomplete'
-    : total === 0 || answered < total
+    : criteria.length === 0 || answered < total
       ? 'incomplete'
       : failCount > 0
         ? 'fail'
@@ -370,7 +372,7 @@ export async function EquipmentInspectionDrawer({
                             ) : null
                           }
                         />
-                        <Button type="submit" disabled={answered < total}>
+                        <Button type="submit" disabled={criteria.length === 0 || answered < total}>
                           <ClipboardCheck size={14} /> <GeneratedText id="m_09ee2ce911f04f" />
                         </Button>
                       </OnlineActionForm>

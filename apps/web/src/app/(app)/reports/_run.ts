@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import { db } from '@beaconhs/db'
+import { db, safeDbErrorMessage } from '@beaconhs/db'
 import { tenants } from '@beaconhs/db/schema'
 import { resolveTenantLogoUrl } from '@beaconhs/storage'
 import {
@@ -69,7 +69,10 @@ export async function runReportForViewer(
   } catch (cause) {
     return {
       result: { groups: [], summary: [], rowCount: 0, truncated: false, durationMs: 0 },
-      error: cause instanceof Error ? cause.message : String(cause),
+      error: safeDbErrorMessage(
+        cause,
+        'The report could not be run. Check the report settings and try again.',
+      ),
     }
   }
 }

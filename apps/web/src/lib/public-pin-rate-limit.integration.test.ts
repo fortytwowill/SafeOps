@@ -25,8 +25,10 @@ describe('kiosk PIN attempts', () => {
   it('makes one address wait after eight wrong PINs', async () => {
     from(address())
     await failures(8)
-    expect(await attempt()).toEqual({
+    expect(await attempt()).toMatchObject({
       ok: false,
+      code: 'rate-limited',
+      retryAfterSeconds: expect.any(Number),
       error: 'Too many PIN attempts. Try again in 1 minute.',
     })
     from(address())

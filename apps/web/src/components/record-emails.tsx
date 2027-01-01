@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { and, count, desc, eq, ilike, inArray, or } from 'drizzle-orm'
+import { and, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm'
 import {
   Badge,
   Card,
@@ -14,7 +14,7 @@ import {
   TableCell,
 } from '@beaconhs/ui'
 import { emailLog, people, tenantUsers, users } from '@beaconhs/db/schema'
-import type { RequestContext } from '@beaconhs/tenant'
+import { can, type RequestContext } from '@beaconhs/tenant'
 import { getGeneratedValueTranslations } from '@/i18n/generated.server'
 import { GeneratedValue } from '@/i18n/generated'
 import { formatDateTime } from '@/lib/datetime'
@@ -123,12 +123,17 @@ export async function RecordEmails({
             last: people.lastName,
           })
           .from(people)
-          .where(inArray(people.email, addresses)),
+          .where(inArray(sql`lower(${people.email})`, addresses)),
         tx
           .select({ email: users.email, name: users.name })
           .from(users)
           .innerJoin(tenantUsers, eq(tenantUsers.userId, users.id))
-          .where(and(eq(tenantUsers.tenantId, ctx.tenantId), inArray(users.email, addresses))),
+          .where(
+            and(
+              eq(tenantUsers.tenantId, ctx.tenantId),
+              inArray(sql`lower(${users.email})`, addresses),
+            ),
+          ),
       ])
       for (const u of userRows) if (u.email && u.name) names.set(u.email.toLowerCase(), u.name)
       for (const p of personRows) {
@@ -144,6 +149,9 @@ export async function RecordEmails({
       names,
     }
   })
+
+  // The subject opens the admin email log, which needs admin.audit.read; others see plain text.
+  const canOpenLog = can(ctx, 'admin.audit.read')
 
   /** The mail server's answer often repeats the address it refused. */
   const errorLabel = (message: string | null) =>
@@ -218,12 +226,20 @@ export async function RecordEmails({
                 {data.rows.map((row) => (
                   <TableRow key={row.id} className="align-top">
                     <TableCell className="pr-3">
-                      <Link
-                        href={`/admin/email-log/${row.id}`}
-                        className="text-teal-700 hover:underline dark:text-teal-300"
-                      >
-                        <GeneratedValue value={row.subject} />
-                      </Link>
+                      <GeneratedValue
+                        value={
+                          canOpenLog ? (
+                            <Link
+                              href={`/admin/email-log/${row.id}`}
+                              className="text-teal-700 hover:underline dark:text-teal-300"
+                            >
+                              <GeneratedValue value={row.subject} />
+                            </Link>
+                          ) : (
+                            row.subject
+                          )
+                        }
+                      />
                     </TableCell>
                     <TableCell className="pr-3 text-slate-700 dark:text-slate-200">
                       <GeneratedValue

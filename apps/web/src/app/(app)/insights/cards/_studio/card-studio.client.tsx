@@ -442,9 +442,13 @@ export function CardStudio({
 
     const used = new Set<string>()
     const uniq = (base: string) => {
-      let a = slug(base) || 'x'
+      const root = (slug(base) || 'x').slice(0, 40)
+      let a = root
       let i = 1
-      while (used.has(a)) a = `${slug(base)}_${i++}`.slice(0, 40)
+      while (used.has(a)) {
+        const suffix = `_${i++}`
+        a = `${root.slice(0, 40 - suffix.length)}${suffix}`
+      }
       used.add(a)
       return a
     }
@@ -686,31 +690,38 @@ export function CardStudio({
 
   async function save() {
     setSaving(true)
-    const payload = {
-      name,
-      description,
-      query: ast,
-      vizType: isAiCard ? 'table' : mode === 'matrix' ? 'pivot' : vizType,
-      vizSettings,
-      kind: (isMetric ? 'metric' : isAiCard ? 'ai' : 'question') as 'ai' | 'question' | 'metric',
-      config: isAiCard
-        ? ({ kind: 'ai', prompt: analysisPrompt, output: analysisOutput } as const)
-        : null,
+    try {
+      const payload = {
+        name,
+        description,
+        query: ast,
+        vizType: isAiCard ? 'table' : mode === 'matrix' ? 'pivot' : vizType,
+        vizSettings,
+        kind: (isMetric ? 'metric' : isAiCard ? 'ai' : 'question') as 'ai' | 'question' | 'metric',
+        config: isAiCard
+          ? ({ kind: 'ai', prompt: analysisPrompt, output: analysisOutput } as const)
+          : null,
+      }
+      const r = initial.id
+        ? await updateCard({ id: initial.id, ...payload })
+        : await createCard(payload)
+      if (!r.ok) {
+        toast.error(tGeneratedValue(r.error))
+        return
+      }
+      toast.success(
+        tGeneratedValue(
+          initial.id ? tGenerated('m_1dd2dcc8aa5c8c') : tGenerated('m_0ba8e7b77af15a'),
+        ),
+      )
+      const targetId = initial.id ?? ('id' in r ? r.id : '')
+      router.push(`/insights/cards/${targetId}`)
+      router.refresh()
+    } catch (e) {
+      toast.error(tGeneratedValue(e instanceof Error ? e.message : tGenerated('m_0731204fbd1b17')))
+    } finally {
+      setSaving(false)
     }
-    const r = initial.id
-      ? await updateCard({ id: initial.id, ...payload })
-      : await createCard(payload)
-    setSaving(false)
-    if (!r.ok) {
-      toast.error(tGeneratedValue(r.error))
-      return
-    }
-    toast.success(
-      tGeneratedValue(initial.id ? tGenerated('m_1dd2dcc8aa5c8c') : tGenerated('m_0ba8e7b77af15a')),
-    )
-    const targetId = initial.id ?? ('id' in r ? r.id : '')
-    router.push(`/insights/cards/${targetId}`)
-    router.refresh()
   }
 
   return (
@@ -973,8 +984,24 @@ export function CardStudio({
                   <RailList
                     title={tGenerated('m_175ee59112fb66')}
                     items={breakouts}
-                    onAdd={() => setBreakouts((b) => [...b, { field: cols[0]?.key ?? '' }])}
-                    onRemove={(i) => setBreakouts((b) => b.filter((_, j) => j !== i))}
+                    onAdd={() =>
+                      setBreakouts((b) => {
+                        const next = [...b, { field: cols[0]?.key ?? '' }]
+                        setCrossMetrics((cs) =>
+                          cs.map((cm) => ({
+                            ...cm,
+                            on: next.map((_, index) => cm.on[index] ?? ''),
+                          })),
+                        )
+                        return next
+                      })
+                    }
+                    onRemove={(i) => {
+                      setBreakouts((b) => b.filter((_, j) => j !== i))
+                      setCrossMetrics((cs) =>
+                        cs.map((cm) => ({ ...cm, on: cm.on.filter((_, j) => j !== i) })),
+                      )
+                    }}
                     render={(b, i) => (
                       <BreakoutEditor
                         fields={fields}
@@ -1010,7 +1037,7 @@ export function CardStudio({
                           numFn: 'count',
                           denSource: entities[0]?.key ?? '',
                           denFn: 'count',
-                          on: [],
+                          on: breakouts.map(() => ''),
                           multiplier: 1,
                         },
                       ])
@@ -1399,6 +1426,12 @@ function BreakoutEditor({
   const [exprText, setExprText] = useState(() =>
     row.expr ? serializeExpression(row.expr, { labelForField }) : '',
   )
+  const exprRef = useRef(row.expr)
+  useEffect(() => {
+    if (exprRef.current === row.expr) return
+    exprRef.current = row.expr
+    setExprText(row.expr ? serializeExpression(row.expr, { labelForField }) : '')
+  }, [row.expr])
 
   // Computed-column (formula) group-by — e.g. a CASE age bucket.
   if (row.expr !== undefined) {
@@ -1423,7 +1456,10 @@ function BreakoutEditor({
           onChange={(t) => {
             setExprText(t)
             const r = parseExpression(t, { resolveColumn })
-            if (r.ok) onChange({ ...row, expr: r.expr })
+            if (r.ok) {
+              exprRef.current = r.expr
+              onChange({ ...row, expr: r.expr })
+            }
           }}
         />
       </div>
@@ -1444,7 +1480,9 @@ function BreakoutEditor({
       </button>
       <Select
         value={row.field}
-        onChange={(e) => onChange({ ...row, field: e.target.value, bin: undefined })}
+        onChange={(e) =>
+          onChange({ ...row, field: e.target.value, bin: undefined, unnest: undefined })
+        }
         className={selectCls}
       >
         <FieldOptions fields={fields} />
@@ -1817,6 +1855,12 @@ function MeasureEditor({
   const [exprText, setExprText] = useState(() =>
     row.expr ? serializeExpression(row.expr, { labelForField }) : '',
   )
+  const exprRef = useRef(row.expr)
+  useEffect(() => {
+    if (exprRef.current === row.expr) return
+    exprRef.current = row.expr
+    setExprText(row.expr ? serializeExpression(row.expr, { labelForField }) : '')
+  }, [row.expr])
 
   // Custom-expression (formula) measure — a Metabase-style "custom aggregation".
   if (row.expr !== undefined) {
@@ -1840,7 +1884,10 @@ function MeasureEditor({
           onChange={(t) => {
             setExprText(t)
             const r = parseExpression(t, { resolveColumn })
-            if (r.ok) onChange({ ...row, expr: r.expr })
+            if (r.ok) {
+              exprRef.current = r.expr
+              onChange({ ...row, expr: r.expr })
+            }
           }}
         />
       </div>

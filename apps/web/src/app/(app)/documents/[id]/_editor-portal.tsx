@@ -1,6 +1,6 @@
 'use client'
 
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { DocumentPane } from './_document-pane'
 import type { DocumentEditorModel } from './_editor-model'
@@ -19,6 +19,7 @@ export function DocumentEditorPortal({ model }: { model: DocumentEditorModel }) 
   const onWorkspace =
     pathname === `/documents/${model.documentId}` || pathname === `/documents/${model.documentId}/`
   const parkRef = useRef<HTMLDivElement>(null)
+  const [fullscreen, setFullscreen] = useState(false)
 
   useLayoutEffect(() => {
     if (!onWorkspace) return
@@ -49,7 +50,7 @@ export function DocumentEditorPortal({ model }: { model: DocumentEditorModel }) 
         park.style.height = `${rect.height}px`
         park.style.visibility = 'visible'
         park.style.pointerEvents = 'auto'
-        park.style.zIndex = 'auto'
+        park.style.zIndex = fullscreen ? '80' : 'auto'
         if (wasHidden) window.dispatchEvent(new Event('beaconhs-collabora-relayout'))
         return
       }
@@ -76,7 +77,7 @@ export function DocumentEditorPortal({ model }: { model: DocumentEditorModel }) 
       window.removeEventListener('resize', onMove)
       window.removeEventListener('scroll', onMove, true)
     }
-  }, [onWorkspace, model.documentId])
+  }, [onWorkspace, model.documentId, fullscreen])
 
   if (!onWorkspace) return null
 
@@ -92,6 +93,7 @@ export function DocumentEditorPortal({ model }: { model: DocumentEditorModel }) 
         latestPublished={model.latestPublished}
         aiEnabled={model.aiEnabled}
         pdfRevision={model.pdfRevision}
+        onFullscreenChange={setFullscreen}
       />
     </div>
   )

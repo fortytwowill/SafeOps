@@ -2,6 +2,8 @@
 // the SAME FlowsCanvas (which triggers/actions/status/fields it offers) and the
 // lint. Field keys here MUST match the keys each module's adapter loadValues()
 // returns, so conditions / {{interpolation}} / recipient `field` targets resolve.
+// Offer only actions the generic executor runs: status, copy and PDF actions
+// exist for forms (their adapter's handleExtraAction), not for modules.
 
 import type { FlowSubjectProfile } from '@beaconhs/forms-core'
 
@@ -11,15 +13,7 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
     subjectKey: 'journals',
     label: 'Journals',
     triggers: ['on_submit', 'on_delete', 'manual'],
-    actions: [
-      'send_email',
-      'notify_role',
-      'create_capa',
-      'webhook',
-      'change_status',
-      'duplicate_record',
-      'export_pdf',
-    ],
+    actions: ['send_email', 'notify_role', 'create_capa', 'webhook'],
     statusValues: ['draft', 'submitted', 'archived'],
     fields: [
       { key: 'status', label: 'Status', kind: 'enum' },
@@ -58,15 +52,7 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
     // signatures all land before Submit & lock. Emailing its PDF on create ships
     // a blank JSA.
     completionTrigger: 'on_submit',
-    actions: [
-      'send_email',
-      'notify_role',
-      'create_capa',
-      'webhook',
-      'change_status',
-      'duplicate_record',
-      'export_pdf',
-    ],
+    actions: ['send_email', 'notify_role', 'create_capa', 'webhook'],
     fields: [
       { key: 'reference', label: 'Reference', kind: 'text' },
       { key: 'job_scope', label: 'Job scope', kind: 'text' },
@@ -182,15 +168,7 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
     // record page and then submits. Emailing the PDF on create ships a blank report.
     // Incidents have no manual lock: closing locks and changing status reopens.
     completionTrigger: 'on_submit',
-    actions: [
-      'send_email',
-      'notify_role',
-      'create_capa',
-      'webhook',
-      'change_status',
-      'duplicate_record',
-      'export_pdf',
-    ],
+    actions: ['send_email', 'notify_role', 'create_capa', 'webhook'],
     statusValues: ['reported', 'under_investigation', 'pending_review', 'closed', 'reopened'],
     fields: [
       { key: 'reference', label: 'Reference', kind: 'text' },
@@ -368,14 +346,7 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
     subjectKey: 'corrective-actions',
     label: 'Corrective Actions',
     triggers: ['on_create', 'status_change', 'on_owner_change', 'manual'],
-    actions: [
-      'send_email',
-      'notify_role',
-      'webhook',
-      'change_status',
-      'duplicate_record',
-      'export_pdf',
-    ],
+    actions: ['send_email', 'notify_role', 'webhook'],
     statusValues: ['open', 'in_progress', 'pending_verification', 'closed', 'cancelled'],
     fields: [
       { key: 'reference', label: 'Reference', kind: 'text' },
@@ -435,15 +406,7 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
     // The checklist is answered after the record exists, so the same blank-PDF
     // trap applies as on hazard assessments.
     completionTrigger: 'on_submit',
-    actions: [
-      'send_email',
-      'notify_role',
-      'create_capa',
-      'webhook',
-      'change_status',
-      'duplicate_record',
-      'export_pdf',
-    ],
+    actions: ['send_email', 'notify_role', 'create_capa', 'webhook'],
     statusValues: ['draft', 'in_progress', 'submitted', 'closed'],
     fields: [
       { key: 'reference', label: 'Reference', kind: 'text' },
@@ -509,7 +472,7 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
     subjectKey: 'training',
     label: 'Training',
     triggers: ['on_submit', 'manual'],
-    actions: ['send_email', 'notify_role', 'webhook', 'export_pdf'],
+    actions: ['send_email', 'notify_role', 'webhook'],
     statusValues: ['in_progress', 'submitted', 'cancelled'],
     fields: [
       { key: 'assessment_name', label: 'Assessment', kind: 'text' },
@@ -558,7 +521,7 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
     label: 'Training classes',
     triggers: ['class_confirmed', 'class_reminder', 'status_change', 'manual'],
     completionTrigger: 'class_confirmed',
-    actions: ['send_email', 'notify_role', 'webhook', 'export_pdf'],
+    actions: ['send_email', 'notify_role', 'webhook'],
     statusValues: ['scheduled', 'cancelled', 'completed'],
     fields: [
       { key: 'title', label: 'Class title', kind: 'text' },
@@ -602,14 +565,7 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
     subjectKey: 'equipment',
     label: 'Equipment work orders',
     triggers: ['on_create', 'status_change', 'manual'],
-    actions: [
-      'send_email',
-      'notify_role',
-      'webhook',
-      'change_status',
-      'duplicate_record',
-      'export_pdf',
-    ],
+    actions: ['send_email', 'notify_role', 'webhook'],
     statusValues: ['open', 'assigned', 'in_progress', 'awaiting_parts', 'closed', 'cancelled'],
     fields: [
       { key: 'reference', label: 'Reference', kind: 'text' },
@@ -651,7 +607,7 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
     subjectKey: 'equipment-assets',
     label: 'Equipment assets',
     triggers: ['on_create', 'status_change', 'manual'],
-    actions: ['send_email', 'notify_role', 'webhook', 'export_pdf'],
+    actions: ['send_email', 'notify_role', 'webhook'],
     statusValues: ['in_service', 'out_of_service', 'in_repair', 'lost', 'retired'],
     fields: [
       { key: 'reference', label: 'Reference', kind: 'text' },
@@ -684,7 +640,7 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
     subjectKey: 'equipment-inspections',
     label: 'Equipment inspections',
     triggers: ['on_submit', 'manual'],
-    actions: ['send_email', 'notify_role', 'create_capa', 'webhook', 'export_pdf'],
+    actions: ['send_email', 'notify_role', 'create_capa', 'webhook'],
     fields: [
       { key: 'reference', label: 'Reference', kind: 'text' },
       { key: 'status_label', label: 'Status', kind: 'text' },
@@ -744,7 +700,7 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
     subjectKey: 'ppe',
     label: 'PPE inspections',
     triggers: ['on_submit', 'manual'],
-    actions: ['send_email', 'notify_role', 'create_capa', 'set_field', 'webhook', 'export_pdf'],
+    actions: ['send_email', 'notify_role', 'create_capa', 'set_field', 'webhook'],
     fields: [
       { key: 'reference', label: 'Reference', kind: 'text' },
       { key: 'kind_label', label: 'Inspection kind', kind: 'text' },
@@ -807,7 +763,7 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
     subjectKey: 'ppe-issues',
     label: 'PPE issue reports',
     triggers: ['manual'],
-    actions: ['send_email', 'export_pdf'],
+    actions: ['send_email'],
     statusValues: ['open', 'resolved', 'replaced'],
     fields: [
       { key: 'reference', label: 'Reference', kind: 'text' },
@@ -846,7 +802,7 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
     subjectKey: 'vehicle-log',
     label: 'Vehicle log',
     triggers: ['on_submit', 'manual'],
-    actions: ['send_email', 'notify_role', 'webhook', 'export_pdf'],
+    actions: ['send_email', 'notify_role', 'webhook'],
     fields: [
       { key: 'reference', label: 'Reference', kind: 'text' },
       { key: 'entry_date', label: 'Entry date', kind: 'date' },
@@ -901,7 +857,7 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
     subjectKey: 'document-signoffs',
     label: 'Document group sign-offs',
     triggers: ['on_submit', 'manual'],
-    actions: ['send_email', 'notify_role', 'webhook', 'export_pdf'],
+    actions: ['send_email', 'notify_role', 'webhook'],
     fields: [
       { key: 'title', label: 'Session title', kind: 'text' },
       { key: 'document_title', label: 'Document title', kind: 'text' },
@@ -944,7 +900,7 @@ export const MODULE_FLOW_PROFILES: Record<string, FlowSubjectProfile> = {
     subjectKey: 'documents',
     label: 'Documents',
     triggers: ['on_create', 'manual'],
-    actions: ['send_email', 'notify_role', 'webhook', 'export_pdf', 'duplicate_record'],
+    actions: ['send_email', 'notify_role', 'webhook'],
     fields: [
       { key: 'title', label: 'Title', kind: 'text' },
       { key: 'period_start', label: 'Period start', kind: 'date' },

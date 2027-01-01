@@ -68,6 +68,67 @@ describe('replaceTextInFodt', () => {
     expect(out).not.toContain('<text:tab/>')
     expect(out).not.toContain('<text:line-break/>')
   })
+  it('preserves source whitespace while encoding replacement spaces structurally', () => {
+    const fodt = wrap('<text:p>left\\t  middle right</text:p>')
+    const { fodt: out } = replaceTextInFodt(fodt, [{ find: 'middle', replace: 'new  text' }])
+    expect(out).toContain('left\\t  new <text:s/>text right')
+  })
+
+  it('preserves source whitespace elements when an edit only consumes part of them', () => {
+    const fodt = wrap('<text:p>A<text:s text:c="2"/>B</text:p>')
+    const { fodt: out, results } = replaceTextInFodt(fodt, [{ find: 'A ', replace: 'X' }])
+    expect(results[0]!.count).toBe(1)
+    expect(out).toBe(wrap('<text:p>X<text:s/>B</text:p>'))
+  })
+
+  it('leaves untouched source tab, space and line-break elements raw around an edit', () => {
+    const fodt = wrap(
+      '<text:p><text:tab/>find<text:s text:c="2"/>middle<text:line-break/>end</text:p>',
+    )
+    const { fodt: out } = replaceTextInFodt(fodt, [{ find: 'find', replace: 'new  text' }])
+    expect(out).toBe(
+      wrap(
+        '<text:p><text:tab/>new <text:s/>text<text:s text:c="2"/>middle<text:line-break/>end</text:p>',
+      ),
+    )
+  })
+
+  it('edits only text paragraphs, not metadata or embedded binary data', () => {
+    const fodt =
+      '<?xml version="1.0"?><office:document>' +
+      '<office:meta><dc:title>find</dc:title></office:meta>' +
+      '<office:body><office:text><text:p>find here</text:p></office:text></office:body>' +
+      '<office:binary-data>find base64</office:binary-data></office:document>'
+    const { fodt: out, results } = replaceTextInFodt(fodt, [{ find: 'find', replace: 'new' }])
+    expect(results).toEqual([{ find: 'find', count: 1 }])
+    expect(out).toContain('<dc:title>find</dc:title>')
+    expect(out).toContain('<office:binary-data>find base64</office:binary-data>')
+    expect(out).toContain('<text:p>new here</text:p>')
+  })
+
+  it('does not join adjacent paragraphs in the search stream', () => {
+    const fodt = wrap('<text:p>end of one</text:p><text:p>start of two</text:p>')
+    const { results } = replaceTextInFodt(fodt, [{ find: 'onestart', replace: 'x' }])
+    expect(results[0]!.count).toBe(0)
+  })
+
+  it('does not convert untouched source tabs or line breaks into FODT elements', () => {
+    const sourceWhitespace = String.fromCharCode(9, 10)
+    const fodt = wrap(`<text:p>before${sourceWhitespace}find after</text:p>`)
+    const { fodt: out } = replaceTextInFodt(fodt, [{ find: 'find', replace: 'new  text' }])
+    expect(out).toContain(`before${sourceWhitespace}new <text:s/>text after`)
+    expect(out).not.toContain('<text:tab/>')
+    expect(out).not.toContain('<text:line-break/>')
+  })
+
+  it('serializes replacement tabs and line breaks as FODT whitespace elements', () => {
+    const fodt = wrap('<text:p>START END</text:p>')
+    const { fodt: out } = replaceTextInFodt(fodt, [
+      { find: 'START END', replace: 'START\tEND\nNEXT' },
+    ])
+    expect(out).toContain('START<text:tab/>END<text:line-break/>NEXT')
+    expect(out).not.toContain('START\tEND\nNEXT')
+  })
 
   it('decodes entities in the source and re-encodes the replacement', () => {
     const fodt = wrap('<text:p>Safety &amp; Health rules</text:p>')

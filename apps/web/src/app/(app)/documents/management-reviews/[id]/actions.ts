@@ -87,7 +87,7 @@ export async function updateReviewMeta(
     const [current] = await tx
       .select({ participants: documentManagementReviews.participants })
       .from(documentManagementReviews)
-      .where(eq(documentManagementReviews.id, id))
+      .where(and(eq(documentManagementReviews.id, id), isNull(documentManagementReviews.deletedAt)))
       .limit(1)
       .for('update')
     if (!current) throw new Error('Management review not found')
@@ -243,7 +243,7 @@ export async function updateActionItems(id: string, caIds: string[]): Promise<vo
     const [review] = await tx
       .select({ linked: documentManagementReviews.actionItemsCreated })
       .from(documentManagementReviews)
-      .where(eq(documentManagementReviews.id, id))
+      .where(and(eq(documentManagementReviews.id, id), isNull(documentManagementReviews.deletedAt)))
       .limit(1)
       .for('update')
     if (!review) throw new Error('Management review not found')

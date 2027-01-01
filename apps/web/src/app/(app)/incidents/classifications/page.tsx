@@ -383,10 +383,11 @@ export default async function ClassificationsPage({
       .leftJoin(parent, eq(parent.id, incidentClassifications.parentId))
       .where(where)
       .orderBy(
-        asc(sql`coalesce(${incidentClassifications.parentId}, ${incidentClassifications.id})`),
         asc(sql`case when ${incidentClassifications.parentId} is null then 0 else 1 end`),
+        asc(sql`coalesce(${parent.name}, ${incidentClassifications.name})`),
         asc(incidentClassifications.sortOrder),
         asc(incidentClassifications.name),
+        asc(incidentClassifications.id),
       )
       .limit(params.perPage)
       .offset((params.page - 1) * params.perPage)

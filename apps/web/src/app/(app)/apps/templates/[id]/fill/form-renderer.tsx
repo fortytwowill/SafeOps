@@ -34,6 +34,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -324,6 +325,8 @@ export function FormRenderer({
   const [rowsByStep, setRowsByStep] = useState<Record<string, Record<string, unknown>[]>>(
     normalizedInitial.rows,
   )
+  const rowsByStepRef = useRef(rowsByStep)
+  rowsByStepRef.current = rowsByStep
   const [siteId, setSiteId] = useState(initialLocation?.value ?? '')
   const [errors, setErrors] = useState<Map<string, string>>(new Map())
   const [serverError, setServerError] = useState<string | null>(null)
@@ -666,7 +669,9 @@ export function FormRenderer({
 
   function setRows(sectionId: string, rows: Record<string, unknown>[]) {
     markDirty()
-    setRowsByStep((s) => ({ ...s, [sectionId]: rows }))
+    const next = { ...rowsByStepRef.current, [sectionId]: rows }
+    rowsByStepRef.current = next
+    setRowsByStep(next)
   }
 
   function addRow(section: FormSection) {
@@ -691,7 +696,7 @@ export function FormRenderer({
   }
 
   function updateRow(section: FormSection, idx: number, patch: Record<string, unknown>) {
-    const rows = rowsByStep[section.id] ?? []
+    const rows = rowsByStepRef.current[section.id] ?? []
     setRows(
       section.id,
       rows.map((r, i) => (i === idx ? { ...r, ...patch } : r)),
@@ -903,6 +908,15 @@ export function FormRenderer({
     // per-field validation — Finalize still runs full validation).
     const saveArray = (id: string, arr: unknown) => recordEdits.recordField(id, arr)
 
+    // Top-level lookup autofill writes sibling fields; save each sibling too.
+    const setInlineFieldValue = (fieldId: string, v: unknown) => {
+      setValue(fieldId, v)
+      const target = schema.sections
+        .flatMap((section) => section.fields)
+        .find((f) => f.id === fieldId)
+      if (target) saveField(target, v, true)
+    }
+
     // Presentational content tabs (same model as the wizard/fill path). When
     // the app authored 2+ tabs, render a tab bar and show only the active
     // tab's sections. Sections with no `tabId` belong to the first tab —
@@ -985,11 +999,10 @@ export function FormRenderer({
                                   section={sec}
                                   rows={rowsByStep[sec.id] ?? []}
                                   onAdd={() => {
-                                    addRow(sec)
-                                    // addRow mutates state async; persist the resulting array.
-                                    const existing = rowsByStep[sec.id] ?? []
+                                    const existing = rowsByStepRef.current[sec.id] ?? []
                                     if (sec.maxRows !== undefined && existing.length >= sec.maxRows)
                                       return
+                                    addRow(sec)
                                     const next: Record<string, unknown> = {}
                                     for (const f of sec.fields) {
                                       if (!f.defaultValue) continue
@@ -1003,16 +1016,12 @@ export function FormRenderer({
                                   }}
                                   onRemove={(i) => {
                                     removeRow(sec, i)
-                                    const arr = (rowsByStep[sec.id] ?? []).filter(
-                                      (_, idx) => idx !== i,
-                                    )
+                                    const arr = rowsByStepRef.current[sec.id] ?? []
                                     void saveArray(sec.id, arr)
                                   }}
                                   onUpdate={(i, patch) => {
                                     updateRow(sec, i, patch)
-                                    const arr = (rowsByStep[sec.id] ?? []).map((r, idx) =>
-                                      idx === i ? { ...r, ...patch } : r,
-                                    )
+                                    const arr = rowsByStepRef.current[sec.id] ?? []
                                     void saveArray(sec.id, arr)
                                   }}
                                   people={people}
@@ -1029,7 +1038,7 @@ export function FormRenderer({
                                       field={f}
                                       value={values[f.id]}
                                       onChange={(v) => setValue(f.id, v)}
-                                      onSetFieldValue={setValue}
+                                      onSetFieldValue={setInlineFieldValue}
                                       error={errors.get(f.id)}
                                       people={people}
                                       evalCtx={evalCtx}
@@ -1069,404 +1078,444 @@ export function FormRenderer({
   ) : null
 
   return (
-    <FillReadOnlyContext.Provider value={readOnly}>
-      <FillTemplateContext.Provider value={{ enabled: aiDraftEnabled, templateId }}>
-        <OrgUnitOptionsCacheContext.Provider value={orgUnitOptionsCache}>
-          <WizardLayout
-            className={`ff-surface ${fieldMode ? 'field-mode' : ''}`}
-            wide={readOnly}
-            header={
-              recordLayout ? (
-                <DetailHeader
-                  back={{
-                    href: returnTo ?? `/apps/templates/${templateId}/records`,
-                    label: returnTo ? 'Back to assessment' : 'Back',
-                  }}
-                  title={tGeneratedValue(templateName)}
-                  subtitle={tGeneratedValue(
-                    initialResponseId
-                      ? tGenerated('m_14c3dfbc8a08e9', {
-                          value0: initialResponseId.slice(0, 8),
-                          value1: version,
-                        })
-                      : tGenerated('m_1480a378beafd1', { value0: version }),
-                  )}
-                  badge={
-                    readOnly ? (
-                      responseStatus ? (
-                        <Badge variant="secondary">
-                          <EnumLabel value={responseStatus} />
-                        </Badge>
-                      ) : null
-                    ) : (
-                      <DraftSyncIndicator state={draft.state} onRetry={draft.retry} />
-                    )
-                  }
-                  actions={
-                    <>
-                      <GeneratedValue
-                        value={
-                          !readOnly ? (
-                            <button
-                              type="button"
-                              onClick={toggleFieldMode}
-                              aria-pressed={fieldMode}
-                              title={tGenerated('m_0c388e73463aaf')}
-                              className={`inline-flex h-8 w-8 items-center justify-center rounded-full border ${
-                                fieldMode
-                                  ? 'border-amber-400 bg-amber-100 text-amber-700 dark:border-amber-500 dark:bg-amber-900/40 dark:text-amber-200'
-                                  : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400'
-                              }`}
-                            >
-                              <Sun size={15} />
-                            </button>
-                          ) : null
-                        }
-                      />
-                      <GeneratedValue value={reviewLink} />
-                    </>
-                  }
-                />
-              ) : (
-                <div className="space-y-3">
-                  <Link
-                    href={returnTo ?? `/apps/templates/${templateId}/records`}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:underline dark:text-teal-400"
-                  >
-                    <ChevronLeft size={13} />{' '}
-                    <GeneratedValue
-                      value={
-                        returnTo ? (
-                          <GeneratedText id="m_0addbe9f7bc1a1" />
-                        ) : (
-                          <GeneratedText id="m_1a7cefe5a9894e" />
-                        )
-                      }
-                    />
-                  </Link>
-                  <div className="flex items-center justify-between gap-2">
-                    <h1 className="truncate text-xl font-semibold text-slate-900 dark:text-slate-100">
-                      <GeneratedValue value={templateName} />
-                    </h1>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={toggleFieldMode}
-                        aria-pressed={fieldMode}
-                        title={tGenerated('m_0c388e73463aaf')}
-                        className={`inline-flex h-8 w-8 items-center justify-center rounded-full border ${
-                          fieldMode
-                            ? 'border-amber-400 bg-amber-100 text-amber-700 dark:border-amber-500 dark:bg-amber-900/40 dark:text-amber-200'
-                            : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400'
-                        }`}
-                      >
-                        <Sun size={15} />
-                      </button>
-                      <DraftSyncIndicator state={draft.state} onRetry={draft.retry} />
-                      <Badge variant="outline">
-                        <GeneratedText id="m_1c693e59d64fb2" />
-                        <GeneratedValue value={version} />
-                      </Badge>
-                      <GeneratedValue value={reviewLink} />
-                    </div>
-                  </div>
-                  {/* Progress strip — every workflow step as a clickable pill. Hidden
-              on single-step apps (e.g. the Lift Plan), where a one-pill strip
-              + progress bar is just noise and makes the header needlessly tall. */}
-                  <GeneratedValue
-                    value={
-                      totalSteps > 1 ? (
-                        <>
-                          <ol className="flex flex-wrap items-center gap-1 text-xs">
-                            <GeneratedValue
-                              value={steps.map((s, i) => {
-                                const isCurrent = i === stepIndex
-                                const isCompleted = completedSteps.has(s.key)
-                                const isClickable = i <= stepIndex || isCompleted
-                                return (
-                                  <li key={s.key}>
-                                    <button
-                                      type="button"
-                                      disabled={!isClickable}
-                                      onClick={() => jumpTo(i)}
-                                      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 transition-colors ${
-                                        isCurrent
-                                          ? 'border-teal-600 bg-teal-600 text-white'
-                                          : isCompleted
-                                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300'
-                                            : 'border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
-                                      } ${!isClickable ? 'cursor-not-allowed opacity-60' : ''}`}
-                                    >
-                                      <span
-                                        className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-semibold ${
-                                          isCurrent
-                                            ? 'bg-white text-teal-700'
-                                            : isCompleted
-                                              ? 'bg-emerald-500 text-white'
-                                              : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                                        }`}
-                                      >
-                                        <GeneratedValue
-                                          value={
-                                            isCompleted && !isCurrent ? <Check size={10} /> : i + 1
-                                          }
-                                        />
-                                      </span>
-                                      <span className="truncate">
-                                        <GeneratedValue
-                                          value={localizeText(s.title, locale, s.key)}
-                                        />
-                                      </span>
-                                    </button>
-                                  </li>
-                                )
-                              })}
-                            />
-                          </ol>
-                          <div className="h-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                            <div
-                              className="h-full rounded-full bg-teal-600 transition-all"
-                              style={{ width: `${Math.max(8, completion)}%` }}
-                            />
-                          </div>
-                        </>
-                      ) : null
+    <SavedSignatureContext.Provider value={currentUser.savedSignature ?? null}>
+      <FillReadOnlyContext.Provider value={readOnly}>
+        <FillTemplateContext.Provider value={{ enabled: aiDraftEnabled, templateId }}>
+          <OrgUnitOptionsCacheContext.Provider value={orgUnitOptionsCache}>
+            <WizardLayout
+              className={`ff-surface ${fieldMode ? 'field-mode' : ''}`}
+              wide={readOnly}
+              header={
+                recordLayout ? (
+                  <DetailHeader
+                    back={{
+                      href: returnTo ?? `/apps/templates/${templateId}/records`,
+                      label: returnTo ? 'Back to assessment' : 'Back',
+                    }}
+                    title={tGeneratedValue(templateName)}
+                    subtitle={tGeneratedValue(
+                      initialResponseId
+                        ? tGenerated('m_14c3dfbc8a08e9', {
+                            value0: initialResponseId.slice(0, 8),
+                            value1: version,
+                          })
+                        : tGenerated('m_1480a378beafd1', { value0: version }),
+                    )}
+                    badge={
+                      readOnly ? (
+                        responseStatus ? (
+                          <Badge variant="secondary">
+                            <EnumLabel value={responseStatus} />
+                          </Badge>
+                        ) : null
+                      ) : (
+                        <DraftSyncIndicator state={draft.state} onRetry={draft.retry} />
+                      )
+                    }
+                    actions={
+                      <>
+                        <GeneratedValue
+                          value={
+                            !readOnly ? (
+                              <button
+                                type="button"
+                                onClick={toggleFieldMode}
+                                aria-pressed={fieldMode}
+                                title={tGenerated('m_0c388e73463aaf')}
+                                className={`inline-flex h-8 w-8 items-center justify-center rounded-full border ${
+                                  fieldMode
+                                    ? 'border-amber-400 bg-amber-100 text-amber-700 dark:border-amber-500 dark:bg-amber-900/40 dark:text-amber-200'
+                                    : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400'
+                                }`}
+                              >
+                                <Sun size={15} />
+                              </button>
+                            ) : null
+                          }
+                        />
+                        <GeneratedValue value={reviewLink} />
+                      </>
                     }
                   />
-                </div>
-              )
-            }
-            footer={
-              readOnly ? undefined : (
-                <div className="space-y-2">
-                  <GeneratedValue
-                    value={
-                      serverError ? (
-                        <Alert variant="destructive">
-                          <AlertTitle>
-                            <GeneratedText id="m_051fb158550e48" />
-                          </AlertTitle>
-                          <AlertDescription>
-                            <GeneratedValue value={serverError} />
-                          </AlertDescription>
-                        </Alert>
-                      ) : null
-                    }
-                  />
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="lg"
-                      onClick={back}
-                      disabled={stepIndex === 0}
-                      className="h-12 px-4"
+                ) : (
+                  <div className="space-y-3">
+                    <Link
+                      href={returnTo ?? `/apps/templates/${templateId}/records`}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:underline dark:text-teal-400"
                     >
-                      <ChevronLeft size={16} />
-                      <GeneratedText id="m_1a7cefe5a9894e" />
-                    </Button>
-                    <GeneratedValue
-                      value={
-                        stepIndex < totalSteps - 1 ? (
-                          <Button onClick={next} size="lg" className="h-12 flex-1 text-base">
-                            <GeneratedText id="m_08b5fa148b2af7" /> <ChevronRight size={16} />
-                          </Button>
-                        ) : (
-                          <Button
-                            onClick={submit}
-                            disabled={pending || draft.awaitingChoice}
-                            size="lg"
-                            className="h-12 flex-1 text-base"
-                          >
-                            <Check size={16} />
-                            <GeneratedValue
-                              value={
-                                pending ? (
-                                  <GeneratedText id="m_00cfcb628bc131" />
-                                ) : (
-                                  <GeneratedText id="m_09ee2ce911f04f" />
-                                )
-                              }
-                            />
-                          </Button>
-                        )
-                      }
-                    />
-                  </div>
-                </div>
-              )
-            }
-          >
-            <GeneratedValue
-              value={
-                readOnly ? (
-                  <Alert variant="warning">
-                    <AlertTitle>
-                      <GeneratedText id="m_0cd6abb2df6fc8" />
-                    </AlertTitle>
-                    <AlertDescription>
+                      <ChevronLeft size={13} />{' '}
                       <GeneratedValue
                         value={
-                          responseStatus ? (
-                            <GeneratedText
-                              id="m_05829ac350a185"
-                              values={{ value0: tEnum(responseStatus) }}
-                            />
+                          returnTo ? (
+                            <GeneratedText id="m_0addbe9f7bc1a1" />
                           ) : (
-                            <GeneratedText id="m_171450f953a653" />
+                            <GeneratedText id="m_1a7cefe5a9894e" />
                           )
                         }
                       />
-                    </AlertDescription>
-                  </Alert>
-                ) : null
+                    </Link>
+                    <div className="flex items-center justify-between gap-2">
+                      <h1 className="truncate text-xl font-semibold text-slate-900 dark:text-slate-100">
+                        <GeneratedValue value={templateName} />
+                      </h1>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={toggleFieldMode}
+                          aria-pressed={fieldMode}
+                          title={tGenerated('m_0c388e73463aaf')}
+                          className={`inline-flex h-8 w-8 items-center justify-center rounded-full border ${
+                            fieldMode
+                              ? 'border-amber-400 bg-amber-100 text-amber-700 dark:border-amber-500 dark:bg-amber-900/40 dark:text-amber-200'
+                              : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400'
+                          }`}
+                        >
+                          <Sun size={15} />
+                        </button>
+                        <DraftSyncIndicator state={draft.state} onRetry={draft.retry} />
+                        <Badge variant="outline">
+                          <GeneratedText id="m_1c693e59d64fb2" />
+                          <GeneratedValue value={version} />
+                        </Badge>
+                        <GeneratedValue value={reviewLink} />
+                      </div>
+                    </div>
+                    {/* Progress strip — every workflow step as a clickable pill. Hidden
+              on single-step apps (e.g. the Lift Plan), where a one-pill strip
+              + progress bar is just noise and makes the header needlessly tall. */}
+                    <GeneratedValue
+                      value={
+                        totalSteps > 1 ? (
+                          <>
+                            <ol className="flex flex-wrap items-center gap-1 text-xs">
+                              <GeneratedValue
+                                value={steps.map((s, i) => {
+                                  const isCurrent = i === stepIndex
+                                  const isCompleted = completedSteps.has(s.key)
+                                  const isClickable = i <= stepIndex || isCompleted
+                                  return (
+                                    <li key={s.key}>
+                                      <button
+                                        type="button"
+                                        disabled={!isClickable}
+                                        onClick={() => jumpTo(i)}
+                                        className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 transition-colors ${
+                                          isCurrent
+                                            ? 'border-teal-600 bg-teal-600 text-white'
+                                            : isCompleted
+                                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                              : 'border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
+                                        } ${!isClickable ? 'cursor-not-allowed opacity-60' : ''}`}
+                                      >
+                                        <span
+                                          className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-semibold ${
+                                            isCurrent
+                                              ? 'bg-white text-teal-700'
+                                              : isCompleted
+                                                ? 'bg-emerald-500 text-white'
+                                                : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                                          }`}
+                                        >
+                                          <GeneratedValue
+                                            value={
+                                              isCompleted && !isCurrent ? (
+                                                <Check size={10} />
+                                              ) : (
+                                                i + 1
+                                              )
+                                            }
+                                          />
+                                        </span>
+                                        <span className="truncate">
+                                          <GeneratedValue
+                                            value={localizeText(s.title, locale, s.key)}
+                                          />
+                                        </span>
+                                      </button>
+                                    </li>
+                                  )
+                                })}
+                              />
+                            </ol>
+                            <div className="h-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                              <div
+                                className="h-full rounded-full bg-teal-600 transition-all"
+                                style={{ width: `${Math.max(8, completion)}%` }}
+                              />
+                            </div>
+                          </>
+                        ) : null
+                      }
+                    />
+                  </div>
+                )
               }
-            />
-            <DraftRecoveryBanner
-              restored={draft.restored}
-              conflict={draft.conflict}
-              onDismiss={draft.dismissRestored}
-              onDiscard={draft.discardDeviceCopy}
-              onTakeDeviceCopy={draft.takeDeviceCopy}
-              onTakeSavedVersion={draft.takeSavedVersion}
-            />
-            <fieldset
-              disabled={readOnly || draft.awaitingChoice}
-              className="m-0 min-w-0 space-y-5 border-0 p-0"
+              footer={
+                readOnly ? undefined : (
+                  <div className="space-y-2">
+                    <GeneratedValue
+                      value={
+                        serverError ? (
+                          <Alert variant="destructive">
+                            <AlertTitle>
+                              <GeneratedText id="m_051fb158550e48" />
+                            </AlertTitle>
+                            <AlertDescription>
+                              <GeneratedValue value={serverError} />
+                            </AlertDescription>
+                          </Alert>
+                        ) : null
+                      }
+                    />
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="lg"
+                        onClick={back}
+                        disabled={stepIndex === 0}
+                        className="h-12 px-4"
+                      >
+                        <ChevronLeft size={16} />
+                        <GeneratedText id="m_1a7cefe5a9894e" />
+                      </Button>
+                      <GeneratedValue
+                        value={
+                          stepIndex < totalSteps - 1 ? (
+                            <Button onClick={next} size="lg" className="h-12 flex-1 text-base">
+                              <GeneratedText id="m_08b5fa148b2af7" /> <ChevronRight size={16} />
+                            </Button>
+                          ) : (
+                            <Button
+                              onClick={submit}
+                              disabled={pending || draft.awaitingChoice}
+                              size="lg"
+                              className="h-12 flex-1 text-base"
+                            >
+                              <Check size={16} />
+                              <GeneratedValue
+                                value={
+                                  pending ? (
+                                    <GeneratedText id="m_00cfcb628bc131" />
+                                  ) : (
+                                    <GeneratedText id="m_09ee2ce911f04f" />
+                                  )
+                                }
+                              />
+                            </Button>
+                          )
+                        }
+                      />
+                    </div>
+                  </div>
+                )
+              }
             >
               <GeneratedValue
                 value={
-                  stepIndex === 0 ? (
-                    <PremiumSection
-                      title={tGenerated('m_055f11420b2da4')}
-                      subtitle={tGenerated('m_16bca608598e31')}
-                      icon={<MapPin size={20} />}
-                      tone="teal"
-                    >
-                      <div className="space-y-1">
-                        <Label>
-                          <GeneratedText id="m_055f11420b2da4" />
-                        </Label>
-                        <RemoteSearchSelect
-                          lookup="form-response-locations"
-                          value={siteId}
-                          onChange={setSiteId}
-                          initialOption={initialLocation}
-                          placeholder={tGenerated('m_1ad901c0a1f003')}
-                          searchPlaceholder={tGenerated('m_016e087c3c8544')}
-                          sheetTitle={tGenerated('m_055f11420b2da4')}
-                          ariaLabel={tGenerated('m_055f11420b2da4')}
-                          emptyLabel={tGenerated('m_1ad901c0a1f003')}
-                          disabled={readOnly || locationReadOnly}
-                        />
-                      </div>
-                    </PremiumSection>
-                  ) : null
-                }
-              />
-
-              <GeneratedValue
-                value={
-                  tabbed ? (
-                    <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-2 dark:border-slate-800">
-                      <GeneratedValue
-                        value={appTabs.map((t) => (
-                          <button
-                            key={t.id}
-                            type="button"
-                            onClick={() => setActiveTabId(t.id)}
-                            className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${
-                              t.id === activeTabId
-                                ? 'border-teal-600 bg-teal-600 text-white'
-                                : 'border-slate-200 bg-white text-slate-600 hover:border-teal-300 hover:text-teal-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
-                            }`}
-                          >
-                            <GeneratedValue value={localizeText(t.title, locale, t.id)} />
-                          </button>
-                        ))}
-                      />
-                    </div>
-                  ) : null
-                }
-              />
-
-              <GeneratedValue
-                value={
-                  renderedSections.length === 0 ? (
-                    <PremiumSection
-                      title={tGeneratedValue(localizeText(step.title, locale, step.key))}
-                      icon={<ClipboardList size={20} />}
-                      tone="slate"
-                    >
-                      <p className="text-sm text-slate-500 dark:text-slate-400">
+                  readOnly ? (
+                    <Alert variant="warning">
+                      <AlertTitle>
+                        <GeneratedText id="m_0cd6abb2df6fc8" />
+                      </AlertTitle>
+                      <AlertDescription>
                         <GeneratedValue
                           value={
-                            tabbed ? (
-                              <GeneratedText id="m_04c0e447e102e8" />
+                            responseStatus ? (
+                              <GeneratedText
+                                id="m_05829ac350a185"
+                                values={{ value0: tEnum(responseStatus) }}
+                              />
                             ) : (
-                              <GeneratedText id="m_1fa0b63118d05f" />
+                              <GeneratedText id="m_171450f953a653" />
                             )
                           }
                         />
-                      </p>
-                    </PremiumSection>
-                  ) : (
-                    renderedSections.map((sec, i) => {
-                      // Section-level visibility — completely hide the section if showIf
-                      // is false against the current values.
-                      if (sec.showIf && !evaluateLogicRule(sec.showIf, evalCtx)) return null
-                      return (
-                        <PremiumSection
-                          key={sec.id}
-                          title={tGeneratedValue(localizeText(sec.title, locale, sec.id))}
-                          subtitle={tGeneratedValue(
-                            localizeText(
-                              sec.description,
-                              locale,
-                              sec.repeating ? 'Repeatable section' : '',
-                            ) || undefined,
-                          )}
-                          icon={<ClipboardList size={20} />}
-                          tone={SECTION_TONES[i % SECTION_TONES.length]}
-                          count={sec.repeating ? (rowsByStep[sec.id]?.length ?? 0) : undefined}
-                        >
-                          <div className="space-y-4">
-                            <GeneratedValue
-                              value={
-                                sec.repeating ? (
-                                  <RepeatingSection
-                                    section={sec}
-                                    rows={rowsByStep[sec.id] ?? []}
-                                    onAdd={() => addRow(sec)}
-                                    onRemove={(i) => removeRow(sec, i)}
-                                    onUpdate={(i, patch) => updateRow(sec, i, patch)}
-                                    people={people}
-                                    evalCtx={evalCtx}
-                                    errors={errors}
-                                    sectionError={errors.get(`__section_${sec.id}`) ?? null}
-                                  />
-                                ) : sec.canvas ? (
-                                  (() => {
-                                    const cls = gridClass(sec.id)
-                                    const canvas = sec.canvas
-                                    const visible = sec.fields.filter(
-                                      (f) => !f.showIf || evaluateLogicRule(f.showIf, evalCtx),
-                                    )
-                                    const { order, byId } = resolveCanvas(
-                                      visible.map((f) => f.id),
-                                      canvas.items,
-                                      canvas.cols,
-                                    )
-                                    const byField = new Map(visible.map((f) => [f.id, f]))
-                                    return (
-                                      <div className={cls}>
-                                        <style>
-                                          {canvasCss(cls, canvas.cols, canvas.rowHeight, byId)}
-                                        </style>
-                                        <GeneratedValue
-                                          value={order.map((id) => {
-                                            const f = byField.get(id)!
-                                            return (
-                                              <div key={id} data-ci={id}>
+                      </AlertDescription>
+                    </Alert>
+                  ) : null
+                }
+              />
+              <DraftRecoveryBanner
+                restored={draft.restored}
+                conflict={draft.conflict}
+                onDismiss={draft.dismissRestored}
+                onDiscard={draft.discardDeviceCopy}
+                onTakeDeviceCopy={draft.takeDeviceCopy}
+                onTakeSavedVersion={draft.takeSavedVersion}
+              />
+              <fieldset
+                disabled={readOnly || draft.awaitingChoice}
+                className="m-0 min-w-0 space-y-5 border-0 p-0"
+              >
+                <GeneratedValue
+                  value={
+                    stepIndex === 0 ? (
+                      <PremiumSection
+                        title={tGenerated('m_055f11420b2da4')}
+                        subtitle={tGenerated('m_16bca608598e31')}
+                        icon={<MapPin size={20} />}
+                        tone="teal"
+                      >
+                        <div className="space-y-1">
+                          <Label>
+                            <GeneratedText id="m_055f11420b2da4" />
+                          </Label>
+                          <RemoteSearchSelect
+                            lookup="form-response-locations"
+                            value={siteId}
+                            onChange={setSiteId}
+                            initialOption={initialLocation}
+                            placeholder={tGenerated('m_1ad901c0a1f003')}
+                            searchPlaceholder={tGenerated('m_016e087c3c8544')}
+                            sheetTitle={tGenerated('m_055f11420b2da4')}
+                            ariaLabel={tGenerated('m_055f11420b2da4')}
+                            emptyLabel={tGenerated('m_1ad901c0a1f003')}
+                            disabled={readOnly || locationReadOnly}
+                          />
+                        </div>
+                      </PremiumSection>
+                    ) : null
+                  }
+                />
+
+                <GeneratedValue
+                  value={
+                    tabbed ? (
+                      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-2 dark:border-slate-800">
+                        <GeneratedValue
+                          value={appTabs.map((t) => (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => setActiveTabId(t.id)}
+                              className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                                t.id === activeTabId
+                                  ? 'border-teal-600 bg-teal-600 text-white'
+                                  : 'border-slate-200 bg-white text-slate-600 hover:border-teal-300 hover:text-teal-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
+                              }`}
+                            >
+                              <GeneratedValue value={localizeText(t.title, locale, t.id)} />
+                            </button>
+                          ))}
+                        />
+                      </div>
+                    ) : null
+                  }
+                />
+
+                <GeneratedValue
+                  value={
+                    renderedSections.length === 0 ? (
+                      <PremiumSection
+                        title={tGeneratedValue(localizeText(step.title, locale, step.key))}
+                        icon={<ClipboardList size={20} />}
+                        tone="slate"
+                      >
+                        <p className="text-sm text-slate-500 dark:text-slate-400">
+                          <GeneratedValue
+                            value={
+                              tabbed ? (
+                                <GeneratedText id="m_04c0e447e102e8" />
+                              ) : (
+                                <GeneratedText id="m_1fa0b63118d05f" />
+                              )
+                            }
+                          />
+                        </p>
+                      </PremiumSection>
+                    ) : (
+                      renderedSections.map((sec, i) => {
+                        // Section-level visibility — completely hide the section if showIf
+                        // is false against the current values.
+                        if (sec.showIf && !evaluateLogicRule(sec.showIf, evalCtx)) return null
+                        return (
+                          <PremiumSection
+                            key={sec.id}
+                            title={tGeneratedValue(localizeText(sec.title, locale, sec.id))}
+                            subtitle={tGeneratedValue(
+                              localizeText(
+                                sec.description,
+                                locale,
+                                sec.repeating ? 'Repeatable section' : '',
+                              ) || undefined,
+                            )}
+                            icon={<ClipboardList size={20} />}
+                            tone={SECTION_TONES[i % SECTION_TONES.length]}
+                            count={sec.repeating ? (rowsByStep[sec.id]?.length ?? 0) : undefined}
+                          >
+                            <div className="space-y-4">
+                              <GeneratedValue
+                                value={
+                                  sec.repeating ? (
+                                    <RepeatingSection
+                                      section={sec}
+                                      rows={rowsByStep[sec.id] ?? []}
+                                      onAdd={() => addRow(sec)}
+                                      onRemove={(i) => removeRow(sec, i)}
+                                      onUpdate={(i, patch) => updateRow(sec, i, patch)}
+                                      people={people}
+                                      evalCtx={evalCtx}
+                                      errors={errors}
+                                      sectionError={errors.get(`__section_${sec.id}`) ?? null}
+                                    />
+                                  ) : sec.canvas ? (
+                                    (() => {
+                                      const cls = gridClass(sec.id)
+                                      const canvas = sec.canvas
+                                      const visible = sec.fields.filter(
+                                        (f) => !f.showIf || evaluateLogicRule(f.showIf, evalCtx),
+                                      )
+                                      const { order, byId } = resolveCanvas(
+                                        visible.map((f) => f.id),
+                                        canvas.items,
+                                        canvas.cols,
+                                      )
+                                      const byField = new Map(visible.map((f) => [f.id, f]))
+                                      return (
+                                        <div className={cls}>
+                                          <style>
+                                            {canvasCss(cls, canvas.cols, canvas.rowHeight, byId)}
+                                          </style>
+                                          <GeneratedValue
+                                            value={order.map((id) => {
+                                              const f = byField.get(id)!
+                                              return (
+                                                <div key={id} data-ci={id}>
+                                                  <FieldRow
+                                                    field={f}
+                                                    value={values[f.id]}
+                                                    onChange={(v) => setValue(f.id, v)}
+                                                    onSetFieldValue={setValue}
+                                                    error={errors.get(f.id)}
+                                                    people={people}
+                                                    evalCtx={evalCtx}
+                                                    loading={pickerLoading.has(f.id)}
+                                                  />
+                                                </div>
+                                              )
+                                            })}
+                                          />
+                                        </div>
+                                      )
+                                    })()
+                                  ) : sec.layout && sec.layout.columns > 1 ? (
+                                    (() => {
+                                      const cls = gridClass(sec.id)
+                                      const cols = sec.layout.columns
+                                      const visible = sec.fields.filter(
+                                        (f) => !f.showIf || evaluateLogicRule(f.showIf, evalCtx),
+                                      )
+                                      const css = columnsCss(
+                                        cls,
+                                        cols,
+                                        visible.map((f) => ({ id: f.id, span: f.colSpan ?? cols })),
+                                      )
+                                      return (
+                                        <div className={cls}>
+                                          <style>{css}</style>
+                                          <GeneratedValue
+                                            value={visible.map((f) => (
+                                              <div key={f.id} data-cs={f.id}>
                                                 <FieldRow
                                                   field={f}
                                                   value={values[f.id]}
@@ -1478,79 +1527,45 @@ export function FormRenderer({
                                                   loading={pickerLoading.has(f.id)}
                                                 />
                                               </div>
-                                            )
-                                          })}
+                                            ))}
+                                          />
+                                        </div>
+                                      )
+                                    })()
+                                  ) : (
+                                    sec.fields.map((f) => {
+                                      if (f.showIf && !evaluateLogicRule(f.showIf, evalCtx))
+                                        return null
+                                      return (
+                                        <FieldRow
+                                          key={f.id}
+                                          field={f}
+                                          value={values[f.id]}
+                                          onChange={(v) => setValue(f.id, v)}
+                                          onSetFieldValue={setValue}
+                                          error={errors.get(f.id)}
+                                          people={people}
+                                          evalCtx={evalCtx}
+                                          loading={pickerLoading.has(f.id)}
                                         />
-                                      </div>
-                                    )
-                                  })()
-                                ) : sec.layout && sec.layout.columns > 1 ? (
-                                  (() => {
-                                    const cls = gridClass(sec.id)
-                                    const cols = sec.layout.columns
-                                    const visible = sec.fields.filter(
-                                      (f) => !f.showIf || evaluateLogicRule(f.showIf, evalCtx),
-                                    )
-                                    const css = columnsCss(
-                                      cls,
-                                      cols,
-                                      visible.map((f) => ({ id: f.id, span: f.colSpan ?? cols })),
-                                    )
-                                    return (
-                                      <div className={cls}>
-                                        <style>{css}</style>
-                                        <GeneratedValue
-                                          value={visible.map((f) => (
-                                            <div key={f.id} data-cs={f.id}>
-                                              <FieldRow
-                                                field={f}
-                                                value={values[f.id]}
-                                                onChange={(v) => setValue(f.id, v)}
-                                                onSetFieldValue={setValue}
-                                                error={errors.get(f.id)}
-                                                people={people}
-                                                evalCtx={evalCtx}
-                                                loading={pickerLoading.has(f.id)}
-                                              />
-                                            </div>
-                                          ))}
-                                        />
-                                      </div>
-                                    )
-                                  })()
-                                ) : (
-                                  sec.fields.map((f) => {
-                                    if (f.showIf && !evaluateLogicRule(f.showIf, evalCtx))
-                                      return null
-                                    return (
-                                      <FieldRow
-                                        key={f.id}
-                                        field={f}
-                                        value={values[f.id]}
-                                        onChange={(v) => setValue(f.id, v)}
-                                        onSetFieldValue={setValue}
-                                        error={errors.get(f.id)}
-                                        people={people}
-                                        evalCtx={evalCtx}
-                                        loading={pickerLoading.has(f.id)}
-                                      />
-                                    )
-                                  })
-                                )
-                              }
-                            />
-                          </div>
-                        </PremiumSection>
-                      )
-                    })
-                  )
-                }
-              />
-            </fieldset>
-          </WizardLayout>
-        </OrgUnitOptionsCacheContext.Provider>
-      </FillTemplateContext.Provider>
-    </FillReadOnlyContext.Provider>
+                                      )
+                                    })
+                                  )
+                                }
+                              />
+                            </div>
+                          </PremiumSection>
+                        )
+                      })
+                    )
+                  }
+                />
+              </fieldset>
+            </WizardLayout>
+          </OrgUnitOptionsCacheContext.Provider>
+        </FillTemplateContext.Provider>
+      </FillReadOnlyContext.Provider>
+    </SavedSignatureContext.Provider>
   )
 }
 
@@ -1580,6 +1595,15 @@ function RepeatingSection({
   const tGenerated = useGeneratedTranslations()
   const max = section.maxRows
   const min = section.minRows ?? 0
+  const rowKeysRef = useRef<string[]>(rows.map((_, i) => `row-${i}`))
+  const nextRowKeyRef = useRef(rows.length)
+  if (rowKeysRef.current.length < rows.length) {
+    while (rowKeysRef.current.length < rows.length) {
+      rowKeysRef.current.push(`row-${nextRowKeyRef.current++}`)
+    }
+  } else if (rowKeysRef.current.length > rows.length) {
+    rowKeysRef.current.length = rows.length
+  }
 
   return (
     <div className="space-y-3">
@@ -1615,7 +1639,7 @@ function RepeatingSection({
               }
               return (
                 <div
-                  key={i}
+                  key={rowKeysRef.current[i] ?? i}
                   className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 dark:border-slate-700 dark:bg-slate-800/40"
                 >
                   <div className="mb-2 flex items-center justify-between">
@@ -1624,7 +1648,10 @@ function RepeatingSection({
                     </div>
                     <button
                       type="button"
-                      onClick={() => onRemove(i)}
+                      onClick={() => {
+                        rowKeysRef.current.splice(i, 1)
+                        onRemove(i)
+                      }}
                       className="ff-chip flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-500 disabled:opacity-30 dark:hover:bg-red-950/40"
                       title={tGenerated('m_1a9d8d971b1edb')}
                       disabled={rows.length <= min}
@@ -1660,7 +1687,10 @@ function RepeatingSection({
       <Button
         variant="outline"
         size="lg"
-        onClick={onAdd}
+        onClick={() => {
+          rowKeysRef.current.push(`row-${nextRowKeyRef.current++}`)
+          onAdd()
+        }}
         disabled={max !== undefined && rows.length >= max}
         className="ff-chip h-12 w-full border-dashed"
       >
@@ -1875,7 +1905,12 @@ function InlineFieldRow({
   }
 
   return (
-    <div className="space-y-1" onBlur={() => commit(latestValue.current, false)}>
+    <div
+      className="space-y-1"
+      onBlur={() => {
+        if (uncommitted.current) commit(latestValue.current, false)
+      }}
+    >
       <div className="flex items-center justify-between gap-2">
         <Label>
           <GeneratedValue value={localizeText(field.label, locale, field.id)} />
@@ -2115,63 +2150,8 @@ function FieldInput({
         </div>
       )
     }
-    case 'matrix': {
-      const c = (field.config ?? {}) as {
-        rows?: { key: string; label: string }[]
-        scale?: { value: string; label: string }[]
-      }
-      const rows = c.rows ?? []
-      const scale = c.scale ?? []
-      const v = (value as Record<string, string> | null) ?? {}
-      if (rows.length === 0 || scale.length === 0) {
-        return (
-          <p className="text-xs text-slate-400">
-            <GeneratedText id="m_08ff35b4e882af" />
-          </p>
-        )
-      }
-      return (
-        <div className="overflow-x-auto">
-          <Table bare className="w-full border-collapse text-sm">
-            <TableHeader>
-              <TableRow>
-                <TableHead className="p-1.5" />
-                <GeneratedValue
-                  value={scale.map((s) => (
-                    <TableHead key={s.value} className="p-1.5 text-center text-xs">
-                      <GeneratedValue value={s.label} />
-                    </TableHead>
-                  ))}
-                />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              <GeneratedValue
-                value={rows.map((r) => (
-                  <TableRow key={r.key}>
-                    <GridCell className="py-1.5 pr-2 text-slate-700 dark:text-slate-300">
-                      <GeneratedValue value={r.label} />
-                    </GridCell>
-                    <GeneratedValue
-                      value={scale.map((s) => (
-                        <GridCell key={s.value} className="p-1.5 text-center">
-                          <input
-                            type="radio"
-                            name={`${field.id}_${r.key}`}
-                            checked={v[r.key] === s.value}
-                            onChange={() => onChange({ ...v, [r.key]: s.value })}
-                          />
-                        </GridCell>
-                      ))}
-                    />
-                  </TableRow>
-                ))}
-              />
-            </TableBody>
-          </Table>
-        </div>
-      )
-    }
+    case 'matrix':
+      return <MatrixInput field={field} value={value} onChange={onChange} />
     case 'risk_matrix': {
       const current =
         value && typeof value === 'object' && !Array.isArray(value)
@@ -2620,6 +2600,73 @@ function FieldInput({
 
 // --- Number stepper + rating (big touch targets) ---------------------------
 
+function MatrixInput({
+  field,
+  value,
+  onChange,
+}: {
+  field: FormField
+  value: unknown
+  onChange: (v: unknown) => void
+}) {
+  const groupId = useId()
+  const c = (field.config ?? {}) as {
+    rows?: { key: string; label: string }[]
+    scale?: { value: string; label: string }[]
+  }
+  const rows = c.rows ?? []
+  const scale = c.scale ?? []
+  const v = (value as Record<string, string> | null) ?? {}
+  if (rows.length === 0 || scale.length === 0) {
+    return (
+      <p className="text-xs text-slate-400">
+        <GeneratedText id="m_08ff35b4e882af" />
+      </p>
+    )
+  }
+  return (
+    <div className="overflow-x-auto">
+      <Table bare className="w-full border-collapse text-sm">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="p-1.5" />
+            <GeneratedValue
+              value={scale.map((s) => (
+                <TableHead key={s.value} className="p-1.5 text-center text-xs">
+                  <GeneratedValue value={s.label} />
+                </TableHead>
+              ))}
+            />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <GeneratedValue
+            value={rows.map((r) => (
+              <TableRow key={r.key}>
+                <GridCell className="py-1.5 pr-2 text-slate-700 dark:text-slate-300">
+                  <GeneratedValue value={r.label} />
+                </GridCell>
+                <GeneratedValue
+                  value={scale.map((s) => (
+                    <GridCell key={s.value} className="p-1.5 text-center">
+                      <input
+                        type="radio"
+                        name={`${groupId}_${r.key}`}
+                        checked={v[r.key] === s.value}
+                        onChange={() => onChange({ ...v, [r.key]: s.value })}
+                      />
+                    </GridCell>
+                  ))}
+                />
+              </TableRow>
+            ))}
+          />
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
 // Numeric entry with −/+ steppers either side of a centred field. The keypad
 // is forced via inputMode='decimal' (we avoid type='number' so custom styling
 // and the steppers behave consistently across iOS Safari).
@@ -2635,8 +2682,18 @@ function NumberStepper({
   const tGenerated = useGeneratedTranslations()
   const c = (field.config ?? {}) as { min?: number; max?: number; step?: number; unit?: string }
   const step = c.step ?? 1
+  const [text, setText] = useState(() => (value == null ? '' : String(value)))
+  useEffect(() => {
+    setText((prev) => (Number(prev) === value ? prev : value == null ? '' : String(value)))
+  }, [value])
   const num =
-    typeof value === 'number' ? value : value === '' || value == null ? null : Number(value)
+    typeof value === 'number'
+      ? value
+      : value === '' || value == null
+        ? null
+        : Number.isFinite(Number(value))
+          ? Number(value)
+          : null
   const clamp = (n: number) => {
     let v = n
     if (c.min !== undefined) v = Math.max(c.min, v)
@@ -2662,12 +2719,16 @@ function NumberStepper({
           inputMode="decimal"
           enterKeyHint="next"
           className="h-full text-center text-lg font-semibold"
-          value={num ?? ''}
+          value={text}
           onChange={(e) => {
             const raw = e.target.value.replace(/[^0-9.-]/g, '')
-            if (raw === '' || raw === '-' || raw === '.') return onChange(raw === '' ? '' : raw)
+            setText(raw)
+            if (raw === '' || raw === '-' || raw === '.' || raw.endsWith('.')) {
+              onChange(raw === '' ? '' : raw)
+              return
+            }
             const n = Number(raw)
-            onChange(Number.isNaN(n) ? '' : n)
+            onChange(Number.isFinite(n) ? n : raw)
           }}
         />
         <GeneratedValue
@@ -3821,6 +3882,8 @@ function PhotoInput({
   const [err, setErr] = useState<string | null>(null)
   const a = v.analysis as SafetyVisionAnalysis | undefined
 
+  const attachmentsRef = useRef(attachments)
+  attachmentsRef.current = attachments
   const setFiles = (files: AttachedFile[]) => {
     const unchanged = attachmentIdsEqual(attachments, files)
     onChange({
@@ -3862,11 +3925,18 @@ function PhotoInput({
     if (attachments.length === 0 || analyzing) return
     setErr(null)
     setAnalyzing(true)
-    analyzePhotos({ attachmentIds: attachments.map((x) => x.attachmentId) })
+    const requested = attachments
+    analyzePhotos({ attachmentIds: requested.map((x) => x.attachmentId) })
       .then((res) => {
-        if (res.ok)
-          onChange({ attachments, analysis: res.analysis, analyzedAt: new Date().toISOString() })
-        else setErr(res.error)
+        if (res.ok) {
+          const latest = attachmentsRef.current
+          if (!attachmentIdsEqual(requested, latest)) return
+          onChange({
+            attachments: latest,
+            analysis: res.analysis,
+            analyzedAt: new Date().toISOString(),
+          })
+        } else setErr(res.error)
       })
       .catch(() => setErr('Analysis failed'))
       .finally(() => setAnalyzing(false))
@@ -4065,7 +4135,14 @@ function QrScannerInput({ value, onChange }: { value: unknown; onChange: (v: unk
   const [err, setErr] = useState<string | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
+  const detectorRef = useRef<{ detect: (s: unknown) => Promise<{ rawValue: string }[]> } | null>(
+    null,
+  )
   const intervalRef = useRef<number | null>(null)
+  const onChangeRef = useRef(onChange)
+  useEffect(() => {
+    onChangeRef.current = onChange
+  }, [onChange])
 
   const stop = useCallback(() => {
     if (intervalRef.current) {
@@ -4074,10 +4151,40 @@ function QrScannerInput({ value, onChange }: { value: unknown; onChange: (v: unk
     }
     streamRef.current?.getTracks().forEach((t) => t.stop())
     streamRef.current = null
+    detectorRef.current = null
     setScanning(false)
   }, [])
 
   useEffect(() => () => stop(), [stop])
+
+  useEffect(() => {
+    if (!scanning) return
+    const v = videoRef.current
+    const stream = streamRef.current
+    const detector = detectorRef.current
+    if (!v || !stream || !detector) return
+    v.srcObject = stream
+    void v.play().catch(() => {})
+    intervalRef.current = window.setInterval(async () => {
+      if (!streamRef.current || !videoRef.current) return
+      try {
+        const codes = await detector.detect(videoRef.current)
+        const first = codes?.[0]
+        if (first?.rawValue) {
+          onChangeRef.current(first.rawValue)
+          stop()
+        }
+      } catch {
+        /* transient detect errors are fine */
+      }
+    }, 350)
+    return () => {
+      if (intervalRef.current) {
+        window.clearInterval(intervalRef.current)
+        intervalRef.current = null
+      }
+    }
+  }, [scanning, stop])
 
   const start = async () => {
     setErr(null)
@@ -4095,26 +4202,8 @@ function QrScannerInput({ value, onChange }: { value: unknown; onChange: (v: unk
         video: { facingMode: 'environment' },
       })
       streamRef.current = stream
+      detectorRef.current = new Detector()
       setScanning(true)
-      const v = videoRef.current
-      if (v) {
-        v.srcObject = stream
-        await v.play()
-        const detector = new Detector()
-        intervalRef.current = window.setInterval(async () => {
-          if (!streamRef.current || !videoRef.current) return
-          try {
-            const codes = await detector.detect(videoRef.current)
-            const first = codes?.[0]
-            if (first?.rawValue) {
-              onChange(first.rawValue)
-              stop()
-            }
-          } catch {
-            /* transient detect errors are fine */
-          }
-        }, 350)
-      }
     } catch {
       setErr('Couldn’t access the camera — type the code instead.')
       setScanning(false)
@@ -4256,17 +4345,25 @@ function richTextIsEmpty(html: string): boolean {
 function RichTextInput({ value, onChange }: { value: unknown; onChange: (v: unknown) => void }) {
   const tGenerated = useGeneratedTranslations()
   const readOnly = useContext(FillReadOnlyContext)
-  const [initialHtml] = useState(() => sanitizeDocumentHtml(typeof value === 'string' ? value : ''))
+  const html = sanitizeDocumentHtml(typeof value === 'string' ? value : '')
+  const lastValueRef = useRef(html)
+  const [editorKey, setEditorKey] = useState(0)
+  useEffect(() => {
+    if (html !== lastValueRef.current) {
+      lastValueRef.current = html
+      setEditorKey((key) => key + 1)
+    }
+  }, [html])
 
   if (readOnly) {
     return (
       <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
-        {richTextIsEmpty(initialHtml) ? (
+        {richTextIsEmpty(html) ? (
           <span className="text-slate-400">—</span>
         ) : (
           <div
             className="prose prose-sm prose-slate dark:prose-invert max-w-none"
-            dangerouslySetInnerHTML={{ __html: initialHtml }}
+            dangerouslySetInnerHTML={{ __html: html }}
           />
         )}
       </div>
@@ -4275,8 +4372,13 @@ function RichTextInput({ value, onChange }: { value: unknown; onChange: (v: unkn
 
   return (
     <RichTextEditor
-      defaultValue={initialHtml}
-      onChange={(html) => onChange(sanitizeDocumentHtml(html))}
+      key={editorKey}
+      defaultValue={html}
+      onChange={(next) => {
+        const clean = sanitizeDocumentHtml(next)
+        lastValueRef.current = clean
+        onChange(clean)
+      }}
       minHeight="120px"
       normalizeLink={normalizeRichTextLinkUrl}
       onInvalidLink={() => toast.error(tGenerated('m_19dc719a9038ec'))}

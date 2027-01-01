@@ -8,7 +8,12 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
-import { normalizeCatalogDisplayName, normalizedCatalogNameSql, type Database } from '@beaconhs/db'
+import {
+  isUniqueViolation,
+  normalizeCatalogDisplayName,
+  normalizedCatalogNameSql,
+  type Database,
+} from '@beaconhs/db'
 import {
   attachments,
   jobTitleTaskAcknowledgments,
@@ -35,8 +40,7 @@ import { refreshPersonTitleCache } from '../_lib/person-assignments'
 const DUPLICATE_TITLE_ERROR = 'A job title with this name already exists.'
 
 function isDuplicateTitleName(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error)
-  return message.includes('person_titles_tenant_normalized_name_ux')
+  return isUniqueViolation(error, 'person_titles_tenant_normalized_name_ux')
 }
 
 // ---------- title CRUD --------------------------------------------------

@@ -141,28 +141,42 @@ export async function emailClass(formData: FormData): Promise<{ error?: string }
 // Mirrors startCourse / startTrainingRecord. courseId + title are NOT NULL, so a
 // draft defaults to the first catalogue course and "Untitled class"; both are
 // adjusted in place on the detail page.
-export async function startClass(): Promise<void> {
+export async function startClass(formData: FormData): Promise<void> {
   const ctx = await requireRequestContext()
   const t = createSystemTranslator(ctx.locale)
   // Scheduling a class is a class-management mutation. Server actions are POST
   // endpoints, so gate here — the page render gate alone is not protection.
   assertCan(ctx, 'training.class.manage')
+  const rawCourseId = formData.get('courseId')
+  const requestedCourseId =
+    typeof rawCourseId === 'string' && rawCourseId.trim()
+      ? requireUuidInput(rawCourseId, 'Course')
+      : null
   const startsAt = new Date()
   const endsAt = new Date(startsAt.getTime() + 60 * 60_000)
 
   const newId = await ctx.db(async (tx) => {
-    const [first] = await tx
-      .select({ id: trainingCourses.id })
-      .from(trainingCourses)
-      .where(isNull(trainingCourses.deletedAt))
-      .orderBy(asc(trainingCourses.name))
-      .limit(1)
-    if (!first) return null // no courses in the catalogue yet
+    const [course] = requestedCourseId
+      ? await tx
+          .select({ id: trainingCourses.id })
+          .from(trainingCourses)
+          .where(and(eq(trainingCourses.id, requestedCourseId), isNull(trainingCourses.deletedAt)))
+          .limit(1)
+      : await tx
+          .select({ id: trainingCourses.id })
+          .from(trainingCourses)
+          .where(isNull(trainingCourses.deletedAt))
+          .orderBy(asc(trainingCourses.name))
+          .limit(1)
+    if (!course) {
+      if (requestedCourseId) throw new Error('Course not found.')
+      return null // no courses in the catalogue yet
+    }
     const [row] = await tx
       .insert(trainingClasses)
       .values({
         tenantId: ctx.tenantId,
-        courseId: first.id,
+        courseId: course.id,
         title: t('Untitled class'),
         startsAt,
         endsAt,
@@ -540,7 +554,7 @@ export async function markClassComplete(formData: FormData): Promise<void> {
           endsAt: endsAt.toISOString(),
           hoursPerDay,
           lengthDays,
-          timeZone: ctx.timezone,
+          timeZone: classTimeZone,
           instructor:
             instructorPerson?.externalEmployeeId != null &&
             instructorPerson.externalEmployeeId !== ''

@@ -210,7 +210,7 @@ export const NAV_MODULES: NavModule[] = [
     href: '/insights',
     label: 'Insights',
     iconKey: 'gauge',
-    requiredPermission: 'reports.read',
+    requiredPermission: 'insights.read',
     group: 'Assurance',
   },
   {

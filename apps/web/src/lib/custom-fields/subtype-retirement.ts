@@ -33,7 +33,7 @@ export async function assertSubtypeHasNoCustomFields(
   const fields = await countScopedCustomFields(tx, tenantId, kind, subtypeId)
   if (fields > 0) {
     throw new Error(
-      `Cannot delete — ${fields} custom field${fields === 1 ? '' : 's'} are scoped to this type. Delete or move them first.`,
+      `Cannot delete — ${fields} custom field${fields === 1 ? ' is' : 's are'} scoped to this type. Delete or move them first.`,
     )
   }
 }

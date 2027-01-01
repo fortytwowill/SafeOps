@@ -27,6 +27,7 @@ import {
   ppeTypes,
 } from '@beaconhs/db/schema'
 import { assertCan, can, ForbiddenError } from '@beaconhs/tenant'
+import { authorTenantUserId } from '@beaconhs/tenant/journal-scope'
 import { recordModuleFlowEvent } from '@beaconhs/events'
 import { assertCanLinkAttachments } from '@/lib/attachment-linking'
 import { requireRequestContext } from '@/lib/auth'
@@ -241,7 +242,7 @@ async function recordPpeInspection(
         nextDueOn,
         notes,
         siteOrgUnitId,
-        inspectedByTenantUserId: ctx.membership?.id,
+        inspectedByTenantUserId: authorTenantUserId(ctx),
         inspectorNameSnapshot: ctx.membership?.displayName ?? null,
         supervisorPersonId,
       })
@@ -301,18 +302,40 @@ async function recordPpeInspection(
       // clears it in that case.
       let clearsOutOfService = false
       if (finalResult === 'pass' && item.status === 'out_of_service') {
-        const [failed] = await tx
-          .select({ kind: ppeInspections.kind })
+        const inspectionHistory = await tx
+          .select({
+            id: ppeInspections.id,
+            kind: ppeInspections.kind,
+            result: ppeInspections.result,
+          })
           .from(ppeInspections)
-          .where(and(eq(ppeInspections.itemId, itemId), eq(ppeInspections.result, 'fail')))
-          .orderBy(desc(ppeInspections.inspectedOn), desc(ppeInspections.id))
-          .limit(1)
-        const failedKind = failed?.kind ?? null
-        const failedKindStillRuns =
-          failedKind === null
-            ? false
-            : (await loadInspectionCriteriaForType(ctx, typeId, failedKind)).length > 0
-        clearsOutOfService = !failedKindStillRuns || failedKind === kind
+          .where(eq(ppeInspections.itemId, itemId))
+          .orderBy(
+            desc(ppeInspections.inspectedOn),
+            desc(ppeInspections.createdAt),
+            desc(ppeInspections.id),
+          )
+        const latestResultByKind = new Map<'pre_use' | 'annual', 'pass' | 'fail'>()
+        for (const inspection of inspectionHistory) {
+          if (
+            inspection.id !== row.id &&
+            (inspection.result === 'pass' || inspection.result === 'fail') &&
+            !latestResultByKind.has(inspection.kind)
+          ) {
+            latestResultByKind.set(inspection.kind, inspection.result)
+          }
+        }
+        latestResultByKind.set(kind, 'pass')
+        const unresolvedKinds = [...latestResultByKind]
+          .filter(([, result]) => result === 'fail')
+          .map(([failedKind]) => failedKind)
+        const unresolvedKindsStillRun = await Promise.all(
+          unresolvedKinds.map(
+            async (failedKind) =>
+              (await loadInspectionCriteriaForType(ctx, typeId, failedKind)).length > 0,
+          ),
+        )
+        clearsOutOfService = unresolvedKindsStillRun.every((stillRuns) => !stillRuns)
       }
       const transition =
         finalResult === 'fail' && item.status !== 'out_of_service'

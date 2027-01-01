@@ -197,9 +197,11 @@ export function DbMapper({
   const [browsing, setBrowsing] = useState(false)
   const [browseError, setBrowseError] = useState<string | null>(null)
   const [columns, setColumns] = useState<Record<string, Column[]>>({})
-  const [mappings, setMappings] = useState<Record<string, MappingDraft[]>>(() =>
-    normalizeInitial(initialMappings, entities),
-  )
+  // Build the draft list once: normalizeInitial assigns random localIds, so
+  // re-running it in the preload effect would key suggestions by IDs no
+  // mapping row uses.
+  const [initialDrafts] = useState(() => normalizeInitial(initialMappings, entities))
+  const [mappings, setMappings] = useState<Record<string, MappingDraft[]>>(() => initialDrafts)
   const [pending, startTransition] = useTransition()
 
   const tableOptions = useMemo(() => tables.map(tableKey), [tables])
@@ -213,7 +215,7 @@ export function DbMapper({
 
   useEffect(() => {
     let cancelled = false
-    const initial = Object.values(normalizeInitial(initialMappings, entities))
+    const initial = Object.values(initialDrafts)
       .flat()
       .flatMap((mapping) => (mapping.table ? [{ ...mapping, table: mapping.table }] : []))
     void Promise.all(
@@ -235,7 +237,7 @@ export function DbMapper({
     return () => {
       cancelled = true
     }
-  }, [connectionId, entities, initialMappings])
+  }, [connectionId, initialDrafts])
 
   async function browse() {
     setBrowsing(true)

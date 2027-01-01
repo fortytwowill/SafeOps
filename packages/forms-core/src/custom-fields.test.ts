@@ -26,6 +26,9 @@ describe('slugifyCustomFieldKey', () => {
   it('prefixes a leading digit', () => {
     expect(slugifyCustomFieldKey('4 Gas')).toBe('f_4_gas')
   })
+  it('removes diacritics before collapsing punctuation', () => {
+    expect(slugifyCustomFieldKey('Numéro')).toBe('numero')
+  })
   it('falls back for empty input', () => {
     expect(slugifyCustomFieldKey('!!!')).toBe('field')
   })

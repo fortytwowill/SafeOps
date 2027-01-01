@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Plus, X } from 'lucide-react'
 import { Button, Input, Label, Select, SearchSelect } from '@beaconhs/ui'
 import type { EmailTarget } from '@beaconhs/forms-core'
@@ -69,6 +69,28 @@ function defaultTarget(type: EmailTarget['type'], firstField: string): EmailTarg
   }
 }
 
+/** A recipient row opens while it needs setup, then keeps the open state the user chose. */
+function RecipientRowDetails({
+  initiallyOpen,
+  className,
+  children,
+}: {
+  initiallyOpen: boolean
+  className: string
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(initiallyOpen)
+  return (
+    <details
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      className={className}
+    >
+      {children}
+    </details>
+  )
+}
+
 // Multi-recipient editor: any mix of submitter / person / manager / role /
 // department managers / CSV emails / record field. Add + remove rows freely.
 export function RecipientsEditor({
@@ -116,9 +138,9 @@ export function RecipientsEditor({
   const renderRow = (t: EmailTarget, i: number) => {
     const presentation = describe(t)
     return (
-      <details
+      <RecipientRowDetails
         key={i}
-        open={!presentation.configured}
+        initiallyOpen={!presentation.configured}
         className="space-y-1.5 rounded-md border border-slate-200 p-2 dark:border-slate-700"
       >
         <summary className="cursor-pointer text-sm font-medium text-slate-800 dark:text-slate-100">
@@ -417,7 +439,7 @@ export function RecipientsEditor({
             ) : null
           }
         />
-      </details>
+      </RecipientRowDetails>
     )
   }
   return (

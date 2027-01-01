@@ -2,6 +2,7 @@ import { getGeneratedValueTranslations, getGeneratedTranslations } from '@/i18n/
 
 import { PeopleStatusFilter } from '@/components/people-status-filter'
 import { includeInactivePeople, personFilterWhere } from '@/lib/people-filter'
+import { dateIsoInTimeZone } from '@/lib/datetime'
 import { GeneratedText, GeneratedValue } from '@/i18n/generated'
 // Dedicated /training/records list page. The /training landing page is the
 // rolled-up dashboard; this is the flat, paginated, bulk-actionable list of
@@ -23,9 +24,11 @@ import {
   desc,
   eq,
   gt,
+  gte,
   ilike,
   isNotNull,
   isNull,
+  lt,
   lte,
   or,
   type SQL,
@@ -100,7 +103,7 @@ export default async function TrainingRecordsPage({
   const canManage = can(ctx, 'training.record.create')
   const canExport = can(ctx, 'training.read.all')
   const canPrint = can(ctx, 'training.read.all') || can(ctx, 'training.read.self')
-  const today = new Date().toISOString().slice(0, 10)
+  const today = dateIsoInTimeZone(new Date(), ctx.timezone)
   const todayMs = new Date(today).getTime()
 
   const { rows, total, sourceCounts, expiryCounts, peopleList, coursesList } = await ctx.db(
@@ -110,7 +113,7 @@ export default async function TrainingRecordsPage({
         prefix: 'training',
         personCol: trainingRecords.personId,
       })
-      const employmentFilter = personFilterWhere(includeInactivePeople(sp))
+      const employmentFilter = personFilterWhere(includeInactivePeople(sp), personFilter)
       const filters: SQL<unknown>[] = [isNull(trainingRecords.deletedAt)]
       if (employmentFilter) filters.push(employmentFilter)
       if (vis) filters.push(vis)
@@ -136,11 +139,11 @@ export default async function TrainingRecordsPage({
         // A record superseded by retraining isn't an outstanding expiry — it
         // stays visible under "All" only.
         filters.push(isNotNull(trainingRecords.expiresOn))
-        filters.push(lte(trainingRecords.expiresOn, today))
+        filters.push(lt(trainingRecords.expiresOn, today))
         filters.push(latestTrainingRecordOnly())
       } else if (effectiveExpiry === 'current') {
         // "Current" = either no expiry at all, or expiry > today.
-        const c = or(isNull(trainingRecords.expiresOn), gt(trainingRecords.expiresOn, today))
+        const c = or(isNull(trainingRecords.expiresOn), gte(trainingRecords.expiresOn, today))
         if (c) filters.push(c)
       }
 
@@ -205,7 +208,7 @@ export default async function TrainingRecordsPage({
           and(
             isNull(trainingRecords.deletedAt),
             isNotNull(trainingRecords.expiresOn),
-            lte(trainingRecords.expiresOn, today),
+            lt(trainingRecords.expiresOn, today),
             latestTrainingRecordOnly(),
             vis,
             employmentFilter,
@@ -218,7 +221,7 @@ export default async function TrainingRecordsPage({
         .where(
           and(
             isNull(trainingRecords.deletedAt),
-            or(isNull(trainingRecords.expiresOn), gt(trainingRecords.expiresOn, today)),
+            or(isNull(trainingRecords.expiresOn), gte(trainingRecords.expiresOn, today)),
             vis,
             employmentFilter,
           ),

@@ -20,7 +20,7 @@ import {
 // gates, multi-step branches — is edited on the full Flows canvas.
 
 import { useMemo, useState, useTransition } from 'react'
-import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Button, Input, Label, Select } from '@beaconhs/ui'
 import { ExternalLink, MousePointerClick, Plus, Trash2 } from 'lucide-react'
 import { type ActionData, type AutomationGraph, type TriggerData } from '@beaconhs/forms-core'
@@ -138,9 +138,11 @@ function buildButtonGraph(input: {
 export function RecordActionsPanel({
   templateId,
   flows,
+  onOpenFlows,
 }: {
   templateId: string
   flows: FlowSummary[]
+  onOpenFlows: () => void
 }) {
   // Only manual-trigger flows are record buttons. Order by the trigger's `order`
   // then name, so the panel mirrors the record bar.
@@ -160,7 +162,7 @@ export function RecordActionsPanel({
         <GeneratedText id="m_04c26741b8a61a" />
       </p>
 
-      <ButtonList templateId={templateId} buttons={buttons} />
+      <ButtonList templateId={templateId} buttons={buttons} onOpenFlows={onOpenFlows} />
 
       <AddButtonForm templateId={templateId} nextOrder={buttons.length} />
     </div>
@@ -170,12 +172,15 @@ export function RecordActionsPanel({
 function ButtonList({
   templateId,
   buttons,
+  onOpenFlows,
 }: {
   templateId: string
   buttons: { flow: FlowSummary; trigger: Extract<TriggerData, { trigger: 'manual' }> }[]
+  onOpenFlows: () => void
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
+  const router = useRouter()
   const [pending, start] = useTransition()
   const [busyId, setBusyId] = useState<string | null>(null)
 
@@ -191,8 +196,7 @@ function ButtonList({
       toast.success(
         tGeneratedValue(enabled ? tGenerated('m_17a1ffe7b619a7') : tGenerated('m_1263bc1887a413')),
       )
-      // Reflect the change without a full reload.
-      window.location.reload()
+      router.refresh()
     })
   }
 
@@ -213,7 +217,7 @@ function ButtonList({
         return
       }
       toast.success(tGenerated('m_17a3631fb2f4e4'))
-      window.location.reload()
+      router.refresh()
     })
   }
 
@@ -267,12 +271,13 @@ function ButtonList({
               </label>
             </div>
             <div className="mt-2 flex items-center gap-2">
-              <Link
-                href={`/apps/templates/${templateId}/designer?surface=flows`}
+              <button
+                type="button"
+                onClick={onOpenFlows}
                 className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:underline dark:text-teal-300"
               >
                 <ExternalLink size={12} /> <GeneratedText id="m_1f5548c5f64859" />
-              </Link>
+              </button>
               <button
                 type="button"
                 onClick={() => remove(flow.id, trigger.label || 'this')}
@@ -292,6 +297,7 @@ function ButtonList({
 function AddButtonForm({ templateId, nextOrder }: { templateId: string; nextOrder: number }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
+  const router = useRouter()
   const [label, setLabel] = useState('')
   const [actionKind, setActionKind] = useState<QuickAction>('export_pdf')
   const [icon, setIcon] = useState('')
@@ -329,7 +335,7 @@ function AddButtonForm({ templateId, nextOrder }: { templateId: string; nextOrde
         return
       }
       toast.success(tGenerated('m_0aeca8ac2599fe'))
-      window.location.reload()
+      router.refresh()
     })
   }
 

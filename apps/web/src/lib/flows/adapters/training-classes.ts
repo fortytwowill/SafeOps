@@ -131,7 +131,7 @@ export function createTrainingClassFlowAdapter(
         attendee_emails: emails.join(', '),
         // FK ids for conditions / recipient `field` targets.
         course_id: c.courseId ?? null,
-        customer_org_unit_id: c.customerOrgUnitId ?? null,
+        site_org_unit_id: c.customerOrgUnitId ?? null,
         instructor_tenant_user_id: c.instructorTenantUserId ?? null,
         // Collections.
         attendees: active.map((a) => ({

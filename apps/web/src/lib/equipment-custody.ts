@@ -8,16 +8,19 @@ import {
   orgUnits,
 } from '@beaconhs/db/schema'
 
-/** Physical custody is independent of repair/retired/missing availability. */
+/** Physical custody is independent of repair/retired/missing availability.
+ *  Outer columns are written as table."column": Drizzle drops the table name from
+ *  a column in the select list of a join-free query, and the subquery then binds
+ *  it to its own row. */
 export const equipmentIsCheckedOutSql = sql<boolean>`(
-  EXISTS (SELECT 1 FROM equipment_checkouts co WHERE co.tenant_id = ${equipmentItems.tenantId}
-    AND co.equipment_item_id = ${equipmentItems.id} AND co.returned_at IS NULL)
-  OR ${equipmentItems.currentHolderPersonId} IS NOT NULL
-  OR (${equipmentItems.currentSiteOrgUnitId} IS NOT NULL AND NOT EXISTS (
-    SELECT 1 FROM org_units location WHERE location.tenant_id = ${equipmentItems.tenantId}
-      AND location.id = ${equipmentItems.currentSiteOrgUnitId} AND location.deleted_at IS NULL
+  EXISTS (SELECT 1 FROM equipment_checkouts co WHERE co.tenant_id = ${equipmentItems}."tenant_id"
+    AND co.equipment_item_id = ${equipmentItems}."id" AND co.returned_at IS NULL)
+  OR ${equipmentItems}."current_holder_person_id" IS NOT NULL
+  OR (${equipmentItems}."current_site_org_unit_id" IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM org_units location WHERE location.tenant_id = ${equipmentItems}."tenant_id"
+      AND location.id = ${equipmentItems}."current_site_org_unit_id" AND location.deleted_at IS NULL
       AND (location.is_equipment_base OR EXISTS (
-        SELECT 1 FROM equipment_station_settings station WHERE station.tenant_id = ${equipmentItems.tenantId}
+        SELECT 1 FROM equipment_station_settings station WHERE station.tenant_id = ${equipmentItems}."tenant_id"
           AND station.default_check_in_org_unit_id = location.id))))
 )`
 

@@ -33,6 +33,28 @@ describe('findExternalImages', () => {
     const refs = await findExternalImages(await makeDocx())
     expect(refs).toEqual([{ relsPath: 'word/_rels/document.xml.rels', id: 'rId7', url: AZURE }])
   })
+  it('leaves invalid numeric and nested numeric entities undecoded', async () => {
+    const zip = await JSZip.loadAsync(await makeDocx())
+    const rels = await zip.file('word/_rels/document.xml.rels')!.async('string')
+    zip.file(
+      'word/_rels/document.xml.rels',
+      rels.replace(AZURE, 'https://legacy.example/a?x=&amp;#99999999;&amp;#38;amp;'),
+    )
+    const refs = await findExternalImages(await zip.generateAsync({ type: 'nodebuffer' }))
+    expect(refs[0]?.url).toBe('https://legacy.example/a?x=&#99999999;&#38;amp;')
+  })
+
+  it('decodes numeric and nested XML entities in relationship URLs', async () => {
+    const zip = await JSZip.loadAsync(await makeDocx())
+    const rels = await zip.file('word/_rels/document.xml.rels')!.async('string')
+    zip.file(
+      'word/_rels/document.xml.rels',
+      rels.replace(AZURE, 'https://legacy.example/a?x=1&amp;y=&#x32;&#50;'),
+    )
+    const docx = await zip.generateAsync({ type: 'nodebuffer' })
+    const refs = await findExternalImages(docx)
+    expect(refs[0]?.url).toBe('https://legacy.example/a?x=1&y=22')
+  })
 })
 
 describe('embedExternalImages', () => {
@@ -167,6 +189,35 @@ describe('repairLinkedEmbeddedImages', () => {
     expect(body).toContain('<wp:extent cx="3810000" cy="1905000"/>')
     expect(body).toContain('<a:ext cx="3810000" cy="1905000"/>')
     // A second pass has nothing left to repair.
+    const again = await repairLinkedEmbeddedImages(result.bytes)
+    expect(again.repaired).toBe(0)
+  })
+
+  it('keeps the cropped picture proportions when srcRect crops the image', async () => {
+    // 400x200 PNG cropped to its left half: the visible image is square.
+    const png = Buffer.alloc(24)
+    png.writeUInt32BE(0x89504e47, 0)
+    png.writeUInt32BE(400, 16)
+    png.writeUInt32BE(200, 20)
+    const zip = new JSZip()
+    zip.file(
+      'word/document.xml',
+      '<w:document><w:body><w:p><w:r><w:drawing><wp:inline><wp:extent cx="3810000" cy="360045"/><a:graphic><pic:pic><pic:blipFill><a:blip r:link="rId2"/><a:srcRect r="50000"/></pic:blipFill><pic:spPr><a:xfrm><a:ext cx="3810000" cy="360045"/></a:xfrm></pic:spPr></pic:pic></a:graphic></wp:inline></w:drawing></w:r></w:p></w:body></w:document>',
+    )
+    zip.file(
+      'word/_rels/document.xml.rels',
+      `<Relationships><Relationship Id="rId2" Type="${IMAGE_TYPE}" Target="media/embedded-image-1.png"/></Relationships>`,
+    )
+    zip.file('word/media/embedded-image-1.png', png)
+    const result = await repairLinkedEmbeddedImages(await zip.generateAsync({ type: 'nodebuffer' }))
+    expect(result.repaired).toBe(1)
+    const body = await (
+      await JSZip.loadAsync(result.bytes)
+    )
+      .file('word/document.xml')!
+      .async('string')
+    expect(body).toContain('<wp:extent cx="3810000" cy="3810000"/>')
+    expect(body).toContain('<a:ext cx="3810000" cy="3810000"/>')
     const again = await repairLinkedEmbeddedImages(result.bytes)
     expect(again.repaired).toBe(0)
   })

@@ -78,6 +78,7 @@ export function AiAssistant({
   const [pending, start] = useTransition()
   const threadRef = useRef<HTMLDivElement>(null)
   const historyRequestRef = useRef(0)
+  const chatRequestRef = useRef(0)
   const optimisticSequenceRef = useRef(0)
   const optimisticIdPrefix = useId()
 
@@ -119,24 +120,28 @@ export function AiAssistant({
   }, [])
 
   const loadConversation = async (id: string) => {
+    const requestId = ++chatRequestRef.current
     setShowHistory(false)
     setLoadingConversation(true)
     setHistoryError(null)
     try {
       const page = await getConversationMessagePage({ conversationId: id })
+      if (chatRequestRef.current !== requestId) return
       setConversationId(id)
       setMessages(page.items)
       setOlderCursor(page.olderCursor)
       scrollToBottom()
     } catch {
+      if (chatRequestRef.current !== requestId) return
       setShowHistory(true)
       toast.error(tGenerated('m_0390c8038b4efb'))
     } finally {
-      setLoadingConversation(false)
+      if (chatRequestRef.current === requestId) setLoadingConversation(false)
     }
   }
 
   const newChat = () => {
+    chatRequestRef.current += 1
     setConversationId(null)
     setMessages([])
     setOlderCursor(null)
@@ -156,14 +161,17 @@ export function AiAssistant({
       { id: optimisticId, role: 'user', content: prompt, data: null, createdAt: '' },
     ])
     scrollToBottom()
+    const requestId = ++chatRequestRef.current
     start(async () => {
       try {
         const res = await onSend(conversationId, prompt)
+        if (chatRequestRef.current !== requestId) return
         if (!res.ok) toast.error(tGeneratedValue(res.error ?? tGenerated('m_1c7fdb8fe8b6b1')))
         const cid = res.conversationId ?? conversationId
         if (cid) {
           setConversationId(cid)
           const page = await getConversationMessagePage({ conversationId: cid })
+          if (chatRequestRef.current !== requestId) return
           setMessages(page.items)
           setOlderCursor(page.olderCursor)
           scrollToBottom()
@@ -172,6 +180,7 @@ export function AiAssistant({
         }
         await refreshConversations(historyQuery)
       } catch {
+        if (chatRequestRef.current !== requestId) return
         setMessages((current) => current.filter((message) => message.id !== optimisticId))
         toast.error(tGenerated('m_000ecdd0f0625c'))
       }

@@ -314,7 +314,9 @@ describe('granting access to another member', () => {
         () => clearPermissionOverride(form({ membershipId, permission })),
       ])
         await expect(change()).rejects.toThrow(SUPER_ADMIN)
-      await removeAssignment(form({ membershipId, assignmentId: assignment!.id }))
+      await expect(
+        removeAssignment(form({ membershipId, assignmentId: assignment!.id })),
+      ).rejects.toThrow(SUPER_ADMIN)
       expect(await rolesOf(membershipId)).toEqual([role.reader])
       expect(await overridesOf(membershipId)).toEqual([`deny ${permission}`])
       const [member] = await admin.db

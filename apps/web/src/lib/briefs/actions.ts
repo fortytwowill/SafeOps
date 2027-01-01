@@ -6,7 +6,7 @@
 // @beaconhs/briefs, and is audited.
 
 import { revalidatePath } from 'next/cache'
-import { and, eq, inArray } from 'drizzle-orm'
+import { DrizzleQueryError, and, eq, inArray } from 'drizzle-orm'
 import { activeTenantUsersWhere } from '@beaconhs/db'
 import {
   briefRuns,
@@ -46,7 +46,10 @@ type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string }
 
 function failure(error: unknown, fallback: string): { ok: false; error: string } {
   if (error instanceof BriefValidationError) return { ok: false, error: error.message }
-  if (error instanceof Error && error.message) return { ok: false, error: error.message }
+  // A failed query's message carries its SQL; that is not for the client.
+  if (error instanceof Error && error.message && !(error instanceof DrizzleQueryError)) {
+    return { ok: false, error: error.message }
+  }
   return { ok: false, error: fallback }
 }
 
@@ -478,6 +481,16 @@ export async function setBriefScheduleActive(input: {
         .limit(1)
         .for('update')
       if (!schedule) throw new Error('Schedule not found')
+      if (input.active) {
+        const [brief] = await tx
+          .select({ status: briefs.status })
+          .from(briefs)
+          .where(eq(briefs.id, schedule.briefId))
+          .limit(1)
+        if (brief?.status !== 'active') {
+          throw new BriefValidationError('Restore the brief before scheduling it.')
+        }
+      }
       const nextRunAt = input.active ? nextBriefRunAt(schedule) : null
       await tx
         .update(briefSchedules)
@@ -506,6 +519,7 @@ export async function setBriefScheduleActive(input: {
 export async function deleteBriefSchedule(input: { id: string }): Promise<Result> {
   try {
     const ctx = await managerContext()
+    assertNotImpersonating(ctx, 'brief schedules')
     if (!isUuid(input.id)) throw new Error('Schedule not found')
     const briefId = await ctx.db(async (tx) => {
       const [schedule] = await tx
@@ -557,7 +571,13 @@ export async function runBriefScheduleNow(input: {
       const { schedule, brief } = row
       if (brief.status !== 'active')
         throw new BriefValidationError('Restore the brief before running it.')
-      const window = resolveBriefWindow(schedule.window, now, schedule.timezone, schedule.lastRunAt)
+      const window = resolveBriefWindow(
+        schedule.window,
+        now,
+        schedule.timezone,
+        schedule.lastRunAt,
+        schedule.cadence,
+      )
       const delivery: BriefRunDelivery = {
         userIds: schedule.recipientUserIds,
         groupIds: schedule.recipientGroupIds,

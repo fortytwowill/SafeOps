@@ -12,7 +12,7 @@ import {
 // /equipment/vehicle-log/new route but slides in instead of navigating
 // away — the truck is locked to this detail page.
 
-import { useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { useOnlineAction } from '@/lib/offline-drafts/use-online-action'
 import { Loader2, Truck } from 'lucide-react'
@@ -63,6 +63,17 @@ export function NewTruckLogEntryDrawer({
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const runOnline = useOnlineAction()
+
+  useEffect(() => {
+    if (!open) return
+    setEntryDate(defaultDate)
+    setDriverPersonId('')
+    setSiteOrgUnitId('')
+    setStartOdometer('')
+    setEndOdometer('')
+    setNotes('')
+    setError(null)
+  }, [open, itemId, defaultDate])
 
   function submit() {
     setError(tGeneratedValue(null))

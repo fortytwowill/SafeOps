@@ -42,6 +42,7 @@ function isWeekday(d: Date): boolean {
  * back to UTC rather than throwing inside a delivery.
  */
 export function calendarDateInTimeZone(instant: Date, timeZone: string | undefined): Date {
+  if (Number.isNaN(instant.getTime())) return new Date(Number.NaN)
   let zone = timeZone?.trim() || 'UTC'
   try {
     // Throws RangeError for an unknown IANA zone.

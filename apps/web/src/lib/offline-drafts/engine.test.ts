@@ -727,3 +727,49 @@ describe('draft sync engine — interrupted requests', () => {
     expect(engine.getState(record.key).pending).toBe(0)
   })
 })
+
+describe('draft sync engine — offline and backoff bookkeeping', () => {
+  const leftBehind = (): OfflineDraftRecord => ({
+    ...meta('left-behind'),
+    work: {
+      ...snapshotWork({ sequence: 2, ackedSequence: 1, serverCreated: true }),
+      snapshot: snapshot('left behind'),
+    },
+    updatedAt: Date.now(),
+    attempts: 0,
+    nextAttemptAt: 0,
+    lastError: null,
+    blocked: null,
+  })
+  const refused: DraftSyncResult = { kind: 'retry', offline: false, error: 'Busy' }
+
+  it('does not record field values as sent while offline', async () => {
+    const { engine, store, sent } = setup()
+    await engine.ready()
+    const key = fieldsMeta().key
+    engine.setOnline(false)
+    engine.open(fieldsMeta(), emptyFieldsWork(), owned)
+    engine.recordField(key, 'crew', 'A', '')
+    expect(await engine.flush(key)).toMatchObject({ ok: false, offline: true })
+    await settle()
+    expect(sent).toHaveLength(0)
+    expect((await store.get(key))?.work).toMatchObject({ patches: { crew: { sent: [] } } })
+  })
+
+  it('keeps the retry backoff across a background drain', async () => {
+    const { engine, store } = setup([refused, refused])
+    await engine.ready()
+    await store.put({ ...leftBehind(), attempts: 3 })
+    await engine.drain(SCOPE)
+    expect(await store.get(meta('left-behind').key)).toMatchObject({ attempts: 4 })
+  })
+
+  it('stops retrying a background copy once its lock is released', async () => {
+    const { engine, store, sent } = setup([refused])
+    await engine.ready()
+    await store.put(leftBehind())
+    await engine.drain(SCOPE)
+    await settle(60 * 60 * 1000)
+    expect(sent).toHaveLength(1)
+  })
+})

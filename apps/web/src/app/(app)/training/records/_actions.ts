@@ -63,15 +63,29 @@ function expiryForValidity(completedOn: string, validForMonths: number | null): 
 // No intermediate form, and nothing is pre-selected so a fresh draft never looks
 // like a pre-existing record. Mirrors how hazard assessments start. Lists/reports
 // hide drafts until both person + course are set.
-export async function startTrainingRecord(): Promise<void> {
+export async function startTrainingRecord(formData: FormData): Promise<void> {
   const ctx = await requireRequestContext()
   assertCan(ctx, 'training.record.create')
+  const rawCourseId = formData.get('courseId')
+  const courseId =
+    typeof rawCourseId === 'string' && rawCourseId.trim()
+      ? requireUuidInput(rawCourseId, 'Course')
+      : null
 
   const newId = await ctx.db(async (tx) => {
+    if (courseId) {
+      const [course] = await tx
+        .select({ id: trainingCourses.id })
+        .from(trainingCourses)
+        .where(and(eq(trainingCourses.id, courseId), isNull(trainingCourses.deletedAt)))
+        .limit(1)
+      if (!course) throw new Error('Course not found.')
+    }
     const [row] = await tx
       .insert(trainingRecords)
       .values({
         tenantId: ctx.tenantId,
+        courseId,
         source: 'external_upload',
         completedOn: dateIsoInTimeZone(new Date(), ctx.timezone),
         issuedByTenantUserId: ctx.membership?.id ?? null,
@@ -109,6 +123,7 @@ export async function renewTrainingRecord(formData: FormData): Promise<void> {
       .for('update')
       .limit(1)
     if (!record) throw new Error('Training record not found.')
+    if (record.deletedAt) throw new Error('Revoked training records cannot be renewed.')
     if (!record.personId || !record.courseId) {
       throw new Error('Choose a person and course before renewing this record.')
     }
@@ -373,6 +388,26 @@ export async function bulkRenewTrainingRecords(args: {
       .where(and(inArray(trainingRecords.id, ids), isNull(trainingRecords.deletedAt)))
       .orderBy(asc(trainingRecords.id))
       .for('update')
+    const personIds = [
+      ...new Set(records.flatMap((record) => (record.personId ? [record.personId] : []))),
+    ]
+    const activePeople = personIds.length
+      ? await tx
+          .select({ id: people.id })
+          .from(people)
+          .where(and(inArray(people.id, personIds), activePeopleWhere()))
+      : []
+    const activePersonIds = new Set(activePeople.map((person) => person.id))
+    const renewalDedupKeys = records.map((record) => `training-record-renew:${record.id}`)
+    const previousRenewals = renewalDedupKeys.length
+      ? await tx
+          .select({ dedupKey: auditLog.dedupKey })
+          .from(auditLog)
+          .where(
+            and(eq(auditLog.tenantId, ctx.tenantId), inArray(auditLog.dedupKey, renewalDedupKeys)),
+          )
+      : []
+    const previouslyRenewed = new Set(previousRenewals.map((row) => row.dedupKey))
     const courseIds = [
       ...new Set(records.flatMap((record) => (record.courseId ? [record.courseId] : []))),
     ]
@@ -389,7 +424,14 @@ export async function bulkRenewTrainingRecords(args: {
       : []
     const coursesById = new Map(courses.map((course) => [course.id, course]))
     const eligible = records.flatMap((record) => {
-      if (!record.personId || !record.courseId) return []
+      if (
+        !record.personId ||
+        !activePersonIds.has(record.personId) ||
+        !record.courseId ||
+        previouslyRenewed.has(`training-record-renew:${record.id}`)
+      ) {
+        return []
+      }
       const course = coursesById.get(record.courseId)
       return course ? [{ record, course }] : []
     })
@@ -441,6 +483,7 @@ export async function bulkRenewTrainingRecords(args: {
         action: 'create',
         summary: 'Bulk action: created as renewal',
         metadata: { batchId, renewedFromRecordId: renewal.sourceId },
+        dedupKey: `training-record-renew:${renewal.sourceId}`,
       })
     }
     await recordAuditInTransaction(tx, ctx, {

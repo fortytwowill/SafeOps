@@ -243,6 +243,7 @@ export function slugifyCustomFieldKey(label: string): string {
   let key = label
     .toLowerCase()
     .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '')
     .slice(0, 63)

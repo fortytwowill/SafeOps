@@ -68,25 +68,25 @@ export function MonitorPanel({
 
   function doCheckin() {
     setErr(null)
-    const run = (geo?: { lat: number; lng: number }) =>
-      start(async () => {
-        const res = await recordSessionCheckin({
-          responseId,
-          geoLat: geo?.lat ?? null,
-          geoLng: geo?.lng ?? null,
+    start(async () => {
+      let geo: { lat: number; lng: number } | undefined
+      if (requireGeo && typeof navigator !== 'undefined' && navigator.geolocation) {
+        geo = await new Promise<{ lat: number; lng: number } | undefined>((resolve) => {
+          navigator.geolocation.getCurrentPosition(
+            (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+            () => resolve(undefined), // proceed without geo if the worker denies permission
+            { enableHighAccuracy: true, timeout: 8000 },
+          )
         })
-        if (!res.ok) setErr(res.error)
-        else router.refresh()
+      }
+      const res = await recordSessionCheckin({
+        responseId,
+        geoLat: geo?.lat ?? null,
+        geoLng: geo?.lng ?? null,
       })
-    if (requireGeo && typeof navigator !== 'undefined' && navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (p) => run({ lat: p.coords.latitude, lng: p.coords.longitude }),
-        () => run(), // proceed without geo if the worker denies permission
-        { enableHighAccuracy: true, timeout: 8000 },
-      )
-    } else {
-      run()
-    }
+      if (!res.ok) setErr(res.error)
+      else router.refresh()
+    })
   }
 
   function doClose(fn: (id: string) => Promise<{ ok: true } | { ok: false; error: string }>) {

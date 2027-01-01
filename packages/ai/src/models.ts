@@ -88,8 +88,8 @@ export async function listModels(config: AiConfig): Promise<ModelListItem[]> {
     }
     case 'google': {
       const json = await fetchJson(
-        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}&pageSize=1000`,
-        {},
+        'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000',
+        { 'x-goog-api-key': key },
       )
       const models = asArray((json as Record<string, unknown>)?.models)
       return dedupeSort(

@@ -55,6 +55,7 @@ import {
 } from '@beaconhs/db/schema'
 import { htmlToSnippet } from '@beaconhs/forms-core'
 import { requireRequestContext } from '@/lib/auth'
+import { dateIsoInTimeZone } from '@/lib/datetime'
 import { deliveryLabel, deliveryMeta } from '@/app/(app)/training/_lib/delivery'
 import { latestTrainingRecordOnly } from '@/lib/training-latest'
 import { parseListParams } from '@/lib/list-params'
@@ -221,11 +222,7 @@ export default async function MyTrainingPage({
       or(
         eq(trainingCourses.deliveryType, 'online'),
         and(eq(trainingCourses.deliveryType, 'self_paced'), hasModule),
-        and(
-          inArray(trainingCourses.deliveryType, ['classroom', 'on_the_job']),
-          hasModule,
-          hasEnrollment,
-        ),
+        and(inArray(trainingCourses.deliveryType, ['classroom', 'on_the_job']), hasEnrollment),
       ),
     )
     const [coursesCountRow] = await tx
@@ -235,9 +232,9 @@ export default async function MyTrainingPage({
     const coursesCount = Number(coursesCountRow?.c ?? 0)
 
     const today = new Date()
-    const todayStr = today.toISOString().slice(0, 10)
-    const ninetyDays = new Date()
-    ninetyDays.setDate(ninetyDays.getDate() + 90)
+    const todayStr = dateIsoInTimeZone(today, ctx.timezone)
+    const ninetyDays = new Date(`${todayStr}T00:00:00.000Z`)
+    ninetyDays.setUTCDate(ninetyDays.getUTCDate() + 90)
     const ninetyDaysStr = ninetyDays.toISOString().slice(0, 10)
 
     const [recCntRow] = await tx

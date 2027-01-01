@@ -108,3 +108,42 @@ it('leaves an item due after a checklist answered all N/A', async () => {
   expect(record).toMatchObject({ result: 'n_a', nextDueOn: null })
   expect((await inspect('pass')).nextInspectionDue).not.toBe('2020-01-01')
 })
+
+it('records a super-admin inspection without a synthetic membership id', async () => {
+  as('ppe.inspect')
+  ctx = {
+    ...ctx,
+    membership: { id: 'super-admin', displayName: 'Super Admin' },
+    isSuperAdmin: true,
+  } as RequestContext
+  const [type] = await admin.db
+    .insert(ppeTypes)
+    .values({ tenantId, name: 'Harness admin', isInspectable: true })
+    .returning()
+  const [criterion] = await admin.db
+    .insert(ppeTypeInspectionCriteria)
+    .values({
+      tenantId,
+      ppeTypeId: type!.id,
+      inspectionKind: 'pre_use',
+      question: 'Webbing intact',
+      requiresPhoto: false,
+      entityOrder: 0,
+    })
+    .returning()
+  const [item] = await admin.db.insert(ppeItems).values({ tenantId, typeId: type!.id }).returning()
+  const form = new FormData()
+  form.set('itemId', item!.id)
+  form.set('typeId', type!.id)
+  form.set('kind', 'pre_use')
+  form.set(`criterion_${criterion!.id}`, 'n_a')
+  await expect(submitPpeInspection(form)).rejects.toThrow('redirect /ppe/')
+  const [record] = await admin.db
+    .select()
+    .from(ppeInspections)
+    .where(eq(ppeInspections.itemId, item!.id))
+  expect(record).toMatchObject({
+    inspectedByTenantUserId: null,
+    inspectorNameSnapshot: 'Super Admin',
+  })
+})

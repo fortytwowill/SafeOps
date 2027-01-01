@@ -9,6 +9,7 @@ import {
   trainingAssessmentTypes,
   trainingAssessments,
   trainingCourseModules,
+  trainingRecords,
   trainingCourses,
   trainingEnrollments,
   trainingLessonProgress,
@@ -17,6 +18,7 @@ import {
 } from '@beaconhs/db/schema'
 import type { RequestContext } from '@beaconhs/tenant'
 import { markLessonComplete, startLesson, startLessonQuiz } from '../learn/_actions'
+import { bulkRenewTrainingRecords } from '../records/_actions'
 import {
   reviewAssessmentAttempt,
   startAssessmentAttempt,
@@ -140,6 +142,10 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   ctx = candidate
+  await admin.db
+    .delete(trainingLessonProgress)
+    .where(eq(trainingLessonProgress.enrollmentId, enrollmentId))
+  await admin.db.delete(trainingRecords).where(eq(trainingRecords.tenantId, tenantId))
   await admin.db.delete(trainingAssessments).where(eq(trainingAssessments.tenantId, tenantId))
 })
 
@@ -177,6 +183,108 @@ it('limits the lesson quiz as well', async () => {
 
 it('issues no course record for a lesson quiz taken outside the course', async () => {
   expect(await passSelfStarted(quizTypeId)).toBeNull()
+})
+
+it('does not restart a passed lesson quiz attempt', async () => {
+  const [attempt] = await admin.db
+    .insert(trainingAssessments)
+    .values({
+      tenantId,
+      typeId: quizTypeId,
+      personId,
+      courseId,
+      passingScore: 80,
+      passed: true,
+      status: 'submitted',
+    })
+    .returning()
+  await ctx.db((tx) =>
+    tx.insert(trainingLessonProgress).values({
+      tenantId,
+      enrollmentId,
+      lessonId,
+      personId,
+      status: 'in_progress',
+      assessmentId: attempt!.id,
+      attempts: 1,
+      startedAt: new Date(),
+    }),
+  )
+
+  await expect(startLessonQuiz(enrollmentId, lessonId)).rejects.toThrow(
+    'A passed quiz cannot be restarted.',
+  )
+  const attempts = await admin.db
+    .select()
+    .from(trainingAssessments)
+    .where(eq(trainingAssessments.tenantId, tenantId))
+  expect(attempts).toHaveLength(1)
+  const [progress] = await admin.db
+    .select()
+    .from(trainingLessonProgress)
+    .where(eq(trainingLessonProgress.enrollmentId, enrollmentId))
+  expect(progress?.assessmentId).toBe(attempt!.id)
+})
+
+it('bulk-renews an active source at most once', async () => {
+  ctx = { ...candidate, permissions: new Set(['training.record.create']) }
+  const [source] = await admin.db
+    .insert(trainingRecords)
+    .values({
+      tenantId,
+      personId,
+      courseId,
+      source: 'external_upload',
+      completedOn: '2026-01-01',
+      details: 'Renewal source',
+    })
+    .returning()
+
+  expect(await bulkRenewTrainingRecords({ recordIds: [source!.id] })).toEqual({
+    ok: true,
+    updated: 1,
+    skipped: 0,
+  })
+  expect(await bulkRenewTrainingRecords({ recordIds: [source!.id] })).toEqual({
+    ok: true,
+    updated: 0,
+    skipped: 1,
+  })
+  const records = await admin.db
+    .select()
+    .from(trainingRecords)
+    .where(eq(trainingRecords.tenantId, tenantId))
+  expect(records).toHaveLength(2)
+})
+
+it('skips bulk renewal for an inactive person', async () => {
+  ctx = { ...candidate, permissions: new Set(['training.record.create']) }
+  const [source] = await admin.db
+    .insert(trainingRecords)
+    .values({
+      tenantId,
+      personId,
+      courseId,
+      source: 'external_upload',
+      completedOn: '2026-01-01',
+      details: 'Inactive source',
+    })
+    .returning()
+  await admin.db.update(people).set({ status: 'inactive' }).where(eq(people.id, personId))
+  try {
+    expect(await bulkRenewTrainingRecords({ recordIds: [source!.id] })).toEqual({
+      ok: true,
+      updated: 0,
+      skipped: 1,
+    })
+    const records = await admin.db
+      .select()
+      .from(trainingRecords)
+      .where(eq(trainingRecords.tenantId, tenantId))
+    expect(records).toHaveLength(1)
+  } finally {
+    await admin.db.update(people).set({ status: 'active' }).where(eq(people.id, personId))
+  }
 })
 
 it('still issues the record for an assessment that is not a lesson quiz', async () => {

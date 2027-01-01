@@ -10,6 +10,11 @@ describe('guided equipment creation', () => {
       assetTag: 'MX-1',
     }
     expect(equipmentSetupStepError(value, 1)).toMatch(/serial number/)
+    expect(equipmentSetupStepError(value, 1, { skipIdentifyingDetails: true })).toBeNull()
+    expect(
+      equipmentSetupStepError({ ...value, fields: { vin: '1HGCM82633A004352' } }, 1),
+    ).toBeNull()
+    expect(equipmentSetupStepError({ ...value, fields: { licensePlate: 'ABC-123' } }, 1)).toBeNull()
     expect(
       equipmentSetupStepError(
         {

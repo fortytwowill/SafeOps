@@ -292,9 +292,15 @@ export function ContentItemEditor({ item, usedCount }: { item: Item; usedCount: 
                     disabled={pending}
                     onClick={() =>
                       startTransition(async () => {
-                        await saveContentItemRich(item.id, richContent.html)
-                        router.refresh()
-                        toast.success(tGenerated('m_1df1d612141628'))
+                        try {
+                          await saveContentItemRich(item.id, richContent.html)
+                          router.refresh()
+                          toast.success(tGenerated('m_1df1d612141628'))
+                        } catch (cause) {
+                          toast.error(
+                            cause instanceof Error ? cause.message : tGenerated('m_0731204fbd1b17'),
+                          )
+                        }
                       })
                     }
                   >

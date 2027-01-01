@@ -53,6 +53,16 @@ describe('contentSecurityPolicy', () => {
     expect(policy).toContain("media-src 'self' blob: data: https: http://localhost:9000;")
   })
 
+  it('treats the IPv6 loopback address like localhost', () => {
+    const policy = contentSecurityPolicy({
+      nonce: NONCE,
+      isDevelopment: true,
+      storageEndpoint: 'http://[::1]:9000',
+    })
+
+    expect(policy).toContain('http://[::1]:9000')
+  })
+
   it('never names an HTTP storage origin outside development', () => {
     const policy = contentSecurityPolicy({
       nonce: NONCE,

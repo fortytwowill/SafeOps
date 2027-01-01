@@ -62,6 +62,7 @@ import {
 } from '@/lib/document-key-policy'
 import { DOCUMENT_METADATA_LIMITS } from '@/lib/document-metadata-limits'
 import { softDeleteDocumentsInTransaction } from '@/lib/document-deletion'
+import { recordIncidentStatusChanged } from '@/lib/incident-status-event'
 import {
   InspectionTransitionError,
   assertInspectionStatusTransitionInTx,
@@ -215,6 +216,9 @@ async function ensureTenantUser(
   if (!member) throw ApiError.invalid(`No ${label} with id ${id} in this tenant`)
 }
 
+// `z.coerce.date()` alone reads null as 1970.
+const dateTime = z.union([z.string(), z.number(), z.date()]).pipe(z.coerce.date())
+
 // --- incidents ---------------------------------------------------------------
 
 const incidentCreate = z.object({
@@ -222,7 +226,7 @@ const incidentCreate = z.object({
   severity: z.enum(incidentSeverity.enumValues).default('no_injury'),
   title: z.string().trim().min(1).max(240),
   description: z.string().max(5000).nullish(),
-  occurredAt: z.coerce.date(),
+  occurredAt: dateTime,
   siteOrgUnitId: uuid.nullish(),
   location: z.string().max(500).nullish(),
   weather: z.string().max(200).nullish(),
@@ -438,7 +442,20 @@ async function updateIncident(ctx: RequestContext, id: string, raw: unknown): Pr
     if (hasOwn(b, 'severityRating')) patch.severityRating = b.severityRating ?? null
     assertPatchNotEmpty(patch)
 
+    const statusChanged = patch.status !== undefined && patch.status !== before.status
+    // The API cannot close an incident, so any status it sets leaves it in progress.
+    if (statusChanged) patch.inProgress = true
+
     const [updated] = await tx.update(incidents).set(patch).where(eq(incidents.id, id)).returning()
+    if (statusChanged && updated) {
+      await recordIncidentStatusChanged(
+        tx,
+        ctx,
+        id,
+        { ...updated, status: before.status },
+        patch.status!,
+      )
+    }
     return { before, updated }
   })
 
@@ -740,10 +757,10 @@ async function updateCorrectiveAction(
     if (hasOwn(b, 'status')) patch.status = b.status
     if (hasOwn(b, 'source')) patch.source = b.source
     if (hasOwn(b, 'sourceEntityType')) patch.sourceEntityType = sourceType
-    if (hasOwn(b, 'sourceEntityId')) {
-      patch.sourceEntityId = b.sourceEntityId ?? null
-      patch.sourceFormResponseId =
-        sourceType === 'form_response' ? (b.sourceEntityId ?? null) : null
+    if (hasOwn(b, 'sourceEntityId')) patch.sourceEntityId = b.sourceEntityId ?? null
+    // The form-response link follows the type and the id, whichever one changed.
+    if (sourceType !== before.sourceEntityType || sourceId !== before.sourceEntityId) {
+      patch.sourceFormResponseId = sourceType === 'form_response' ? sourceId : null
     }
     if (hasOwn(b, 'siteOrgUnitId')) patch.siteOrgUnitId = b.siteOrgUnitId ?? null
     if (hasOwn(b, 'assignedOn')) patch.assignedOn = optionalDate(b.assignedOn)
@@ -909,7 +926,7 @@ const CORRECTIVE_ACTION_PATCH_BODY: Json = {
 
 const inspectionCreate = z.object({
   typeId: uuid,
-  occurredAt: z.coerce.date().optional(),
+  occurredAt: dateTime.optional(),
   siteOrgUnitId: uuid.nullish(),
   locationOnSite: z.string().max(500).nullish(),
   inspectorTenantUserId: uuid.nullish(),
@@ -1434,7 +1451,7 @@ async function updateDocument(ctx: RequestContext, id: string, raw: unknown): Pr
         await recordAuditInTransaction(tx, ctx, {
           entityType: 'document',
           entityId: id,
-          action: row.status === 'published' ? 'publish' : 'update',
+          action: 'update',
           summary: `Updated document ${row.key}: ${row.title}`,
           before: {
             key: before.key,
@@ -1945,13 +1962,14 @@ async function createPpe(ctx: RequestContext, raw: unknown): Promise<WriteResult
     if (!type) throw ApiError.invalid(`No PPE type with id ${b.typeId} in this tenant`)
     await ensurePerson(tx, b.currentHolderPersonId, 'holder')
 
-    if (b.serialNumber) {
+    const serialNumber = stripEmpty(b.serialNumber)
+    if (serialNumber) {
       const [existing] = await tx
         .select({ id: ppeItems.id })
         .from(ppeItems)
-        .where(eq(ppeItems.serialNumber, b.serialNumber))
+        .where(eq(ppeItems.serialNumber, serialNumber))
         .limit(1)
-      if (existing) throw ApiError.invalid(`PPE serial number "${b.serialNumber}" already exists`)
+      if (existing) throw ApiError.invalid(`PPE serial number "${serialNumber}" already exists`)
     }
 
     const [created] = await tx
@@ -1959,7 +1977,7 @@ async function createPpe(ctx: RequestContext, raw: unknown): Promise<WriteResult
       .values({
         tenantId: ctx.tenantId,
         typeId: b.typeId,
-        serialNumber: stripEmpty(b.serialNumber),
+        serialNumber,
         size: stripEmpty(b.size),
         status: b.status,
         currentHolderPersonId: b.currentHolderPersonId ?? null,
@@ -2037,20 +2055,21 @@ async function updatePpe(ctx: RequestContext, id: string, raw: unknown): Promise
     if (b.currentHolderPersonId !== before.currentHolderPersonId)
       await ensurePerson(tx, b.currentHolderPersonId, 'holder')
 
-    if (hasOwn(b, 'serialNumber') && b.serialNumber && b.serialNumber !== before.serialNumber) {
+    const serialNumber = stripEmpty(b.serialNumber)
+    if (serialNumber && serialNumber !== before.serialNumber) {
       const [existing] = await tx
         .select({ id: ppeItems.id })
         .from(ppeItems)
-        .where(eq(ppeItems.serialNumber, b.serialNumber))
+        .where(eq(ppeItems.serialNumber, serialNumber))
         .limit(1)
       if (existing && existing.id !== id) {
-        throw ApiError.invalid(`PPE serial number "${b.serialNumber}" already exists`)
+        throw ApiError.invalid(`PPE serial number "${serialNumber}" already exists`)
       }
     }
 
     const patch: Partial<typeof ppeItems.$inferInsert> = {}
     if (hasOwn(b, 'typeId')) patch.typeId = b.typeId
-    if (hasOwn(b, 'serialNumber')) patch.serialNumber = stripEmpty(b.serialNumber)
+    if (hasOwn(b, 'serialNumber')) patch.serialNumber = serialNumber
     if (hasOwn(b, 'size')) patch.size = stripEmpty(b.size)
     const toUse = b.status === 'issued' || b.status === 'in_stock' || b.status === 'returned'
     if (before.status === 'out_of_service' && toUse) {

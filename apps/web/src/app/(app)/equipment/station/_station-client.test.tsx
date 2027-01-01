@@ -265,6 +265,12 @@ describe('equipment station review and instant modes', () => {
     expect(onScan).not.toHaveBeenCalled()
     expect(container.textContent).toContain('Pending equipment (1)')
   })
+  it('stages a deep link on the kiosk surface without mutating custody', async () => {
+    await render({ surface: 'kiosk', initialScanCode: 'qr-token' })
+    await act(async () => {})
+    expect(onScan).not.toHaveBeenCalled()
+    expect(container.textContent).toContain('Pending equipment (1)')
+  })
   it('keeps kiosk scans instant and honors the selected direction even when settings default to toggle', async () => {
     await render({ surface: 'kiosk' })
     await act(async () =>

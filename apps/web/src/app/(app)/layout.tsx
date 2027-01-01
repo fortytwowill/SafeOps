@@ -2,7 +2,7 @@ import { GeneratedValue } from '@/i18n/generated'
 import { Fragment } from 'react'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { and, count, eq, isNull } from 'drizzle-orm'
+import { and, count, eq, isNull, lte, or, sql } from 'drizzle-orm'
 import { ThemedToaster } from '@/components/themed-toaster'
 import { db } from '@beaconhs/db'
 import { notifications, tenants } from '@beaconhs/db/schema'
@@ -66,7 +66,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       const [row] = await tx
         .select({ c: count() })
         .from(notifications)
-        .where(and(eq(notifications.userId, ctx.userId), isNull(notifications.readAt)))
+        .where(
+          and(
+            eq(notifications.userId, ctx.userId),
+            isNull(notifications.readAt),
+            or(isNull(notifications.snoozedUntil), lte(notifications.snoozedUntil, sql`now()`)),
+          ),
+        )
       return Number(row?.c ?? 0)
     }),
     // Build the sidebar from the registry + this tenant's saved nav config,

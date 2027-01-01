@@ -49,6 +49,58 @@ import { VoiceButton } from './_voice-button'
 
 type WritingMode = 'tidy' | 'expand' | 'continue' | 'fix' | 'bulletize' | 'summarize'
 
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+}
+
+/** Turn streamed plain-text AI output into safe HTML paragraphs and lists. */
+function plainTextToHtml(text: string): string {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n')
+  const blocks: string[] = []
+  let paragraph: string[] = []
+  let listType: 'ul' | 'ol' | null = null
+  let listItems: string[] = []
+  const flushParagraph = () => {
+    if (paragraph.length === 0) return
+    blocks.push(`<p>${paragraph.join('<br>')}</p>`)
+    paragraph = []
+  }
+  const flushList = () => {
+    if (!listType) return
+    blocks.push(
+      `<${listType}>${listItems.map((item) => `<li>${item}</li>`).join('')}</${listType}>`,
+    )
+    listType = null
+    listItems = []
+  }
+  for (const line of lines) {
+    if (!line.trim()) {
+      flushParagraph()
+      flushList()
+      continue
+    }
+    const bullet = /^\s*[-*•]\s+(.*)$/.exec(line)
+    const numbered = /^\s*\d+[.)]\s+(.*)$/.exec(line)
+    if (bullet || numbered) {
+      flushParagraph()
+      const nextType = bullet ? 'ul' : 'ol'
+      if (listType !== nextType) flushList()
+      listType = nextType
+      listItems.push(escapeHtml((bullet ?? numbered)![1] ?? ''))
+      continue
+    }
+    flushList()
+    paragraph.push(escapeHtml(line.trimEnd()))
+  }
+  flushParagraph()
+  flushList()
+  return blocks.join('')
+}
+
 const AI_ACTIONS: { mode: WritingMode; label: string; hint: string }[] = [
   { mode: 'tidy', label: 'Improve writing', hint: 'Clean up grammar & flow' },
   { mode: 'expand', label: 'Expand to prose', hint: 'Turn notes into a full entry' },
@@ -199,17 +251,18 @@ export function JournalEditor({
           throw new Error('AI returned an empty response. Your journal was not changed.')
         if (editor.isDestroyed) return
 
+        const generatedHtml = plainTextToHtml(generated)
         if (mode === 'continue') {
-          editor.chain().focus('end').insertContent(` ${generated}`).run()
+          editor.chain().focus('end').insertContent(generatedHtml).run()
         } else if (hasSelection) {
           editor
             .chain()
             .focus()
             .setTextSelection({ from: sel.from, to: sel.to })
-            .insertContent(generated)
+            .insertContent(generatedHtml)
             .run()
         } else {
-          editor.chain().focus().selectAll().insertContent(generated).run()
+          editor.chain().focus().selectAll().insertContent(generatedHtml).run()
         }
         editor.commands.focus()
       } catch (err) {

@@ -38,6 +38,8 @@ const text = (tree: unknown) => {
 async function list(canSeeAddresses: boolean) {
   const ctx = {
     tenantId,
+    isSuperAdmin: false,
+    permissions: new Set<string>(),
     timezone: 'UTC',
     locale: 'en',
     db: (run: Parameters<RequestContext['db']>[0]) => withTenant(app.db, tenantId, run),

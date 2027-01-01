@@ -422,6 +422,7 @@ function QuestionDrawer({
 }) {
   const tGenerated = useGeneratedTranslations()
   const [pending, startTransition] = React.useTransition()
+  const [error, setError] = React.useState<string | null>(null)
   const [kind, setKind] = React.useState(question?.kind ?? 'single_choice')
   const [options, setOptions] = React.useState<ChoiceOption[]>(() =>
     questionChoiceOptions(question),
@@ -500,13 +501,26 @@ function QuestionDrawer({
         id="assessment-question-form"
         action={(formData) =>
           startTransition(async () => {
-            if (question) await updateAssessmentQuestion(typeId, question.id, formData)
-            else await createAssessmentQuestion(typeId, formData)
-            onSaved()
+            setError(null)
+            try {
+              if (question) await updateAssessmentQuestion(typeId, question.id, formData)
+              else await createAssessmentQuestion(typeId, formData)
+              onSaved()
+            } catch (cause) {
+              setError(cause instanceof Error ? cause.message : tGenerated('m_0731204fbd1b17'))
+            }
           })
         }
         className="space-y-4"
       >
+        {error ? (
+          <p
+            role="alert"
+            className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300"
+          >
+            <GeneratedValue value={error} />
+          </p>
+        ) : null}
         <div className="space-y-1.5">
           <Label>
             <GeneratedText id="m_1a895b5691321b" />

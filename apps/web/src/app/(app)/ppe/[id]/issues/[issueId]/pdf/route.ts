@@ -47,6 +47,11 @@ export async function GET(
   )
   if (!issue) return Response.json({ error: 'Not found' }, { status: 404 })
 
+  const response = await renderModulePdfResponse(ctx, {
+    moduleKey: 'ppe-issues',
+    recordId: issueId,
+  })
+  if (!response.ok) return response
   await recordAudit(ctx, {
     entityType: 'ppe_issue_report',
     entityId: issueId,
@@ -54,6 +59,5 @@ export async function GET(
     summary: 'Exported PDF',
     metadata: { format: 'pdf' },
   })
-
-  return renderModulePdfResponse(ctx, { moduleKey: 'ppe-issues', recordId: issueId })
+  return response
 }

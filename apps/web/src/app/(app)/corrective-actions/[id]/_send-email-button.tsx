@@ -96,7 +96,7 @@ export function SendEmailBody({
         </Label>
         <Textarea
           value={message}
-          onChange={(e) => setMessage(tGeneratedValue(e.target.value))}
+          onChange={(e) => setMessage(e.target.value)}
           rows={4}
           placeholder={tGenerated('m_1ad0918b0f0d32')}
           disabled={pending}

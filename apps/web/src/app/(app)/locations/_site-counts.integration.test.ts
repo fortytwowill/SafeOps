@@ -37,4 +37,28 @@ describe.skipIf(!process.env.DATABASE_URL)('countSitesByRoot', () => {
       await Promise.all([app.sql.end(), admin.sql.end()])
     }
   }, 20_000)
+
+  it('counts only the active site when a sibling site is soft-deleted', async () => {
+    const app = createClient({ max: 1 })
+    const admin = createSuperClient({ max: 1 })
+    const tenantId = randomUUID()
+    const customer = randomUUID()
+    try {
+      await admin.db
+        .insert(tenants)
+        .values({ id: tenantId, slug: 'archived-test-' + tenantId, name: 'Archived' })
+      const counts = await withTenant(app.db, tenantId, async (tx) => {
+        await tx.insert(orgUnits).values([
+          { id: customer, tenantId, name: 'C', level: 'customer' },
+          { tenantId, name: 'S1', level: 'site', parentId: customer },
+          { tenantId, name: 'S2', level: 'site', parentId: customer, deletedAt: new Date() },
+        ])
+        return countSitesByRoot(tx, [customer])
+      })
+      expect(counts.get(customer)).toBe(1)
+    } finally {
+      await admin.db.delete(tenants).where(eq(tenants.id, tenantId))
+      await Promise.all([app.sql.end(), admin.sql.end()])
+    }
+  }, 20_000)
 })

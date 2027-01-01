@@ -31,7 +31,7 @@ import { DownloadLink } from '@/components/download-link'
 import { Fragment } from 'react'
 import { notFound, redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
-import { and, count, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, count, desc, eq, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import {
   AlertTriangle,
   ClipboardCheck,
@@ -76,7 +76,8 @@ import { assertCan, can } from '@beaconhs/tenant'
 import { canManageModule } from '@/lib/module-admin/guard'
 import { attachmentUrl } from '@/lib/attachment-url'
 import { requireRequestContext } from '@/lib/auth'
-import { formatDate } from '@/lib/datetime'
+import { dateIsoInTimeZone, formatDate } from '@/lib/datetime'
+import { isFutureIssueDate } from '../_issue-date'
 import { ppeItemScopeWhere } from '@/lib/ppe-visibility'
 import { LiveField, LiveRemoteSelect, LiveSelect } from '@/components/live-field'
 import { RemoteSelectField } from '@/components/remote-search-select'
@@ -214,7 +215,7 @@ async function setStatus(formData: FormData) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(issuedOnRaw)) throw new Error('Issue date is invalid')
     const parsed = new Date(`${issuedOnRaw}T12:00:00Z`)
     if (Number.isNaN(parsed.getTime())) throw new Error('Issue date is invalid')
-    if (parsed.getTime() > Date.now() + 24 * 60 * 60 * 1000) {
+    if (isFutureIssueDate(issuedOnRaw, ctx.timezone)) {
       throw new Error('Issue date cannot be in the future')
     }
     occurredAt = parsed
@@ -366,7 +367,12 @@ async function addCertificate(
       await tx
         .update(ppeItems)
         .set({ lastAnnualInspectionOn: inspectedOn, nextAnnualInspectionDue: nextDueOn })
-        .where(eq(ppeItems.id, itemId))
+        .where(
+          and(
+            eq(ppeItems.id, itemId),
+            sql`(${ppeItems.lastAnnualInspectionOn} is null or ${ppeItems.lastAnnualInspectionOn} <= ${inspectedOn}::date)`,
+          ),
+        )
       if (!row) throw new Error('Certificate could not be recorded')
       await recordAuditInTransaction(tx, ctx, {
         entityType: 'ppe_annual_record',
@@ -431,11 +437,30 @@ async function deleteCertificate(formData: FormData) {
       .where(eq(ppeAnnualRecords.itemId, itemId))
       .orderBy(desc(ppeAnnualRecords.inspectedOn))
       .limit(1)
+    // Annual inspections recorded on the item also set the cached dates.
+    const [latestInspection] = await tx
+      .select({ inspectedOn: ppeInspections.inspectedOn, nextDueOn: ppeInspections.nextDueOn })
+      .from(ppeInspections)
+      .where(
+        and(
+          eq(ppeInspections.itemId, itemId),
+          eq(ppeInspections.kind, 'annual'),
+          eq(ppeInspections.status, 'submitted'),
+          ne(ppeInspections.result, 'n_a'),
+        ),
+      )
+      .orderBy(desc(ppeInspections.inspectedOn))
+      .limit(1)
+    const keep =
+      latestInspection &&
+      (!latest || (latestInspection.inspectedOn ?? '') > (latest.inspectedOn ?? ''))
+        ? latestInspection
+        : latest
     await tx
       .update(ppeItems)
       .set({
-        lastAnnualInspectionOn: latest?.inspectedOn ?? null,
-        nextAnnualInspectionDue: latest?.nextDueOn ?? null,
+        lastAnnualInspectionOn: keep?.inspectedOn ?? null,
+        nextAnnualInspectionDue: keep?.nextDueOn ?? null,
       })
       .where(eq(ppeItems.id, itemId))
     await recordAuditInTransaction(tx, ctx, {
@@ -472,8 +497,8 @@ export default async function PpeDetailPage({
   const sp = await searchParams
   const ctx = await requireRequestContext()
   const canManage = can(ctx, 'ppe.manage')
-  const canIssue = can(ctx, 'ppe.issue')
   const canInspect = can(ctx, 'ppe.inspect')
+  const canIssue = can(ctx, 'ppe.issue')
   const canChangeStatus = can(ctx, 'ppe.return') || canManage
   // Clearing failed gear is deliberately narrower than ppe.inspect — crews
   // still run pre-use checks, but only H&S/admin may declare it safe again.
@@ -846,7 +871,7 @@ export default async function PpeDetailPage({
   // Drawer state is URL-driven; preserve the active tab in the close URL so
   // that closing the drawer doesn't kick you back to Overview.
   const closeHref = `${basePath}?tab=${active}`
-  const todayIso = new Date().toISOString().slice(0, 10)
+  const todayIso = dateIsoInTimeZone(new Date(), ctx.timezone)
   return (
     <OfflineRecordProvider module="ppe-items" recordId={id} editable={canManage && !item.deletedAt}>
       <DetailPageLayout
@@ -1683,11 +1708,13 @@ export default async function PpeDetailPage({
                 <Section
                   title={tGenerated('m_1288fde4e2b904', { value0: countData.issues })}
                   actions={
-                    <Link href={`${basePath}?tab=issues&drawer=report-issue` as any}>
-                      <Button size="sm" variant="destructive">
-                        <AlertTriangle size={14} /> <GeneratedText id="m_06fa5670ff1458" />
-                      </Button>
-                    </Link>
+                    canInspect ? (
+                      <Link href={`${basePath}?tab=issues&drawer=report-issue` as any}>
+                        <Button size="sm" variant="destructive">
+                          <AlertTriangle size={14} /> <GeneratedText id="m_06fa5670ff1458" />
+                        </Button>
+                      </Link>
+                    ) : undefined
                   }
                 >
                   <TableToolbar className="mb-3">
@@ -1713,11 +1740,14 @@ export default async function PpeDetailPage({
                           title={tGenerated('m_032436c6bb24a0')}
                           description={tGenerated('m_07813ddb9b7268')}
                           action={
-                            <Link href={`${basePath}?tab=issues&drawer=report-issue` as any}>
-                              <Button size="sm" variant="outline">
-                                <AlertTriangle size={14} /> <GeneratedText id="m_06fa5670ff1458" />
-                              </Button>
-                            </Link>
+                            canInspect ? (
+                              <Link href={`${basePath}?tab=issues&drawer=report-issue` as any}>
+                                <Button size="sm" variant="outline">
+                                  <AlertTriangle size={14} />{' '}
+                                  <GeneratedText id="m_06fa5670ff1458" />
+                                </Button>
+                              </Link>
+                            ) : undefined
                           }
                         />
                       ) : (
@@ -1775,7 +1805,7 @@ export default async function PpeDetailPage({
                                     <div className="flex items-center gap-1.5">
                                       <GeneratedValue
                                         value={
-                                          r.status === 'open' ? (
+                                          r.status === 'open' && canManage ? (
                                             <form
                                               action={resolveIssue}
                                               className="flex items-center gap-1.5"
@@ -1974,7 +2004,7 @@ export default async function PpeDetailPage({
         />
 
         <UrlDrawer
-          open={drawerKey === 'report-issue'}
+          open={drawerKey === 'report-issue' && canInspect}
           closeHref={closeHref}
           title={tGenerated('m_06fa5670ff1458')}
           description={tGenerated('m_135cced6f154d0')}

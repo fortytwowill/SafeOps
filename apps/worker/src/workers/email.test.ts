@@ -430,3 +430,25 @@ it.each(['report', 'brief'] as const)(
     expect(runUpdates).toEqual([{ status: 'succeeded', error: null, finishedAt: expect.any(Date) }])
   },
 )
+
+it('does not trigger a retry when recording the sent email log fails', async () => {
+  mocks.resolveDelivery.mockResolvedValue({
+    kind: 'transport',
+    transport: { provider: 'sendgrid', from: 'SafeOps <beacon@example.com>' },
+  })
+  const { processEmail } = await import('./email')
+  let calls = 0
+  mocks.withSuperAdmin.mockImplementation(async (_db, callback) => {
+    calls += 1
+    if (calls > 1) throw new Error('database unavailable')
+    return callback(tx)
+  })
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    await expect(processEmail(job())).resolves.toBeUndefined()
+  } finally {
+    error.mockRestore()
+  }
+  expect(mocks.sendVia).toHaveBeenCalledTimes(1)
+  expect(mocks.updated).not.toContainEqual(expect.objectContaining({ status: 'failed' }))
+})

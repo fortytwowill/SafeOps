@@ -54,7 +54,7 @@ import {
 } from '@/lib/forms/archive-form-response'
 import { domainEventActor, recordDomainEvent } from '@beaconhs/events'
 import { ApiError } from './errors'
-import { parseOffset } from './pagination'
+import { parseLimit, parseOffset } from './pagination'
 import { isUuid } from './records'
 
 export const BUILDER_APP_READ_PERMISSION = 'forms.response.read.all'
@@ -189,12 +189,6 @@ function numberOrNull(value: unknown): number | null {
   return Number.isFinite(n) ? n : null
 }
 
-function clampInt(raw: string | null, fallback: number, min: number, max: number): number {
-  const n = Number(raw)
-  if (!Number.isFinite(n)) return fallback
-  return Math.min(Math.max(Math.trunc(n), min), max)
-}
-
 function parseDateParam(name: string, value: string | null): Date | null {
   if (!value) return null
   const date = new Date(value)
@@ -310,16 +304,14 @@ async function ensureSite(ctx: RequestContext, id: string | null | undefined): P
   })
 }
 
-async function ensurePerson(ctx: RequestContext, id: string | null | undefined): Promise<void> {
+async function ensurePerson(tx: Database, id: string | null | undefined): Promise<void> {
   if (!id) return
-  await ctx.db(async (tx) => {
-    const [person] = await tx
-      .select({ id: people.id })
-      .from(people)
-      .where(and(eq(people.id, id), activePeopleWhere()))
-      .limit(1)
-    if (!person) throw ApiError.invalid(`No person with id ${id} in this tenant`)
-  })
+  const [person] = await tx
+    .select({ id: people.id })
+    .from(people)
+    .where(and(eq(people.id, id), activePeopleWhere()))
+    .limit(1)
+  if (!person) throw ApiError.invalid(`No person with id ${id} in this tenant`)
 }
 
 export async function resolveBuilderApp(
@@ -471,7 +463,7 @@ export async function listBuilderAppResponses(
   app: BuilderAppOpenApiEntity,
   params: URLSearchParams,
 ): Promise<BuilderAppResponsePage> {
-  const limit = clampInt(params.get('limit'), DEFAULT_LIMIT, 1, MAX_LIMIT)
+  const limit = parseLimit(params, DEFAULT_LIMIT, MAX_LIMIT)
   const offset = parseOffset(params)
   const status = params.get('status')
   if (status && !formResponseStatus.enumValues.includes(status as never)) {
@@ -596,7 +588,7 @@ export async function createBuilderAppResponse(
   const body = parsed.data
   assertKnownDataKeys(app.schema, body.data)
   await ensureSite(ctx, body.siteOrgUnitId)
-  await ensurePerson(ctx, body.subjectPersonId)
+  await ctx.db((tx) => ensurePerson(tx, body.subjectPersonId))
 
   let result: Awaited<ReturnType<typeof submitFormResponseLifecycle>>
   try {
@@ -663,7 +655,7 @@ export async function updateBuilderAppResponse(
       throw ApiError.invalid('Response is closed and cannot be updated')
     }
     if (body.subjectPersonId !== row.response.subjectPersonId)
-      await ensurePerson(ctx, body.subjectPersonId)
+      await ensurePerson(tx, body.subjectPersonId)
 
     const rawNextData = body.data
       ? body.data

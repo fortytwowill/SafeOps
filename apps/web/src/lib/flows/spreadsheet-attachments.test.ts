@@ -80,6 +80,11 @@ describe('renderSpreadsheetAttachments', () => {
     ]).toEqual(['Toolbox talk', 'Ann', 'Bob'])
   })
 
+  it('leaves no signature marker behind when nobody signed', async () => {
+    const sheet = await render(await template(), { title: 'Toolbox talk' })
+    expect(sheet.getCell('A2').value || '').toBe('')
+  })
+
   it.each([
     [
       'inflates far past its size',

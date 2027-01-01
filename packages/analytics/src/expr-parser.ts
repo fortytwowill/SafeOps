@@ -12,6 +12,7 @@ const AGG_FNS = new Set<BhqlAggFn>(['count', 'count_distinct', 'sum', 'avg', 'mi
 /** Scalar functions the engine whitelists (mirrors compile.ts EXPR_FUNCTIONS). */
 export const EXPR_SCALAR_FNS = [
   'now',
+  'current_date',
   'coalesce',
   'nullif',
   'abs',
@@ -34,6 +35,7 @@ const SCALAR_FN_SET = new Set<string>(EXPR_SCALAR_FNS)
 /** Display metadata for editor help / autocomplete. */
 export const EXPR_FN_HELP: Record<string, { sig: string; doc: string }> = {
   now: { sig: 'now()', doc: 'The current date/time.' },
+  current_date: { sig: 'current_date()', doc: 'The current date.' },
   datediff: {
     sig: 'datediff("unit", start, end)',
     doc: 'Whole units (day, week, month, quarter, year, hour, minute) between two dates.',
@@ -73,6 +75,8 @@ export const EXPR_FN_HELP: Record<string, { sig: string; doc: string }> = {
 type Tok =
   | { t: 'num'; v: number; i: number }
   | { t: 'str'; v: string; i: number }
+  | { t: 'null'; i: number }
+  | { t: 'bool'; v: boolean; i: number }
   | { t: 'col'; v: string; i: number } // [Bracketed name]
   | { t: 'ident'; v: string; i: number } // bare word / function name
   | { t: 'op'; v: string; i: number }
@@ -139,8 +143,8 @@ function tokenize(input: string): Tok[] {
       const word = input.slice(i, j)
       const lw = word.toLowerCase()
       if (lw === 'and' || lw === 'or' || lw === 'not') toks.push({ t: 'kw', v: lw, i: start })
-      else if (lw === 'true' || lw === 'false')
-        toks.push({ t: 'num', v: lw === 'true' ? 1 : 0, i: start }) // booleans via lit below
+      else if (lw === 'true' || lw === 'false') toks.push({ t: 'bool', v: lw === 'true', i: start })
+      else if (lw === 'null') toks.push({ t: 'null', i: start })
       else toks.push({ t: 'ident', v: word, i: start })
       i = j
       continue
@@ -278,6 +282,10 @@ class Parser {
       case 'num':
         return { ex: 'lit', value: tok.v }
       case 'str':
+        return { ex: 'lit', value: tok.v }
+      case 'null':
+        return { ex: 'lit', value: null }
+      case 'bool':
         return { ex: 'lit', value: tok.v }
       case 'col': {
         const key = this.opts.resolveColumn(tok.v)

@@ -31,6 +31,8 @@ import {
 } from '@beaconhs/db/schema'
 import { moduleFlowCommand, recordDomainEvent } from '@beaconhs/events'
 import { correctiveActionCreatedEvent } from '@beaconhs/integrations'
+import { attestationBlock } from '@/lib/attestation'
+import { optionalDecimal } from '@/lib/record-sync/codecs'
 import { nextReference } from '@/lib/reference'
 import {
   resolveCorrectiveActionInTx,
@@ -540,6 +542,8 @@ export async function appendCompleteStep(args: {
   const ctx = await requireRequestContext()
   assertCan(ctx, 'ca.update')
   if (args.kind === 'verification') assertCan(ctx, 'ca.verify')
+  const blocked = args.kind === 'action_taken' ? null : attestationBlock(ctx)
+  if (blocked) return { ok: false, error: blocked }
   const ca = await loadCA(ctx, args.caId)
   if (!ca) return { ok: false, error: 'Corrective action not found.' }
   const lockErr = assertNotLocked(ca)
@@ -619,10 +623,15 @@ export async function verifyCorrectiveAction(args: {
 }): Promise<ActionResult> {
   const ctx = await requireRequestContext()
   assertCan(ctx, 'ca.verify')
+  const blocked = attestationBlock(ctx)
+  if (blocked) return { ok: false, error: blocked }
   const ca = await loadCA(ctx, args.caId)
   if (!ca) return { ok: false, error: 'Corrective action not found.' }
   const lockErr = assertNotLocked(ca)
   if (lockErr) return lockErr
+  if (ca.status === 'closed' || ca.status === 'cancelled') {
+    return { ok: false, error: 'This corrective action is closed, cancelled, or locked.' }
+  }
   if (!ca.verificationRequired) {
     return { ok: false, error: 'Verification is not required for this action.' }
   }
@@ -724,12 +733,23 @@ export async function closeCorrectiveAction(args: {
     }
   }
 
-  const cost = args.costImpact?.trim()
-  const parsedCost = cost && /^[0-9]+(\.[0-9]{1,2})?$/.test(cost) ? cost : null
+  // Blank keeps the stored figure; anything unreadable is refused, not erased.
+  let costImpact: string | undefined
+  try {
+    const codec = optionalDecimal({
+      label: 'Cost impact',
+      min: 0,
+      max: 9_999_999_999.99,
+      maxScale: 2,
+    })
+    costImpact = codec.parse(args.costImpact ?? '') ?? undefined
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Cost impact is invalid.' }
+  }
 
   const result = await ctx.db((tx) =>
     resolveCorrectiveActionInTx(tx, ctx, args.caId, {
-      costImpact: parsedCost,
+      costImpact,
       notes: args.closeNotes?.trim() ? `Close note: ${args.closeNotes.trim()}` : null,
     }),
   )
@@ -966,7 +986,12 @@ export async function bulkReassignCorrectiveActions(args: {
       })
       .where(and(inArray(correctiveActions.id, editable), eq(correctiveActions.locked, false)))
       .returning({ id: correctiveActions.id })
+    // Rows already with the new owner are not a reassignment: no notice, no flow.
+    const moved = new Set(
+      rows.filter((row) => row.ownerTenantUserId !== newOwnerTenantUserId).map((row) => row.id),
+    )
     for (const { id } of changed) {
+      if (!moved.has(id)) continue
       await recordDomainEvent(tx, {
         tenantId: ctx.tenantId,
         eventType: 'corrective_action.assigned',

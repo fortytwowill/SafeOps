@@ -114,6 +114,13 @@ describe('setDocxPageSize', () => {
     const docx = await makeDocx(LETTER)
     expect(await setDocxPageSize(docx, 'letter')).toBe(docx)
   })
+  it('rewrites every section when a later section has a different page size', async () => {
+    const docx = await makeDocx(`${LETTER}<w:sectPr>${A4}</w:sectPr>`)
+    const out = await setDocxPageSize(docx, 'letter')
+    const xml = await (await JSZip.loadAsync(out)).file('word/document.xml')!.async('string')
+    expect([...xml.matchAll(/<w:pgSz\b[^<>]*\/>/g)]).toHaveLength(2)
+    expect(xml.match(/w:w="12240"/g)).toHaveLength(2)
+  })
 
   it('refuses anything that is not a Word document', async () => {
     const zip = new JSZip()
@@ -170,6 +177,22 @@ describe('defaultRunSize', () => {
     expect(
       defaultRunSize(
         '<w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="24"/></w:rPr></w:rPrDefault></w:docDefaults>',
+      ),
+    ).toBe(24)
+  })
+
+  it('prefers the default paragraph style when both style and document defaults set a size', () => {
+    expect(
+      defaultRunSize(
+        '<w:styles><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="20"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1"><w:rPr><w:sz w:val="24"/></w:rPr></w:style></w:styles>',
+      ),
+    ).toBe(24)
+  })
+
+  it('uses the default paragraph style when document defaults omit run size', () => {
+    expect(
+      defaultRunSize(
+        '<w:styles><w:style w:type="paragraph" w:default="1"><w:rPr><w:sz w:val="24"/></w:rPr></w:style></w:styles>',
       ),
     ).toBe(24)
   })
@@ -476,5 +499,20 @@ describe('fitTablesToMeasure', () => {
   it('leaves a table that already fits alone', () => {
     const xml = table([4000, 4000])
     expect(fitTablesToMeasure(xml, 'letter')).toBe(xml)
+  })
+
+  it('uses the landscape width of the section a table sits in', () => {
+    const landscape = '<w:sectPr><w:pgSz w:w="15840" w:h="12240" w:orient="landscape"/></w:sectPr>'
+    const out = fitTablesToMeasure(`${table([6000, 8000])}${landscape}`, 'letter')
+    expect(columnsOf(out)).toEqual([6000, 8000])
+  })
+
+  it('does not fold a nested table grid into the outer table scaling', () => {
+    const nested = table([5000, 5000])
+    const xml =
+      `<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="12000"/></w:tblGrid>` +
+      `<w:tr><w:tc>${nested}</w:tc></w:tr></w:tbl>`
+    const out = fitTablesToMeasure(xml, 'letter')
+    expect(columnsOf(out)).toEqual([10800, 5000, 5000])
   })
 })

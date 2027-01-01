@@ -28,7 +28,6 @@ import {
   ENUM_LABEL,
   localDateSql,
   siteNameSql,
-  tally,
   tenantUserDepartmentSql,
   tenantUserNameSql,
   type BriefSourceDefinition,
@@ -64,6 +63,16 @@ export const incidentsSource: BriefSourceDefinition<EmptyParams> = {
       ownerCols: [incidents.reportedByTenantUserId],
       siteCol: incidents.siteOrgUnitId,
     })
+    const where = and(
+      isNull(incidents.deletedAt),
+      eq(incidents.isDraft, false),
+      or(
+        and(gte(incidents.occurredAt, window.start), lt(incidents.occurredAt, window.end)),
+        and(gte(incidents.reportedAt, window.start), lt(incidents.reportedAt, window.end)),
+      ),
+      vis,
+      scope.departmentId ? eq(incidents.departmentId, scope.departmentId) : undefined,
+    )
     const rows = await tx
       .select({
         id: incidents.id,
@@ -82,23 +91,34 @@ export const incidentsSource: BriefSourceDefinition<EmptyParams> = {
       })
       .from(incidents)
       .leftJoin(orgUnits, eq(orgUnits.id, incidents.siteOrgUnitId))
-      .where(
-        and(
-          isNull(incidents.deletedAt),
-          eq(incidents.isDraft, false),
-          or(
-            and(gte(incidents.occurredAt, window.start), lt(incidents.occurredAt, window.end)),
-            and(gte(incidents.reportedAt, window.start), lt(incidents.reportedAt, window.end)),
-          ),
-          vis,
-          scope.departmentId ? eq(incidents.departmentId, scope.departmentId) : undefined,
-        ),
-      )
+      .where(where)
       .orderBy(asc(incidents.occurredAt))
       .limit(limit + 1)
+    const aggregateRows = await tx
+      .select({
+        severity: incidents.severity,
+        lostTime: incidents.lostTime,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(incidents)
+      .where(where)
+      .groupBy(incidents.severity, incidents.lostTime)
+    const total = aggregateRows.reduce((sum, row) => sum + row.count, 0)
+    const lostTimeTotal = aggregateRows.reduce(
+      (sum, row) => sum + (row.lostTime ? row.count : 0),
+      0,
+    )
+    const severityCounts = new Map<string, number>()
+    for (const row of aggregateRows) {
+      const label = ENUM_LABEL(row.severity) ?? 'Unassigned'
+      severityCounts.set(label, (severityCounts.get(label) ?? 0) + row.count)
+    }
+    const severityItems = [...severityCounts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([label, count]) => ({ label, value: String(count) }))
     const kept = rows.slice(0, limit)
     return {
-      truncated: Math.max(0, rows.length - limit),
+      truncated: Math.max(0, total - limit),
       records: kept.map((r) => ({
         id: r.id,
         path: `/incidents/${r.id}`,
@@ -120,15 +140,15 @@ export const incidentsSource: BriefSourceDefinition<EmptyParams> = {
         {
           key: 'incidents.count',
           label: 'Incidents',
-          value: String(kept.length),
-          items: tally(kept.map((r) => ENUM_LABEL(r.severity))),
+          value: String(total),
+          items: severityItems,
         },
-        ...(kept.some((r) => r.lostTime)
+        ...(lostTimeTotal > 0
           ? [
               {
                 key: 'incidents.lost_time',
                 label: 'Lost-time incidents',
-                value: String(kept.filter((r) => r.lostTime).length),
+                value: String(lostTimeTotal),
               },
             ]
           : []),

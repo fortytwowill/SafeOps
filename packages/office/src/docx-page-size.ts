@@ -95,7 +95,12 @@ export async function setDocxPageSize(docx: Buffer, size: DocxPageSize): Promise
   const { zip, read } = await openDocx(docx)
   const documentXml = await read('word/document.xml')
   if (documentXml === null) throw new Error('Not a Word document: word/document.xml is missing')
-  if (readDocxPageSize(documentXml) === size) return docx
+  const sectionSizes = [...documentXml.matchAll(/<w:pgSz\b[^<>]*\/>/g)].map((match) =>
+    readDocxPageSize(match[0]),
+  )
+  if (sectionSizes.length > 0 && sectionSizes.every((sectionSize) => sectionSize === size)) {
+    return docx
+  }
 
   const rewritten = clampMarginsInDocumentXml(setPageSizeInDocumentXml(documentXml, size), size)
   zip.file('word/document.xml', rewritten)
@@ -139,6 +144,12 @@ const WORD_DEFAULT_HALF_POINTS = 20
 /** The size a run inherits when it declares none, from `w:docDefaults`. */
 export function defaultRunSize(stylesXml: string | null): number {
   if (!stylesXml) return WORD_DEFAULT_HALF_POINTS
+  const defaultParagraph = xmlElements(stylesXml, 'w:style').find(
+    (style) => /\bw:type="paragraph"/.test(style) && /\bw:default="1"/.test(style),
+  )
+  const paragraphRun = xmlElements(defaultParagraph ?? '', 'w:rPr')[0]
+  const paragraphSize = Number(/<w:sz w:val="(\d+)"/.exec(paragraphRun ?? '')?.[1] ?? NaN)
+  if (Number.isFinite(paragraphSize) && paragraphSize > 0) return paragraphSize
   const defaults = xmlElements(stylesXml, 'w:docDefaults')[0]
   const size = Number(/<w:sz w:val="(\d+)"/.exec(defaults ?? '')?.[1] ?? NaN)
   return Number.isFinite(size) && size > 0 ? size : WORD_DEFAULT_HALF_POINTS
@@ -470,8 +481,43 @@ export function addTableBordersInDocumentXml(documentXml: string): string {
 }
 
 /** How wide a table may be, in twips, on a page with the house margins. */
-function measureTwips(size: DocxPageSize): number {
-  return PAGE_TWIPS[size].width - STANDARD_MARGIN_TWIPS * 2
+function measureTwips(size: DocxPageSize, landscape = false): number {
+  const paper = PAGE_TWIPS[size]
+  return (landscape ? paper.height : paper.width) - STANDARD_MARGIN_TWIPS * 2
+}
+
+function sectionIsLandscape(section: string): boolean {
+  const tag = /<w:pgSz\b[^<>]*\/>/.exec(section)?.[0]
+  if (!tag) return false
+  const width = Number(/w:w="(\d+)"/.exec(tag)?.[1] ?? NaN)
+  const height = Number(/w:h="(\d+)"/.exec(tag)?.[1] ?? NaN)
+  return (
+    /w:orient="landscape"/.test(tag) ||
+    (Number.isFinite(width) && Number.isFinite(height) && width > height)
+  )
+}
+
+function sectionEnds(documentXml: string): { start: number; landscape: boolean }[] {
+  const ends: { start: number; landscape: boolean }[] = []
+  let cursor = 0
+  for (const section of xmlElements(documentXml, 'w:sectPr')) {
+    const start = documentXml.indexOf(section, cursor)
+    if (start === -1) continue
+    ends.push({ start, landscape: sectionIsLandscape(section) })
+    cursor = start + section.length
+  }
+  return ends
+}
+
+function sectionIsLandscapeAfter(
+  sections: { start: number; landscape: boolean }[],
+  position: number,
+): boolean {
+  return (
+    sections.find((section) => section.start >= position)?.landscape ??
+    sections[sections.length - 1]?.landscape ??
+    false
+  )
 }
 
 // Tag patterns use `[^<>]*` and match the whole tag before looking at its
@@ -494,37 +540,80 @@ const WIDTH_ATTR = /\bw:w="(\d+)"/
  * rounding remainder goes to the widest column so the parts still sum to the
  * whole.
  */
-export function fitTablesToMeasure(documentXml: string, size: DocxPageSize): string {
-  const measure = measureTwips(size)
-  return rewriteXmlElements(documentXml, 'w:tbl', (tbl) => {
-    const indent = Number(/<w:tblInd\b[^<>]*\bw:w="(\d+)"/.exec(tbl)?.[1] ?? 0)
-    const available = Math.max(1, measure - (Number.isFinite(indent) ? indent : 0))
-    const columns = [...tbl.matchAll(/<w:gridCol\b[^<>]*\bw:w="(\d+)"/g)].map((m) => Number(m[1]))
-    const total = columns.reduce((sum, width) => sum + width, 0)
-    if (total <= available || total === 0) return tbl
+function fitTableToMeasure(tbl: string, measure: number): string {
+  const indent = Number(/<w:tblInd\b[^<>]*\bw:w="(\d+)"/.exec(tbl)?.[1] ?? 0)
+  const available = Math.max(1, measure - (Number.isFinite(indent) ? indent : 0))
+  const columns = [...tbl.matchAll(/<w:gridCol\b[^<>]*\bw:w="(\d+)"/g)].map((m) => Number(m[1]))
+  const total = columns.reduce((sum, width) => sum + width, 0)
+  if (total <= available || total === 0) return tbl
 
-    const factor = available / total
-    const scaled = columns.map((width) => Math.max(1, Math.round(width * factor)))
-    // Hand the rounding error to the widest column, where it is least visible.
-    const drift = available - scaled.reduce((sum, width) => sum + width, 0)
-    const widest = scaled.indexOf(Math.max(...scaled))
-    scaled[widest] = Math.max(1, (scaled[widest] ?? 1) + drift)
+  const factor = available / total
+  const scaled = columns.map((width) => Math.max(1, Math.round(width * factor)))
+  // Hand the rounding error to the widest column, where it is least visible.
+  const drift = available - scaled.reduce((sum, width) => sum + width, 0)
+  const widest = scaled.indexOf(Math.max(...scaled))
+  scaled[widest] = Math.max(1, (scaled[widest] ?? 1) + drift)
 
-    let column = 0
-    return (
-      tbl
-        .replace(GRID_COL, (tag) =>
-          tag.replace(WIDTH_ATTR, (_, width: string) => `w:w="${scaled[column++] ?? width}"`),
-        )
-        // Only `dxa` — a width in percent or set to auto is already relative.
-        .replace(CELL_WIDTH, (tag) =>
-          tag.includes('w:type="dxa"')
-            ? tag.replace(
-                WIDTH_ATTR,
-                (_, width: string) => `w:w="${Math.max(1, Math.round(Number(width) * factor))}"`,
-              )
-            : tag,
-        )
-    )
+  let column = 0
+  return (
+    tbl
+      .replace(GRID_COL, (tag) =>
+        tag.replace(WIDTH_ATTR, (_, width: string) => `w:w="${scaled[column++] ?? width}"`),
+      )
+      // Only `dxa` — a width in percent or set to auto is already relative.
+      .replace(CELL_WIDTH, (tag) =>
+        tag.includes('w:type="dxa"')
+          ? tag.replace(
+              WIDTH_ATTR,
+              (_, width: string) => `w:w="${Math.max(1, Math.round(Number(width) * factor))}"`,
+            )
+          : tag,
+      )
+  )
+}
+
+/**
+ * Fit a table's own grid, leaving nested tables untouched by the outer table's
+ * column widths.
+ */
+function fitTablePreservingNested(tbl: string, measure: number): string {
+  const open = /^<w:tbl\b[^<>]*>/.exec(tbl)?.[0]
+  if (!open || !tbl.endsWith('</w:tbl>')) return fitTableToMeasure(tbl, measure)
+  const inner = tbl.slice(open.length, -'</w:tbl>'.length)
+  const nested = xmlElements(inner, 'w:tbl')
+  if (nested.length === 0) return fitTableToMeasure(tbl, measure)
+
+  let cursor = 0
+  let protectedInner = ''
+  const saved: string[] = []
+  for (const child of nested) {
+    const at = inner.indexOf(child, cursor)
+    if (at === -1) return fitTableToMeasure(tbl, measure)
+    protectedInner += inner.slice(cursor, at)
+    protectedInner += `\u0000nested-table-${saved.length}\u0000`
+    saved.push(child)
+    cursor = at + child.length
+  }
+  protectedInner += inner.slice(cursor)
+  let result = fitTableToMeasure(open + protectedInner + '</w:tbl>', measure)
+  saved.forEach((child, i) => {
+    result = result.replace(`\u0000nested-table-${i}\u0000`, () => child)
   })
+  return result
+}
+
+export function fitTablesToMeasure(documentXml: string, size: DocxPageSize): string {
+  const sections = sectionEnds(documentXml)
+  const tables = xmlElements(documentXml, 'w:tbl')
+  let cursor = 0
+  let out = ''
+  for (const tbl of tables) {
+    const start = documentXml.indexOf(tbl, cursor)
+    if (start === -1) continue
+    out += documentXml.slice(cursor, start)
+    const landscape = sectionIsLandscapeAfter(sections, start + tbl.length)
+    out += fitTablePreservingNested(tbl, measureTwips(size, landscape))
+    cursor = start + tbl.length
+  }
+  return out + documentXml.slice(cursor)
 }

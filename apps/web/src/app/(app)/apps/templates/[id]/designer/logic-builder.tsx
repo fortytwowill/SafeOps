@@ -2,7 +2,7 @@
 
 import { GeneratedText, GeneratedValue, useGeneratedValueTranslations } from '@/i18n/generated'
 
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { Button, Input, Label, Select } from '@beaconhs/ui'
 import type { LogicRule } from '@beaconhs/forms-core'
@@ -34,10 +34,13 @@ type SimpleRule = {
 // evaluator does `rule.value.includes(v)`; a raw string would silently give
 // substring semantics and fail schema validation on publish). The editor keeps
 // the comma-separated affordance but stores the split array.
-function coerceClauseValue(op: SimpleRule['op'], raw: unknown): unknown {
+export function coerceClauseValue(op: SimpleRule['op'], raw: unknown): unknown {
   if (op === 'in' || op === 'notIn') {
     const text = Array.isArray(raw) ? raw.map((v) => String(v)).join(', ') : String(raw ?? '')
-    return text.split(',').map((s) => s.trim())
+    return text
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s !== '')
   }
   return Array.isArray(raw) ? raw.map((v) => String(v)).join(', ') : (raw ?? '')
 }
@@ -62,10 +65,10 @@ export function LogicBuilder({
   const tGeneratedValue = useGeneratedValueTranslations()
   const controlId = useId()
   const { combinator, clauses } = normalize(rule)
+  const preserveGroup = !!rule && (rule.op === 'and' || rule.op === 'or')
 
   function setCombinator(next: 'and' | 'or') {
     if (clauses.length === 0) onChange(undefined)
-    else if (clauses.length === 1) onChange(clauses[0])
     else onChange({ op: next, rules: clauses })
   }
 
@@ -91,7 +94,7 @@ export function LogicBuilder({
 
   function emit(comb: 'and' | 'or', list: LogicRule[]) {
     if (list.length === 0) onChange(undefined)
-    else if (list.length === 1) onChange(list[0])
+    else if (list.length === 1 && !preserveGroup) onChange(list[0])
     else onChange({ op: comb, rules: list })
   }
 
@@ -208,17 +211,14 @@ export function LogicBuilder({
                             <Label htmlFor={`${controlId}-value-${i}`} className="text-xs">
                               <GeneratedValue value="Value" />
                             </Label>
-                            <Input
+                            <ClauseValueInput
+                              key={`${clause.field}:${clause.op}`}
                               id={`${controlId}-value-${i}`}
-                              aria-label={tGeneratedValue('Value')}
-                              className="h-8 w-full min-w-0 text-xs"
+                              ariaLabel={tGeneratedValue('Value')}
                               disabled={disabled}
-                              value={displayClauseValue(clause.value)}
-                              onChange={(e) =>
-                                updateClause(i, {
-                                  value: coerceClauseValue(clause.op, e.target.value),
-                                })
-                              }
+                              op={clause.op}
+                              value={clause.value}
+                              onChange={(value) => updateClause(i, { value })}
                             />
                           </div>
                         ) : null}
@@ -235,6 +235,38 @@ export function LogicBuilder({
         <Plus size={12} /> <GeneratedText id="m_040c74bbbf4722" />
       </Button>
     </div>
+  )
+}
+
+function ClauseValueInput({
+  id,
+  ariaLabel,
+  disabled,
+  op,
+  value,
+  onChange,
+}: {
+  id: string
+  ariaLabel: string
+  disabled: boolean
+  op: SimpleRule['op']
+  value: unknown
+  onChange: (value: unknown) => void
+}) {
+  const [text, setText] = useState(() => displayClauseValue(value))
+  return (
+    <Input
+      id={id}
+      aria-label={ariaLabel}
+      className="h-8 w-full min-w-0 text-xs"
+      disabled={disabled}
+      value={text}
+      onChange={(e) => {
+        const raw = e.target.value
+        setText(raw)
+        onChange(coerceClauseValue(op, raw))
+      }}
+    />
   )
 }
 

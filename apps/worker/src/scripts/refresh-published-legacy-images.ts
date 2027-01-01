@@ -96,6 +96,7 @@ async function main() {
             id: documentVersions.id,
             version: documentVersions.version,
             docxAttachmentId: documentVersions.docxAttachmentId,
+            renderStatus: documentVersions.renderStatus,
           })
           .from(documentVersions)
           .where(
@@ -128,7 +129,23 @@ async function main() {
       const masterBytes = await getObject({ key: master.r2Key })
       const snapshotBytes = await getObject({ key: snapshot.r2Key })
       if (masterBytes.equals(snapshotBytes)) {
-        unchanged++
+        if (version.renderStatus === 'ready') {
+          unchanged++
+          continue
+        }
+        if (!apply) {
+          console.log(`  would refresh ${label} v${version.version} with its restored images`)
+          refreshed++
+          continue
+        }
+        // An earlier run copied the restored master bytes but its render
+        // failed, so the snapshot already matches and still needs rendering.
+        await renderDocumentVersion({
+          tenantId: doc.tenantId,
+          documentId,
+          versionId: version.id,
+        })
+        refreshed++
         continue
       }
 

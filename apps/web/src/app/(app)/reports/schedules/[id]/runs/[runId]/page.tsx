@@ -19,7 +19,7 @@ import { getGeneratedTranslations } from '@/i18n/generated.server'
 import { requireRequestContext } from '@/lib/auth'
 import { isUuid } from '@/lib/list-params'
 import { reportRunVisibleWhere } from '@/lib/report-run-access'
-import { toSchedule } from '../../../page'
+import { toSchedule } from '../../../_schedule-mapper'
 
 export default async function RunDetailPage({
   params,
@@ -77,6 +77,7 @@ export default async function RunDetailPage({
   })
   if (!row) notFound()
   const sp = await searchParams
+  const canManageSchedule = ctx.isSuperAdmin || can(ctx, 'reports.schedule')
   const deliveries = await ctx.db((tx) =>
     tx
       .select({
@@ -92,6 +93,12 @@ export default async function RunDetailPage({
   )
   const pdfHref = row.attachment ? `/reports/schedules/${id}/runs/${runId}/pdf` : undefined
 
+  const visibleDeliveries = canManageSchedule
+    ? deliveries
+    : deliveries.map((delivery, index) => ({
+        ...delivery,
+        recipientEmail: `hidden-${index}`,
+      }))
   return (
     <PageContainer className="space-y-4">
       <DetailHeader
@@ -111,7 +118,7 @@ export default async function RunDetailPage({
       />
       <ReportRunDetail
         definitionName={row.definitionName}
-        schedule={toSchedule(row.schedule, ctx.isSuperAdmin || can(ctx, 'reports.schedule'))}
+        schedule={toSchedule(row.schedule, canManageSchedule)}
         run={{
           id: row.run.id,
           scheduleId: row.run.scheduleId,
@@ -137,7 +144,7 @@ export default async function RunDetailPage({
           <GeneratedText id="m_03db87cb2e7846" />
         </h2>
         <DeliveryStatusTable
-          rows={deliveries}
+          rows={visibleDeliveries}
           basePath={`/reports/schedules/${id}/runs/${runId}`}
           currentParams={sp}
           timezone={ctx.timezone}

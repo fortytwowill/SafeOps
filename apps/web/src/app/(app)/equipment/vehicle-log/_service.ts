@@ -373,7 +373,7 @@ export async function loadVehicleLogWorkspace(
       tx
         .select({ id: orgUnits.id, name: orgUnits.name, code: orgUnits.code })
         .from(orgUnits)
-        .where(eq(orgUnits.level, 'customer'))
+        .where(and(eq(orgUnits.level, 'customer'), isNull(orgUnits.deletedAt)))
         .orderBy(asc(orgUnits.name)),
       tx
         .select({
@@ -538,7 +538,11 @@ async function lockLog(tx: Database, tenantId: string, equipmentId: string, driv
   )
 }
 
-async function resolveCarriedStart(tx: Database, input: NormalizedVehicleLogEntryInput) {
+async function resolveCarriedStart(
+  tx: Database,
+  input: NormalizedVehicleLogEntryInput,
+  options?: { allowMissingPrevious?: boolean },
+) {
   if (input.entryMode !== 'odometer' || !input.startOdometerCarried) return input
   const [previous] = await tx
     .select({ end: truckLogEntries.endOdometer })
@@ -554,8 +558,10 @@ async function resolveCarriedStart(tx: Database, input: NormalizedVehicleLogEntr
     .orderBy(desc(truckLogEntries.entryDate))
     .limit(1)
   const start = previous?.end ?? null
-  if (start == null && input.endOdometer != null)
+  if (start == null && input.endOdometer != null) {
+    if (options?.allowMissingPrevious) return { ...input, startOdometerCarried: false }
     throw new Error('Enter a starting odometer for the first log entry.')
+  }
   if (start != null && input.endOdometer != null && input.endOdometer < start)
     throw new Error('End odometer cannot be less than the previous ending reading.')
   return { ...input, startOdometer: start }
@@ -584,24 +590,40 @@ async function refreshFollowingStart(
       .for('update')
     if (!next) return
     if (next.startOdometerCarried) {
-      const normalized = await resolveCarriedStart(tx, normalizeVehicleLogEntryInput(next))
+      const normalized = await resolveCarriedStart(tx, normalizeVehicleLogEntryInput(next), {
+        allowMissingPrevious: true,
+      })
       const fields = manualEntryFields(normalized)
-      if (fields.kmDriven != null && (next.personalKm ?? 0) > fields.kmDriven)
+      const startChanged = normalized.startOdometer !== next.startOdometer
+      const carriedChanged = normalized.startOdometerCarried !== next.startOdometerCarried
+      if (startChanged && fields.kmDriven != null && (next.personalKm ?? 0) > fields.kmDriven)
         throw new Error(
           `The correction makes personal kilometres exceed the distance on ${next.entryDate}. Correct that entry first.`,
         )
-      if (normalized.startOdometer !== next.startOdometer) {
+      if (startChanged || carriedChanged) {
         await tx
           .update(truckLogEntries)
-          .set({ startOdometer: fields.startOdometer, kmDriven: fields.kmDriven })
+          .set({
+            startOdometer: fields.startOdometer,
+            startOdometerCarried: fields.startOdometerCarried,
+            kmDriven: fields.kmDriven,
+          })
           .where(eq(truckLogEntries.id, next.id))
         await recordAuditInTransaction(tx, ctx, {
           entityType: 'truck_log_entry',
           entityId: next.id,
           action: 'update',
           summary: 'Recalculated carried starting odometer',
-          before: { startOdometer: next.startOdometer, kmDriven: next.kmDriven },
-          after: { startOdometer: fields.startOdometer, kmDriven: fields.kmDriven },
+          before: {
+            startOdometer: next.startOdometer,
+            startOdometerCarried: next.startOdometerCarried,
+            kmDriven: next.kmDriven,
+          },
+          after: {
+            startOdometer: fields.startOdometer,
+            startOdometerCarried: fields.startOdometerCarried,
+            kmDriven: fields.kmDriven,
+          },
           metadata: { precedingEntryId: entry.id },
         })
       }

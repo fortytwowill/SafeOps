@@ -97,6 +97,7 @@ export async function renewSkillAssignment(formData: FormData): Promise<void> {
       .for('update')
       .limit(1)
     if (!assignment) throw new Error('Skill assignment not found.')
+    if (assignment.deletedAt) throw new Error('Revoked skill assignments cannot be renewed.')
     if (!assignment.personId || !assignment.skillTypeId) {
       throw new Error('Choose a person and skill type before renewing this assignment.')
     }

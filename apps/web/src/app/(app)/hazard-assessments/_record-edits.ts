@@ -127,6 +127,20 @@ async function writeAssessment(
       .limit(1)
     if (!location) throw new RecordEditRejection('Location not found')
   }
+  if (patch.projectOrgUnitId) {
+    const [project] = await tx
+      .select({ id: orgUnits.id })
+      .from(orgUnits)
+      .where(
+        and(
+          eq(orgUnits.tenantId, ctx.tenantId),
+          eq(orgUnits.id, patch.projectOrgUnitId),
+          isNull(orgUnits.deletedAt),
+        ),
+      )
+      .limit(1)
+    if (!project) throw new RecordEditRejection('Project not found')
+  }
   await tx
     .update(hazidAssessments)
     .set(patch)

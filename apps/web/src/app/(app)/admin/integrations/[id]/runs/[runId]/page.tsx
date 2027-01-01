@@ -206,7 +206,15 @@ export default async function SyncRunPage({
             <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">
               <GeneratedText id="m_1507a2d0e071aa" />
             </h1>
-            <Badge variant={data.run.status === 'success' ? 'secondary' : 'destructive'}>
+            <Badge
+              variant={
+                data.run.status === 'success'
+                  ? 'secondary'
+                  : data.run.status === 'error'
+                    ? 'destructive'
+                    : 'outline'
+              }
+            >
               <EnumLabel value={data.run.status} />
             </Badge>
             <GeneratedValue

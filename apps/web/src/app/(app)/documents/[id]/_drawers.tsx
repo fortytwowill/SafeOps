@@ -29,13 +29,11 @@ export function DocumentDrawers({
   documentId,
   openDrawer,
   closeHref,
-  defaultNextReviewOn,
   recordReviewAction,
 }: {
   documentId: string
   openDrawer: 'record-review' | null
   closeHref: string
-  defaultNextReviewOn: string | null
   recordReviewAction: RecordReviewAction
 }) {
   return (
@@ -43,7 +41,6 @@ export function DocumentDrawers({
       open={openDrawer === 'record-review'}
       closeHref={closeHref}
       documentId={documentId}
-      defaultNextReviewOn={defaultNextReviewOn}
       action={recordReviewAction}
     />
   )
@@ -55,20 +52,18 @@ function RecordReviewDrawer({
   open,
   closeHref,
   documentId,
-  defaultNextReviewOn,
   action,
 }: {
   open: boolean
   closeHref: string
   documentId: string
-  defaultNextReviewOn: string | null
   action: RecordReviewAction
 }) {
   const tGeneratedValue = useGeneratedValueTranslations()
   const tGenerated = useGeneratedTranslations()
   const router = useRouter()
   const [outcome, setOutcome] = useState<'' | 'approved_no_change' | 'updated' | 'retired'>('')
-  const [nextReviewOn, setNextReviewOn] = useState(defaultNextReviewOn ?? '')
+  const [nextReviewOn, setNextReviewOn] = useState('')
   const [notes, setNotes] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()

@@ -53,7 +53,8 @@ export async function DeliveryStatusTable({
   const q = pickString(currentParams.deliveryQ)?.trim().toLowerCase() ?? ''
   const status = pickString(currentParams.deliveryStatus)
   const filtered = rows.filter(
-    (row) => (!q || row.recipientEmail.includes(q)) && (!status || row.status === status),
+    (row) =>
+      (!q || row.recipientEmail.toLowerCase().includes(q)) && (!status || row.status === status),
   )
   const page = Math.max(1, Number(pickString(currentParams.deliveryPage) ?? 1) || 1)
   const visible = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE)

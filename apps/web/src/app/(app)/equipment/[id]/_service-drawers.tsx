@@ -377,10 +377,15 @@ export function ServiceCounters({
             if (!pending) setOpen(null)
           }}
           onSave={(m) => {
+            if (m.value == null) {
+              setError('Enter a valid number')
+              return
+            }
+            const value = m.value
             start(async () => {
               await online('finish', async () => {
                 try {
-                  const result = await saveEquipmentMeter({ ...m, itemId, value: m.value ?? 0 })
+                  const result = await saveEquipmentMeter({ ...m, itemId, value })
                   if (result.ok) {
                     setOpen(null)
                     router.refresh()
@@ -457,7 +462,12 @@ function CounterEditor({
             min={0}
             step={value.id === 'odometer' ? 1 : value.id === 'engine_hours' ? 0.1 : 0.001}
             value={value.value ?? ''}
-            onChange={(e) => setValue({ ...value, value: Number(e.target.value) })}
+            onChange={(e) =>
+              setValue({
+                ...value,
+                value: e.target.value === '' ? null : Number(e.target.value),
+              })
+            }
           />
         </div>
         <p className="text-xs text-slate-500">

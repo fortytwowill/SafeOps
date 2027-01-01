@@ -26,6 +26,7 @@ import { correctiveActions, tenantUsers, tenants, users } from '@beaconhs/db/sch
 import {
   appendCompleteStep,
   bulkReassignCorrectiveActions,
+  closeCorrectiveAction,
   sendCorrectiveActionEmail,
   verifyCorrectiveAction,
 } from './_actions'
@@ -116,4 +117,43 @@ it('changes nothing on an archived action', async () => {
     await bulkReassignCorrectiveActions({ caIds: [caId], newOwnerTenantUserId: memberId }),
   ).toMatchObject({ updated: 0, skipped: 1 })
   expect(await stored()).toEqual(before)
+})
+
+it('keeps the cost on a blank close and refuses sign-off that is not allowed', async () => {
+  const add = async (values: Partial<typeof correctiveActions.$inferInsert>) => {
+    const id = randomUUID()
+    await admin.db.insert(correctiveActions).values({
+      id,
+      tenantId,
+      reference: id,
+      title: 'Costed',
+      source: 'observation',
+      severity: 'low',
+      ownerTenantUserId: memberId,
+      ...values,
+    })
+    return id
+  }
+  const costed = await add({ costImpact: '12.50' })
+  expect(await closeCorrectiveAction({ caId: costed, costImpact: 'lots' })).toMatchObject({
+    ok: false,
+  })
+  expect(await closeCorrectiveAction({ caId: costed, costImpact: '' })).toEqual({ ok: true })
+  const [closed] = await admin.db
+    .select()
+    .from(correctiveActions)
+    .where(eq(correctiveActions.id, costed))
+  expect(closed).toMatchObject({ status: 'closed', costImpact: '12.50' })
+
+  const cancelled = await add({ status: 'cancelled', verificationRequired: true })
+  expect(await verifyCorrectiveAction({ caId: cancelled, notes: 'ok' })).toMatchObject({
+    ok: false,
+  })
+
+  const open = await add({ verificationRequired: true })
+  const own = auth.context!
+  auth.context = { ...own, impersonation: { actor: { userId } } } as RequestContext
+  expect(await verifyCorrectiveAction({ caId: open, notes: 'ok' })).toMatchObject({ ok: false })
+  expect(await appendCompleteStep({ caId: open, kind: 'signature' })).toMatchObject({ ok: false })
+  auth.context = own
 })
