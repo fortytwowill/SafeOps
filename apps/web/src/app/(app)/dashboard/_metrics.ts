@@ -570,7 +570,7 @@ export async function loadDashboardMetrics(
         and(
           isNull(incidents.deletedAt),
           gte(incidents.occurredAt, twentyFourMonthsAgo),
-          sql`(${incidents.lostTime} IS TRUE OR EXISTS (
+          sql`(${incidents.lostTime} IS TRUE OR ${incidents.modifiedDuty} IS TRUE OR EXISTS (
             SELECT 1 FROM incident_lost_time_events lte
             WHERE lte.tenant_id = ${incidents.tenantId} AND lte.incident_id = ${incidents.id}
               AND lte.status IN ('off_work', 'restricted_duty')
